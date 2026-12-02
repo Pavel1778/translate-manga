@@ -2,6 +2,7 @@
 """Упаковка собранного Tauri .deb в releases/ с исправлением зависимостей Debian 13."""
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE_DIR = ROOT / "src-tauri" / "target" / "release" / "bundle" / "deb"
 RELEASES = ROOT / "releases"
+VERSION = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
 
 
 def main() -> int:
@@ -43,7 +45,7 @@ def main() -> int:
     for desktop in applications.glob("*.desktop"):
         desktop.rename(applications / "zato-pereveli-studio.desktop")
 
-    target = RELEASES / "zato-pereveli-studio_1.0.0_amd64.deb"
+    target = RELEASES / f"zato-pereveli-studio_{VERSION}_amd64.deb"
     if target.exists():
         target.unlink()
     subprocess.run(
