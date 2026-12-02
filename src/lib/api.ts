@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AiSettings,
   ChapterInfo,
   ChatMessage,
   ChatResponse,
@@ -8,11 +9,11 @@ import type {
   Item,
   LayersState,
   ProjectInfo,
-  ProviderSettings,
+  ProviderConfig,
 } from "../types";
 
-export const openChapter = (path: string) =>
-  invoke<ChapterInfo>("open_chapter", { path });
+export const openChapter = (path: string, recursive = false) =>
+  invoke<ChapterInfo>("open_chapter", { path, recursive });
 
 export const startupPath = () => invoke<string | null>("startup_path");
 
@@ -105,22 +106,41 @@ export const exportChapter = (
 
 export const listFonts = () => invoke<string[]>("list_fonts");
 
-export const aiModels = (provider: ProviderSettings) =>
-  invoke<string[]>("ai_models", { provider });
+export const aiSettingsLoad = () => invoke<AiSettings>("ai_settings_load");
+
+export const aiSettingsSave = (settings: AiSettings) =>
+  invoke<AiSettings>("ai_settings_save", { settings });
+
+export const aiKeySet = (providerId: string, apiKey: string) =>
+  invoke<void>("ai_key_set", { providerId, apiKey });
+
+export const aiKeyDelete = (providerId: string) =>
+  invoke<void>("ai_key_delete", { providerId });
+
+export const aiKeyStatus = (providerId: string) =>
+  invoke<boolean>("ai_key_status", { providerId });
+
+export const aiModels = (provider: ProviderConfig, apiKey?: string) =>
+  invoke<string[]>("ai_models", { provider, apiKey });
+
+export const aiTestConnection = (provider: ProviderConfig, apiKey?: string) =>
+  invoke<string>("ai_test_connection", { provider, apiKey });
 
 export const aiChat = (
-  provider: ProviderSettings,
+  provider: ProviderConfig,
   messages: ChatMessage[],
-  tools?: unknown[]
-) => invoke<ChatResponse>("ai_chat", { provider, messages, tools });
+  tools?: unknown[],
+  apiKey?: string
+) => invoke<ChatResponse>("ai_chat", { provider, messages, tools, apiKey });
 
 export const aiTranslateSelection = (
-  provider: ProviderSettings,
+  provider: ProviderConfig,
   x: number,
   y: number,
   w: number,
   h: number,
-  target = "русский"
+  target = "русский",
+  apiKey?: string
 ) =>
   invoke<string>("ai_translate_selection", {
     provider,
@@ -129,6 +149,7 @@ export const aiTranslateSelection = (
     w,
     h,
     target,
+    apiKey,
   });
 
 export async function getTile(
@@ -148,4 +169,31 @@ export async function getTile(
   const bytes =
     raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
   return new ImageData(new Uint8ClampedArray(bytes), w, h);
+}
+
+export interface ThumbnailData {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+export async function pageThumbnail(
+  index: number,
+  maxWidth = 180
+): Promise<ThumbnailData> {
+  const raw = await invoke<ArrayBuffer | number[]>("page_thumbnail", {
+    index,
+    maxWidth,
+  });
+  const bytes =
+    raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint32(0, true);
+  const height = view.getUint32(4, true);
+  const data = new Uint8ClampedArray(
+    bytes.buffer,
+    bytes.byteOffset + 8,
+    width * height * 4
+  );
+  return { width, height, data };
 }
