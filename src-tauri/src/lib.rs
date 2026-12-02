@@ -1,8 +1,10 @@
 mod ai;
+mod ai_settings;
 mod cleaner;
 mod exporter;
 mod project;
 mod render;
+mod secrets;
 mod state;
 mod stitcher;
 mod util;
@@ -10,6 +12,7 @@ mod util;
 #[cfg(test)]
 mod tests;
 
+use ai_settings::{AiSettings, ProviderConfig};
 use base64::Engine;
 use image::RgbImage;
 use serde::Serialize;
@@ -26,6 +29,9 @@ struct ChapterInfo {
     title: String,
     path: String,
     target_width: u32,
+    pages_info: Vec<stitcher::PageInfo>,
+    errors: Vec<String>,
+    warnings: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -68,10 +74,14 @@ fn not_open() -> String {
 }
 
 #[tauri::command]
-async fn open_chapter(app: tauri::AppHandle, path: String) -> Result<ChapterInfo, String> {
+async fn open_chapter(
+    app: tauri::AppHandle,
+    path: String,
+    recursive: bool,
+) -> Result<ChapterInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let folder = PathBuf::from(&path);
-        let result = stitcher::stitch_folder(&folder)?;
+        let result = stitcher::stitch_folder(&folder, recursive)?;
         let title = folder
             .file_name()
             .and_then(|value| value.to_str())
@@ -84,6 +94,9 @@ async fn open_chapter(app: tauri::AppHandle, path: String) -> Result<ChapterInfo
             title: title.clone(),
             path: path.clone(),
             target_width: result.target_width,
+            pages_info: result.page_infos.clone(),
+            errors: result.errors,
+            warnings: result.warnings,
         };
         let state = app.state::<AppState>();
         let mut guard = state.doc.lock().map_err(|_| lock_error())?;
@@ -92,6 +105,7 @@ async fn open_chapter(app: tauri::AppHandle, path: String) -> Result<ChapterInfo
             title,
             Some(folder),
             result.pages,
+            result.page_infos,
         ));
         Ok(info)
     })
@@ -140,9 +154,9 @@ fn get_tile(
     };
     let x0 = x.clamp(0, image.width() as i32) as u32;
     let y0 = y.clamp(0, image.height() as i32) as u32;
-    let width = w.min(image.width().saturating_sub(x0)).max(1);
-    let height = h.min(image.height().saturating_sub(y0)).max(1);
-    let mut bytes = Vec::with_capacity((width * height * 4) as usize);
+    let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
+    let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
+    let mut bytes = Vec::with_capacity((width as u64 * height as u64 * 4) as usize);
     for row in 0..height {
         for column in 0..width {
             let pixel = image.get_pixel(x0 + column, y0 + row);
@@ -153,12 +167,38 @@ fn get_tile(
 }
 
 #[tauri::command]
-fn get_pixel(
+fn page_thumbnail(
     state: State<'_, AppState>,
-    x: i32,
-    y: i32,
-    layer: String,
-) -> Result<[u8; 3], String> {
+    index: usize,
+    max_width: u32,
+) -> Result<tauri::ipc::Response, String> {
+    let guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_ref().ok_or_else(not_open)?;
+    let page = doc
+        .page_infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?;
+    let max_width = max_width.clamp(48, 512);
+    let width = page.width.max(1);
+    let height = page.height.max(1);
+    let y = page.y.min(doc.clean.height().saturating_sub(1));
+    let crop_height = height.min(doc.clean.height().saturating_sub(y)).max(1);
+    let crop = image::imageops::crop_imm(&doc.clean, 0, y, width, crop_height).to_image();
+    let thumb_height =
+        ((crop_height as f64 * max_width as f64 / width as f64).round() as u32).max(1);
+    let thumb = image::imageops::thumbnail(&crop, max_width, thumb_height);
+    let capacity = 8 + thumb.width() as u64 * thumb.height() as u64 * 4;
+    let mut bytes = Vec::with_capacity(capacity as usize);
+    bytes.extend_from_slice(&thumb.width().to_le_bytes());
+    bytes.extend_from_slice(&thumb.height().to_le_bytes());
+    for pixel in thumb.pixels() {
+        bytes.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
+    }
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+fn get_pixel(state: State<'_, AppState>, x: i32, y: i32, layer: String) -> Result<[u8; 3], String> {
     let guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_ref().ok_or_else(not_open)?;
     let image = if layer == "original" {
@@ -183,7 +223,8 @@ fn apply_brush(
 ) -> Result<u64, String> {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
-    if let Some(patch) = cleaner::brush_stroke(&mut doc.clean, &points, size, hardness, &color, opacity)
+    if let Some(patch) =
+        cleaner::brush_stroke(&mut doc.clean, &points, size, hardness, &color, opacity)
     {
         doc.apply_patch(patch);
     }
@@ -376,6 +417,7 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
             title.clone(),
             Some(PathBuf::from(&path)),
             loaded.items.len(),
+            Vec::new(),
         );
         let mut document = document;
         document.clean = loaded.clean;
@@ -409,7 +451,8 @@ async fn autosave_project(
         let state = app.state::<AppState>();
         let guard = state.doc.lock().map_err(|_| lock_error())?;
         let doc = guard.as_ref().ok_or_else(not_open)?;
-        let saved = project::save_project(&path, &doc.clean, &doc.original, &items, &layers, &meta)?;
+        let saved =
+            project::save_project(&path, &doc.clean, &doc.original, &items, &layers, &meta)?;
         Ok(saved.display().to_string())
     })
     .await
@@ -463,28 +506,67 @@ fn list_fonts() -> Vec<String> {
 }
 
 #[tauri::command]
-async fn ai_models(provider: ai::Provider) -> Result<Vec<String>, String> {
-    ai::models(&provider).await
+fn ai_settings_load() -> Result<AiSettings, String> {
+    ai_settings::load()
+}
+
+#[tauri::command]
+fn ai_settings_save(settings: AiSettings) -> Result<AiSettings, String> {
+    ai_settings::save(&settings)?;
+    Ok(settings)
+}
+
+#[tauri::command]
+fn ai_key_set(provider_id: String, api_key: String) -> Result<(), String> {
+    secrets::set(&provider_id, &api_key)
+}
+
+#[tauri::command]
+fn ai_key_delete(provider_id: String) -> Result<(), String> {
+    secrets::delete(&provider_id)
+}
+
+#[tauri::command]
+fn ai_key_status(provider_id: String) -> bool {
+    secrets::status(&provider_id)
+}
+
+#[tauri::command]
+async fn ai_models(
+    provider: ProviderConfig,
+    api_key: Option<String>,
+) -> Result<Vec<String>, String> {
+    ai::models(&provider, api_key.as_deref()).await
+}
+
+#[tauri::command]
+async fn ai_test_connection(
+    provider: ProviderConfig,
+    api_key: Option<String>,
+) -> Result<String, String> {
+    ai::test_connection(&provider, api_key.as_deref()).await
 }
 
 #[tauri::command]
 async fn ai_chat(
-    provider: ai::Provider,
+    provider: ProviderConfig,
     messages: Vec<Value>,
     tools: Option<Vec<Value>>,
-) -> Result<Value, String> {
-    ai::chat(&provider, &messages, tools.as_deref()).await
+    api_key: Option<String>,
+) -> Result<ai::ChatOutcome, String> {
+    ai::chat(&provider, api_key.as_deref(), &messages, tools.as_deref()).await
 }
 
 #[tauri::command]
 async fn ai_translate_selection(
     app: tauri::AppHandle,
-    provider: ai::Provider,
+    provider: ProviderConfig,
     x: i32,
     y: i32,
     w: u32,
     h: u32,
     target: String,
+    api_key: Option<String>,
 ) -> Result<String, String> {
     let crop: RgbImage = {
         let state = app.state::<AppState>();
@@ -502,18 +584,22 @@ async fn ai_translate_selection(
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
         .map_err(|error| format!("Не удалось подготовить изображение: {error}"))?;
     let encoded = base64::engine::general_purpose::STANDARD.encode(png);
-    ai::translate_image(&provider, &encoded, &target).await
+    ai::translate_image(&provider, api_key.as_deref(), &encoded, &target).await
 }
 
 pub fn run() {
+    secrets::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_chapter,
             startup_path,
             document_info,
             get_tile,
+            page_thumbnail,
             get_pixel,
             apply_brush,
             apply_stamp,
@@ -530,7 +616,13 @@ pub fn run() {
             autosave_project,
             export_chapter,
             list_fonts,
+            ai_settings_load,
+            ai_settings_save,
+            ai_key_set,
+            ai_key_delete,
+            ai_key_status,
             ai_models,
+            ai_test_connection,
             ai_chat,
             ai_translate_selection
         ])
