@@ -13,7 +13,9 @@ import {
 import ToolRail from "./components/ToolRail";
 import ToolsPanel from "./components/ToolsPanel";
 import TopBar from "./components/TopBar";
+import PageStrip from "./components/PageStrip";
 import * as api from "./lib/api";
+import { checkForUpdates } from "./lib/updater";
 import {
   TOOL_LABELS,
   type BrushSettings,
@@ -24,7 +26,9 @@ import {
   type HistoryState,
   type Item,
   type LayersState,
-  type ProviderSettings,
+  type PageInfo,
+  type ProviderConfig,
+  type AiSettings,
   type Selection,
   type ShapeItem,
   type ShapeStyle,
@@ -34,14 +38,25 @@ import {
   type ToolCall,
 } from "./types";
 
-const PROVIDER_KEY = "zps-provider";
 const AGENT_KEY = "zps-agent-mode";
 
-const DEFAULT_PROVIDER: ProviderSettings = {
+const DEFAULT_PROVIDER: ProviderConfig = {
+  id: "ollama",
+  name: "Ollama",
   kind: "ollama",
-  host: "http://127.0.0.1:11434",
+  baseUrl: "http://127.0.0.1:11434",
   model: "qwen2.5",
-  apiKey: "",
+};
+
+const DEFAULT_SETTINGS: AiSettings = {
+  version: 1,
+  activeProvider: "ollama",
+  providers: [DEFAULT_PROVIDER],
+  roles: {
+    chat: { provider: "ollama", model: "qwen2.5" },
+    translate: { provider: "ollama", model: "qwen2.5" },
+    vision: { provider: "ollama", model: "qwen2.5" },
+  },
 };
 
 const DEFAULT_TEXT_STYLE: TextStyle = {
@@ -132,21 +147,16 @@ const newId = () =>
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
-const loadProvider = (): ProviderSettings => {
-  try {
-    const raw = localStorage.getItem(PROVIDER_KEY);
-    if (raw) return { ...DEFAULT_PROVIDER, ...JSON.parse(raw) };
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_PROVIDER;
-};
-
 const sanitizeName = (value: string) =>
   (value || "chapter").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60) || "chapter";
 
 export default function App() {
   const [doc, setDoc] = useState<DocInfo | null>(null);
+  const [pages, setPages] = useState<PageInfo[]>([]);
+  const [activePage, setActivePage] = useState(0);
+  const [recursiveImport, setRecursiveImport] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [tool, setTool] = useState<Tool>("select");
   const [brush, setBrush] = useState<BrushSettings>({
@@ -183,11 +193,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [editingText, setEditingText] = useState<TextItem | null>(null);
-  const [provider, setProvider] = useState<ProviderSettings>(loadProvider);
+  const [provider, setProvider] = useState<ProviderConfig>(DEFAULT_PROVIDER);
+  const [aiSettings, setAiSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
+  const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
   const [agentMode, setAgentMode] = useState(
     () => localStorage.getItem(AGENT_KEY) !== "0"
   );
-  const [models, setModels] = useState<string[]>([]);
   const [fonts, setFonts] = useState<string[]>(["DejaVu Sans"]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
@@ -253,12 +264,34 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
-    localStorage.setItem(PROVIDER_KEY, JSON.stringify(provider));
-  }, [provider]);
-
-  useEffect(() => {
     localStorage.setItem(AGENT_KEY, agentMode ? "1" : "0");
   }, [agentMode]);
+
+  useEffect(() => {
+    api
+      .aiSettingsLoad()
+      .then(async (settings) => {
+        setAiSettings(settings);
+        const active =
+          settings.providers.find((item) => item.id === settings.activeProvider) ??
+          settings.providers[0];
+        if (active) {
+          providerRef.current = active;
+          setProvider(active);
+        }
+        const statuses: Record<string, boolean> = {};
+        await Promise.all(
+          settings.providers.map(async (item) => {
+            statuses[item.id] = await api.aiKeyStatus(item.id).catch(() => false);
+          })
+        );
+        setKeyStatus(statuses);
+      })
+      .catch((error) =>
+        notify(`Не удалось загрузить настройки ИИ: ${String(error)}`)
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     api
@@ -269,6 +302,13 @@ export default function App() {
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void checkForUpdates(notify);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [notify]);
 
   useEffect(() => {
     api
@@ -382,41 +422,55 @@ export default function App() {
     setSelectedId(null);
   }, [notify, updateItems]);
 
-  const openChapterAt = useCallback(async (path: string) => {
-    setBusy("Склеиваю главу…");
-    try {
-      const info = await api.openChapter(path);
-      const docInfo: DocInfo = {
-        width: info.width,
-        height: info.height,
-        rev: 0,
-        title: info.title,
-        pages: info.pages,
-        path: info.path,
-      };
-      docRef.current = docInfo;
-      setDoc(docInfo);
-      setItems([]);
-      itemsRef.current = [];
-      setLayers({ original: true, clean: true, shapes: true, text: true });
-      setHistory({ entries: [], index: 0 });
-      historyRef.current = { entries: [], index: 0 };
-      setProjectPath(null);
-      setMeta({ title: info.title, chapter_dir: path });
-      setDirty(false);
-      setSelection(null);
-      setMaskPoints([]);
-      setRev(0);
-      setSelectedId(null);
-      notify(
-        `Глава собрана: ${info.width}×${info.height} px, файлов: ${info.pages}`
-      );
-    } catch (error) {
-      notify(`Не удалось открыть главу: ${String(error)}`);
-    } finally {
-      setBusy(null);
-    }
-  }, [notify]);
+  const openChapterAt = useCallback(
+    async (path: string, recursive = recursiveImport) => {
+      setBusy("Импортирую страницы…");
+      try {
+        const info = await api.openChapter(path, recursive);
+        const docInfo: DocInfo = {
+          width: info.width,
+          height: info.height,
+          rev: 0,
+          title: info.title,
+          pages: info.pages,
+          path: info.path,
+        };
+        docRef.current = docInfo;
+        setDoc(docInfo);
+        setPages(info.pages_info ?? []);
+        setActivePage(0);
+        setImportErrors(info.errors ?? []);
+        setImportWarnings(info.warnings ?? []);
+        setItems([]);
+        itemsRef.current = [];
+        setLayers({ original: true, clean: true, shapes: true, text: true });
+        setHistory({ entries: [], index: 0 });
+        historyRef.current = { entries: [], index: 0 };
+        setProjectPath(null);
+        setMeta({ title: info.title, chapter_dir: path });
+        setDirty(false);
+        setSelection(null);
+        setMaskPoints([]);
+        setRev(0);
+        setSelectedId(null);
+        const failed = info.errors?.length ?? 0;
+        const warned = info.warnings?.length ?? 0;
+        notify(
+          `Загружено страниц: ${info.pages}. Ошибок: ${failed}. Предупреждений: ${warned}.`
+        );
+      } catch (error) {
+        notify(`Не удалось открыть главу: ${String(error)}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [notify, recursiveImport]
+  );
+
+  const selectPage = useCallback((page: PageInfo, index: number) => {
+    setActivePage(index);
+    canvasRef.current?.goToPage(page.y);
+  }, []);
 
   const openFolder = useCallback(async () => {
     const selected = await openDialog({
@@ -448,6 +502,10 @@ export default function App() {
       };
       docRef.current = docInfo;
       setDoc(docInfo);
+      setPages([]);
+      setActivePage(0);
+      setImportErrors([]);
+      setImportWarnings([]);
       setItems(info.items ?? []);
       itemsRef.current = info.items ?? [];
       const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
@@ -949,20 +1007,28 @@ export default function App() {
     }
   }
 
-  const refreshModels = useCallback(async () => {
-    try {
-      const list = await api.aiModels(providerRef.current);
-      setModels(list);
-      if (list.length && !providerRef.current.model) {
-        const next = { ...providerRef.current, model: list[0] };
-        providerRef.current = next;
-        setProvider(next);
-      }
-      notify(list.length ? `Найдено моделей: ${list.length}` : "Модели не найдены");
-    } catch (error) {
-      notify(`Не удалось получить модели: ${String(error)}`);
+  const persistSettings = useCallback(async (next: AiSettings) => {
+    const saved = await api.aiSettingsSave(next);
+    setAiSettings(saved);
+    const active =
+      saved.providers.find((item) => item.id === saved.activeProvider) ??
+      saved.providers[0];
+    if (active) {
+      providerRef.current = active;
+      setProvider(active);
     }
-  }, [notify]);
+    return saved;
+  }, []);
+
+  const handleKeySet = useCallback(async (providerId: string, apiKey: string) => {
+    await api.aiKeySet(providerId, apiKey);
+    setKeyStatus((previous) => ({ ...previous, [providerId]: true }));
+  }, []);
+
+  const handleKeyDelete = useCallback(async (providerId: string) => {
+    await api.aiKeyDelete(providerId);
+    setKeyStatus((previous) => ({ ...previous, [providerId]: false }));
+  }, []);
 
   const actionsRef = useRef({
     openFolder,
@@ -1101,6 +1167,18 @@ export default function App() {
       <div className="flex min-h-0 flex-1">
         <ToolRail tool={tool} setTool={setTool} color={brush.color} setColor={(color) => setBrush({ ...brush, color })} />
 
+        {doc && pages.length > 0 && (
+          <PageStrip
+            pages={pages}
+            activeIndex={activePage}
+            onSelect={selectPage}
+            recursive={recursiveImport}
+            onRecursiveChange={setRecursiveImport}
+            errors={importErrors}
+            warnings={importWarnings}
+          />
+        )}
+
         <main className="relative flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">
             {doc ? (
@@ -1152,12 +1230,13 @@ export default function App() {
                       <Download size={18} /> Открыть проект .zpproj
                     </button>
                     <button className="btn h-11" onClick={() => setSettingsOpen(true)}>
-                      <Sparkles size={18} /> Настроить ИИ (Ollama / OpenAI)
+                      <Sparkles size={18} /> Настроить ИИ-провайдеров
                     </button>
                   </div>
                   <p className="mt-5 text-[11px] text-muted">
-                    Поддерживаются PNG, JPG, WEBP, BMP и TIFF. Натуральная сортировка:
-                    1, 2, … 109.
+                    Поддерживаются JPG, JPEG, PNG, WEBP, GIF, BMP, TIFF и AVIF.
+                    Формат определяется по содержимому файла. Натуральная сортировка:
+                    1, 2, … 109. Повреждённые страницы пропускаются с отчётом.
                   </p>
                 </div>
               </div>
@@ -1184,8 +1263,7 @@ export default function App() {
             </span>
             <span>Инструмент: {TOOL_LABELS[tool]}</span>
             <span className="ml-auto">
-              ИИ: {provider.kind === "ollama" ? "Ollama" : "OpenAI"} ·{" "}
-              {provider.model || "модель не выбрана"}
+              ИИ: {provider.name} · {provider.model || "модель не выбрана"}
             </span>
           </footer>
         </main>
@@ -1311,15 +1389,18 @@ export default function App() {
       )}
       {settingsOpen && (
         <SettingsModal
-          provider={provider}
-          setProvider={(next) => {
-            providerRef.current = next;
-            setProvider(next);
-          }}
+          settings={aiSettings}
+          activeProviderId={provider.id}
+          keyStatus={keyStatus}
           agentMode={agentMode}
           setAgentMode={setAgentMode}
-          models={models}
-          onRefresh={refreshModels}
+          onSave={async (next) => {
+            await persistSettings(next);
+            setSettingsOpen(false);
+            notify("Настройки ИИ сохранены");
+          }}
+          onKeySet={handleKeySet}
+          onKeyDelete={handleKeyDelete}
           onClose={() => setSettingsOpen(false)}
         />
       )}

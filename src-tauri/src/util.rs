@@ -44,16 +44,11 @@ pub fn value_u32(value: &Value, key: &str, default: u32) -> u32 {
         .unwrap_or(default)
 }
 
-pub fn value_i32(value: &Value, key: &str, default: i32) -> i32 {
+pub fn value_bool(value: &Value, key: &str, default: bool) -> bool {
     value
         .get(key)
-        .and_then(|item| item.as_i64())
-        .map(|item| item as i32)
+        .and_then(|item| item.as_bool())
         .unwrap_or(default)
-}
-
-pub fn value_bool(value: &Value, key: &str, default: bool) -> bool {
-    value.get(key).and_then(|item| item.as_bool()).unwrap_or(default)
 }
 
 pub fn value_str(value: &Value, key: &str, default: &str) -> String {
@@ -87,11 +82,10 @@ pub fn blend_rgba(dst: &mut Rgba<u8>, color: [u8; 4]) {
         return;
     }
     for channel in 0..3 {
-        dst[channel] = ((color[channel] as f32 * src_a
-            + dst[channel] as f32 * dst_a * (1.0 - src_a))
-            / out_a)
-            .round()
-            .clamp(0.0, 255.0) as u8;
+        dst[channel] =
+            ((color[channel] as f32 * src_a + dst[channel] as f32 * dst_a * (1.0 - src_a)) / out_a)
+                .round()
+                .clamp(0.0, 255.0) as u8;
     }
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
 }
@@ -106,8 +100,14 @@ pub fn crop_clamped(image: &RgbImage, x: i32, y: i32, width: u32, height: u32) -
     if x1 <= x0 || y1 <= y0 {
         return RgbImage::new(1, 1);
     }
-    image::imageops::crop_imm(image, x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32)
-        .to_image()
+    image::imageops::crop_imm(
+        image,
+        x0 as u32,
+        y0 as u32,
+        (x1 - x0) as u32,
+        (y1 - y0) as u32,
+    )
+    .to_image()
 }
 
 pub fn blit(dst: &mut RgbImage, src: &RgbImage, x: i32, y: i32) {
