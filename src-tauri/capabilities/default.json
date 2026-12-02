@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Базовые разрешения приложения «Зато Перевели Studio»",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default"
+  ]
+}
