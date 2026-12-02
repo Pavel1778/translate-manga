@@ -16,22 +16,17 @@ fn clamp_rect(
     w: u32,
     h: u32,
 ) -> Option<(u32, u32, u32, u32)> {
-    let x0 = x.clamp(0, width as i32);
-    let y0 = y.clamp(0, height as i32);
-    let x1 = (x + w as i32).clamp(0, width as i32);
-    let y1 = (y + h as i32).clamp(0, height as i32);
+    let x0 = (x as i64).clamp(0, width as i64);
+    let y0 = (y as i64).clamp(0, height as i64);
+    let x1 = (x as i64 + w as i64).clamp(0, width as i64);
+    let y1 = (y as i64 + h as i64).clamp(0, height as i64);
     if x1 <= x0 || y1 <= y0 {
         return None;
     }
     Some((x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32))
 }
 
-fn bbox(
-    points: &[[f32; 2]],
-    radius: f32,
-    width: u32,
-    height: u32,
-) -> Option<(u32, u32, u32, u32)> {
+fn bbox(points: &[[f32; 2]], radius: f32, width: u32, height: u32) -> Option<(u32, u32, u32, u32)> {
     if points.is_empty() {
         return None;
     }
@@ -82,7 +77,11 @@ fn stamps(points: &[[f32; 2]], spacing: f32) -> Vec<[f32; 2]> {
 }
 
 fn brush_mask(diameter: f32, hardness: f32) -> (u32, Vec<f32>) {
-    let size = diameter.ceil().max(1.0) as u32;
+    let size = if diameter.is_finite() {
+        diameter.ceil().clamp(1.0, 2048.0) as u32
+    } else {
+        1
+    };
     let radius = size as f32 / 2.0;
     let hardness = hardness.clamp(0.0, 0.999);
     let mut mask = vec![0.0f32; (size * size) as usize];
@@ -113,7 +112,8 @@ pub fn brush_stroke(
     opacity: f32,
 ) -> Option<Patch> {
     let diameter = size.max(1.0);
-    let (x0, y0, width, height) = bbox(points, diameter / 2.0 + 2.0, image.width(), image.height())?;
+    let (x0, y0, width, height) =
+        bbox(points, diameter / 2.0 + 2.0, image.width(), image.height())?;
     let before = crop_clamped(image, x0 as i32, y0 as i32, width, height);
     let mut patch = before.clone();
     let (mask_size, mask) = brush_mask(diameter, hardness);
@@ -175,10 +175,10 @@ pub fn stamp_stroke(
     let offset = [source[0] - points[0][0], source[1] - points[0][1]];
     let sx0 = (x0 as i32 + offset[0].round() as i32 - 2).max(0) as u32;
     let sy0 = (y0 as i32 + offset[1].round() as i32 - 2).max(0) as u32;
-    let sx1 = ((x0 + width) as i32 + offset[0].round() as i32 + 2)
-        .clamp(0, image.width() as i32) as u32;
-    let sy1 = ((y0 + height) as i32 + offset[1].round() as i32 + 2)
-        .clamp(0, image.height() as i32) as u32;
+    let sx1 =
+        ((x0 + width) as i32 + offset[0].round() as i32 + 2).clamp(0, image.width() as i32) as u32;
+    let sy1 = ((y0 + height) as i32 + offset[1].round() as i32 + 2).clamp(0, image.height() as i32)
+        as u32;
     if sx1 <= sx0 || sy1 <= sy0 {
         return None;
     }
@@ -214,7 +214,12 @@ pub fn stamp_stroke(
                 let sample = *snapshot.get_pixel(src_x as u32, src_y as u32);
                 blend_pixel(
                     patch.get_pixel_mut(lx as u32, ly as u32),
-                    [sample[0], sample[1], sample[2], (alpha * 255.0).round() as u8],
+                    [
+                        sample[0],
+                        sample[1],
+                        sample[2],
+                        (alpha * 255.0).round() as u8,
+                    ],
                 );
             }
         }
@@ -365,10 +370,13 @@ pub fn fill_rect(
 }
 
 pub fn crop_vertical(image: &RgbImage, top: u32, bottom: u32) -> Result<RgbImage, String> {
-    if top + bottom >= image.height() {
+    let total = top
+        .checked_add(bottom)
+        .ok_or_else(|| "Слишком большая обрезка: от ленты ничего не останется".to_string())?;
+    if total >= image.height() {
         return Err("Слишком большая обрезка: от ленты ничего не останется".into());
     }
-    let height = image.height() - top - bottom;
+    let height = image.height() - total;
     Ok(image::imageops::crop_imm(image, 0, top, image.width(), height).to_image())
 }
 

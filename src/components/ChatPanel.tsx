@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Bot, Send, Settings2, Sparkles, Trash2, User } from "lucide-react";
-import type { ChatMessage, ProviderSettings } from "../types";
+import type { ChatMessage, ProviderConfig } from "../types";
 
 interface Props {
   messages: ChatMessage[];
   busy: boolean;
-  provider: ProviderSettings;
+  provider: ProviderConfig;
   agentMode: boolean;
   setAgentMode: (value: boolean) => void;
   onSend: (text: string) => void;
@@ -42,8 +42,7 @@ export default function ChatPanel({
           <div className="leading-tight">
             <div className="text-xs font-semibold text-slate-200">ИИ-ассистент</div>
             <div className="text-[10px] text-muted">
-              {provider.kind === "ollama" ? "Ollama" : "OpenAI"} ·{" "}
-              {provider.model || "модель не выбрана"}
+              {provider.name} · {provider.model || "модель не выбрана"}
             </div>
           </div>
         </div>

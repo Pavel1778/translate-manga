@@ -1,6 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, RefreshCw, X } from "lucide-react";
-import type { ExportResult, ProviderSettings, TextItem } from "../types";
+import { aiModels, aiTestConnection } from "../lib/api";
+import type {
+  AiSettings,
+  ExportResult,
+  ProviderConfig,
+  ProviderKind,
+  TextItem,
+} from "../types";
 
 function Overlay({
   children,
@@ -77,138 +84,391 @@ export function TextEditModal({
 }
 
 export function SettingsModal({
-  provider,
-  setProvider,
+  settings,
+  activeProviderId,
+  keyStatus,
   agentMode,
   setAgentMode,
-  models,
-  onRefresh,
+  onSave,
+  onKeySet,
+  onKeyDelete,
   onClose,
 }: {
-  provider: ProviderSettings;
-  setProvider: (provider: ProviderSettings) => void;
+  settings: AiSettings;
+  activeProviderId: string;
+  keyStatus: Record<string, boolean>;
   agentMode: boolean;
   setAgentMode: (value: boolean) => void;
-  models: string[];
-  onRefresh: () => Promise<void>;
+  onSave: (settings: AiSettings) => Promise<void>;
+  onKeySet: (providerId: string, apiKey: string) => Promise<void>;
+  onKeyDelete: (providerId: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<ProviderSettings>(provider);
-  const [loading, setLoading] = useState(false);
+  const [draft, setDraft] = useState<AiSettings>(settings);
+  const [selectedId, setSelectedId] = useState(activeProviderId);
+  const [keyInput, setKeyInput] = useState("");
+  const [models, setModels] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    setDraft(provider);
-  }, [provider]);
+    setDraft(settings);
+    setSelectedId(activeProviderId);
+  }, [settings, activeProviderId]);
 
-  const refresh = async () => {
-    setLoading(true);
+  const selected =
+    draft.providers.find((item) => item.id === selectedId) ?? draft.providers[0];
+
+  const defaults: Record<ProviderKind, string> = {
+    ollama: "http://127.0.0.1:11434",
+    openai: "https://api.openai.com/v1",
+    openrouter: "https://openrouter.ai/api/v1",
+    anthropic: "https://api.anthropic.com/v1",
+    gemini: "https://generativelanguage.googleapis.com/v1beta",
+    custom: "",
+  };
+
+  const update = (patch: Partial<ProviderConfig>) =>
+    setDraft((previous) => ({
+      ...previous,
+      providers: previous.providers.map((item) =>
+        item.id === selected.id ? { ...item, ...patch } : item
+      ),
+    }));
+
+  const addProvider = () => {
+    const id = `provider-${Date.now().toString(36)}`;
+    setDraft((previous) => ({
+      ...previous,
+      activeProvider: id,
+      providers: [
+        ...previous.providers,
+        { id, name: "Новый провайдер", kind: "custom", baseUrl: "", model: "" },
+      ],
+    }));
+    setSelectedId(id);
+    setKeyInput("");
+    setModels([]);
+    setStatus(null);
+  };
+
+  const removeProvider = () => {
+    if (draft.providers.length <= 1) {
+      setStatus({ kind: "error", text: "Нельзя удалить единственного провайдера." });
+      return;
+    }
+    const remaining = draft.providers.filter((item) => item.id !== selected.id);
+    const fallback = remaining[0];
+    const roles = Object.fromEntries(
+      Object.entries(draft.roles).map(([role, binding]) => [
+        role,
+        binding.provider === selected.id
+          ? { provider: fallback.id, model: fallback.model }
+          : binding,
+      ])
+    );
+    setDraft({
+      ...draft,
+      activeProvider: draft.activeProvider === selected.id ? fallback.id : draft.activeProvider,
+      providers: remaining,
+      roles,
+    });
+    setSelectedId(fallback.id);
+    setKeyInput("");
+    setModels([]);
+    setStatus(null);
+  };
+
+  const loadModels = async () => {
+    setBusy("models");
+    setStatus(null);
     try {
-      await onRefresh();
+      const list = await aiModels(selected, keyInput.trim() || undefined);
+      setModels(list);
+      if (list.length && !selected.model) update({ model: list[0] });
+      setStatus({
+        kind: "ok",
+        text: list.length ? `Доступно моделей: ${list.length}` : "Список моделей пуст.",
+      });
+    } catch (error) {
+      setStatus({ kind: "error", text: String(error) });
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
+  const test = async () => {
+    setBusy("test");
+    setStatus(null);
+    try {
+      setStatus({
+        kind: "ok",
+        text: await aiTestConnection(selected, keyInput.trim() || undefined),
+      });
+    } catch (error) {
+      setStatus({ kind: "error", text: String(error) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const save = async () => {
+    setBusy("save");
+    setStatus(null);
+    try {
+      if (keyInput.trim() && selected.kind !== "ollama") {
+        await onKeySet(selected.id, keyInput.trim());
+        setKeyInput("");
+      }
+      await onSave(draft);
+    } catch (error) {
+      setStatus({ kind: "error", text: String(error) });
+      setBusy(null);
+    }
+  };
+
+  const roles: Array<[string, string]> = [
+    ["chat", "Чат"],
+    ["translate", "Перевод текста"],
+    ["vision", "Перевод по изображению"],
+  ];
+
   return (
-    <Overlay onClose={onClose} width="max-w-xl">
+    <Overlay onClose={onClose} width="max-w-3xl">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div className="text-sm font-semibold text-white">Настройки ИИ</div>
         <button className="icon-btn h-8 w-8" onClick={onClose}>
           <X size={16} />
         </button>
       </div>
-      <div className="space-y-4 p-4">
-        <div className="grid grid-cols-2 gap-2">
-          {(["ollama", "openai"] as const).map((kind) => (
-            <button
-              key={kind}
-              className={`btn ${draft.kind === kind ? "btn-primary" : ""}`}
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  kind,
-                  host:
-                    kind === "ollama"
-                      ? "http://127.0.0.1:11434"
-                      : "https://api.openai.com",
-                })
-              }
-            >
-              {kind === "ollama" ? "Локальная Ollama" : "OpenAI-совместимый API"}
-            </button>
-          ))}
-        </div>
 
-        <label className="block space-y-1">
-          <span className="label">Адрес API</span>
-          <input
-            className="field"
-            value={draft.host}
-            onChange={(event) => setDraft({ ...draft, host: event.target.value })}
-            placeholder={
-              draft.kind === "ollama"
-                ? "http://127.0.0.1:11434"
-                : "https://api.openai.com/v1"
-            }
-          />
-        </label>
-
-        <label className="block space-y-1">
-          <span className="label">Модель</span>
-          <div className="flex gap-2">
-            <input
-              className="field"
-              value={draft.model}
-              onChange={(event) => setDraft({ ...draft, model: event.target.value })}
-              placeholder="qwen2.5, llava, gpt-4o-mini…"
-            />
-            <button
-              className="btn"
-              onClick={refresh}
-              disabled={loading}
-              title="Загрузить модели"
-            >
-              {loading ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <RefreshCw size={15} />
-              )}
+      <div className="max-h-[70vh] space-y-4 overflow-y-auto p-4">
+        <div className="grid gap-3 md:grid-cols-[210px_1fr]">
+          <div className="space-y-1.5">
+            <div className="panel-title">Провайдеры</div>
+            {draft.providers.map((item) => (
+              <button
+                key={item.id}
+                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs ${
+                  item.id === selected.id
+                    ? "border-accent bg-accent/10 text-white"
+                    : "border-line bg-panel/50 text-slate-300"
+                }`}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  setDraft((previous) => ({ ...previous, activeProvider: item.id }));
+                  setKeyInput("");
+                  setModels([]);
+                  setStatus(null);
+                }}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{item.name}</span>
+                  <span className="block text-[10px] text-muted">{item.kind}</span>
+                </span>
+                <span className="ml-2 flex items-center gap-1">
+                  {keyStatus[item.id] && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  )}
+                  {item.id === draft.activeProvider && (
+                    <span className="rounded bg-accent/20 px-1 text-[9px] text-accent">актив</span>
+                  )}
+                </span>
+              </button>
+            ))}
+            <button className="btn w-full" onClick={addProvider}>
+              + Добавить провайдера
             </button>
           </div>
-        </label>
 
-        {models.length > 0 && (
-          <label className="block space-y-1">
-            <span className="label">Доступные модели</span>
-            <select
-              className="field"
-              value={models.includes(draft.model) ? draft.model : ""}
-              onChange={(event) =>
-                event.target.value && setDraft({ ...draft, model: event.target.value })
-              }
-            >
-              <option value="">— выберите модель —</option>
-              {models.map((model) => (
-                <option key={model} value={model}>
-                  {model}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+          <div className="space-y-3 rounded-xl border border-line bg-panel/40 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="label">Название</span>
+                <input
+                  className="field"
+                  value={selected.name}
+                  onChange={(event) => update({ name: event.target.value })}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="label">Тип API</span>
+                <select
+                  className="field"
+                  value={selected.kind}
+                  onChange={(event) => {
+                    const kind = event.target.value as ProviderKind;
+                    update({ kind, baseUrl: defaults[kind] });
+                  }}
+                >
+                  <option value="ollama">Ollama</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="custom">Свой OpenAI-совместимый</option>
+                </select>
+              </label>
+            </div>
 
-        {draft.kind === "openai" && (
-          <label className="block space-y-1">
-            <span className="label">API-ключ</span>
-            <input
-              type="password"
-              className="field"
-              value={draft.apiKey}
-              onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
-              placeholder="sk-…"
-            />
-          </label>
-        )}
+            <label className="block space-y-1">
+              <span className="label">Base URL</span>
+              <input
+                className="field"
+                value={selected.baseUrl}
+                onChange={(event) => update({ baseUrl: event.target.value })}
+                placeholder={defaults[selected.kind] || "https://example.com/v1"}
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="label">Модель</span>
+              <div className="flex gap-2">
+                <input
+                  className="field"
+                  value={selected.model}
+                  onChange={(event) => update({ model: event.target.value })}
+                  placeholder="Идентификатор модели"
+                />
+                <button className="btn" onClick={() => void loadModels()} disabled={busy !== null}>
+                  {busy === "models" ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={15} />
+                  )}
+                </button>
+              </div>
+            </label>
+
+            {models.length > 0 && (
+              <label className="block space-y-1">
+                <span className="label">Доступные модели</span>
+                <select
+                  className="field"
+                  value={models.includes(selected.model) ? selected.model : ""}
+                  onChange={(event) => event.target.value && update({ model: event.target.value })}
+                >
+                  <option value="">— выберите модель —</option>
+                  {models.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {selected.kind !== "ollama" && (
+              <div className="space-y-1">
+                <span className="label">API-ключ</span>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    className="field"
+                    value={keyInput}
+                    onChange={(event) => setKeyInput(event.target.value)}
+                    placeholder={
+                      keyStatus[selected.id]
+                        ? "Ключ сохранён в системном хранилище"
+                        : "Введите API-ключ"
+                    }
+                  />
+                  {keyStatus[selected.id] && (
+                    <button className="btn" onClick={() => void onKeyDelete(selected.id)}>
+                      Удалить
+                    </button>
+                  )}
+                </div>
+                <div className="text-[10px] text-muted">
+                  Ключ хранится в системном хранилище секретов, не в localStorage и не в
+                  проекте.
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button className="btn" onClick={() => void test()} disabled={busy !== null}>
+                {busy === "test" ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Check size={15} />
+                )}
+                Проверить подключение
+              </button>
+              <button className="btn" onClick={removeProvider}>
+                Удалить провайдера
+              </button>
+            </div>
+
+            {status && (
+              <div
+                className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                  status.kind === "ok"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                    : "border-red-500/40 bg-red-500/10 text-red-200"
+                }`}
+              >
+                {status.text}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-panel/40 p-3">
+          <div className="panel-title mb-2">Модели для задач</div>
+          <div className="grid gap-2 md:grid-cols-3">
+            {roles.map(([role, label]) => {
+              const binding = draft.roles[role] ?? {
+                provider: draft.activeProvider,
+                model: selected.model,
+              };
+              return (
+                <div key={role} className="space-y-1">
+                  <span className="label">{label}</span>
+                  <select
+                    className="field"
+                    value={binding.provider}
+                    onChange={(event) => {
+                      const provider = draft.providers.find(
+                        (item) => item.id === event.target.value
+                      );
+                      setDraft({
+                        ...draft,
+                        roles: {
+                          ...draft.roles,
+                          [role]: {
+                            provider: event.target.value,
+                            model: provider?.model ?? "",
+                          },
+                        },
+                      });
+                    }}
+                  >
+                    {draft.providers.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="field"
+                    value={binding.model}
+                    placeholder="Модель"
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        roles: {
+                          ...draft.roles,
+                          [role]: { ...binding, model: event.target.value },
+                        },
+                      })
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         <label className="flex items-start gap-2 text-xs text-slate-300">
           <input
@@ -218,42 +478,34 @@ export function SettingsModal({
             className="mt-0.5 accent-[#7c9cff]"
           />
           <span>
-            Режим агента: разрешить ИИ вызывать инструменты приложения (обрезка, перевод,
-            вставка текста, экспорт).
+            Режим агента: ИИ может вызывать инструменты приложения. Поддерживается Ollama и
+            OpenAI-совместимыми провайдерами.
           </span>
         </label>
 
         <div className="rounded-lg border border-line bg-[#11141b] p-3 text-[11px] text-muted">
-          <div className="font-medium text-slate-300">Подсказки</div>
-          <div>
-            Ollama: запустите «ollama serve» и скачайте модель, например «ollama pull
-            qwen2.5».
-          </div>
-          <div>
-            Для распознавания текста с картинки выберите мультимодальную модель: llava,
-            qwen2.5-vl, minicpm-v.
-          </div>
-          <div>OpenAI-совместимый API: укажите базовый URL, ключ и модель.</div>
+          Ollama: запустите «ollama serve» и скачайте модель. Для перевода по изображению
+          нужна мультимодальная модель. Ключи не попадают в проекты и экспорт.
         </div>
+      </div>
 
-        <div className="flex justify-end gap-2">
-          <button className="btn" onClick={onClose}>
-            Отмена
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setProvider(draft);
-              onClose();
-            }}
-          >
-            <Check size={15} /> Сохранить
-          </button>
-        </div>
+      <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
+        <button className="btn" onClick={onClose}>
+          Отмена
+        </button>
+        <button className="btn btn-primary" onClick={() => void save()} disabled={busy !== null}>
+          {busy === "save" ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : (
+            <Check size={15} />
+          )}
+          Сохранить
+        </button>
       </div>
     </Overlay>
   );
 }
+
 
 const HOTKEYS: Array<[string, string]> = [
   ["V", "Выбор и перемещение объектов"],

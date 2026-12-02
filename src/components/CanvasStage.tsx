@@ -43,6 +43,7 @@ export interface CanvasHandle {
   zoomOut: () => void;
   fitWidth: () => void;
   actualSize: () => void;
+  goToPage: (y: number) => void;
 }
 
 interface Props {
@@ -382,6 +383,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         setZoom(1);
         setPan({ x: 28, y: 24 });
         onZoomChange(1);
+      },
+      goToPage: (y: number) => {
+        setPan({ x: 28, y: 24 - y * zoom });
       },
     }),
     [applyZoom, doc.width, onZoomChange, size.height, size.width, zoom]

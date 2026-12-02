@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
+#[derive(Debug)]
 pub struct LoadedProject {
     pub clean: RgbImage,
     pub original: RgbImage,
@@ -32,17 +33,23 @@ pub fn save_project(
         .map_err(|error| format!("Не удалось создать папку проекта: {error}"))?;
 
     let clean_path = directory.join("clean.png");
+    let clean_temporary = directory.join("clean.tmp.png");
     clean
-        .save(&clean_path)
+        .save(&clean_temporary)
         .map_err(|error| format!("Не удалось сохранить clean.png: {error}"))?;
+    std::fs::rename(&clean_temporary, &clean_path)
+        .map_err(|error| format!("Не удалось заменить clean.png: {error}"))?;
 
     let original_path = directory.join("original.jpg");
-    let file = File::create(&original_path)
+    let original_temporary = directory.join("original.tmp.jpg");
+    let file = File::create(&original_temporary)
         .map_err(|error| format!("Не удалось создать original.jpg: {error}"))?;
     let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 88);
     encoder
         .encode_image(original)
         .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
+    std::fs::rename(&original_temporary, &original_path)
+        .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
 
     let saved_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

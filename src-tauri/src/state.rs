@@ -1,3 +1,4 @@
+use crate::stitcher::PageInfo;
 use crate::util;
 use image::RgbImage;
 use std::path::PathBuf;
@@ -24,10 +25,17 @@ pub struct Document {
     pub title: String,
     pub path: Option<PathBuf>,
     pub pages: usize,
+    pub page_infos: Vec<PageInfo>,
 }
 
 impl Document {
-    pub fn new(original: RgbImage, title: String, path: Option<PathBuf>, pages: usize) -> Self {
+    pub fn new(
+        original: RgbImage,
+        title: String,
+        path: Option<PathBuf>,
+        pages: usize,
+        page_infos: Vec<PageInfo>,
+    ) -> Self {
         let clean = original.clone();
         Self {
             original,
@@ -37,6 +45,7 @@ impl Document {
             title,
             path,
             pages,
+            page_infos,
         }
     }
 
@@ -68,13 +77,11 @@ impl Document {
         }
         self.index -= 1;
         let index = self.index;
-        let Document {
-            history, clean, ..
-        } = self;
+        let Document { history, clean, .. } = self;
         match &history[index] {
-            HistoryEntry::Patch {
-                x, y, before, ..
-            } => util::blit(clean, before, *x as i32, *y as i32),
+            HistoryEntry::Patch { x, y, before, .. } => {
+                util::blit(clean, before, *x as i32, *y as i32)
+            }
             HistoryEntry::Replace { before, .. } => {
                 *clean = before.clone();
             }
@@ -87,13 +94,11 @@ impl Document {
             return false;
         }
         let index = self.index;
-        let Document {
-            history, clean, ..
-        } = self;
+        let Document { history, clean, .. } = self;
         match &history[index] {
-            HistoryEntry::Patch {
-                x, y, after, ..
-            } => util::blit(clean, after, *x as i32, *y as i32),
+            HistoryEntry::Patch { x, y, after, .. } => {
+                util::blit(clean, after, *x as i32, *y as i32)
+            }
             HistoryEntry::Replace { after, .. } => {
                 *clean = after.clone();
             }
@@ -103,7 +108,12 @@ impl Document {
     }
 
     pub fn apply_patch(&mut self, patch: crate::cleaner::Patch) {
-        util::blit(&mut self.clean, &patch.after, patch.x as i32, patch.y as i32);
+        util::blit(
+            &mut self.clean,
+            &patch.after,
+            patch.x as i32,
+            patch.y as i32,
+        );
         self.push(HistoryEntry::Patch {
             x: patch.x,
             y: patch.y,

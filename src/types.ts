@@ -11,6 +11,17 @@ export type Tool =
   | "shape-ellipse"
   | "line";
 
+export interface PageInfo {
+  index: number;
+  name: string;
+  path: string;
+  width: number;
+  height: number;
+  y: number;
+  format: string;
+  extension_mismatch: boolean;
+}
+
 export interface ChapterInfo {
   width: number;
   height: number;
@@ -18,6 +29,9 @@ export interface ChapterInfo {
   title: string;
   path: string;
   target_width: number;
+  pages_info: PageInfo[];
+  errors: string[];
+  warnings: string[];
 }
 
 export interface DocInfo {
@@ -85,11 +99,32 @@ export interface LayersState {
   text: boolean;
 }
 
-export interface ProviderSettings {
-  kind: "ollama" | "openai";
-  host: string;
+export type ProviderKind =
+  | "ollama"
+  | "openai"
+  | "openrouter"
+  | "anthropic"
+  | "gemini"
+  | "custom";
+
+export interface ProviderConfig {
+  id: string;
+  name: string;
+  kind: ProviderKind;
+  baseUrl: string;
   model: string;
-  apiKey: string;
+}
+
+export interface RoleBinding {
+  provider: string;
+  model: string;
+}
+
+export interface AiSettings {
+  version: number;
+  activeProvider: string;
+  providers: ProviderConfig[];
+  roles: Record<string, RoleBinding>;
 }
 
 export interface ToolCall {

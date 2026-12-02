@@ -118,6 +118,30 @@ pub fn find_cuts(image: &RgbImage, max_height: u32, min_height: u32) -> Vec<u32>
     cuts
 }
 
+fn sanitize_archive_name(value: &str) -> String {
+    let base = value
+        .rsplit(|character| character == '/' || character == '\\')
+        .next()
+        .unwrap_or("")
+        .trim();
+    let cleaned: String = base
+        .chars()
+        .map(|character| {
+            if character.is_alphanumeric() || matches!(character, '-' | '_' | ' ') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim_matches(|character| matches!(character, ' ' | '_' | '.'));
+    if cleaned.is_empty() {
+        "chapter".to_string()
+    } else {
+        cleaned.to_string()
+    }
+}
+
 pub fn export_chapter(
     image: &RgbImage,
     items: &[Value],
@@ -162,14 +186,10 @@ pub fn export_chapter(
     }
 
     let zip_path = if make_zip && !files.is_empty() {
-        let name = if archive_name.is_empty() {
-            "chapter".to_string()
-        } else {
-            archive_name.to_string()
-        };
+        let name = sanitize_archive_name(archive_name);
         let path = out_dir.join(format!("{name}.zip"));
-        let file = File::create(&path)
-            .map_err(|error| format!("Не удалось создать архив: {error}"))?;
+        let file =
+            File::create(&path).map_err(|error| format!("Не удалось создать архив: {error}"))?;
         let mut archive = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
@@ -181,8 +201,9 @@ pub fn export_chapter(
             archive
                 .start_file(file_name, options)
                 .map_err(|error| format!("Ошибка архива: {error}"))?;
-            let bytes = std::fs::read(file_path)
-                .map_err(|error| format!("Не удалось прочитать {}: {error}", file_path.display()))?;
+            let bytes = std::fs::read(file_path).map_err(|error| {
+                format!("Не удалось прочитать {}: {error}", file_path.display())
+            })?;
             archive
                 .write_all(&bytes)
                 .map_err(|error| format!("Ошибка записи архива: {error}"))?;

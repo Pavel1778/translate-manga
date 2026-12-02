@@ -1,6 +1,4 @@
-use crate::util::{
-    blend_rgba, parse_color, value_bool, value_f32, value_str, value_u32,
-};
+use crate::util::{blend_rgba, parse_color, value_bool, value_f32, value_str, value_u32};
 use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont};
 use image::{Rgba, RgbaImage};
 use serde_json::Value;
@@ -104,32 +102,24 @@ fn ellipse_point(px: f32, py: f32, width: f32, height: f32) -> f32 {
     (0.5 - pixels).clamp(0.0, 1.0)
 }
 
-fn shape_point(
-    px: f32,
-    py: f32,
-    width: f32,
-    height: f32,
-    kind: &str,
-    radius: f32,
-) -> f32 {
+fn shape_point(px: f32, py: f32, width: f32, height: f32, kind: &str, radius: f32) -> f32 {
     if width <= 0.0 || height <= 0.0 {
         return 0.0;
     }
     if kind == "ellipse" {
         ellipse_point(px, py, width, height)
     } else {
-        rounded_point(px, py, width, height, if kind == "round" { radius } else { 0.0 })
+        rounded_point(
+            px,
+            py,
+            width,
+            height,
+            if kind == "round" { radius } else { 0.0 },
+        )
     }
 }
 
-fn distance_to_segment(
-    px: f32,
-    py: f32,
-    x1: f32,
-    y1: f32,
-    x2: f32,
-    y2: f32,
-) -> f32 {
+fn distance_to_segment(px: f32, py: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     let dx = x2 - x1;
     let dy = y2 - y1;
     let length_squared = dx * dx + dy * dy;
@@ -154,7 +144,10 @@ fn blend_at(layer: &mut RgbaImage, x: i32, y: i32, color: [u8; 4], coverage: f32
         return;
     }
     let pixel = layer.get_pixel_mut(x as u32, y as u32);
-    blend_rgba(pixel, [color[0], color[1], color[2], (alpha * 255.0).round() as u8]);
+    blend_rgba(
+        pixel,
+        [color[0], color[1], color[2], (alpha * 255.0).round() as u8],
+    );
 }
 
 fn clear_at(layer: &mut RgbaImage, x: i32, y: i32, coverage: f32) {
@@ -169,14 +162,7 @@ fn clear_at(layer: &mut RgbaImage, x: i32, y: i32, coverage: f32) {
     pixel[3] = alpha.clamp(0.0, 255.0) as u8;
 }
 
-fn draw_shape(
-    layer: &mut RgbaImage,
-    item: &Value,
-    ox: f32,
-    oy: f32,
-    width: f32,
-    height: f32,
-) {
+fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32, height: f32) {
     let kind = value_str(item, "kind", "rect");
     let fill = parse_color(&value_str(item, "fill", "#00000000"), 255);
     let stroke = parse_color(&value_str(item, "stroke", "#111111"), 255);
@@ -356,13 +342,7 @@ fn draw_text_item(
         let hu = height.round().max(1.0) as u32;
         for y in 0..hu {
             for x in 0..wu {
-                let coverage = rounded_point(
-                    x as f32 + 0.5,
-                    y as f32 + 0.5,
-                    width,
-                    height,
-                    radius,
-                );
+                let coverage = rounded_point(x as f32 + 0.5, y as f32 + 0.5, width, height, radius);
                 blend_at(
                     layer,
                     ox.round() as i32 + x as i32,
@@ -504,12 +484,7 @@ fn blend_layer(target: &mut RgbaImage, layer: &RgbaImage, dx: i32, dy: i32) {
     }
 }
 
-pub fn render_items(
-    target: &mut RgbaImage,
-    items: &[Value],
-    offset_y: i32,
-    fonts: &mut FontCache,
-) {
+pub fn render_items(target: &mut RgbaImage, items: &[Value], offset_y: i32, fonts: &mut FontCache) {
     for item in items {
         let kind = value_str(item, "kind", "");
         if kind.is_empty() {

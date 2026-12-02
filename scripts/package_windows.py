@@ -2,6 +2,7 @@
 """Копирование собранного NSIS-установщика Tauri в releases/."""
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE = ROOT / "src-tauri" / "target" / "x86_64-pc-windows-msvc" / "release" / "bundle" / "nsis"
 RELEASES = ROOT / "releases"
+VERSION = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
 
 
 def main() -> int:
@@ -18,7 +20,7 @@ def main() -> int:
         return 1
     source = installers[-1]
     RELEASES.mkdir(parents=True, exist_ok=True)
-    target = RELEASES / "zato-pereveli-studio_1.0.0_x64-setup.exe"
+    target = RELEASES / f"zato-pereveli-studio_{VERSION}_x64-setup.exe"
     shutil.copy2(source, target)
     print(f"Готово: {target} ({target.stat().st_size} байт)")
     return 0
