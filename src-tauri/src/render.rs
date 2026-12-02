@@ -1,0 +1,555 @@
+use crate::util::{
+    blend_rgba, parse_color, value_bool, value_f32, value_str, value_u32,
+};
+use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont};
+use image::{Rgba, RgbaImage};
+use serde_json::Value;
+use std::collections::HashMap;
+
+pub struct FontCache {
+    db: fontdb::Database,
+    cache: HashMap<String, FontArc>,
+}
+
+impl FontCache {
+    pub fn new() -> Self {
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        Self {
+            db,
+            cache: HashMap::new(),
+        }
+    }
+
+    pub fn families(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .db
+            .faces()
+            .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
+            .collect();
+        names.sort_by(|left, right| left.to_lowercase().cmp(&right.to_lowercase()));
+        names.dedup();
+        names
+    }
+
+    pub fn get(&mut self, family: &str, bold: bool, italic: bool) -> Option<FontArc> {
+        let key = format!("{family}|{bold}|{italic}");
+        if let Some(font) = self.cache.get(&key) {
+            return Some(font.clone());
+        }
+
+        let weight = if bold {
+            fontdb::Weight::BOLD
+        } else {
+            fontdb::Weight::NORMAL
+        };
+        let style = if italic {
+            fontdb::Style::Italic
+        } else {
+            fontdb::Style::Normal
+        };
+
+        let mut id = self.db.query(&fontdb::Query {
+            families: &[fontdb::Family::Name(family)],
+            weight,
+            stretch: fontdb::Stretch::Normal,
+            style,
+        });
+        if id.is_none() {
+            id = self.db.query(&fontdb::Query {
+                families: &[fontdb::Family::SansSerif],
+                weight,
+                stretch: fontdb::Stretch::Normal,
+                style,
+            });
+        }
+        if id.is_none() {
+            id = self.db.faces().next().map(|face| face.id);
+        }
+        let id = id?;
+
+        let data = self.db.with_face_data(id, |data, face_index| {
+            FontVec::try_from_vec_and_index(data.to_vec(), face_index)
+                .ok()
+                .map(FontArc::new)
+        })?;
+        if let Some(font) = data {
+            self.cache.insert(key, font.clone());
+            Some(font)
+        } else {
+            None
+        }
+    }
+}
+
+fn rounded_point(px: f32, py: f32, width: f32, height: f32, radius: f32) -> f32 {
+    let half_w = width / 2.0;
+    let half_h = height / 2.0;
+    let radius = radius.max(0.0).min(half_w).min(half_h);
+    let qx = (px - half_w).abs() - (half_w - radius);
+    let qy = (py - half_h).abs() - (half_h - radius);
+    let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+    let inside = qx.max(qy).min(0.0);
+    let distance = outside + inside - radius;
+    (0.5 - distance).clamp(0.0, 1.0)
+}
+
+fn ellipse_point(px: f32, py: f32, width: f32, height: f32) -> f32 {
+    let radius_x = (width / 2.0).max(0.001);
+    let radius_y = (height / 2.0).max(0.001);
+    let nx = (px - radius_x) / radius_x;
+    let ny = (py - radius_y) / radius_y;
+    let distance = (nx * nx + ny * ny).sqrt();
+    let pixels = (distance - 1.0) * radius_x.min(radius_y);
+    (0.5 - pixels).clamp(0.0, 1.0)
+}
+
+fn shape_point(
+    px: f32,
+    py: f32,
+    width: f32,
+    height: f32,
+    kind: &str,
+    radius: f32,
+) -> f32 {
+    if width <= 0.0 || height <= 0.0 {
+        return 0.0;
+    }
+    if kind == "ellipse" {
+        ellipse_point(px, py, width, height)
+    } else {
+        rounded_point(px, py, width, height, if kind == "round" { radius } else { 0.0 })
+    }
+}
+
+fn distance_to_segment(
+    px: f32,
+    py: f32,
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+) -> f32 {
+    let dx = x2 - x1;
+    let dy = y2 - y1;
+    let length_squared = dx * dx + dy * dy;
+    if length_squared <= 0.0001 {
+        return ((px - x1).powi(2) + (py - y1).powi(2)).sqrt();
+    }
+    let t = (((px - x1) * dx + (py - y1) * dy) / length_squared).clamp(0.0, 1.0);
+    let cx = x1 + t * dx;
+    let cy = y1 + t * dy;
+    ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
+}
+
+fn blend_at(layer: &mut RgbaImage, x: i32, y: i32, color: [u8; 4], coverage: f32) {
+    if coverage <= 0.0 {
+        return;
+    }
+    if x < 0 || y < 0 || x >= layer.width() as i32 || y >= layer.height() as i32 {
+        return;
+    }
+    let alpha = (color[3] as f32 / 255.0 * coverage).clamp(0.0, 1.0);
+    if alpha <= 0.0 {
+        return;
+    }
+    let pixel = layer.get_pixel_mut(x as u32, y as u32);
+    blend_rgba(pixel, [color[0], color[1], color[2], (alpha * 255.0).round() as u8]);
+}
+
+fn clear_at(layer: &mut RgbaImage, x: i32, y: i32, coverage: f32) {
+    if coverage <= 0.0 {
+        return;
+    }
+    if x < 0 || y < 0 || x >= layer.width() as i32 || y >= layer.height() as i32 {
+        return;
+    }
+    let pixel = layer.get_pixel_mut(x as u32, y as u32);
+    let alpha = (pixel[3] as f32 * (1.0 - coverage.clamp(0.0, 1.0))).round();
+    pixel[3] = alpha.clamp(0.0, 255.0) as u8;
+}
+
+fn draw_shape(
+    layer: &mut RgbaImage,
+    item: &Value,
+    ox: f32,
+    oy: f32,
+    width: f32,
+    height: f32,
+) {
+    let kind = value_str(item, "kind", "rect");
+    let fill = parse_color(&value_str(item, "fill", "#00000000"), 255);
+    let stroke = parse_color(&value_str(item, "stroke", "#111111"), 255);
+    let stroke_width = value_f32(item, "strokeWidth", 3.0).max(0.0);
+    let radius = value_f32(item, "radius", 16.0);
+    let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
+    let fill = [
+        fill[0],
+        fill[1],
+        fill[2],
+        (fill[3] as f32 * opacity).round() as u8,
+    ];
+    let stroke = [
+        stroke[0],
+        stroke[1],
+        stroke[2],
+        (stroke[3] as f32 * opacity).round() as u8,
+    ];
+
+    let w = width.max(1.0);
+    let h = height.max(1.0);
+    let ox_i = ox.round() as i32;
+    let oy_i = oy.round() as i32;
+
+    if kind == "line" {
+        let radius_px = (stroke_width / 2.0).max(0.5);
+        let x0 = ox_i;
+        let y0 = oy_i;
+        let x1 = ox_i + w.round() as i32;
+        let y1 = oy_i + h.round() as i32;
+        let min_x = (x0 - radius_px as i32 - 1).min(x1 - radius_px as i32 - 1);
+        let max_x = (x0 + radius_px as i32 + 1).max(x1 + radius_px as i32 + 1);
+        let min_y = (y0 - radius_px as i32 - 1).min(y1 - radius_px as i32 - 1);
+        let max_y = (y0 + radius_px as i32 + 1).max(y1 + radius_px as i32 + 1);
+        for y in min_y..=max_y {
+            for x in min_x..=max_x {
+                let distance = distance_to_segment(
+                    x as f32 + 0.5,
+                    y as f32 + 0.5,
+                    x0 as f32,
+                    y0 as f32,
+                    x1 as f32,
+                    y1 as f32,
+                );
+                let coverage = (radius_px + 0.5 - distance).clamp(0.0, 1.0);
+                blend_at(layer, x, y, stroke, coverage);
+            }
+        }
+        return;
+    }
+
+    let wu = w.round().max(1.0) as u32;
+    let hu = h.round().max(1.0) as u32;
+    for y in 0..hu {
+        for x in 0..wu {
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            let coverage = shape_point(px, py, w, h, &kind, radius);
+            if coverage <= 0.0 {
+                continue;
+            }
+            if stroke_width > 0.0 {
+                blend_at(layer, ox_i + x as i32, oy_i + y as i32, stroke, coverage);
+                let inner = shape_point(
+                    px - stroke_width,
+                    py - stroke_width,
+                    w - stroke_width * 2.0,
+                    h - stroke_width * 2.0,
+                    &kind,
+                    (radius - stroke_width).max(0.0),
+                );
+                if fill[3] > 0 {
+                    blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill, inner);
+                } else {
+                    clear_at(layer, ox_i + x as i32, oy_i + y as i32, inner);
+                }
+            } else if fill[3] > 0 {
+                blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill, coverage);
+            }
+        }
+    }
+}
+
+fn measure(font: &FontArc, scale: PxScale, text: &str) -> f32 {
+    let scaled = font.as_scaled(scale);
+    text.chars()
+        .map(|character| scaled.h_advance(font.glyph_id(character)))
+        .sum()
+}
+
+fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for raw in text.split('\n') {
+        if raw.is_empty() {
+            lines.push(String::new());
+            continue;
+        }
+        let mut current = String::new();
+        for word in raw.split(' ') {
+            let candidate = if current.is_empty() {
+                word.to_string()
+            } else {
+                format!("{current} {word}")
+            };
+            if measure(font, scale, &candidate) <= max_width || current.is_empty() {
+                current = candidate;
+            } else {
+                lines.push(current);
+                current = word.to_string();
+            }
+        }
+        lines.push(current);
+    }
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines
+}
+
+fn draw_text_run(
+    layer: &mut RgbaImage,
+    x: f32,
+    baseline: f32,
+    font: &FontArc,
+    scale: PxScale,
+    color: [u8; 4],
+    text: &str,
+) {
+    let scaled = font.as_scaled(scale);
+    let mut pen_x = x;
+    for character in text.chars() {
+        let glyph_id = font.glyph_id(character);
+        if let Some(outline) = font.outline_glyph(glyph_id.with_scale(scale)) {
+            let bounds = outline.px_bounds();
+            let origin_x = pen_x + bounds.min.x;
+            let origin_y = baseline + bounds.min.y;
+            outline.draw(|gx, gy, coverage| {
+                blend_at(
+                    layer,
+                    origin_x.round() as i32 + gx as i32,
+                    origin_y.round() as i32 + gy as i32,
+                    color,
+                    coverage,
+                );
+            });
+        }
+        pen_x += scaled.h_advance(glyph_id);
+    }
+}
+
+fn draw_text_item(
+    layer: &mut RgbaImage,
+    item: &Value,
+    ox: f32,
+    oy: f32,
+    width: f32,
+    height: f32,
+    fonts: &mut FontCache,
+) {
+    let text = value_str(item, "text", "");
+    let family = value_str(item, "fontFamily", "DejaVu Sans");
+    let size = value_f32(item, "fontSize", 24.0).max(4.0);
+    let bold = value_bool(item, "bold", false);
+    let italic = value_bool(item, "italic", false);
+    let color = parse_color(&value_str(item, "color", "#111111"), 255);
+    let stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
+    let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
+    let shadow = value_bool(item, "shadow", false);
+    let align = value_str(item, "align", "center");
+    let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
+    let background = parse_color(&value_str(item, "bgColor", "#ffffff"), 255);
+    let background_alpha = value_u32(item, "bgAlpha", 0).min(255) as u8;
+
+    if background_alpha > 0 {
+        let radius = 12.0f32;
+        let wu = width.round().max(1.0) as u32;
+        let hu = height.round().max(1.0) as u32;
+        for y in 0..hu {
+            for x in 0..wu {
+                let coverage = rounded_point(
+                    x as f32 + 0.5,
+                    y as f32 + 0.5,
+                    width,
+                    height,
+                    radius,
+                );
+                blend_at(
+                    layer,
+                    ox.round() as i32 + x as i32,
+                    oy.round() as i32 + y as i32,
+                    [
+                        background[0],
+                        background[1],
+                        background[2],
+                        background_alpha,
+                    ],
+                    coverage,
+                );
+            }
+        }
+    }
+
+    let Some(font) = fonts.get(&family, bold, italic) else {
+        return;
+    };
+    let scale = PxScale::from(size);
+    let scaled_font = font.as_scaled(scale);
+    let ascent = scaled_font.ascent();
+    let descent = scaled_font.descent();
+    let line_gap = scaled_font.line_gap();
+    let line_height = (ascent - descent + line_gap) * line_spacing;
+    let lines = wrap_text(&font, scale, &text, (width - 12.0).max(10.0));
+    let total_height = line_height * lines.len() as f32;
+    let mut baseline = oy + (height - total_height) / 2.0 + ascent;
+
+    for line in &lines {
+        let line_width = measure(&font, scale, line);
+        let x = match align.as_str() {
+            "left" => ox + 6.0,
+            "right" => ox + width - 6.0 - line_width,
+            _ => ox + (width - line_width) / 2.0,
+        };
+        if shadow {
+            draw_text_run(
+                layer,
+                x + 3.0,
+                baseline + 3.0,
+                &font,
+                scale,
+                [0, 0, 0, 150],
+                line,
+            );
+        }
+        if stroke_width > 0.2 {
+            let offsets = [
+                (-stroke_width, 0.0),
+                (stroke_width, 0.0),
+                (0.0, -stroke_width),
+                (0.0, stroke_width),
+                (-stroke_width, -stroke_width),
+                (stroke_width, -stroke_width),
+                (-stroke_width, stroke_width),
+                (stroke_width, stroke_width),
+            ];
+            for (dx, dy) in offsets {
+                draw_text_run(
+                    layer,
+                    x + dx,
+                    baseline + dy,
+                    &font,
+                    scale,
+                    stroke_color,
+                    line,
+                );
+            }
+        }
+        draw_text_run(layer, x, baseline, &font, scale, color, line);
+        baseline += line_height;
+    }
+}
+
+fn rotate_rgba(source: &RgbaImage, angle_degrees: f32) -> RgbaImage {
+    let angle = angle_degrees.to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let width = source.width() as f32;
+    let height = source.height() as f32;
+    let new_width = (width * cos.abs() + height * sin.abs()).ceil().max(1.0) as u32;
+    let new_height = (width * sin.abs() + height * cos.abs()).ceil().max(1.0) as u32;
+    let mut output = RgbaImage::new(new_width, new_height);
+    let cx = width / 2.0;
+    let cy = height / 2.0;
+    let ncx = new_width as f32 / 2.0;
+    let ncy = new_height as f32 / 2.0;
+
+    for y in 0..new_height {
+        for x in 0..new_width {
+            let dx = x as f32 + 0.5 - ncx;
+            let dy = y as f32 + 0.5 - ncy;
+            let sx = cos * dx + sin * dy + cx - 0.5;
+            let sy = -sin * dx + cos * dy + cy - 0.5;
+            if sx < 0.0 || sy < 0.0 || sx >= width - 1.0 || sy >= height - 1.0 {
+                continue;
+            }
+            let x0 = sx.floor() as u32;
+            let y0 = sy.floor() as u32;
+            let fx = sx - x0 as f32;
+            let fy = sy - y0 as f32;
+            let p00 = source.get_pixel(x0, y0);
+            let p10 = source.get_pixel((x0 + 1).min(source.width() - 1), y0);
+            let p01 = source.get_pixel(x0, (y0 + 1).min(source.height() - 1));
+            let p11 = source.get_pixel(
+                (x0 + 1).min(source.width() - 1),
+                (y0 + 1).min(source.height() - 1),
+            );
+            let mut pixel = Rgba([0u8; 4]);
+            for channel in 0..4 {
+                let top = p00[channel] as f32 * (1.0 - fx) + p10[channel] as f32 * fx;
+                let bottom = p01[channel] as f32 * (1.0 - fx) + p11[channel] as f32 * fx;
+                pixel[channel] = (top * (1.0 - fy) + bottom * fy).round() as u8;
+            }
+            output.put_pixel(x, y, pixel);
+        }
+    }
+    output
+}
+
+fn blend_layer(target: &mut RgbaImage, layer: &RgbaImage, dx: i32, dy: i32) {
+    for y in 0..layer.height() as i32 {
+        let ty = dy + y;
+        if ty < 0 || ty >= target.height() as i32 {
+            continue;
+        }
+        for x in 0..layer.width() as i32 {
+            let tx = dx + x;
+            if tx < 0 || tx >= target.width() as i32 {
+                continue;
+            }
+            let source = *layer.get_pixel(x as u32, y as u32);
+            if source[3] == 0 {
+                continue;
+            }
+            let target_pixel = target.get_pixel_mut(tx as u32, ty as u32);
+            blend_rgba(target_pixel, source.0);
+        }
+    }
+}
+
+pub fn render_items(
+    target: &mut RgbaImage,
+    items: &[Value],
+    offset_y: i32,
+    fonts: &mut FontCache,
+) {
+    for item in items {
+        let kind = value_str(item, "kind", "");
+        if kind.is_empty() {
+            continue;
+        }
+        let x = value_f32(item, "x", 0.0);
+        let y = value_f32(item, "y", 0.0);
+        let width = value_f32(item, "w", 100.0).max(1.0);
+        let height = value_f32(item, "h", 100.0).max(1.0);
+        let rotation = value_f32(item, "rotation", 0.0);
+        let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
+        let pad = (16.0 + stroke_width * 2.0).ceil();
+
+        let layer_width = (width + pad * 2.0).ceil().max(1.0) as u32;
+        let layer_height = (height + pad * 2.0).ceil().max(1.0) as u32;
+        let mut layer = RgbaImage::new(layer_width, layer_height);
+
+        match kind.as_str() {
+            "text" => draw_text_item(&mut layer, item, pad, pad, width, height, fonts),
+            "line" => draw_shape(&mut layer, item, pad, pad, width, height),
+            _ => draw_shape(&mut layer, item, pad, pad, width, height),
+        }
+
+        let (final_layer, dx, dy) = if rotation.abs() > 0.01 {
+            let rotated = rotate_rgba(&layer, rotation);
+            let center_x = x + width / 2.0;
+            let center_y = y + height / 2.0;
+            (
+                rotated.clone(),
+                (center_x - rotated.width() as f32 / 2.0).round() as i32,
+                (center_y - offset_y as f32 - rotated.height() as f32 / 2.0).round() as i32,
+            )
+        } else {
+            (
+                layer.clone(),
+                (x - pad).round() as i32,
+                (y - offset_y as f32 - pad).round() as i32,
+            )
+        };
+
+        blend_layer(target, &final_layer, dx, dy);
+    }
+}

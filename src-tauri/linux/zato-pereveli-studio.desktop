@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Зато Перевели Studio
+GenericName=Сканлейт-редактор маньхуа
+Comment=Склейка главы, очистка, перевод и умный экспорт для ReadManga
+Exec={{exec}} %f
+Icon={{icon}}
+Terminal=false
+Categories=Graphics;2DGraphics;
+MimeType=inode/directory;
+StartupWMClass={{exec}}
+Keywords=манхуа;манхва;перевод;сканлейт;manga;manhua;translation;
