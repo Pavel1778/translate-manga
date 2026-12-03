@@ -1,7 +1,18 @@
 use image::RgbImage;
 use serde_json::{json, Value};
 use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct ProjectSummary {
+    pub valid: bool,
+    pub reason: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub saved_at: Option<u64>,
+    pub items: usize,
+}
 
 #[derive(Debug)]
 pub struct LoadedProject {
@@ -13,11 +24,45 @@ pub struct LoadedProject {
 }
 
 pub fn normalize(path: &Path) -> PathBuf {
-    if path.extension().and_then(|value| value.to_str()) == Some("zpproj") {
-        path.to_path_buf()
-    } else {
-        PathBuf::from(format!("{}.zpproj", path.display()))
+    // The GTK save dialog may append the filter extension even when the user typed it,
+    // so collapse "name.zpproj.zpproj" back to a single suffix.
+    let text = path.to_string_lossy();
+    let base = text.trim_end_matches(".zpproj");
+    PathBuf::from(format!("{base}.zpproj"))
+}
+
+fn backup_existing(directory: &Path) -> Result<(), String> {
+    if !directory.join("project.json").is_file() {
+        return Ok(());
     }
+    let name = directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("project");
+    let parent = directory
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let target = parent.join(format!("{name}.backup"));
+    if target.is_dir() {
+        std::fs::remove_dir_all(&target)
+            .map_err(|error| format!("Не удалось обновить резервную копию: {error}"))?;
+    }
+    std::fs::create_dir_all(&target)
+        .map_err(|error| format!("Не удалось создать резервную копию: {error}"))?;
+    for file in ["project.json", "clean.png", "original.jpg"] {
+        let source = directory.join(file);
+        if !source.is_file() {
+            continue;
+        }
+        let destination = target.join(file);
+        // Hard links keep the previous save without copying a multi-megabyte image.
+        if std::fs::hard_link(&source, &destination).is_err() {
+            std::fs::copy(&source, &destination)
+                .map_err(|error| format!("Не удалось скопировать {file} в резерв: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn save_project(
@@ -31,12 +76,26 @@ pub fn save_project(
     let directory = normalize(path);
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("Не удалось создать папку проекта: {error}"))?;
+    backup_existing(&directory)?;
 
     let clean_path = directory.join("clean.png");
     let clean_temporary = directory.join("clean.tmp.png");
-    clean
-        .save(&clean_temporary)
-        .map_err(|error| format!("Не удалось сохранить clean.png: {error}"))?;
+    let mut clean_png: Vec<u8> = Vec::new();
+    image::DynamicImage::ImageRgb8(clean.clone())
+        .write_to(
+            &mut std::io::Cursor::new(&mut clean_png),
+            image::ImageFormat::Png,
+        )
+        .map_err(|error| format!("Не удалось закодировать clean.png: {error}"))?;
+    let mut clean_file = File::create(&clean_temporary)
+        .map_err(|error| format!("Не удалось создать clean.png: {error}"))?;
+    clean_file
+        .write_all(&clean_png)
+        .map_err(|error| format!("Не удалось записать clean.png: {error}"))?;
+    clean_file
+        .sync_all()
+        .map_err(|error| format!("Не удалось синхронизировать clean.png: {error}"))?;
+    drop(clean_file);
     std::fs::rename(&clean_temporary, &clean_path)
         .map_err(|error| format!("Не удалось заменить clean.png: {error}"))?;
 
@@ -68,12 +127,45 @@ pub fn save_project(
     let manifest_bytes = serde_json::to_vec_pretty(&manifest)
         .map_err(|error| format!("Ошибка сериализации проекта: {error}"))?;
     let temporary = directory.join("project.json.tmp");
-    std::fs::write(&temporary, manifest_bytes)
+    let mut manifest_file = File::create(&temporary)
+        .map_err(|error| format!("Не удалось создать project.json: {error}"))?;
+    manifest_file
+        .write_all(&manifest_bytes)
         .map_err(|error| format!("Не удалось записать project.json: {error}"))?;
+    manifest_file
+        .sync_all()
+        .map_err(|error| format!("Не удалось синхронизировать project.json: {error}"))?;
+    drop(manifest_file);
     std::fs::rename(&temporary, directory.join("project.json"))
         .map_err(|error| format!("Не удалось заменить project.json: {error}"))?;
 
     Ok(directory)
+}
+
+const MAX_PROJECT_PIXELS: u64 = 250_000_000;
+
+fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
+    let reader = image::ImageReader::open(path)
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))?;
+    let reader = reader
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?;
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| format!("Не удалось прочитать размеры {label}: {error}"))?;
+    if width as u64 * height as u64 > MAX_PROJECT_PIXELS {
+        return Err(format!(
+            "{label} слишком большой: {}x{} px. Проект повреждён или создан не этой программой.",
+            width, height
+        ));
+    }
+    image::ImageReader::open(path)
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))?
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?
+        .decode()
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))
+        .map(|image| image.to_rgb8())
 }
 
 pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
@@ -102,14 +194,10 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
         return Err("Проект создан более новой версией программы".into());
     }
 
-    let clean = image::open(directory.join("clean.png"))
-        .map_err(|error| format!("Не удалось открыть clean.png: {error}"))?
-        .to_rgb8();
+    let clean = load_project_image(&directory.join("clean.png"), "clean.png")?;
     let original_path = directory.join("original.jpg");
     let original = if original_path.is_file() {
-        image::open(&original_path)
-            .map_err(|error| format!("Не удалось открыть original.jpg: {error}"))?
-            .to_rgb8()
+        load_project_image(&original_path, "original.jpg")?
     } else {
         clean.clone()
     };
@@ -132,10 +220,136 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
 }
 
 pub fn autosave_path() -> Result<PathBuf, String> {
+    if let Ok(value) = std::env::var("ZPS_DATA_DIR") {
+        if !value.trim().is_empty() {
+            let directory = PathBuf::from(value);
+            std::fs::create_dir_all(&directory)
+                .map_err(|error| format!("Не удалось создать каталог автосохранения: {error}"))?;
+            return Ok(directory.join("autosave.zpproj"));
+        }
+    }
     let data_dir = dirs::data_dir()
         .ok_or_else(|| "Не удалось определить каталог данных пользователя".to_string())?;
     let directory = data_dir.join("zato-pereveli-studio");
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("Не удалось создать каталог автосохранения: {error}"))?;
     Ok(directory.join("autosave.zpproj"))
+}
+
+pub fn inspect(directory: &Path) -> ProjectSummary {
+    let manifest_path = directory.join("project.json");
+    if !directory.is_dir() {
+        return ProjectSummary {
+            valid: false,
+            reason: Some("Папка проекта отсутствует".to_string()),
+            width: None,
+            height: None,
+            saved_at: None,
+            items: 0,
+        };
+    }
+    if !manifest_path.is_file() {
+        return ProjectSummary {
+            valid: false,
+            reason: Some("Нет project.json".to_string()),
+            width: None,
+            height: None,
+            saved_at: None,
+            items: 0,
+        };
+    }
+    let manifest: Value = match std::fs::read(&manifest_path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+    {
+        Some(value) => value,
+        None => {
+            return ProjectSummary {
+                valid: false,
+                reason: Some("project.json повреждён".to_string()),
+                width: None,
+                height: None,
+                saved_at: None,
+                items: 0,
+            }
+        }
+    };
+    let version = manifest
+        .get("version")
+        .and_then(|value| value.as_u64())
+        .unwrap_or(1);
+    if version > 1 {
+        return ProjectSummary {
+            valid: false,
+            reason: Some("Проект создан более новой версией программы".to_string()),
+            width: None,
+            height: None,
+            saved_at: None,
+            items: 0,
+        };
+    }
+    let width = manifest
+        .get("width")
+        .and_then(|value| value.as_u64())
+        .map(|v| v as u32);
+    let height = manifest
+        .get("height")
+        .and_then(|value| value.as_u64())
+        .map(|v| v as u32);
+    let saved_at = manifest.get("saved_at").and_then(|value| value.as_u64());
+    let items = manifest
+        .get("items")
+        .and_then(|value| value.as_array())
+        .map(|value| value.len())
+        .unwrap_or(0);
+    if !directory.join("clean.png").is_file() {
+        return ProjectSummary {
+            valid: false,
+            reason: Some("Нет clean.png".to_string()),
+            width,
+            height,
+            saved_at,
+            items,
+        };
+    }
+    ProjectSummary {
+        valid: true,
+        reason: None,
+        width,
+        height,
+        saved_at,
+        items,
+    }
+}
+
+pub fn backup(directory: &Path) -> Result<Option<PathBuf>, String> {
+    if !directory.is_dir() {
+        return Ok(None);
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .unwrap_or(0);
+    let name = directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("project");
+    let target = directory
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(format!("{name}.recovery-backup-{stamp}"));
+    std::fs::create_dir_all(&target)
+        .map_err(|error| format!("Не удалось создать резервную копию: {error}"))?;
+    for entry in std::fs::read_dir(directory)
+        .map_err(|error| format!("Не удалось прочитать проект для копии: {error}"))?
+    {
+        let entry = entry.map_err(|error| format!("Ошибка чтения проекта: {error}"))?;
+        let path = entry.path();
+        if path.is_file() {
+            let file_name = entry.file_name();
+            std::fs::copy(&path, target.join(file_name))
+                .map_err(|error| format!("Не удалось скопировать {}: {error}", path.display()))?;
+        }
+    }
+    Ok(Some(target))
 }

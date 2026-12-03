@@ -1,0 +1,167 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DocInfo } from "../types";
+import SplitView from "./SplitView";
+
+vi.mock("./ViewportPane", () => ({
+  default: ({
+    viewport,
+    onViewportChange,
+    testId,
+    layers,
+    regions,
+    onSelectRegion,
+  }: {
+    viewport: { x: number; y: number; zoom: number };
+    onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
+    testId?: string;
+    layers: string[];
+    regions?: Array<{ id: string }>;
+    onSelectRegion?: (region: { id: string } | null) => void;
+  }) => (
+    <div
+      data-testid={testId}
+      data-zoom={viewport.zoom}
+      data-x={viewport.x}
+      data-y={viewport.y}
+      data-layers={layers.join(",")}
+      data-regions={regions?.length ?? 0}
+    >
+      <button
+        onClick={() =>
+          onViewportChange({ ...viewport, zoom: viewport.zoom * 2, x: viewport.x + 10 })
+        }
+      >
+        zoom-{testId}
+      </button>
+      {regions?.map((region) => (
+        <button key={region.id} onClick={() => onSelectRegion?.(region)}>
+          region-{region.id}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
+const doc: DocInfo = {
+  width: 800,
+  height: 4000,
+  rev: 0,
+  title: "Глава 69",
+  pages: 82,
+  path: null,
+};
+
+const renderSplit = () =>
+  render(
+    <SplitView
+      doc={doc}
+      rev={0}
+      items={[]}
+      regions={[]}
+      versions={[]}
+      selectedIds={[]}
+      onSelectIds={vi.fn()}
+      onMoveItems={vi.fn()}
+      onTransformItem={vi.fn()}
+      onEditText={vi.fn()}
+      pageY={null}
+      onClose={vi.fn()}
+    />
+  );
+
+const zoomOf = (id: string) =>
+  Number(screen.getByTestId(id).getAttribute("data-zoom"));
+
+describe("SplitView", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("renders original and result panes with the right layers", () => {
+    renderSplit();
+    expect(screen.getByTestId("split-left").getAttribute("data-layers")).toBe("original");
+    expect(screen.getByTestId("split-right").getAttribute("data-layers")).toBe("clean");
+  });
+
+  it("synchronizes zoom and pan by default", () => {
+    renderSplit();
+    const before = zoomOf("split-left");
+    fireEvent.click(screen.getByText("zoom-split-right"));
+    expect(zoomOf("split-left")).toBeCloseTo(before * 2);
+    expect(screen.getByTestId("split-left").getAttribute("data-x")).toBe("30");
+  });
+
+  it("allows independent zoom when synchronization is disabled", () => {
+    renderSplit();
+    fireEvent.click(screen.getByTitle("Синхронный зум"));
+    const before = zoomOf("split-left");
+    fireEvent.click(screen.getByText("zoom-split-right"));
+    expect(zoomOf("split-left")).toBeCloseTo(before);
+  });
+
+  it("keeps the same world point aligned when only pan is synchronised", () => {
+    renderSplit();
+    fireEvent.click(screen.getByTitle("Синхронный зум"));
+    const leftZoom = zoomOf("split-left");
+    fireEvent.click(screen.getByText("zoom-split-right"));
+    const rightZoom = zoomOf("split-right");
+    expect(zoomOf("split-left")).toBeCloseTo(leftZoom);
+    // screen pan is scaled by the zoom ratio so the same world position stays visible
+    expect(Number(screen.getByTestId("split-left").getAttribute("data-x"))).toBeCloseTo(
+      (20 + 10) * (leftZoom / rightZoom)
+    );
+  });
+
+  it("creates a text object from the selected OCR region", () => {
+    const onCreateTextFromRegion = vi.fn();
+    render(
+      <SplitView
+        doc={doc}
+        rev={0}
+        items={[]}
+        regions={[{ id: "r1", pageIndex: 0, x: 0, y: 0, w: 10, h: 10, text: "你好", confidence: 90, language: "chi_sim", order: 0 }]}
+        versions={[]}
+        selectedIds={[]}
+        onSelectIds={vi.fn()}
+        onMoveItems={vi.fn()}
+        onTransformItem={vi.fn()}
+        onEditText={vi.fn()}
+        onCreateTextFromRegion={onCreateTextFromRegion}
+        pageY={null}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByText("region-r1"));
+    fireEvent.click(screen.getByText("В текст"));
+    expect(onCreateTextFromRegion).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }));
+  });
+
+  it("persists sync preferences", () => {
+    renderSplit();
+    fireEvent.click(screen.getByTitle("Синхронное панорамирование"));
+    expect(JSON.parse(localStorage.getItem("zps-split-sync") ?? "{}").pan).toBe(false);
+  });
+
+  it("closes from the toolbar", () => {
+    const onClose = vi.fn();
+    render(
+      <SplitView
+        doc={doc}
+        rev={0}
+        items={[]}
+        regions={[]}
+        versions={[]}
+        selectedIds={[]}
+        onSelectIds={vi.fn()}
+        onMoveItems={vi.fn()}
+        onTransformItem={vi.fn()}
+        onEditText={vi.fn()}
+        pageY={null}
+        onClose={onClose}
+      />
+    );
+    fireEvent.click(screen.getByTitle("Закрыть Split View"));
+    expect(onClose).toHaveBeenCalled();
+  });
+});

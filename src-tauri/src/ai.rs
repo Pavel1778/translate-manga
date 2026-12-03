@@ -78,9 +78,35 @@ fn require_key(provider: &ProviderConfig, key: Option<&String>) -> Result<(), St
     Ok(())
 }
 
+pub(crate) fn redact_secrets(text: &str) -> String {
+    const MARKERS: &[&str] = &["gsk_", "sk-", "AIza", "xoxb-", "ghp_", "github_pat_"];
+    let mut output = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < text.len() {
+        let rest = &text[index..];
+        if let Some(marker) = MARKERS.iter().find(|marker| rest.starts_with(**marker)) {
+            output.push_str(marker);
+            index += marker.len();
+            while index < text.len() {
+                let character = text[index..].chars().next().unwrap_or(' ');
+                if character.is_whitespace() || "\"'`,;)}]".contains(character) {
+                    break;
+                }
+                index += character.len_utf8();
+            }
+            output.push_str("***");
+            continue;
+        }
+        let character = rest.chars().next().unwrap_or(' ');
+        output.push(character);
+        index += character.len_utf8();
+    }
+    output
+}
+
 fn http_error(status: reqwest::StatusCode, body: &str) -> String {
     let code = status.as_u16();
-    let detail: String = body.chars().take(300).collect();
+    let detail: String = redact_secrets(body).chars().take(300).collect();
     match code {
         401 => "Неверный API-ключ (401)".to_string(),
         403 => "Доступ запрещён (403)".to_string(),
@@ -760,4 +786,105 @@ pub async fn translate_image(
         );
     }
     Ok(answer)
+}
+
+pub(crate) fn extract_json_array(content: &str) -> Option<Value> {
+    let trimmed = content.trim();
+    if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
+        if value.is_array() {
+            return Some(value);
+        }
+    }
+    let start = trimmed.find('[')?;
+    let end = trimmed.rfind(']')?;
+    if end <= start {
+        return None;
+    }
+    serde_json::from_str::<Value>(&trimmed[start..=end]).ok()
+}
+
+pub async fn translate_batch(
+    provider: &ProviderConfig,
+    explicit_key: Option<&str>,
+    requests: &[(String, String)],
+    target: &str,
+    glossary: &[(String, String)],
+    context: &str,
+) -> Result<Vec<(String, String)>, String> {
+    require_model(provider)?;
+    if requests.is_empty() {
+        return Ok(Vec::new());
+    }
+    let glossary_text = if glossary.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nГлоссарий (обязательно соблюдать):\n{}",
+            glossary
+                .iter()
+                .map(|(source, value)| format!("- {source} => {value}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
+    };
+    let context_text = if context.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\nКонтекст главы: {}", context.trim())
+    };
+    let payload = serde_json::to_string(
+        &requests
+            .iter()
+            .map(|(id, text)| json!({"id": id, "text": text}))
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_or_else(|_| "[]".to_string());
+    let system = format!(
+        "Ты — профессиональный переводчик манги, маньхуа и вебтунов на {target}. \
+         Переводи литературно, естественно, сохраняя эмоции и стиль. \
+         Верни СТРОГО JSON-массив объектов вида {{\"id\": \"...\", \"text\": \"...\"}} \
+         без markdown, без пояснений и без исходного текста."
+    );
+    let user = format!(
+        "Переведи все элементы. Сохрани исходные id.{glossary_text}{context_text}\n\nЭлементы:\n{payload}"
+    );
+    let messages = vec![
+        json!({"role": "system", "content": system}),
+        json!({"role": "user", "content": user}),
+    ];
+    let outcome = chat(provider, explicit_key, &messages, None).await?;
+    let value = extract_json_array(&outcome.content)
+        .ok_or_else(|| "Модель вернула не JSON-массив переводов".to_string())?;
+    let array = value
+        .as_array()
+        .ok_or_else(|| "Ответ модели не является массивом".to_string())?;
+
+    let mut translated: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    for (index, entry) in array.iter().enumerate() {
+        let id = entry
+            .get("id")
+            .and_then(|value| value.as_str())
+            .map(str::to_string)
+            .or_else(|| requests.get(index).map(|(id, _)| id.clone()));
+        let text = entry
+            .get("text")
+            .and_then(|value| value.as_str())
+            .or_else(|| entry.get("translation").and_then(|value| value.as_str()))
+            .unwrap_or("");
+        if let Some(id) = id {
+            if !text.trim().is_empty() {
+                translated.insert(id, text.trim().to_string());
+            }
+        }
+    }
+
+    let mut output = Vec::with_capacity(requests.len());
+    for (id, _) in requests {
+        let text = translated
+            .remove(id)
+            .ok_or_else(|| format!("В ответе модели нет перевода для блока {id}"))?;
+        output.push((id.clone(), text));
+    }
+    Ok(output)
 }
