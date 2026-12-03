@@ -1,5 +1,5 @@
 use image::RgbImage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -7,7 +7,7 @@ use std::time::Instant;
 
 static TEMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct OcrRegion {
     pub id: String,
@@ -18,6 +18,7 @@ pub struct OcrRegion {
     pub h: f32,
     pub text: String,
     pub confidence: f32,
+    #[serde(default)]
     pub language: String,
     pub order: usize,
 }
@@ -288,7 +289,7 @@ fn write_temp_png(image: &RgbImage) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
+fn recognize_psm(image: &RgbImage, language: &str, psm: &str) -> Result<String, String> {
     let binary = tesseract_binary()
         .ok_or_else(|| "Tesseract не найден. Установите tesseract-ocr.".to_string())?;
     let path = write_temp_png(image)?;
@@ -298,7 +299,7 @@ fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
         .arg("-l")
         .arg(language)
         .arg("--psm")
-        .arg("11")
+        .arg(psm)
         .arg("tsv")
         .output()
         .map_err(|error| format!("Не удалось запустить Tesseract: {error}"));
@@ -309,6 +310,115 @@ fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
         return Err(format!("Tesseract завершился с ошибкой: {}", stderr.trim()));
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
+    recognize_psm(image, language, "11")
+}
+
+fn region_score(region: &OcrRegion) -> f32 {
+    let cjk = region
+        .text
+        .chars()
+        .filter(|ch| matches!(*ch as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF))
+        .count() as f32;
+    cjk * 10.0 + region.confidence * 0.5
+}
+
+fn overlap(a: &OcrRegion, b: &OcrRegion) -> f32 {
+    let left = a.x.max(b.x);
+    let top = a.y.max(b.y);
+    let right = (a.x + a.w).min(b.x + b.w);
+    let bottom = (a.y + a.h).min(b.y + b.h);
+    if right <= left || bottom <= top {
+        return 0.0;
+    }
+    let intersection = (right - left) * (bottom - top);
+    intersection / (a.w * a.h).min(b.w * b.h).max(1.0)
+}
+
+/// Merges regions from several page-segmentation passes. Each pass sees a
+/// different layout (sparse bubbles vs. full lines), so the union recovers
+/// bubbles that a single PSM misses; overlapping duplicates keep the richer text.
+pub fn merge_regions(mut regions: Vec<OcrRegion>, page_index: usize) -> Vec<OcrRegion> {
+    regions.sort_by(|left, right| {
+        region_score(right)
+            .partial_cmp(&region_score(left))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut kept: Vec<OcrRegion> = Vec::new();
+    for region in regions {
+        if kept.iter().any(|other| overlap(other, &region) > 0.45) {
+            continue;
+        }
+        kept.push(region);
+    }
+    kept.sort_by(|left, right| {
+        (left.y as i32, left.x as i32).cmp(&(right.y as i32, right.x as i32))
+    });
+    for (index, region) in kept.iter_mut().enumerate() {
+        region.id = format!("ocr-{page_index}-{index}");
+        region.order = index;
+        region.page_index = page_index;
+    }
+    kept
+}
+
+/// Counts CJK glyphs so a pass that only produced artwork noise can be detected.
+fn cjk_count(regions: &[OcrRegion]) -> usize {
+    regions
+        .iter()
+        .map(|region| {
+            region
+                .text
+                .chars()
+                .filter(
+                    |ch| matches!(*ch as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF),
+                )
+                .count()
+        })
+        .sum()
+}
+
+/// Runs the sparse pass first and only falls back to the block/single-column
+/// passes when the sparse pass found no CJK text on the page. Keeping the
+/// sparse boxes when they are valid avoids merging several bubbles into one
+/// oversized region, which would ruin typesetting.
+pub fn recognize_page_multi(
+    page: &RgbImage,
+    page_index: usize,
+    language: &str,
+) -> Result<OcrPageResult, String> {
+    let started = Instant::now();
+    let mut best: Option<Vec<OcrRegion>> = None;
+    let mut last_error: Option<String> = None;
+    for psm in ["11", "6", "4"] {
+        match recognize_psm(page, language, psm) {
+            Ok(tsv) => {
+                let regions = parse_tsv(&tsv, page_index, language);
+                let has_text = cjk_count(&regions) >= 2;
+                if best.is_none() || has_text {
+                    best = Some(regions);
+                }
+                if has_text {
+                    break;
+                }
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let Some(regions) = best else {
+        return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
+    };
+    let regions = merge_regions(regions, page_index);
+    Ok(OcrPageResult {
+        page_index,
+        empty: regions.is_empty(),
+        regions,
+        width: page.width(),
+        height: page.height(),
+        elapsed_ms: started.elapsed().as_millis() as u64,
+    })
 }
 
 pub fn recognize_page(

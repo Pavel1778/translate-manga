@@ -1,15 +1,15 @@
-mod ai;
-mod ai_settings;
-mod cleaner;
-mod exporter;
-mod ocr;
-mod project;
+pub mod ai;
+pub mod ai_settings;
+pub mod cleaner;
+pub mod exporter;
+pub mod ocr;
+pub mod project;
 mod recovery;
-mod render;
+pub mod render;
 mod secrets;
 mod state;
-mod stitcher;
-mod util;
+pub mod stitcher;
+pub mod util;
 
 #[cfg(test)]
 mod tests;
@@ -726,7 +726,7 @@ async fn ocr_page(
                 y,
             )
         };
-        let mut result = ocr::recognize_page(&crop, page_index, &language)?;
+        let mut result = ocr::recognize_page_multi(&crop, page_index, &language)?;
         for region in &mut result.regions {
             region.y += offset as f32;
         }
@@ -790,7 +790,7 @@ async fn ocr_chapter(
                     y,
                 )
             };
-            match ocr::recognize_page(&crop, index, &language) {
+            match ocr::recognize_page_multi(&crop, index, &language) {
                 Ok(mut result) => {
                     for region in &mut result.regions {
                         region.y += offset as f32;
@@ -915,13 +915,28 @@ async fn export_chapter_v2(
             None => (&doc.clean, 0, options.archive_name.clone()),
         };
         options.archive_name = archive_name;
-        let result = exporter::export_chapter_v2(
-            image,
-            &items,
-            std::path::Path::new(&out_dir),
-            &options,
-            offset,
-        )?;
+        let result = if options.page_wise && options.page_index.is_none() {
+            let pages: Vec<(u32, u32)> = doc
+                .page_infos
+                .iter()
+                .map(|page| (page.y, page.height))
+                .collect();
+            exporter::export_pages(
+                image,
+                &items,
+                std::path::Path::new(&out_dir),
+                &options,
+                &pages,
+            )?
+        } else {
+            exporter::export_chapter_v2(
+                image,
+                &items,
+                std::path::Path::new(&out_dir),
+                &options,
+                offset,
+            )?
+        };
         Ok(ExportInfo {
             files: result
                 .files

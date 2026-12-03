@@ -10,6 +10,8 @@ pub struct ProviderConfig {
     pub kind: String,
     pub base_url: String,
     pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -44,6 +46,7 @@ fn default_ollama() -> ProviderConfig {
         kind: "ollama".to_string(),
         base_url: "http://127.0.0.1:11434".to_string(),
         model: "qwen2.5".to_string(),
+        max_tokens: None,
     }
 }
 

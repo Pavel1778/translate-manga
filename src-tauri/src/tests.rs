@@ -504,6 +504,7 @@ fn ai_settings_roundtrip_and_no_secret_fields() {
         kind: "custom".into(),
         base_url: "https://example.com/v1".into(),
         model: "test-model".into(),
+        max_tokens: None,
     });
     settings.active_provider = "custom".into();
     crate::ai_settings::save_to(&path, &settings).unwrap();
@@ -623,6 +624,7 @@ fn test_provider(kind: &str, base_url: &str, model: &str) -> crate::ai_settings:
         kind: kind.to_string(),
         base_url: base_url.to_string(),
         model: model.to_string(),
+        max_tokens: None,
     }
 }
 
@@ -949,6 +951,12 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             zip: false,
             archive_name: "Глава_69".into(),
             page_index: None,
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         0,
     )
@@ -972,6 +980,12 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             zip: false,
             archive_name: "long".into(),
             page_index: None,
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         0,
     )
@@ -993,6 +1007,12 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             zip: false,
             archive_name: "png".into(),
             page_index: None,
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         0,
     )
@@ -1015,6 +1035,12 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             zip: false,
             archive_name: "Кириллица_日本語".into(),
             page_index: None,
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         0,
     )
@@ -1040,6 +1066,12 @@ fn export_format_controls_archive_packaging() {
         zip,
         archive_name: "chapter".into(),
         page_index: None,
+
+        mobile_width: None,
+
+        text_boost: None,
+
+        page_wise: false,
     };
 
     let parts = dir.join("parts");
@@ -1103,6 +1135,12 @@ fn export_page_uses_offset_for_item_rendering() {
             zip: false,
             archive_name: "chapter_001".into(),
             page_index: Some(0),
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         400,
     )
@@ -1271,6 +1309,7 @@ fn real_ai_translation_batches() {
         kind: "openai".to_string(),
         base_url: "https://api.groq.com/openai/v1".to_string(),
         model: "qwen/qwen3.8-27b".to_string(),
+        max_tokens: None,
     };
     let glossary = vec![
         ("林风".to_string(), "Линь Фэн".to_string()),
@@ -1484,6 +1523,12 @@ fn real_chapter_export_all_formats() {
                 zip: format == "zip",
                 archive_name: "Глава_69_日本語".to_string(),
                 page_index: None,
+
+                mobile_width: None,
+
+                text_boost: None,
+
+                page_wise: false,
             },
             0,
         )
@@ -1633,6 +1678,12 @@ fn export_skips_hidden_and_transparent_text() {
             zip: false,
             archive_name: "visible".into(),
             page_index: None,
+
+            mobile_width: None,
+
+            text_boost: None,
+
+            page_wise: false,
         },
         0,
     )
@@ -1672,4 +1723,197 @@ fn provider_urls_require_https_for_public_hosts() {
     assert!(crate::ai_settings::validate(&settings).is_ok());
     settings.providers[0].base_url = "http://[::1]:11434".into();
     assert!(crate::ai_settings::validate(&settings).is_ok());
+}
+
+fn ocr_region(
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    text: &str,
+    confidence: f32,
+) -> crate::ocr::OcrRegion {
+    crate::ocr::OcrRegion {
+        id: "raw".into(),
+        page_index: 0,
+        x,
+        y,
+        w,
+        h,
+        text: text.into(),
+        confidence,
+        language: "chi_sim".into(),
+        order: 0,
+    }
+}
+
+#[test]
+fn merge_regions_prefers_richer_overlapping_text() {
+    let merged = crate::ocr::merge_regions(
+        vec![
+            ocr_region(10.0, 10.0, 120.0, 40.0, "没什", 40.0),
+            ocr_region(11.0, 11.0, 120.0, 40.0, "没什么，多谢你了", 55.0),
+            ocr_region(200.0, 120.0, 80.0, 30.0, "多谢", 30.0),
+        ],
+        3,
+    );
+    assert_eq!(merged.len(), 2);
+    assert_eq!(merged[0].text, "没什么，多谢你了");
+    assert_eq!(merged[0].id, "ocr-3-0");
+    assert_eq!(merged[1].order, 1);
+}
+
+#[test]
+fn mobile_export_scales_width_and_text() {
+    let dir = temp_dir("mobile-export");
+    let mut image = RgbImage::new(400, 1200);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        *pixel = Rgb([240, 240, 240]);
+        let _ = (x, y);
+    }
+    let items = vec![json!({
+        "id": "t1", "kind": "text", "x": 40.0, "y": 60.0, "w": 300.0, "h": 90.0,
+        "rotation": 0, "text": "Проверка мобильной вёрстки", "fontFamily": "DejaVu Sans",
+        "fontSize": 24, "bold": false, "italic": false, "color": "#111111",
+        "strokeColor": "#ffffff", "strokeWidth": 0, "shadow": false,
+        "align": "center", "lineSpacing": 1.15, "bgColor": "#ffffff", "bgAlpha": 0,
+        "opacity": 1, "layer": "text"
+    })];
+    let options = exporter::ExportOptions {
+        format: "mobile".into(),
+        max_height: 900,
+        quality: 85,
+        scale: 1.0,
+        zip: true,
+        archive_name: "Глава 69 mobile".into(),
+        page_index: None,
+        mobile_width: Some(360),
+        text_boost: Some(1.2),
+
+        page_wise: false,
+    };
+    let result = exporter::export_chapter_v2(&image, &items, &dir, &options, 0).unwrap();
+    assert!(
+        result.files.len() >= 2,
+        "tall page must be split for phones"
+    );
+    assert!(result.zip_path.is_some());
+    let first = image::open(&result.files[0]).unwrap();
+    assert_eq!(first.width(), 360);
+    assert!(first.height() < 1200);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn provider_max_tokens_is_sent_to_openai_api() {
+    let (base, receiver) = mock_server(200, r#"{"choices":[{"message":{"content":"ok"}}]}"#, 1);
+    let mut provider = test_provider("openai", &base, "model-a");
+    provider.max_tokens = Some(321);
+    let messages = vec![json!({"role":"user","content":"hi"})];
+    tauri::async_runtime::block_on(crate::ai::chat(
+        &provider,
+        Some("test-key"),
+        &messages,
+        None,
+    ))
+    .unwrap();
+    let captured = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert!(
+        captured.body.contains("\"max_tokens\":321"),
+        "body was {}",
+        captured.body
+    );
+}
+
+#[test]
+fn retries_on_rate_limit_then_succeeds() {
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", server.server_addr());
+    std::thread::spawn(move || {
+        for index in 0..2 {
+            let mut request = match server.recv_timeout(std::time::Duration::from_secs(10)) {
+                Ok(Some(request)) => request,
+                _ => break,
+            };
+            let mut body = String::new();
+            let _ = request.as_reader().read_to_string(&mut body);
+            let (status, payload) = if index == 0 {
+                (429, r#"{"error":{"message":"slow down"}}"#.to_string())
+            } else {
+                (
+                    200,
+                    r#"{"choices":[{"message":{"content":"ok"}}]}"#.to_string(),
+                )
+            };
+            let _ =
+                request.respond(tiny_http::Response::from_string(payload).with_status_code(status));
+        }
+    });
+    let provider = test_provider("openai", &address, "model-a");
+    let messages = vec![json!({"role":"user","content":"hi"})];
+    let outcome =
+        tauri::async_runtime::block_on(crate::ai::chat(&provider, Some("k"), &messages, None))
+            .unwrap();
+    assert_eq!(outcome.content, "ok");
+}
+
+#[test]
+fn export_pages_keeps_one_file_per_page() {
+    let dir = temp_dir("export-pages");
+    let mut image = RgbImage::new(120, 300);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        *pixel = Rgb([200 + (x % 40) as u8, 210, 220 + (y % 30) as u8]);
+    }
+    let options = exporter::ExportOptions {
+        format: "jpg-parts".into(),
+        max_height: 1600,
+        quality: 90,
+        scale: 1.0,
+        zip: true,
+        archive_name: "Глава 69 страницы".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+    };
+    let pages = vec![(0u32, 100u32), (100, 100), (200, 100)];
+    let result = exporter::export_pages(&image, &[], &dir, &options, &pages).unwrap();
+    assert_eq!(result.files.len(), 3);
+    assert!(result.zip_path.is_some());
+    for (index, file) in result.files.iter().enumerate() {
+        assert!(file.ends_with(format!("{:03}.jpg", index + 1)));
+        let opened = image::open(file).unwrap();
+        assert_eq!(opened.height(), 100);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn cleaning_radius_widens_the_inpaint_mask() {
+    let mut image = RgbImage::new(80, 40);
+    for pixel in image.pixels_mut() {
+        *pixel = Rgb([250, 250, 250]);
+    }
+    for y in 18..22 {
+        for x in 8..72 {
+            image.put_pixel(x, y, Rgb([10, 10, 10]));
+        }
+    }
+    let dark = |img: &RgbImage| {
+        img.pixels()
+            .filter(|pixel| pixel[0] < 120 && pixel[1] < 120 && pixel[2] < 120)
+            .count()
+    };
+    let mut small = image.clone();
+    cleaner::inpaint_rect(&mut small, 4, 10, 72, 20, 1, "telea", true);
+    let mut wide = image.clone();
+    cleaner::inpaint_rect(&mut wide, 4, 10, 72, 20, 6, "telea", true);
+    assert!(
+        dark(&wide) <= dark(&small),
+        "wider radius must not leave more dark pixels: wide={} small={}",
+        dark(&wide),
+        dark(&small)
+    );
 }

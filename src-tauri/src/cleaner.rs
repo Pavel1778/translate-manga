@@ -235,7 +235,7 @@ pub fn stamp_stroke(
     })
 }
 
-fn text_mask(image: &RgbImage, sensitivity: f32) -> Vec<u8> {
+fn text_mask(image: &RgbImage, sensitivity: f32, dilate: u32) -> Vec<u8> {
     let (width, height) = (image.width(), image.height());
     let blurred = image::imageops::blur(image, 6.0);
     let mut mask = vec![0u8; (width * height) as usize];
@@ -255,13 +255,14 @@ fn text_mask(image: &RgbImage, sensitivity: f32) -> Vec<u8> {
         return vec![255; (width * height) as usize];
     }
     let mut dilated = mask.clone();
+    let grow = dilate.clamp(1, 6) as i32;
     for y in 0..height as i32 {
         for x in 0..width as i32 {
             if mask[(y as u32 * width + x as u32) as usize] == 0 {
                 continue;
             }
-            for dy in -1..=1 {
-                for dx in -1..=1 {
+            for dy in -grow..=grow {
+                for dx in -grow..=grow {
                     let nx = x + dx;
                     let ny = y + dy;
                     if nx >= 0 && ny >= 0 && nx < width as i32 && ny < height as i32 {
@@ -274,24 +275,68 @@ fn text_mask(image: &RgbImage, sensitivity: f32) -> Vec<u8> {
     dilated
 }
 
+/// Flat bubble interiors look worse after diffusion inpainting (a grey haze
+/// remains). When the unmasked border is bright and uniform the masked pixels
+/// are painted with that colour instead, which is what a white bubble needs.
+fn flatten_uniform_background(patch: &mut RgbImage, mask: &[u8]) {
+    let (width, height) = (patch.width() as usize, patch.height() as usize);
+    let mut sum = [0f64; 3];
+    let mut count = 0f64;
+    for y in 0..height {
+        for x in 0..width {
+            if mask.get(y * width + x).copied().unwrap_or(0) != 0 {
+                continue;
+            }
+            let pixel = patch.get_pixel(x as u32, y as u32);
+            for channel in 0..3 {
+                sum[channel] += pixel[channel] as f64;
+            }
+            count += 1.0;
+        }
+    }
+    if count < 10.0 {
+        return;
+    }
+    let mean = [
+        (sum[0] / count) as u8,
+        (sum[1] / count) as u8,
+        (sum[2] / count) as u8,
+    ];
+    let mean_luma = 0.299 * mean[0] as f64 + 0.587 * mean[1] as f64 + 0.114 * mean[2] as f64;
+    if mean_luma < 205.0 {
+        return;
+    }
+    for y in 0..height {
+        for x in 0..width {
+            if mask.get(y * width + x).copied().unwrap_or(0) == 0 {
+                continue;
+            }
+            patch.put_pixel(x as u32, y as u32, Rgb(mean));
+        }
+    }
+}
+
 pub fn inpaint_rect(
     image: &mut RgbImage,
     x: i32,
     y: i32,
     width: u32,
     height: u32,
-    _radius: u32,
+    radius: u32,
     method: &str,
     smart: bool,
 ) -> Option<Patch> {
     let (x0, y0, w, h) = clamp_rect(image.width(), image.height(), x, y, width, height)?;
     let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
     let mask = if smart {
-        text_mask(&before, 22.0)
+        text_mask(&before, 22.0, radius)
     } else {
         vec![255u8; (w * h) as usize]
     };
-    let filled = inpaint_patch(&before, &mask, method);
+    let mut filled = inpaint_patch(&before, &mask, method);
+    if smart {
+        flatten_uniform_background(&mut filled, &mask);
+    }
     image::imageops::replace(image, &filled, x0 as i64, y0 as i64);
     let after = crop_clamped(image, x0 as i32, y0 as i32, w, h);
     Some(Patch {

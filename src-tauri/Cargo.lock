@@ -6231,6 +6231,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "tiny_http",
+ "tokio",
  "walkdir",
  "zip 2.6.1",
 ]
