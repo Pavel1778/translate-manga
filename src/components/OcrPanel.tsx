@@ -9,9 +9,11 @@ interface Props {
   busy: boolean;
   progress: OcrProgress | null;
   onRunPage: (language: string) => void;
-  onRunChapter: (language: string) => void;
+  onRunChapter: (language: string, skipExisting: boolean) => void;
   onCancel: () => void;
   onUpdateRegion: (id: string, text: string) => void;
+  onToggleExcluded: (id: string) => void;
+  cleanProgress: { done: number; total: number } | null;
   onSelectRegion: (region: OcrRegion | null) => void;
   selectedRegionId: string | null;
   onTranslate: (ids: string[]) => void;
@@ -33,6 +35,8 @@ export default function OcrPanel({
   onRunChapter,
   onCancel,
   onUpdateRegion,
+  onToggleExcluded,
+  cleanProgress,
   onSelectRegion,
   selectedRegionId,
   onTranslate,
@@ -42,6 +46,7 @@ export default function OcrPanel({
 }: Props) {
   const [language, setLanguage] = useState("jpn+eng");
   const [wholeChapter, setWholeChapter] = useState(false);
+  const [skipExisting, setSkipExisting] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
 
   const visible = useMemo(
@@ -93,6 +98,14 @@ export default function OcrPanel({
               />
               Показывать всю главу
             </label>
+            <label className="flex items-center gap-1.5 text-muted">
+              <input
+                type="checkbox"
+                checked={skipExisting}
+                onChange={(event) => setSkipExisting(event.target.checked)}
+              />
+              Пропускать уже распознанные страницы
+            </label>
             <div className="flex flex-wrap gap-1">
               <button
                 className="btn h-7 px-2"
@@ -104,7 +117,7 @@ export default function OcrPanel({
               <button
                 className="btn btn-primary h-7 px-2"
                 disabled={busy}
-                onClick={() => onRunChapter(language)}
+                onClick={() => onRunChapter(language, skipExisting)}
               >
                 <Sparkles size={13} /> OCR главы
               </button>
@@ -140,6 +153,32 @@ export default function OcrPanel({
                 Выбрать главу
               </button>
             </div>
+            <div className="flex flex-wrap gap-1">
+              <button
+                className="btn h-7 px-2"
+                disabled={busy || !regions.some((region) => region.pageIndex === pageIndex && !region.excluded)}
+                onClick={() =>
+                  onClean(
+                    regions
+                      .filter((region) => region.pageIndex === pageIndex && !region.excluded)
+                      .map((region) => region.id)
+                  )
+                }
+              >
+                <Wand2 size={13} /> Очистить страницу
+              </button>
+              <button
+                className="btn h-7 px-2"
+                disabled={busy || !regions.some((region) => !region.excluded)}
+                onClick={() =>
+                  onClean(
+                    regions.filter((region) => !region.excluded).map((region) => region.id)
+                  )
+                }
+              >
+                <Wand2 size={13} /> Очистить главу
+              </button>
+            </div>
             <div className="flex items-center justify-between text-muted">
               <span>
                 Регионов: {visible.length} · низкая точность: {lowConfidence}
@@ -156,6 +195,11 @@ export default function OcrPanel({
                   className="h-full bg-accent transition-all"
                   style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
                 />
+              </div>
+            )}
+            {cleanProgress && (
+              <div className="text-muted">
+                Очистка: {cleanProgress.done}/{cleanProgress.total}
               </div>
             )}
             {picked.length > 0 && (
@@ -197,7 +241,19 @@ export default function OcrPanel({
                 onChange={() => toggle(region.id)}
               />
               <span className="text-muted">стр. {region.pageIndex + 1}</span>
-              <span className={`ml-auto font-medium ${confidenceClass(region.confidence)}`}>
+              <label
+                className="ml-auto flex items-center gap-1 text-[10px] text-muted"
+                title="Не очищать эту область"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <input
+                  type="checkbox"
+                  checked={region.excluded === true}
+                  onChange={() => onToggleExcluded(region.id)}
+                />
+                искл.
+              </label>
+              <span className={`font-medium ${confidenceClass(region.confidence)}`}>
                 {Math.round(region.confidence)}%
               </span>
               <span className="text-muted">

@@ -62,9 +62,11 @@ export default function TranslationPanel({
     );
   }, [translations, scope, pageIndex, regionById]);
 
-  const pendingIds = translations
+  // Translation ids are not OCR region ids: the translation queue works on regions.
+  const pendingRegionIds = translations
     .filter((item) => item.status === "pending" || item.status === "error")
-    .map((item) => item.id);
+    .map((item) => item.regionId)
+    .filter((value): value is string => !!value);
 
   const addGlossary = () => {
     if (!source.trim() || !target.trim()) return;
@@ -79,10 +81,10 @@ export default function TranslationPanel({
         <div className="flex flex-wrap gap-1">
           <button
             className="btn h-7 px-2"
-            disabled={busy || !pendingIds.length}
-            onClick={() => onTranslate(pendingIds)}
+            disabled={busy || !pendingRegionIds.length}
+            onClick={() => onTranslate(pendingRegionIds)}
           >
-            <Languages size={13} /> Перевести ожидающие ({pendingIds.length})
+            <Languages size={13} /> Перевести ожидающие ({pendingRegionIds.length})
           </button>
           <button className="btn h-7 px-2" disabled={!busy} onClick={onCancel}>
             <Ban size={13} /> Отмена

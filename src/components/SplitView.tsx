@@ -26,6 +26,7 @@ interface Props {
     patch: { x: number; y: number; w: number; h: number; rotation: number }
   ) => void;
   onEditText: (item: TextItem) => void;
+  onCreateTextFromRegion?: (region: OcrRegion) => void;
   pageY?: number | null;
   onClose: () => void;
 }
@@ -59,6 +60,7 @@ export default function SplitView({
   onMoveItems,
   onTransformItem,
   onEditText,
+  onCreateTextFromRegion,
   pageY,
   onClose,
 }: Props) {
@@ -110,31 +112,43 @@ export default function SplitView({
     setRight((previous) => ({ ...previous, y: 24 - pageY * previous.zoom }));
   }, [pageY]);
 
+  // Pan is stored in screen pixels. When the panes have different zoom levels the
+  // same world point must stay aligned, so the mirrored pan is scaled by the zoom ratio.
+  const mirrorPan = (from: Viewport, to: Viewport, targetZoom: number) => {
+    if (!sync.pan) return { x: to.x, y: to.y };
+    const ratio = targetZoom / from.zoom;
+    return { x: from.x * ratio, y: from.y * ratio };
+  };
+
   const applyLeft = (next: Viewport) => {
     setLeft(next);
-    setRight((previous) => ({
-      x: sync.pan ? next.x : previous.x,
-      y: sync.pan ? next.y : previous.y,
-      zoom: sync.zoom ? next.zoom : previous.zoom,
-    }));
+    setRight((previous) => {
+      const zoom = sync.zoom ? next.zoom : previous.zoom;
+      const pan = mirrorPan(next, previous, zoom);
+      return { x: pan.x, y: pan.y, zoom };
+    });
   };
 
   const applyRight = (next: Viewport) => {
     setRight(next);
-    setLeft((previous) => ({
-      x: sync.pan ? next.x : previous.x,
-      y: sync.pan ? next.y : previous.y,
-      zoom: sync.zoom ? next.zoom : previous.zoom,
-    }));
+    setLeft((previous) => {
+      const zoom = sync.zoom ? next.zoom : previous.zoom;
+      const pan = mirrorPan(next, previous, zoom);
+      return { x: pan.x, y: pan.y, zoom };
+    });
   };
 
   const zoomBy = (factor: number) => {
     const nextLeft = { ...left, zoom: Math.min(8, Math.max(0.03, left.zoom * factor)) };
-    setLeft(nextLeft);
-    setRight((previous) => ({
-      ...previous,
-      zoom: sync.zoom ? nextLeft.zoom : previous.zoom,
-    }));
+    applyLeft(nextLeft);
+  };
+
+  const zoomPane = (side: "left" | "right", factor: number) => {
+    if (side === "left") {
+      applyLeft({ ...left, zoom: Math.min(8, Math.max(0.03, left.zoom * factor)) });
+    } else {
+      applyRight({ ...right, zoom: Math.min(8, Math.max(0.03, right.zoom * factor)) });
+    }
   };
 
   const rightItems = (() => {
@@ -208,6 +222,27 @@ export default function SplitView({
               ))}
             </select>
             <span className="text-muted">OCR: {regions.length}</span>
+            {onCreateTextFromRegion && selectedRegionId && (
+              <button
+                className="btn h-6 px-1.5 text-[10px]"
+                title="Создать текстовый объект из выбранного OCR-блока"
+                onClick={() => {
+                  const region = regions.find((value) => value.id === selectedRegionId);
+                  if (region) onCreateTextFromRegion(region);
+                }}
+              >
+                В текст
+              </button>
+            )}
+            <span className="ml-1 flex items-center gap-0.5">
+              <button className="icon-btn h-6 w-6" title="Уменьшить левую панель" onClick={() => zoomPane("left", 1 / 1.2)}>
+                <Minus size={11} />
+              </button>
+              <span className="w-9 text-center text-muted">{Math.round(left.zoom * 100)}%</span>
+              <button className="icon-btn h-6 w-6" title="Увеличить левую панель" onClick={() => zoomPane("left", 1.2)}>
+                <Plus size={11} />
+              </button>
+            </span>
           </header>
           <div className="min-h-0 flex-1">
             <ViewportPane
@@ -223,6 +258,11 @@ export default function SplitView({
                 if (!id) return onSelectIds([]);
                 onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
               }}
+              onSelectItems={
+                leftSource === "original"
+                  ? undefined
+                  : (ids) => onSelectIds(ids)
+              }
               onMoveItems={leftSource === "original" ? undefined : onMoveItems}
               onTransformItem={leftSource === "original" ? undefined : onTransformItem}
               onEditText={onEditText}
@@ -251,6 +291,15 @@ export default function SplitView({
               ))}
             </select>
             <span className="text-muted">Объектов: {rightItems.length}</span>
+            <span className="ml-1 flex items-center gap-0.5">
+              <button className="icon-btn h-6 w-6" title="Уменьшить правую панель" onClick={() => zoomPane("right", 1 / 1.2)}>
+                <Minus size={11} />
+              </button>
+              <span className="w-9 text-center text-muted">{Math.round(right.zoom * 100)}%</span>
+              <button className="icon-btn h-6 w-6" title="Увеличить правую панель" onClick={() => zoomPane("right", 1.2)}>
+                <Plus size={11} />
+              </button>
+            </span>
           </header>
           <div className="min-h-0 flex-1">
             <ViewportPane
@@ -266,6 +315,7 @@ export default function SplitView({
                 if (!id) return onSelectIds([]);
                 onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
               }}
+              onSelectItems={(ids) => onSelectIds(ids)}
               onMoveItems={onMoveItems}
               onTransformItem={onTransformItem}
               onEditText={onEditText}

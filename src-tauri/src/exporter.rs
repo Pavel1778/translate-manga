@@ -232,6 +232,8 @@ pub struct ExportOptions {
     pub scale: f32,
     pub zip: bool,
     pub archive_name: String,
+    #[serde(default)]
+    pub page_index: Option<usize>,
 }
 
 fn encode_image(
@@ -301,6 +303,7 @@ pub fn export_chapter_v2(
     items: &[Value],
     out_dir: &Path,
     options: &ExportOptions,
+    item_offset_y: i32,
 ) -> Result<ExportResult, String> {
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
@@ -314,7 +317,7 @@ pub fn export_chapter_v2(
             full.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
         }
         let mut fonts = FontCache::new();
-        render_items(&mut full, items, 0, &mut fonts);
+        render_items(&mut full, items, item_offset_y, &mut fonts);
         let dynamic = scaled(
             image::DynamicImage::ImageRgba8(full).to_rgb8().into(),
             options.scale,
@@ -347,7 +350,7 @@ pub fn export_chapter_v2(
                 slice.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
             }
         }
-        render_items(&mut slice, items, top as i32, &mut fonts);
+        render_items(&mut slice, items, item_offset_y + top as i32, &mut fonts);
         let dynamic = scaled(
             image::DynamicImage::ImageRgba8(slice).to_rgb8().into(),
             options.scale,
@@ -357,12 +360,16 @@ pub fn export_chapter_v2(
         files.push(path);
     }
 
+    // The chosen format decides packaging; `zip` only adds an archive for the
+    // plain JPEG/folder formats where it used to be an optional extra.
     let mut zip_path = None;
-    if (options.zip || format == "zip") && !files.is_empty() && !png {
-        zip_path = Some(make_archive(&files, out_dir, &options.archive_name, "zip")?);
-    }
-    if format == "cbz" && !files.is_empty() {
-        zip_path = Some(make_archive(&files, out_dir, &options.archive_name, "cbz")?);
+    if !files.is_empty() && !png {
+        if format == "zip" || (format != "cbz" && options.zip) {
+            zip_path = Some(make_archive(&files, out_dir, &options.archive_name, "zip")?);
+        }
+        if format == "cbz" {
+            zip_path = Some(make_archive(&files, out_dir, &options.archive_name, "cbz")?);
+        }
     }
 
     Ok(ExportResult {

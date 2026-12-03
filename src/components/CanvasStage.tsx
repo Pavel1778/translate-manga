@@ -671,7 +671,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
             ? "text"
             : "crosshair",
         backgroundImage:
-          "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.055) 1px, transparent 0)",
+          "radial-gradient(circle at 1px 1px, var(--canvas-dot) 1px, transparent 0)",
         backgroundSize: "22px 22px",
       }}
     >
