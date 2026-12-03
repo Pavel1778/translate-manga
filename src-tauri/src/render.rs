@@ -327,14 +327,17 @@ fn draw_text_item(
     let size = value_f32(item, "fontSize", 24.0).max(4.0);
     let bold = value_bool(item, "bold", false);
     let italic = value_bool(item, "italic", false);
-    let color = parse_color(&value_str(item, "color", "#111111"), 255);
-    let stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
+    let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
+    let mut color = parse_color(&value_str(item, "color", "#111111"), 255);
+    let mut stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
+    color[3] = (color[3] as f32 * opacity).round() as u8;
+    stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
     let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
     let shadow = value_bool(item, "shadow", false);
     let align = value_str(item, "align", "center");
     let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
     let background = parse_color(&value_str(item, "bgColor", "#ffffff"), 255);
-    let background_alpha = value_u32(item, "bgAlpha", 0).min(255) as u8;
+    let background_alpha = (value_u32(item, "bgAlpha", 0).min(255) as f32 * opacity).round() as u8;
 
     if background_alpha > 0 {
         let radius = 12.0f32;
@@ -487,7 +490,7 @@ fn blend_layer(target: &mut RgbaImage, layer: &RgbaImage, dx: i32, dy: i32) {
 pub fn render_items(target: &mut RgbaImage, items: &[Value], offset_y: i32, fonts: &mut FontCache) {
     for item in items {
         let kind = value_str(item, "kind", "");
-        if kind.is_empty() {
+        if kind.is_empty() || !value_bool(item, "visible", true) {
             continue;
         }
         let x = value_f32(item, "x", 0.0);

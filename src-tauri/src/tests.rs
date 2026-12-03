@@ -1599,3 +1599,77 @@ fn real_project_save_and_open() {
         Some(1)
     );
 }
+
+#[test]
+fn export_skips_hidden_and_transparent_text() {
+    let dir = temp_dir("export-visibility");
+    let image = RgbImage::from_pixel(120, 160, Rgb([255, 255, 255]));
+    let items = vec![
+        json!({
+            "id": "hidden", "kind": "text", "x": 5, "y": 5, "w": 100, "h": 40,
+            "rotation": 0, "text": "HIDDEN", "fontFamily": "DejaVu Sans", "fontSize": 24,
+            "bold": true, "italic": false, "color": "#ff0000", "strokeColor": "#ffffff",
+            "strokeWidth": 0, "shadow": false, "align": "center", "lineSpacing": 1.0,
+            "bgColor": "#ffffff", "bgAlpha": 0, "layer": "text", "visible": false
+        }),
+        json!({
+            "id": "transparent", "kind": "text", "x": 5, "y": 80, "w": 100, "h": 40,
+            "rotation": 0, "text": "CLEAR", "fontFamily": "DejaVu Sans", "fontSize": 24,
+            "bold": true, "italic": false, "color": "#0000ff", "strokeColor": "#ffffff",
+            "strokeWidth": 0, "shadow": false, "align": "center", "lineSpacing": 1.0,
+            "bgColor": "#ffffff", "bgAlpha": 0, "layer": "text", "opacity": 0.0
+        }),
+    ];
+    let out = dir.join("visible");
+    let result = exporter::export_chapter_v2(
+        &image,
+        &items,
+        &out,
+        &exporter::ExportOptions {
+            format: "jpg-long".into(),
+            max_height: 4000,
+            quality: 95,
+            scale: 1.0,
+            zip: false,
+            archive_name: "visible".into(),
+            page_index: None,
+        },
+        0,
+    )
+    .unwrap();
+    let saved = image::open(&result.files[0]).unwrap().to_rgb8();
+    let mut colored = 0;
+    for pixel in saved.pixels() {
+        if pixel[0].abs_diff(pixel[1]) > 40 || pixel[2].abs_diff(pixel[1]) > 40 {
+            colored += 1;
+        }
+    }
+    assert_eq!(
+        colored, 0,
+        "hidden and transparent text must not be exported"
+    );
+}
+
+#[test]
+fn ai_error_redacts_key_material() {
+    let raw = "bad request gsk_abcdefghijklmnopqrstuvwxyz123456 Bearer sk-test1234";
+    let redacted = crate::ai::redact_secrets(raw);
+    assert!(!redacted.contains("abcdefghijklmnopqrstuvwxyz123456"));
+    assert!(!redacted.contains("test1234"));
+    assert!(redacted.contains("***"));
+}
+
+#[test]
+fn provider_urls_require_https_for_public_hosts() {
+    let mut settings = crate::ai_settings::AiSettings::default();
+    settings.providers[0].base_url = "http://api.example.com/v1".into();
+    assert!(crate::ai_settings::validate(&settings).is_err());
+    settings.providers[0].base_url = "https://api.example.com/v1".into();
+    assert!(crate::ai_settings::validate(&settings).is_ok());
+    settings.providers[0].base_url = "http://127.0.0.1:11434".into();
+    assert!(crate::ai_settings::validate(&settings).is_ok());
+    settings.providers[0].base_url = "http://192.168.1.5:11434".into();
+    assert!(crate::ai_settings::validate(&settings).is_ok());
+    settings.providers[0].base_url = "http://[::1]:11434".into();
+    assert!(crate::ai_settings::validate(&settings).is_ok());
+}

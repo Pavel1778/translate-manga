@@ -78,9 +78,35 @@ fn require_key(provider: &ProviderConfig, key: Option<&String>) -> Result<(), St
     Ok(())
 }
 
+pub(crate) fn redact_secrets(text: &str) -> String {
+    const MARKERS: &[&str] = &["gsk_", "sk-", "AIza", "xoxb-", "ghp_", "github_pat_"];
+    let mut output = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < text.len() {
+        let rest = &text[index..];
+        if let Some(marker) = MARKERS.iter().find(|marker| rest.starts_with(**marker)) {
+            output.push_str(marker);
+            index += marker.len();
+            while index < text.len() {
+                let character = text[index..].chars().next().unwrap_or(' ');
+                if character.is_whitespace() || "\"'`,;)}]".contains(character) {
+                    break;
+                }
+                index += character.len_utf8();
+            }
+            output.push_str("***");
+            continue;
+        }
+        let character = rest.chars().next().unwrap_or(' ');
+        output.push(character);
+        index += character.len_utf8();
+    }
+    output
+}
+
 fn http_error(status: reqwest::StatusCode, body: &str) -> String {
     let code = status.as_u16();
-    let detail: String = body.chars().take(300).collect();
+    let detail: String = redact_secrets(body).chars().take(300).collect();
     match code {
         401 => "Неверный API-ключ (401)".to_string(),
         403 => "Доступ запрещён (403)".to_string(),
