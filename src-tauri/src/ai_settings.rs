@@ -78,10 +78,54 @@ pub fn settings_path() -> Result<PathBuf, String> {
     Ok(directory.join("ai-settings.json"))
 }
 
+fn is_local_host(host: &str) -> bool {
+    let host = host.trim_matches(['[', ']']).to_lowercase();
+    if host.is_empty() {
+        return false;
+    }
+    if host == "localhost" || host == "::1" || host == "0.0.0.0" || host == "127.0.0.1" {
+        return true;
+    }
+    if host.ends_with(".local") || !host.contains('.') {
+        return true;
+    }
+    if let Some(rest) = host.strip_prefix("10.") {
+        return !rest.is_empty();
+    }
+    if let Some(rest) = host.strip_prefix("192.168.") {
+        return !rest.is_empty();
+    }
+    if let Some(rest) = host.strip_prefix("172.") {
+        if let Some(second) = rest
+            .split('.')
+            .next()
+            .and_then(|value| value.parse::<u8>().ok())
+        {
+            return (16..=31).contains(&second);
+        }
+    }
+    false
+}
+
 fn validate_base_url(value: &str) -> bool {
     let value = value.trim();
-    (value.starts_with("http://") || value.starts_with("https://"))
-        && !value.contains(char::is_whitespace)
+    if value.contains(char::is_whitespace) {
+        return false;
+    }
+    if value.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = value.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or("");
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let host = if authority.starts_with('[') {
+        authority.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or(authority)
+    };
+    is_local_host(host)
 }
 
 pub fn validate(settings: &AiSettings) -> Result<(), String> {

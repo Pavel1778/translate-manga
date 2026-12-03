@@ -142,6 +142,32 @@ pub fn save_project(
     Ok(directory)
 }
 
+const MAX_PROJECT_PIXELS: u64 = 250_000_000;
+
+fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
+    let reader = image::ImageReader::open(path)
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))?;
+    let reader = reader
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?;
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| format!("Не удалось прочитать размеры {label}: {error}"))?;
+    if width as u64 * height as u64 > MAX_PROJECT_PIXELS {
+        return Err(format!(
+            "{label} слишком большой: {}x{} px. Проект повреждён или создан не этой программой.",
+            width, height
+        ));
+    }
+    image::ImageReader::open(path)
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))?
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?
+        .decode()
+        .map_err(|error| format!("Не удалось открыть {label}: {error}"))
+        .map(|image| image.to_rgb8())
+}
+
 pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
     let directory = if path.is_dir() {
         path.to_path_buf()
@@ -168,14 +194,10 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
         return Err("Проект создан более новой версией программы".into());
     }
 
-    let clean = image::open(directory.join("clean.png"))
-        .map_err(|error| format!("Не удалось открыть clean.png: {error}"))?
-        .to_rgb8();
+    let clean = load_project_image(&directory.join("clean.png"), "clean.png")?;
     let original_path = directory.join("original.jpg");
     let original = if original_path.is_file() {
-        image::open(&original_path)
-            .map_err(|error| format!("Не удалось открыть original.jpg: {error}"))?
-            .to_rgb8()
+        load_project_image(&original_path, "original.jpg")?
     } else {
         clean.clone()
     };
