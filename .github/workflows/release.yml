@@ -60,9 +60,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Frontend build and audit
+      - name: Frontend tests, build and audit
         run: |
           npm ci
+          npm test
           npm run build
           npm audit --audit-level=high
 

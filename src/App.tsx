@@ -354,12 +354,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    api
-      .startupPath()
-      .then((path) => {
-        if (path) void openChapterAt(path);
-      })
-      .catch(() => undefined);
+    const boot = async () => {
+      try {
+        const info = await api.recoveryStatus();
+        if (info.pending) {
+          setRecovery(info);
+          return;
+        }
+      } catch {
+        // recovery check must not block startup
+      }
+      try {
+        const path = await api.startupPath();
+        if (path) await openChapterAt(path);
+      } catch {
+        // no startup path
+      }
+    };
+    void boot();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1445,12 +1457,6 @@ export default function App() {
     api
       .ocrStatus()
       .then(setOcrStatus)
-      .catch(() => undefined);
-    api
-      .recoveryStatus()
-      .then((info) => {
-        if (info.pending) setRecovery(info);
-      })
       .catch(() => undefined);
   }, []);
 

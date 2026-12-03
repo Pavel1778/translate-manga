@@ -31,10 +31,12 @@ GUI-автоматизация экспорта не проверены.
 - AI-перевод 12 блоков двумя последовательными пакетами: 1.01 с.
 - Экспорт 82 страниц: измерения в [SOLO_TRANSLATION_AUDIT.md](SOLO_TRANSLATION_AUDIT.md).
 - Rust: 62 теста PASS. Frontend: 49 тестов PASS. Build PASS.
+- GUI (debug, Xvfb): импорт 82 страниц, Split View, светлая тема и её сохранение,
+  OCR страницы, экспорт 82 страниц, save/reopen, autosave recovery.
 
 ## Не проверено
 
 - Windows EXE (нет runtime), AppImage (не пересобран/не запускался).
-- GUI-автоматизация экспорта 82 страниц.
+- Полный GUI-сценарий с вводом AI-ключа и пакетным переводом из интерфейса.
 - FPS кисти/перемещения и RAM GUI (нет дисплея).
 - Advanced AI image editing — отсутствует и не имитируется.
