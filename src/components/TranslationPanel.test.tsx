@@ -54,15 +54,17 @@ describe("TranslationPanel", () => {
     expect(props.onUpdateTarget).toHaveBeenCalledWith("t1", "Здравствуй");
   });
 
-  it("translates pending items only", () => {
+  it("translates pending items only, passing OCR region ids", () => {
+    const secondRegion: OcrRegion = { ...region, id: "r2", text: "再见", order: 1 };
     const props = setup({
+      regions: [region, secondRegion],
       translations: [
         translation,
-        { ...translation, id: "t2", status: "pending", target: "" },
+        { ...translation, id: "t2", regionId: "r2", status: "pending", target: "" },
       ],
     });
     fireEvent.click(screen.getByText(/Перевести ожидающие/));
-    expect(props.onTranslate).toHaveBeenCalledWith(["t2"]);
+    expect(props.onTranslate).toHaveBeenCalledWith(["r2"]);
   });
 
   it("adds glossary entries", () => {

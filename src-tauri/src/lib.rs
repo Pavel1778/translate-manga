@@ -740,6 +740,7 @@ async fn ocr_page(
 async fn ocr_chapter(
     app: tauri::AppHandle,
     language: String,
+    skip_pages: Option<Vec<usize>>,
 ) -> Result<ocr::OcrChapterResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
@@ -756,13 +757,17 @@ async fn ocr_chapter(
             .ocr_cancel
             .store(false, std::sync::atomic::Ordering::Relaxed);
 
+        let targets = ocr::chapter_targets(total, &skip_pages.unwrap_or_default());
+        let skipped_pages = total - targets.len();
+        let target_total = targets.len();
+
         let mut pages = Vec::new();
         let mut errors = Vec::new();
         let mut cancelled = false;
         let mut total_regions = 0usize;
         let mut low_confidence = 0usize;
 
-        for index in 0..total {
+        for (position, index) in targets.iter().copied().enumerate() {
             if ocr::is_cancelled(&state.ocr_cancel) {
                 cancelled = true;
                 break;
@@ -805,8 +810,8 @@ async fn ocr_chapter(
             let _ = app.emit(
                 "ocr-progress",
                 ocr::OcrProgress {
-                    done: index + 1,
-                    total,
+                    done: position + 1,
+                    total: target_total,
                     page: index,
                     regions: total_regions,
                     error: errors.last().cloned(),
@@ -822,6 +827,7 @@ async fn ocr_chapter(
             total_regions,
             processed_pages,
             empty_pages,
+            skipped_pages,
             low_confidence,
             cancelled,
             elapsed_ms: started.elapsed().as_millis() as u64,
@@ -852,7 +858,8 @@ async fn clean_regions(
         let mut guard = state.doc.lock().map_err(|_| lock_error())?;
         let doc = guard.as_mut().ok_or_else(not_open)?;
         let before = doc.clean.clone();
-        for rect in &rects {
+        let total = rects.len();
+        for (index, rect) in rects.iter().enumerate() {
             let _ = cleaner::inpaint_rect(
                 &mut doc.clean,
                 rect.x,
@@ -862,6 +869,10 @@ async fn clean_regions(
                 radius,
                 &method,
                 smart,
+            );
+            let _ = app.emit(
+                "clean-progress",
+                serde_json::json!({"done": index + 1, "total": total}),
             );
         }
         let after = doc.clean.clone();
@@ -883,11 +894,33 @@ async fn export_chapter_v2(
         let state = app.state::<AppState>();
         let guard = state.doc.lock().map_err(|_| lock_error())?;
         let doc = guard.as_ref().ok_or_else(not_open)?;
+        let mut options = options;
+        let cropped;
+        let (image, offset, archive_name) = match options.page_index {
+            Some(index) => {
+                let page = doc
+                    .page_infos
+                    .get(index)
+                    .ok_or_else(|| format!("Страница {} не найдена для экспорта", index + 1))?;
+                let width = page.width.min(doc.clean.width()).max(1);
+                let y = page.y.min(doc.clean.height().saturating_sub(1));
+                let height = page.height.min(doc.clean.height().saturating_sub(y)).max(1);
+                cropped = image::imageops::crop_imm(&doc.clean, 0, y, width, height).to_image();
+                (
+                    &cropped,
+                    y as i32,
+                    format!("{}_{:03}", options.archive_name, index + 1),
+                )
+            }
+            None => (&doc.clean, 0, options.archive_name.clone()),
+        };
+        options.archive_name = archive_name;
         let result = exporter::export_chapter_v2(
-            &doc.clean,
+            image,
             &items,
             std::path::Path::new(&out_dir),
             &options,
+            offset,
         )?;
         Ok(ExportInfo {
             files: result

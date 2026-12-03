@@ -5,6 +5,9 @@ use serde_json::json;
 use std::io::Read;
 use std::path::PathBuf;
 
+// ZPS_DATA_DIR is process-wide, so tests that change it must not run in parallel.
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn temp_dir(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("zps-test-{}-{}", std::process::id(), name));
     let _ = std::fs::remove_dir_all(&path);
@@ -874,6 +877,14 @@ fn chat_outcome_serializes_tool_calls_for_frontend() {
 }
 
 #[test]
+fn ocr_chapter_targets_skip_already_processed_pages() {
+    assert_eq!(crate::ocr::chapter_targets(5, &[0, 2]), vec![1, 3, 4]);
+    assert_eq!(crate::ocr::chapter_targets(3, &[]), vec![0, 1, 2]);
+    assert_eq!(crate::ocr::chapter_targets(3, &[1, 99]), vec![0, 2]);
+    assert!(crate::ocr::chapter_targets(2, &[0, 1]).is_empty());
+}
+
+#[test]
 fn ocr_tsv_groups_words_into_blocks() {
     let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
 5\t1\t1\t1\t1\t1\t10\t20\t40\t12\t91.5\tПривет\n\
@@ -937,7 +948,9 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             scale: 1.0,
             zip: false,
             archive_name: "Глава_69".into(),
+            page_index: None,
         },
+        0,
     )
     .unwrap();
     assert!(result.files.len() >= 3);
@@ -958,7 +971,9 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             scale: 0.5,
             zip: false,
             archive_name: "long".into(),
+            page_index: None,
         },
+        0,
     )
     .unwrap();
     assert_eq!(result.files.len(), 1);
@@ -977,7 +992,9 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             scale: 1.0,
             zip: false,
             archive_name: "png".into(),
+            page_index: None,
         },
+        0,
     )
     .unwrap();
     assert!(result
@@ -997,7 +1014,9 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             scale: 1.0,
             zip: false,
             archive_name: "Кириллица_日本語".into(),
+            page_index: None,
         },
+        0,
     )
     .unwrap();
     let archive = result.zip_path.expect("cbz path");
@@ -1007,6 +1026,152 @@ fn export_v2_supports_parts_long_png_and_cbz() {
         .unwrap()
         .to_string_lossy()
         .contains("Кириллица"));
+}
+
+#[test]
+fn export_format_controls_archive_packaging() {
+    let dir = temp_dir("export-packaging");
+    let image = RgbImage::from_pixel(80, 1200, Rgb([250, 250, 250]));
+    let options = |format: &str, zip: bool| exporter::ExportOptions {
+        format: format.to_string(),
+        max_height: 300,
+        quality: 80,
+        scale: 1.0,
+        zip,
+        archive_name: "chapter".into(),
+        page_index: None,
+    };
+
+    let parts = dir.join("parts");
+    let result =
+        exporter::export_chapter_v2(&image, &[], &parts, &options("jpg-parts", false), 0).unwrap();
+    assert!(
+        result.zip_path.is_none(),
+        "jpg-parts must not zip by default"
+    );
+    assert!(result.files.len() >= 3);
+
+    let zip = dir.join("zip");
+    let result = exporter::export_chapter_v2(&image, &[], &zip, &options("zip", false), 0).unwrap();
+    assert_eq!(result.zip_path.unwrap().extension().unwrap(), "zip");
+
+    let cbz = dir.join("cbz");
+    let result = exporter::export_chapter_v2(&image, &[], &cbz, &options("cbz", false), 0).unwrap();
+    assert_eq!(result.zip_path.unwrap().extension().unwrap(), "cbz");
+
+    let folder = dir.join("folder");
+    let result =
+        exporter::export_chapter_v2(&image, &[], &folder, &options("folder", false), 0).unwrap();
+    assert!(result.zip_path.is_none());
+    assert!(result.files.len() >= 3);
+
+    let png = dir.join("png");
+    let result = exporter::export_chapter_v2(&image, &[], &png, &options("png", false), 0).unwrap();
+    assert!(result.zip_path.is_none());
+    assert!(result
+        .files
+        .iter()
+        .all(|path| path.extension().unwrap() == "png"));
+}
+
+#[test]
+fn export_page_uses_offset_for_item_rendering() {
+    let dir = temp_dir("export-page-offset");
+    let mut page = RgbImage::from_pixel(60, 200, Rgb([255, 255, 255]));
+    for y in 20..40 {
+        for x in 0..60 {
+            page.put_pixel(x, y, Rgb([0, 0, 0]));
+        }
+    }
+    let items = vec![json!({
+        "id": "t1", "kind": "text", "x": 5, "y": 420, "w": 50, "h": 30,
+        "rotation": 0, "text": "Т", "fontFamily": "DejaVu Sans", "fontSize": 16,
+        "bold": false, "italic": false, "color": "#ff0000", "strokeColor": "#ffffff",
+        "strokeWidth": 0, "shadow": false, "align": "center", "lineSpacing": 1.0,
+        "bgColor": "#ffffff", "bgAlpha": 0, "layer": "text"
+    })];
+    let out = dir.join("page");
+    let result = exporter::export_chapter_v2(
+        &page,
+        &items,
+        &out,
+        &exporter::ExportOptions {
+            format: "jpg-long".into(),
+            max_height: 300,
+            quality: 95,
+            scale: 1.0,
+            zip: false,
+            archive_name: "chapter_001".into(),
+            page_index: Some(0),
+        },
+        400,
+    )
+    .unwrap();
+    assert_eq!(result.files.len(), 1);
+    assert_eq!(result.cuts, vec![0, 200]);
+    let saved = image::open(&result.files[0]).unwrap().to_rgb8();
+    // Item y=420 with page offset 400 lands at y=20 of the cropped page.
+    let mut red = 0;
+    for y in 0..60 {
+        for x in 0..60 {
+            let pixel = saved.get_pixel(x, y);
+            if pixel[0] > 180 && pixel[1] < 100 && pixel[2] < 100 {
+                red += 1;
+            }
+        }
+    }
+    assert!(red > 0, "translated text must be rendered inside the page");
+}
+
+#[test]
+fn repeated_save_keeps_previous_project_in_backup() {
+    let dir = temp_dir("project-backup");
+    let project_dir = dir.join("book.zpproj");
+    let image = RgbImage::from_pixel(12, 8, Rgb([10, 20, 30]));
+    project::save_project(
+        &project_dir,
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &json!({"title": "first"}),
+    )
+    .unwrap();
+    assert!(!dir.join("book.zpproj.backup").exists());
+
+    project::save_project(
+        &project_dir,
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &json!({"title": "second"}),
+    )
+    .unwrap();
+    let backup = dir.join("book.zpproj.backup");
+    assert!(backup.join("project.json").is_file());
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(backup.join("project.json")).unwrap()).unwrap();
+    assert_eq!(manifest["meta"]["title"], "first");
+    let current: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(project_dir.join("project.json")).unwrap()).unwrap();
+    assert_eq!(current["meta"]["title"], "second");
+}
+
+#[test]
+fn project_path_normalization_collapses_duplicate_extension() {
+    assert_eq!(
+        project::normalize(std::path::Path::new("book")).to_string_lossy(),
+        "book.zpproj"
+    );
+    assert_eq!(
+        project::normalize(std::path::Path::new("book.zpproj")).to_string_lossy(),
+        "book.zpproj"
+    );
+    assert_eq!(
+        project::normalize(std::path::Path::new("book.zpproj.zpproj")).to_string_lossy(),
+        "book.zpproj"
+    );
 }
 
 #[test]
@@ -1040,6 +1205,7 @@ fn project_inspect_and_backup_detect_corruption() {
 
 #[test]
 fn recovery_flow_restores_and_discards_autosave() {
+    let _guard = ENV_LOCK.lock().unwrap();
     let dir = temp_dir("recovery-data");
     std::env::set_var("ZPS_DATA_DIR", &dir);
     let autosave = project::autosave_path().unwrap();
@@ -1072,6 +1238,7 @@ fn recovery_flow_restores_and_discards_autosave() {
 
 #[test]
 fn recovery_marks_saved_session_clean() {
+    let _guard = ENV_LOCK.lock().unwrap();
     let dir = temp_dir("recovery-clean");
     std::env::set_var("ZPS_DATA_DIR", &dir);
     let autosave = project::autosave_path().unwrap();
@@ -1316,7 +1483,9 @@ fn real_chapter_export_all_formats() {
                 scale: 1.0,
                 zip: format == "zip",
                 archive_name: "Глава_69_日本語".to_string(),
+                page_index: None,
             },
+            0,
         )
         .unwrap();
         let elapsed = started.elapsed().as_millis();

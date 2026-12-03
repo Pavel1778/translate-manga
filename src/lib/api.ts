@@ -210,6 +210,7 @@ export interface ExportOptions {
   scale: number;
   zip: boolean;
   archiveName: string;
+  pageIndex?: number | null;
 }
 
 export const exportChapterV2 = (
@@ -231,8 +232,8 @@ export const ocrStatus = () => invoke<OcrStatus>("ocr_status");
 export const ocrPage = (pageIndex: number, language: string) =>
   invoke<OcrPageResult>("ocr_page", { pageIndex, language });
 
-export const ocrChapter = (language: string) =>
-  invoke<OcrChapterResult>("ocr_chapter", { language });
+export const ocrChapter = (language: string, skipPages: number[] = []) =>
+  invoke<OcrChapterResult>("ocr_chapter", { language, skipPages });
 
 export const ocrCancel = () => invoke<void>("ocr_cancel");
 

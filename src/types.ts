@@ -86,6 +86,7 @@ export interface TextItem extends BaseItem {
   lineSpacing: number;
   bgColor: string;
   bgAlpha: number;
+  opacity?: number;
   layer: "text";
 }
 
@@ -206,7 +207,14 @@ export interface ShapeStyle {
 }
 
 export type HistoryEntry =
-  | { type: "vector"; before: Item[]; after: Item[]; label: string }
+  | {
+      type: "vector";
+      before: Item[];
+      after: Item[];
+      beforeGroups?: ItemGroup[];
+      afterGroups?: ItemGroup[];
+      label: string;
+    }
   | { type: "raster"; label: string };
 
 export interface HistoryState {
@@ -225,6 +233,7 @@ export interface OcrRegion {
   confidence: number;
   language: string;
   order: number;
+  excluded?: boolean;
 }
 
 export type TranslationStatus = "pending" | "translated" | "edited" | "error";
@@ -311,6 +320,7 @@ export interface OcrChapterResult {
   totalRegions: number;
   processedPages: number;
   emptyPages: number;
+  skippedPages: number;
   lowConfidence: number;
   cancelled: boolean;
   elapsedMs: number;

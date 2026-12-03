@@ -22,6 +22,7 @@ import SplitView from "./components/SplitView";
 import RecoveryModal from "./components/RecoveryModal";
 import * as api from "./lib/api";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
+import { useFps } from "./lib/fps";
 import { runQueue } from "./lib/queue";
 import {
   expandSelectionWithGroups,
@@ -226,6 +227,7 @@ export default function App() {
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [translateBusy, setTranslateBusy] = useState(false);
   const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
+  const [cleanProgress, setCleanProgress] = useState<{ done: number; total: number } | null>(null);
   const [splitView, setSplitView] = useState(false);
   const [pageY, setPageY] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
@@ -256,9 +258,10 @@ export default function App() {
     directory: "",
     maxHeight: 4000,
     quality: 92,
-    zip: true,
+    zip: false,
     format: "zip",
     scale: 1,
+    scope: "chapter",
   });
   const [lastTranslation, setLastTranslation] = useState("");
   const [lastTranslationRect, setLastTranslationRect] = useState<Selection | null>(null);
@@ -286,6 +289,7 @@ export default function App() {
   const messagesRef = useRef(messages);
   const layersRef = useRef(layers);
   const metaRef = useRef(meta);
+  const activePageRef = useRef(activePage);
 
   itemsRef.current = items;
   selectionRef.current = selection;
@@ -309,6 +313,7 @@ export default function App() {
   messagesRef.current = messages;
   layersRef.current = layers;
   metaRef.current = meta;
+  activePageRef.current = activePage;
 
   const selectedItem = useMemo(() => {
     const id = selectedIds[selectedIds.length - 1];
@@ -316,6 +321,7 @@ export default function App() {
   }, [items, selectedIds]);
 
   const notify = useCallback((text: string) => setToast(text), []);
+  const fps = useFps();
 
   useEffect(() => {
     if (!toast) return;
@@ -404,11 +410,24 @@ export default function App() {
   }, []);
 
   const updateItems = useCallback(
-    (next: Item[], label: string) => {
+    (next: Item[], label: string, nextGroups?: ItemGroup[]) => {
       const before = itemsRef.current;
-      pushHistory({ type: "vector", before, after: next, label });
+      const beforeGroups = groupsRef.current;
+      const afterGroups = nextGroups ?? beforeGroups;
+      pushHistory({
+        type: "vector",
+        before,
+        after: next,
+        beforeGroups,
+        afterGroups,
+        label,
+      });
       itemsRef.current = next;
       setItems(next);
+      if (nextGroups) {
+        groupsRef.current = nextGroups;
+        setGroups(nextGroups);
+      }
       setDirty(true);
     },
     [pushHistory]
@@ -445,6 +464,10 @@ export default function App() {
       if (entry.type === "vector") {
         itemsRef.current = entry.before;
         setItems(entry.before);
+        if (entry.beforeGroups) {
+          groupsRef.current = entry.beforeGroups;
+          setGroups(entry.beforeGroups);
+        }
         setSelectedIds([]);
       } else {
         await api.undoRaster();
@@ -467,6 +490,10 @@ export default function App() {
       if (entry.type === "vector") {
         itemsRef.current = entry.after;
         setItems(entry.after);
+        if (entry.afterGroups) {
+          groupsRef.current = entry.afterGroups;
+          setGroups(entry.afterGroups);
+        }
         setSelectedIds([]);
       } else {
         await api.redoRaster();
@@ -491,8 +518,7 @@ export default function App() {
       return;
     }
     const next = itemsRef.current.filter((item) => !ids.includes(item.id));
-    updateItems(next, "Удаление объектов");
-    setGroups((previous) => pruneGroups(previous, next));
+    updateItems(next, "Удаление объектов", pruneGroups(groupsRef.current, next));
     setSelectedIds([]);
   }, [notify, updateItems]);
 
@@ -536,8 +562,7 @@ export default function App() {
       notify("Для группы нужно выбрать минимум два объекта");
       return;
     }
-    updateItems(result.items, "Группировка");
-    setGroups(result.groups);
+    updateItems(result.items, "Группировка", result.groups);
     setSelectedIds(result.group.itemIds);
   }, [notify, updateItems]);
 
@@ -548,8 +573,7 @@ export default function App() {
       return;
     }
     const result = ungroupSelection(itemsRef.current, groupsRef.current, ids);
-    updateItems(result.items, "Разгруппировка");
-    setGroups(result.groups);
+    updateItems(result.items, "Разгруппировка", result.groups);
   }, [notify, updateItems]);
 
   const patchItem = useCallback(
@@ -589,7 +613,7 @@ export default function App() {
   const setItemOpacity = useCallback(
     (id: string, value: number) => {
       const item = itemsRef.current.find((entry) => entry.id === id);
-      if (!item || item.kind === "text") return;
+      if (!item) return;
       patchItem(id, { opacity: value }, "Прозрачность");
     },
     [patchItem]
@@ -854,9 +878,14 @@ export default function App() {
       }
       const maxHeight = overrides?.maxHeight ?? exportRef.current.maxHeight;
       const zip = overrides?.zip ?? exportRef.current.zip;
-      setBusy("Рендерю и нарезаю главу…");
+      const settings = exportRef.current;
+      const pageIndex = settings.scope === "page" ? activePageRef.current : null;
+      setBusy(
+        pageIndex === null
+          ? "Рендерю и нарезаю главу…"
+          : `Рендерю страницу ${pageIndex + 1}…`
+      );
       try {
-        const settings = exportRef.current;
         const result = await api.exportChapterV2(
           directory,
           {
@@ -866,11 +895,16 @@ export default function App() {
             scale: settings.scale,
             zip,
             archiveName: sanitizeName(docRef.current.title),
+            pageIndex,
           },
           itemsRef.current
         );
         setExportResult(result);
-        notify(`Экспорт готов: ${result.pages} страниц`);
+        notify(
+          pageIndex === null
+            ? `Экспорт готов: ${result.pages} файлов`
+            : `Страница ${pageIndex + 1} экспортирована: ${result.pages} файл(ов)`
+        );
       } catch (error) {
         notify(`Ошибка экспорта: ${String(error)}`);
       } finally {
@@ -1380,6 +1414,16 @@ export default function App() {
         actionsRef.current.groupSelected();
         return;
       }
+      if (ctrl && event.shiftKey && key === "d") {
+        event.preventDefault();
+        setSplitView((value) => !value);
+        return;
+      }
+      if (ctrl && event.shiftKey && key === "l") {
+        event.preventDefault();
+        setTheme((value) => (value === "light" ? "dark" : "light"));
+        return;
+      }
       if (ctrl && key === "d") {
         event.preventDefault();
         actionsRef.current.duplicateSelected();
@@ -1502,19 +1546,23 @@ export default function App() {
   );
 
   const runOcrChapter = useCallback(
-    async (language: string) => {
+    async (language: string, skipExisting = true) => {
       if (!docRef.current) return;
+      const donePages = skipExisting
+        ? Array.from(new Set(ocrRegionsRef.current.map((region) => region.pageIndex)))
+        : [];
+      const remaining = Math.max(1, pages.length - donePages.length);
       setOcrBusy(true);
-      setOcrProgress({ done: 0, total: pages.length || 1, page: 0, regions: 0, error: null, cancelled: false });
+      setOcrProgress({ done: 0, total: remaining, page: 0, regions: 0, error: null, cancelled: false });
       let unlisten: (() => void) | undefined;
       try {
         unlisten = await listen<OcrProgress>("ocr-progress", (event) =>
           setOcrProgress(event.payload)
         );
-        const result = await api.ocrChapter(language);
+        const result = await api.ocrChapter(language, donePages);
         mergeRegions(result.pages.flatMap((page) => page.regions));
         notify(
-          `OCR главы: ${result.processedPages} стр., ${result.totalRegions} блоков, пустых ${result.emptyPages}, низкая точность ${result.lowConfidence}, ${(result.elapsedMs / 1000).toFixed(1)} с${result.cancelled ? " (отменено)" : ""}`
+          `OCR главы: ${result.processedPages} стр., ${result.totalRegions} блоков, пустых ${result.emptyPages}, пропущено ${result.skippedPages}, низкая точность ${result.lowConfidence}, ${(result.elapsedMs / 1000).toFixed(1)} с${result.cancelled ? " (отменено)" : ""}`
         );
         if (result.errors.length) {
           console.warn("OCR errors", result.errors);
@@ -1768,13 +1816,21 @@ export default function App() {
 
   const cleanRegionIds = useCallback(
     async (ids: string[]) => {
-      const regions = ocrRegionsRef.current.filter((region) => ids.includes(region.id));
+      const regions = ocrRegionsRef.current.filter(
+        (region) => ids.includes(region.id) && !region.excluded
+      );
       if (!regions.length) {
         notify("Нет OCR-блоков для очистки");
         return;
       }
-      setBusy("Очищаю выделенные блоки…");
+      setBusy(`Очищаю блоки: 0/${regions.length}`);
+      setCleanProgress({ done: 0, total: regions.length });
+      let unlisten: (() => void) | undefined;
       try {
+        unlisten = await listen<{ done: number; total: number }>("clean-progress", (event) => {
+          setCleanProgress(event.payload);
+          setBusy(`Очищаю блоки: ${event.payload.done}/${event.payload.total}`);
+        });
         await api.cleanRegions(
           regions.map((region) => ({
             x: Math.round(region.x),
@@ -1791,11 +1847,22 @@ export default function App() {
       } catch (error) {
         notify(`Очистка не выполнена: ${String(error)}`);
       } finally {
+        unlisten?.();
+        setCleanProgress(null);
         setBusy(null);
       }
     },
     [afterRaster, notify]
   );
+
+  const toggleRegionExcluded = useCallback((id: string) => {
+    setOcrRegions((previous) =>
+      previous.map((region) =>
+        region.id === id ? { ...region, excluded: !region.excluded } : region
+      )
+    );
+    setDirty(true);
+  }, []);
 
   const clearOcr = useCallback(() => {
     if (!ocrRegionsRef.current.length) return;
@@ -1932,16 +1999,17 @@ export default function App() {
                 versions={versions}
                 selectedIds={selectedIds}
                 onSelectIds={(ids) => setSelectedIds(expandSelectionWithGroups(items, ids))}
-                onMoveItems={(ids, dx, dy) =>
+                onMoveItems={(ids, dx, dy) => {
+                  const moving = expandSelectionWithGroups(items, ids);
                   updateItems(
                     items.map((entry) =>
-                      ids.includes(entry.id)
+                      moving.includes(entry.id)
                         ? { ...entry, x: entry.x + dx, y: entry.y + dy }
                         : entry
                     ),
                     "Перемещение объекта"
-                  )
-                }
+                  );
+                }}
                 onTransformItem={(id, patch) =>
                   updateItems(
                     items.map((entry) =>
@@ -1951,6 +2019,7 @@ export default function App() {
                   )
                 }
                 onEditText={setEditingText}
+                onCreateTextFromRegion={createTextFromRegion}
                 pageY={pageY}
                 onClose={() => setSplitView(false)}
               />
@@ -2035,6 +2104,7 @@ export default function App() {
               x: {cursor.x}, y: {cursor.y}
             </span>
             <span>Инструмент: {TOOL_LABELS[tool]}</span>
+            <span title="Кадры в секунду веб-интерфейса">FPS: {fps}</span>
             <span className="ml-auto">
               ИИ: {provider.name} · {provider.model || "модель не выбрана"}
             </span>
@@ -2145,9 +2215,13 @@ export default function App() {
                 busy={ocrBusy}
                 progress={ocrProgress}
                 onRunPage={(language) => void runOcrPage(language)}
-                onRunChapter={(language) => void runOcrChapter(language)}
+                onRunChapter={(language, skipExisting) =>
+                  void runOcrChapter(language, skipExisting)
+                }
                 onCancel={cancelOcr}
                 onUpdateRegion={updateRegion}
+                onToggleExcluded={toggleRegionExcluded}
+                cleanProgress={cleanProgress}
                 onSelectRegion={selectRegion}
                 selectedRegionId={selectedRegionId}
                 onTranslate={(ids) => void translateRegions(ids)}
@@ -2226,6 +2300,8 @@ export default function App() {
                     onChooseDirectory={chooseExportDirectory}
                     onExport={() => void runExport()}
                     busy={!!busy}
+                    pageCount={pages.length}
+                    activePage={activePage}
                   />
                 )}
               </div>

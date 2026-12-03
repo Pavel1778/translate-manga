@@ -572,6 +572,14 @@ export function HotkeysModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+const plural = (value: number, one: string, few: string, many: string) => {
+  const last = value % 10;
+  const lastTwo = value % 100;
+  if (last === 1 && lastTwo !== 11) return one;
+  if (last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return few;
+  return many;
+};
+
 export function ExportResultModal({
   result,
   onOpenFolder,
@@ -590,7 +598,9 @@ export function ExportResultModal({
         </button>
       </div>
       <div className="space-y-3 p-4 text-sm text-body">
-        <div className="text-2xl font-semibold text-body">{result.pages} страниц</div>
+        <div className="text-2xl font-semibold text-body">
+          {result.pages} {plural(result.pages, "страница", "страницы", "страниц")}
+        </div>
         <div className="text-xs text-muted">
           Нарезка по пробелам между кадрами · JPEG с заданным качеством
         </div>

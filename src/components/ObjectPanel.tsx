@@ -49,7 +49,7 @@ const itemLabel = (item: Item) =>
   item.name?.trim() ||
   (item.kind === "text" ? item.text.replace(/\s+/g, " ").slice(0, 40) : kindLabel(item));
 
-const itemOpacity = (item: Item) => (item.kind === "text" ? 1 : item.opacity);
+const itemOpacity = (item: Item) => item.opacity ?? 1;
 
 export default function ObjectPanel({
   items,

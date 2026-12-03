@@ -10,12 +10,14 @@ vi.mock("./ViewportPane", () => ({
     testId,
     layers,
     regions,
+    onSelectRegion,
   }: {
     viewport: { x: number; y: number; zoom: number };
     onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
     testId?: string;
     layers: string[];
-    regions?: unknown[];
+    regions?: Array<{ id: string }>;
+    onSelectRegion?: (region: { id: string } | null) => void;
   }) => (
     <div
       data-testid={testId}
@@ -32,6 +34,11 @@ vi.mock("./ViewportPane", () => ({
       >
         zoom-{testId}
       </button>
+      {regions?.map((region) => (
+        <button key={region.id} onClick={() => onSelectRegion?.(region)}>
+          region-{region.id}
+        </button>
+      ))}
     </div>
   ),
 }));
@@ -91,6 +98,43 @@ describe("SplitView", () => {
     const before = zoomOf("split-left");
     fireEvent.click(screen.getByText("zoom-split-right"));
     expect(zoomOf("split-left")).toBeCloseTo(before);
+  });
+
+  it("keeps the same world point aligned when only pan is synchronised", () => {
+    renderSplit();
+    fireEvent.click(screen.getByTitle("Синхронный зум"));
+    const leftZoom = zoomOf("split-left");
+    fireEvent.click(screen.getByText("zoom-split-right"));
+    const rightZoom = zoomOf("split-right");
+    expect(zoomOf("split-left")).toBeCloseTo(leftZoom);
+    // screen pan is scaled by the zoom ratio so the same world position stays visible
+    expect(Number(screen.getByTestId("split-left").getAttribute("data-x"))).toBeCloseTo(
+      (20 + 10) * (leftZoom / rightZoom)
+    );
+  });
+
+  it("creates a text object from the selected OCR region", () => {
+    const onCreateTextFromRegion = vi.fn();
+    render(
+      <SplitView
+        doc={doc}
+        rev={0}
+        items={[]}
+        regions={[{ id: "r1", pageIndex: 0, x: 0, y: 0, w: 10, h: 10, text: "你好", confidence: 90, language: "chi_sim", order: 0 }]}
+        versions={[]}
+        selectedIds={[]}
+        onSelectIds={vi.fn()}
+        onMoveItems={vi.fn()}
+        onTransformItem={vi.fn()}
+        onEditText={vi.fn()}
+        onCreateTextFromRegion={onCreateTextFromRegion}
+        pageY={null}
+        onClose={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByText("region-r1"));
+    fireEvent.click(screen.getByText("В текст"));
+    expect(onCreateTextFromRegion).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }));
   });
 
   it("persists sync preferences", () => {

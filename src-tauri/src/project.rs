@@ -24,11 +24,45 @@ pub struct LoadedProject {
 }
 
 pub fn normalize(path: &Path) -> PathBuf {
-    if path.extension().and_then(|value| value.to_str()) == Some("zpproj") {
-        path.to_path_buf()
-    } else {
-        PathBuf::from(format!("{}.zpproj", path.display()))
+    // The GTK save dialog may append the filter extension even when the user typed it,
+    // so collapse "name.zpproj.zpproj" back to a single suffix.
+    let text = path.to_string_lossy();
+    let base = text.trim_end_matches(".zpproj");
+    PathBuf::from(format!("{base}.zpproj"))
+}
+
+fn backup_existing(directory: &Path) -> Result<(), String> {
+    if !directory.join("project.json").is_file() {
+        return Ok(());
     }
+    let name = directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("project");
+    let parent = directory
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let target = parent.join(format!("{name}.backup"));
+    if target.is_dir() {
+        std::fs::remove_dir_all(&target)
+            .map_err(|error| format!("Не удалось обновить резервную копию: {error}"))?;
+    }
+    std::fs::create_dir_all(&target)
+        .map_err(|error| format!("Не удалось создать резервную копию: {error}"))?;
+    for file in ["project.json", "clean.png", "original.jpg"] {
+        let source = directory.join(file);
+        if !source.is_file() {
+            continue;
+        }
+        let destination = target.join(file);
+        // Hard links keep the previous save without copying a multi-megabyte image.
+        if std::fs::hard_link(&source, &destination).is_err() {
+            std::fs::copy(&source, &destination)
+                .map_err(|error| format!("Не удалось скопировать {file} в резерв: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn save_project(
@@ -42,6 +76,7 @@ pub fn save_project(
     let directory = normalize(path);
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("Не удалось создать папку проекта: {error}"))?;
+    backup_existing(&directory)?;
 
     let clean_path = directory.join("clean.png");
     let clean_temporary = directory.join("clean.tmp.png");

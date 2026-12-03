@@ -74,7 +74,7 @@ export default function VectorNode({
       rotation={item.rotation}
       draggable={listening}
       listening={listening}
-      opacity={item.visible === false ? 0 : 1}
+      opacity={item.visible === false ? 0 : item.opacity ?? 1}
       onMouseDown={(event) => {
         onSelect(item.id, additive(event));
         event.cancelBubble = true;
