@@ -122,19 +122,48 @@ async fn send_json(
     request: reqwest::RequestBuilder,
     provider: &ProviderConfig,
 ) -> Result<Value, String> {
-    let response = request.send().await.map_err(|error| {
-        if error.is_timeout() {
-            format!("Таймаут запроса к {}", provider.name)
-        } else {
-            format!("Не удалось подключиться к {}: {error}", provider.name)
+    const ATTEMPTS: usize = 3;
+    let mut last_error = String::new();
+    for attempt in 0..ATTEMPTS {
+        let builder = match request.try_clone() {
+            Some(builder) => builder,
+            None => return Err("Не удалось повторить запрос к API".to_string()),
+        };
+        let response = match builder.send().await {
+            Ok(response) => response,
+            Err(error) => {
+                if error.is_timeout() {
+                    last_error = format!("Таймаут запроса к {}", provider.name);
+                } else {
+                    last_error = format!("Не удалось подключиться к {}: {error}", provider.name);
+                }
+                if attempt + 1 < ATTEMPTS {
+                    tokio_sleep(attempt).await;
+                    continue;
+                }
+                return Err(last_error);
+            }
+        };
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        if status.is_success() {
+            return serde_json::from_str(&text)
+                .map_err(|error| format!("Некорректный ответ API: {error}"));
         }
-    })?;
-    let status = response.status();
-    let text = response.text().await.unwrap_or_default();
-    if !status.is_success() {
-        return Err(http_error(status, &text));
+        last_error = http_error(status, &text);
+        let retryable = status.as_u16() == 429 || status.is_server_error();
+        if retryable && attempt + 1 < ATTEMPTS {
+            tokio_sleep(attempt).await;
+            continue;
+        }
+        return Err(last_error);
     }
-    serde_json::from_str(&text).map_err(|error| format!("Некорректный ответ API: {error}"))
+    Err(last_error)
+}
+
+async fn tokio_sleep(attempt: usize) {
+    let millis = 400u64.saturating_mul(1u64 << attempt.min(4));
+    tokio::time::sleep(Duration::from_millis(millis)).await;
 }
 
 fn message_content(message: &Value) -> String {
@@ -458,9 +487,20 @@ pub async fn chat(
     messages: &[Value],
     tools: Option<&[Value]>,
 ) -> Result<ChatOutcome, String> {
+    chat_with_limit(provider, explicit_key, messages, tools, provider.max_tokens).await
+}
+
+pub async fn chat_with_limit(
+    provider: &ProviderConfig,
+    explicit_key: Option<&str>,
+    messages: &[Value],
+    tools: Option<&[Value]>,
+    max_tokens: Option<u32>,
+) -> Result<ChatOutcome, String> {
     require_model(provider)?;
     let key = resolve_key(provider, explicit_key);
     require_key(provider, key.as_ref())?;
+    let limit = max_tokens.unwrap_or(4096).clamp(16, 32768);
     let http = client(180)?;
     match provider.kind.as_str() {
         "ollama" => {
@@ -468,7 +508,7 @@ pub async fn chat(
                 "model": provider.model,
                 "messages": neutral_to_ollama_messages(messages),
                 "stream": false,
-                "options": {"temperature": 0.4},
+                "options": {"temperature": 0.4, "num_predict": limit},
             });
             if let Some(tools) = tools {
                 if !tools.is_empty() {
@@ -496,6 +536,7 @@ pub async fn chat(
                 "model": provider.model,
                 "messages": neutral_to_openai_messages(messages),
                 "temperature": 0.4,
+                "max_tokens": limit,
                 "stream": false,
             });
             if let Some(tools) = tools {
@@ -541,7 +582,7 @@ pub async fn chat(
             let (system, messages) = anthropic_messages(messages);
             let mut body = json!({
                 "model": provider.model,
-                "max_tokens": 4096,
+                "max_tokens": limit,
                 "messages": messages,
                 "temperature": 0.4,
             });
@@ -581,7 +622,7 @@ pub async fn chat(
             let (system, contents) = gemini_contents(messages);
             let mut body = json!({
                 "contents": contents,
-                "generationConfig": {"temperature": 0.4},
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": limit},
             });
             if let Some(system) = system {
                 body["systemInstruction"] = json!({"parts": [{"text": system}]});
@@ -811,6 +852,77 @@ pub async fn translate_batch(
     glossary: &[(String, String)],
     context: &str,
 ) -> Result<Vec<(String, String)>, String> {
+    let mut output = Vec::with_capacity(requests.len());
+    translate_batch_into(
+        provider,
+        explicit_key,
+        requests,
+        target,
+        glossary,
+        context,
+        &mut output,
+    )
+    .await?;
+    Ok(output)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn translate_batch_into<'a>(
+    provider: &'a ProviderConfig,
+    explicit_key: Option<&'a str>,
+    requests: &'a [(String, String)],
+    target: &'a str,
+    glossary: &'a [(String, String)],
+    context: &'a str,
+    output: &'a mut Vec<(String, String)>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
+    Box::pin(async move {
+        match translate_batch_once(provider, explicit_key, requests, target, glossary, context)
+            .await
+        {
+            Ok(items) => {
+                output.extend(items);
+                Ok(())
+            }
+            Err(error) => {
+                if requests.len() <= 1 {
+                    return Err(error);
+                }
+                let middle = requests.len() / 2;
+                translate_batch_into(
+                    provider,
+                    explicit_key,
+                    &requests[..middle],
+                    target,
+                    glossary,
+                    context,
+                    output,
+                )
+                .await?;
+                translate_batch_into(
+                    provider,
+                    explicit_key,
+                    &requests[middle..],
+                    target,
+                    glossary,
+                    context,
+                    output,
+                )
+                .await?;
+                Ok(())
+            }
+        }
+    })
+}
+
+async fn translate_batch_once(
+    provider: &ProviderConfig,
+    explicit_key: Option<&str>,
+    requests: &[(String, String)],
+    target: &str,
+    glossary: &[(String, String)],
+    context: &str,
+) -> Result<Vec<(String, String)>, String> {
     require_model(provider)?;
     if requests.is_empty() {
         return Ok(Vec::new());
@@ -852,7 +964,14 @@ pub async fn translate_batch(
         json!({"role": "system", "content": system}),
         json!({"role": "user", "content": user}),
     ];
-    let outcome = chat(provider, explicit_key, &messages, None).await?;
+    let outcome = chat_with_limit(
+        provider,
+        explicit_key,
+        &messages,
+        None,
+        Some(provider.max_tokens.unwrap_or(2048)),
+    )
+    .await?;
     let value = extract_json_array(&outcome.content)
         .ok_or_else(|| "Модель вернула не JSON-массив переводов".to_string())?;
     let array = value
