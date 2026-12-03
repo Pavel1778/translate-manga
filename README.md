@@ -8,7 +8,7 @@
 
 ## Статус релиза 1.0.0
 
-- Исходники этой итерации: Rust **67** тестов PASS, frontend **57** тестов PASS,
+- Исходники этой итерации: Rust **70** тестов PASS, frontend **57** тестов PASS,
   `cargo fmt --check` PASS, `npm run build` PASS, `npm audit --audit-level=high` — 0.
 - AppImage **пересобран** из финального release-бинарника и проверен в GUI:
   запуск, импорт 82 страниц, Split View, OCR, темы, сохранение/открытие, экспорт

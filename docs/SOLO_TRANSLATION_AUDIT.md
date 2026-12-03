@@ -159,7 +159,7 @@ pending-recovery startup-глава не открывается автомати
 
 ## 8. Тесты
 
-- Rust: `cargo test --locked` → **67 passed**, 4 ignored (реальные OCR/AI/export/save).
+- Rust: `cargo test --locked` → **70 passed**, 4 ignored (реальные OCR/AI/export/save).
 - Frontend: `npm test` → **57 passed** (11 файлов).
 - `npm run build` → PASS.
 - `cargo fmt --check` → PASS.
@@ -258,3 +258,23 @@ HEAD на входе: `221ccf4`. Ветка: `release/v1.0.0-hardening`.
 
 **Итоговый статус второй итерации: READY FOR NEXT VALIDATION.** Windows runtime и
 FUSE-запуск AppImage остаются непроверенными; релизом проект не объявляется.
+
+
+## 12. Аудит перед интеграцией в main
+
+- Секреты: high-confidence скан всех git-объектов (246 blobs < 5 МБ) — 0 совпадений;
+  ключ Groq в репозиторий не попадал, использовался только `/tmp/groq_key`.
+- API-ключи: системный keyring; JSON настроек ключей не содержит; при недоступном
+  Secret Service — понятная ошибка без утечки значения.
+- Error bodies провайдеров редактируются (`gsk_`, `sk-`, `AIza`, `ghp_`, ... → `***`).
+- Публичные AI endpoint требуют HTTPS; HTTP разрешён только localhost/частным сетям.
+- IPC: только явный список команд, нет shell/fs-плагинов, CSP production без
+  `unsafe-eval` и внешних источников; AI tool calls ограничены 4 известными командами.
+- Файлы: `*.zpproj` проверяет версию/наличие файлов/размеры; backup и recovery не
+  перезаписывают основной проект без копии; экспорт не удаляет файлы вне out_dir.
+- ZIP/CBZ: приложение только создаёт архивы, не распаковывает; имя архива очищается
+  от разделителей пути.
+- Зависимости: `npm audit --audit-level=high` — 0; lockfile только с registry.npmjs.org;
+  `cargo audit` не установлен — **BLOCKED**.
+- Release verifier: PASS 27, BLOCKED 2 (7z отсутствует; production updater signature
+  не собиралась без ключа владельца), FAIL 0.
