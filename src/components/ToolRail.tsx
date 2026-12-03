@@ -62,7 +62,7 @@ export default function ToolRail({ tool, setTool, color, setColor }: Props) {
       <div className="mt-auto flex flex-col items-center gap-2">
         <div className="h-px w-8 bg-line" />
         <label
-          className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-[#11141b]"
+          className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-field"
           title="Текущий цвет"
         >
           <span

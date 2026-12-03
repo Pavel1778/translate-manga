@@ -872,3 +872,561 @@ fn chat_outcome_serializes_tool_calls_for_frontend() {
     assert_eq!(value["tool_calls"][0]["name"], "crop_banner");
     assert!(value.get("toolCalls").is_none());
 }
+
+#[test]
+fn ocr_tsv_groups_words_into_blocks() {
+    let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
+5\t1\t1\t1\t1\t1\t10\t20\t40\t12\t91.5\tПривет\n\
+5\t1\t1\t1\t1\t2\t55\t20\t30\t12\t80.0\tмир\n\
+5\t1\t1\t1\t2\t1\t10\t40\t60\t12\t70.0\tВторая\n\
+5\t1\t2\t1\t1\t1\t200\t300\t50\t14\t40.0\tНизкая\n";
+    let regions = crate::ocr::parse_tsv(tsv, 3, "rus");
+    assert_eq!(regions.len(), 2);
+    assert_eq!(regions[0].text, "Привет мир\nВторая");
+    assert_eq!(regions[0].page_index, 3);
+    assert_eq!(regions[0].id, "ocr-3-1-1");
+    assert!((regions[0].confidence - 80.5).abs() < 0.01);
+    assert_eq!(regions[0].x, 10.0);
+    assert_eq!(regions[0].y, 20.0);
+    assert_eq!(regions[0].w, 75.0);
+    assert_eq!(regions[0].h, 32.0);
+    assert_eq!(regions[1].confidence, 40.0);
+    assert!(regions[1].confidence < 60.0);
+}
+
+#[test]
+fn ocr_tsv_ignores_header_and_empty_words() {
+    let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
+5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t-1\t \n";
+    assert!(crate::ocr::parse_tsv(tsv, 0, "eng").is_empty());
+}
+
+#[test]
+fn extract_json_array_handles_markdown_fences() {
+    let value = crate::ai::extract_json_array("```json\n[{\"id\":\"a\",\"text\":\"Привет\"}]\n```")
+        .expect("array");
+    assert_eq!(value.as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn export_v2_supports_parts_long_png_and_cbz() {
+    let dir = temp_dir("export-v2");
+    let mut image = RgbImage::from_pixel(120, 900, Rgb([250, 250, 250]));
+    for y in 400..420 {
+        for x in 0..120 {
+            image.put_pixel(x, y, Rgb([10, 10, 10]));
+        }
+    }
+    let items = vec![json!({
+        "id": "t1", "kind": "text", "x": 10, "y": 10, "w": 100, "h": 40,
+        "rotation": 0, "text": "Тест", "fontFamily": "DejaVu Sans", "fontSize": 18,
+        "bold": false, "italic": false, "color": "#000000", "strokeColor": "#ffffff",
+        "strokeWidth": 0, "shadow": false, "align": "center", "lineSpacing": 1.1,
+        "bgColor": "#ffffff", "bgAlpha": 0, "layer": "text"
+    })];
+
+    let parts = dir.join("parts");
+    let result = exporter::export_chapter_v2(
+        &image,
+        &items,
+        &parts,
+        &exporter::ExportOptions {
+            format: "jpg-parts".into(),
+            max_height: 300,
+            quality: 80,
+            scale: 1.0,
+            zip: false,
+            archive_name: "Глава_69".into(),
+        },
+    )
+    .unwrap();
+    assert!(result.files.len() >= 3);
+    assert!(result
+        .files
+        .iter()
+        .all(|path| path.extension().unwrap() == "jpg"));
+
+    let long = dir.join("long");
+    let result = exporter::export_chapter_v2(
+        &image,
+        &items,
+        &long,
+        &exporter::ExportOptions {
+            format: "jpg-long".into(),
+            max_height: 300,
+            quality: 80,
+            scale: 0.5,
+            zip: false,
+            archive_name: "long".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(result.files.len(), 1);
+    let saved = image::open(&result.files[0]).unwrap();
+    assert_eq!(saved.width(), 60);
+
+    let png = dir.join("png");
+    let result = exporter::export_chapter_v2(
+        &image,
+        &items,
+        &png,
+        &exporter::ExportOptions {
+            format: "png".into(),
+            max_height: 300,
+            quality: 80,
+            scale: 1.0,
+            zip: false,
+            archive_name: "png".into(),
+        },
+    )
+    .unwrap();
+    assert!(result
+        .files
+        .iter()
+        .all(|path| path.extension().unwrap() == "png"));
+
+    let cbz = dir.join("cbz");
+    let result = exporter::export_chapter_v2(
+        &image,
+        &items,
+        &cbz,
+        &exporter::ExportOptions {
+            format: "cbz".into(),
+            max_height: 300,
+            quality: 80,
+            scale: 1.0,
+            zip: false,
+            archive_name: "Кириллица_日本語".into(),
+        },
+    )
+    .unwrap();
+    let archive = result.zip_path.expect("cbz path");
+    assert_eq!(archive.extension().unwrap(), "cbz");
+    assert!(archive
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .contains("Кириллица"));
+}
+
+#[test]
+fn project_inspect_and_backup_detect_corruption() {
+    let dir = temp_dir("project-inspect");
+    let project_dir = dir.join("book.zpproj");
+    let clean = RgbImage::from_pixel(20, 10, Rgb([1, 2, 3]));
+    let original = clean.clone();
+    project::save_project(
+        &project_dir,
+        &clean,
+        &original,
+        &[],
+        &json!({}),
+        &json!({"title":"T"}),
+    )
+    .unwrap();
+    let summary = project::inspect(&project_dir);
+    assert!(summary.valid);
+    assert_eq!(summary.width, Some(20));
+    assert_eq!(summary.height, Some(10));
+
+    let backup = project::backup(&project_dir).unwrap().expect("backup");
+    assert!(backup.join("project.json").is_file());
+
+    std::fs::write(project_dir.join("project.json"), b"{ broken").unwrap();
+    let summary = project::inspect(&project_dir);
+    assert!(!summary.valid);
+    assert!(summary.reason.unwrap().contains("повреждён"));
+}
+
+#[test]
+fn recovery_flow_restores_and_discards_autosave() {
+    let dir = temp_dir("recovery-data");
+    std::env::set_var("ZPS_DATA_DIR", &dir);
+    let autosave = project::autosave_path().unwrap();
+    let clean = RgbImage::from_pixel(16, 8, Rgb([9, 9, 9]));
+    project::save_project(
+        &autosave,
+        &clean,
+        &clean,
+        &[],
+        &json!({}),
+        &json!({"title":"Rec"}),
+    )
+    .unwrap();
+    crate::recovery::mark_dirty(Some(std::path::Path::new("/tmp/main.zpproj")));
+
+    let info = crate::recovery::recovery_info();
+    assert!(info.pending);
+    assert!(info.valid);
+    assert_eq!(info.width, Some(16));
+    assert_eq!(info.project_path.as_deref(), Some("/tmp/main.zpproj"));
+
+    let loaded = crate::recovery::recover().unwrap();
+    assert_eq!(loaded.clean.width(), 16);
+
+    crate::recovery::discard().unwrap();
+    let info = crate::recovery::recovery_info();
+    assert!(!info.pending);
+    std::env::remove_var("ZPS_DATA_DIR");
+}
+
+#[test]
+fn recovery_marks_saved_session_clean() {
+    let dir = temp_dir("recovery-clean");
+    std::env::set_var("ZPS_DATA_DIR", &dir);
+    let autosave = project::autosave_path().unwrap();
+    let clean = RgbImage::from_pixel(8, 8, Rgb([1, 1, 1]));
+    project::save_project(&autosave, &clean, &clean, &[], &json!({}), &json!({})).unwrap();
+    crate::recovery::mark_dirty(None);
+    assert!(crate::recovery::recovery_info().pending);
+    crate::recovery::mark_saved(std::path::Path::new("/tmp/project.zpproj")).unwrap();
+    let info = crate::recovery::recovery_info();
+    assert!(!info.pending);
+    assert!(!autosave.exists());
+    std::env::remove_var("ZPS_DATA_DIR");
+}
+
+#[test]
+#[ignore]
+fn real_ai_translation_batches() {
+    use crate::ai_settings::ProviderConfig;
+    let key = std::fs::read_to_string("/tmp/groq_key")
+        .or_else(|_| {
+            std::env::var("GROQ_API_KEY")
+                .map_err(|_| std::io::Error::new(std::io::ErrorKind::NotFound, "no key"))
+        })
+        .expect("Groq key file or GROQ_API_KEY")
+        .trim()
+        .to_string();
+    let provider = ProviderConfig {
+        id: "groq".to_string(),
+        name: "Groq".to_string(),
+        kind: "openai".to_string(),
+        base_url: "https://api.groq.com/openai/v1".to_string(),
+        model: "qwen/qwen3.8-27b".to_string(),
+    };
+    let glossary = vec![
+        ("林风".to_string(), "Линь Фэн".to_string()),
+        ("师父".to_string(), "учитель".to_string()),
+    ];
+    let first: Vec<(String, String)> = vec![
+        ("b1".into(), "你好，我是林风。".into()),
+        ("b2".into(), "你到底是谁？".into()),
+        ("b3".into(), "师父，我明白了。".into()),
+        ("b4".into(), "这股力量……不可能！".into()),
+        ("b5".into(), "快跑，别回头！".into()),
+        ("b6".into(), "三年之后，我会回来的。".into()),
+        ("b7".into(), "你竟然突破了？".into()),
+    ];
+    let second: Vec<(String, String)> = vec![
+        ("c1".into(), "从此以后，我们再无瓜葛。".into()),
+        ("c2".into(), "这一剑，名为诛仙。".into()),
+        ("c3".into(), "别碰那个东西！".into()),
+        ("c4".into(), "我一定会救你出去。".into()),
+        ("c5".into(), "天要亡我，我便逆天。".into()),
+    ];
+
+    let started = std::time::Instant::now();
+    let first_result = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &first,
+        "русский",
+        &glossary,
+        "Сянься, боевые искусства, клан Линь",
+    ))
+    .expect("first batch");
+    let second_result = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &second,
+        "русский",
+        &glossary,
+        "Сянься, боевые искусства, клан Линь",
+    ))
+    .expect("second batch");
+    let elapsed = started.elapsed().as_millis();
+
+    for (id, text) in &first_result {
+        println!("{id} => {text}");
+    }
+    for (id, text) in &second_result {
+        println!("{id} => {text}");
+    }
+    assert_eq!(first_result.len(), first.len());
+    assert_eq!(second_result.len(), second.len());
+    assert!(first_result.iter().all(|(_, text)| !text.trim().is_empty()));
+    assert!(second_result
+        .iter()
+        .all(|(_, text)| !text.trim().is_empty()));
+    println!(
+        "TOTAL blocks={} elapsed_ms={} model={}",
+        first_result.len() + second_result.len(),
+        elapsed,
+        provider.model
+    );
+
+    let mut bad = provider.clone();
+    bad.model = "model-that-does-not-exist".to_string();
+    let failure = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &bad,
+        Some(&key),
+        &first[..1],
+        "русский",
+        &[],
+        "",
+    ));
+    assert!(failure.is_err(), "invalid model must fail");
+    println!("invalid model error: {}", failure.unwrap_err());
+}
+
+#[test]
+#[ignore]
+fn real_chapter_ocr() {
+    let path = std::env::var("ZPS_OCR_CHAPTER").expect("ZPS_OCR_CHAPTER is required");
+    let language = std::env::var("ZPS_OCR_LANG").unwrap_or_else(|_| "chi_sim+eng".to_string());
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    println!(
+        "chapter: pages={} strip={}x{} errors={} warnings={}",
+        stitched.pages,
+        stitched.image.width(),
+        stitched.image.height(),
+        stitched.errors.len(),
+        stitched.warnings.len()
+    );
+    let started = std::time::Instant::now();
+    let mut total_regions = 0usize;
+    let mut empty_pages = 0usize;
+    let mut low_confidence = 0usize;
+    let mut zero_size = 0usize;
+    let mut outside = 0usize;
+    let mut failures = 0usize;
+    for (index, page) in stitched.page_infos.iter().enumerate() {
+        let y = page.y.min(stitched.image.height().saturating_sub(1));
+        let width = page.width.min(stitched.image.width()).max(1);
+        let height = page
+            .height
+            .min(stitched.image.height().saturating_sub(y))
+            .max(1);
+        let crop = image::imageops::crop_imm(&stitched.image, 0, y, width, height).to_image();
+        match crate::ocr::recognize_page(&crop, index, &language) {
+            Ok(result) => {
+                total_regions += result.regions.len();
+                if result.empty {
+                    empty_pages += 1;
+                }
+                low_confidence += result
+                    .regions
+                    .iter()
+                    .filter(|region| region.confidence < 60.0)
+                    .count();
+                for region in &result.regions {
+                    if region.w <= 0.0 || region.h <= 0.0 {
+                        zero_size += 1;
+                    }
+                    if region.x < 0.0
+                        || region.y < 0.0
+                        || region.x + region.w > width as f32 + 1.0
+                        || region.y + region.h > height as f32 + 1.0
+                    {
+                        outside += 1;
+                    }
+                }
+                println!(
+                    "page {:03}: {}x{} regions={} empty={} low={} elapsed={}ms",
+                    index + 1,
+                    width,
+                    height,
+                    result.regions.len(),
+                    result.empty,
+                    result
+                        .regions
+                        .iter()
+                        .filter(|region| region.confidence < 60.0)
+                        .count(),
+                    result.elapsed_ms
+                );
+            }
+            Err(error) => {
+                failures += 1;
+                println!("page {:03}: ERROR {error}", index + 1);
+            }
+        }
+    }
+    let elapsed = started.elapsed().as_millis();
+    println!(
+        "TOTAL pages={} processed={} empty_pages={} regions={} low_conf={} zero_size={} outside_bbox={} failures={} elapsed_ms={} avg_ms={}",
+        stitched.page_infos.len(),
+        stitched.page_infos.len() - failures,
+        empty_pages,
+        total_regions,
+        low_confidence,
+        zero_size,
+        outside,
+        failures,
+        elapsed,
+        elapsed / stitched.page_infos.len().max(1) as u128
+    );
+    assert_eq!(failures, 0, "OCR failed on some pages");
+    assert_eq!(zero_size, 0, "zero-sized regions detected");
+    assert_eq!(outside, 0, "regions outside page bounds detected");
+}
+
+fn rss_kb() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            return rest
+                .trim()
+                .trim_end_matches("kB")
+                .trim()
+                .parse::<u64>()
+                .ok();
+        }
+    }
+    None
+}
+
+#[test]
+#[ignore]
+fn real_chapter_export_all_formats() {
+    let path = std::env::var("ZPS_EXPORT_CHAPTER")
+        .or_else(|_| std::env::var("ZPS_OCR_CHAPTER"))
+        .expect("ZPS_EXPORT_CHAPTER or ZPS_OCR_CHAPTER is required");
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    println!(
+        "chapter: pages={} strip={}x{} rss_kb={:?}",
+        stitched.pages,
+        stitched.image.width(),
+        stitched.image.height(),
+        rss_kb()
+    );
+    let root = temp_dir("real-export");
+    for format in ["jpg-parts", "jpg-long", "png", "zip", "cbz", "folder"] {
+        let out = root.join(format);
+        let started = std::time::Instant::now();
+        let result = exporter::export_chapter_v2(
+            &stitched.image,
+            &[],
+            &out,
+            &exporter::ExportOptions {
+                format: format.to_string(),
+                max_height: 4000,
+                quality: 92,
+                scale: 1.0,
+                zip: format == "zip",
+                archive_name: "Глава_69_日本語".to_string(),
+            },
+        )
+        .unwrap();
+        let elapsed = started.elapsed().as_millis();
+        let zip = result
+            .zip_path
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+        println!(
+            "format={format} files={} cuts={} zip={} elapsed_ms={elapsed} rss_kb={:?}",
+            result.files.len(),
+            result.cuts.len(),
+            zip,
+            rss_kb()
+        );
+        assert!(!result.files.is_empty(), "{format} produced no files");
+        if format == "cbz" {
+            let archive = result.zip_path.as_ref().expect("cbz archive");
+            assert_eq!(archive.extension().unwrap(), "cbz");
+        }
+        if format == "zip" {
+            let archive = result.zip_path.as_ref().expect("zip archive");
+            assert_eq!(archive.extension().unwrap(), "zip");
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn real_project_save_and_open() {
+    let path = std::env::var("ZPS_SAVE_CHAPTER")
+        .or_else(|_| std::env::var("ZPS_OCR_CHAPTER"))
+        .expect("ZPS_SAVE_CHAPTER or ZPS_OCR_CHAPTER is required");
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    let root = temp_dir("real-project");
+    let project_dir = root.join("Глава_69.zpproj");
+    let items = vec![json!({
+        "id": "t1", "kind": "text", "x": 40, "y": 40, "w": 300, "h": 80,
+        "rotation": 0, "text": "Тест сохранения", "fontFamily": "DejaVu Sans",
+        "fontSize": 22, "bold": false, "italic": false, "color": "#111111",
+        "strokeColor": "#ffffff", "strokeWidth": 0, "shadow": false,
+        "align": "center", "lineSpacing": 1.1, "bgColor": "#ffffff",
+        "bgAlpha": 0, "layer": "text", "groupId": "g1", "visible": true, "locked": false
+    })];
+    let meta = json!({
+        "title": "Глава 69",
+        "groups": [{"id": "g1", "name": "Группа 1", "itemIds": ["t1"], "createdAt": 1}],
+        "ocr_regions": [{"id": "ocr-0-1-1", "pageIndex": 0, "x": 1, "y": 2, "w": 3, "h": 4,
+            "text": "你好", "confidence": 90.0, "language": "chi_sim", "order": 0}],
+        "translations": [{"id": "tr1", "regionId": "ocr-0-1-1", "itemId": "t1",
+            "source": "你好", "target": "Привет", "status": "edited", "updatedAt": 1}],
+        "glossary": [{"source": "你好", "target": "Привет"}],
+        "versions": [{"id": "v1", "name": "Версия 1", "items": items, "createdAt": 1}]
+    });
+    let started = std::time::Instant::now();
+    project::save_project(
+        &project_dir,
+        &stitched.image,
+        &stitched.image,
+        &items,
+        &json!({"original": true, "clean": true, "shapes": true, "text": true}),
+        &meta,
+    )
+    .unwrap();
+    let save_ms = started.elapsed().as_millis();
+    println!(
+        "save pages={} size={}x{} elapsed_ms={save_ms} rss_kb={:?}",
+        stitched.pages,
+        stitched.image.width(),
+        stitched.image.height(),
+        rss_kb()
+    );
+
+    let started = std::time::Instant::now();
+    let loaded = project::load_project(&project_dir).unwrap();
+    let open_ms = started.elapsed().as_millis();
+    println!(
+        "open elapsed_ms={open_ms} size={}x{} items={} meta_keys={}",
+        loaded.clean.width(),
+        loaded.clean.height(),
+        loaded.items.len(),
+        loaded
+            .meta
+            .as_object()
+            .map(|value| value.len())
+            .unwrap_or(0)
+    );
+    assert_eq!(loaded.items.len(), 1);
+    assert_eq!(
+        loaded
+            .meta
+            .get("ocr_regions")
+            .and_then(|value| value.as_array())
+            .map(|value| value.len()),
+        Some(1)
+    );
+    assert_eq!(
+        loaded
+            .meta
+            .get("translations")
+            .and_then(|value| value.as_array())
+            .map(|value| value.len()),
+        Some(1)
+    );
+    assert_eq!(
+        loaded
+            .meta
+            .get("groups")
+            .and_then(|value| value.as_array())
+            .map(|value| value.len()),
+        Some(1)
+    );
+}

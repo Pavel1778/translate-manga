@@ -2,7 +2,9 @@ mod ai;
 mod ai_settings;
 mod cleaner;
 mod exporter;
+mod ocr;
 mod project;
+mod recovery;
 mod render;
 mod secrets;
 mod state;
@@ -15,11 +17,11 @@ mod tests;
 use ai_settings::{AiSettings, ProviderConfig};
 use base64::Engine;
 use image::RgbImage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use state::{AppState, Document};
+use state::{AppState, Document, HistoryEntry};
 use std::path::PathBuf;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 #[derive(Serialize)]
 struct ChapterInfo {
@@ -107,6 +109,10 @@ async fn open_chapter(
             result.pages,
             result.page_infos,
         ));
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = None;
+        }
+        recovery::mark_dirty(None);
         Ok(info)
     })
     .await
@@ -392,6 +398,10 @@ async fn save_project(
             &layers,
             &meta,
         )?;
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = Some(saved.display().to_string());
+        }
+        let _ = recovery::mark_saved(&saved);
         Ok(saved.display().to_string())
     })
     .await
@@ -423,6 +433,10 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
         document.clean = loaded.clean;
         let rev = document.rev();
         *guard = Some(document);
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = Some(path.clone());
+        }
+        recovery::mark_dirty(Some(std::path::Path::new(&path)));
         Ok(ProjectInfo {
             width,
             height,
@@ -453,6 +467,12 @@ async fn autosave_project(
         let doc = guard.as_ref().ok_or_else(not_open)?;
         let saved =
             project::save_project(&path, &doc.clean, &doc.original, &items, &layers, &meta)?;
+        let current = state
+            .current_project
+            .lock()
+            .ok()
+            .and_then(|value| value.clone());
+        recovery::mark_dirty(current.as_deref().map(std::path::Path::new));
         Ok(saved.display().to_string())
     })
     .await
@@ -587,6 +607,338 @@ async fn ai_translate_selection(
     ai::translate_image(&provider, api_key.as_deref(), &encoded, &target).await
 }
 
+#[derive(Deserialize)]
+struct CleanRect {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+}
+
+#[derive(Deserialize)]
+struct GlossaryEntry {
+    source: String,
+    target: String,
+}
+
+#[derive(Deserialize)]
+struct TranslateRequest {
+    id: String,
+    text: String,
+}
+
+#[derive(Serialize)]
+struct TranslateResponse {
+    id: String,
+    text: String,
+}
+
+#[tauri::command]
+fn recovery_status() -> recovery::RecoveryInfo {
+    recovery::recovery_info()
+}
+
+#[tauri::command]
+async fn recover_autosave(app: tauri::AppHandle) -> Result<ProjectInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let info = recovery::recovery_info();
+        let loaded = recovery::recover()?;
+        let title = loaded
+            .meta
+            .get("title")
+            .and_then(|value| value.as_str())
+            .unwrap_or("Восстановленный проект")
+            .to_string();
+        let width = loaded.clean.width();
+        let height = loaded.clean.height();
+        let items_count = loaded.items.len();
+        let project_path = info.project_path.clone();
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let mut document = Document::new(
+            loaded.original,
+            title.clone(),
+            project_path.as_ref().map(PathBuf::from),
+            items_count,
+            Vec::new(),
+        );
+        document.clean = loaded.clean;
+        let rev = document.rev();
+        *guard = Some(document);
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = project_path.clone();
+        }
+        Ok(ProjectInfo {
+            width,
+            height,
+            rev,
+            title,
+            pages: items_count,
+            path: project_path.unwrap_or_default(),
+            items: loaded.items,
+            layers: loaded.layers,
+            meta: loaded.meta,
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn discard_autosave() -> Result<(), String> {
+    recovery::discard()
+}
+
+#[tauri::command]
+fn mark_session_clean() -> Result<(), String> {
+    recovery::mark_clean_exit();
+    Ok(())
+}
+
+#[tauri::command]
+fn ocr_status() -> ocr::OcrStatus {
+    ocr::status()
+}
+
+#[tauri::command]
+async fn ocr_page(
+    app: tauri::AppHandle,
+    page_index: usize,
+    language: String,
+) -> Result<ocr::OcrPageResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (crop, offset) = {
+            let state = app.state::<AppState>();
+            let guard = state.doc.lock().map_err(|_| lock_error())?;
+            let doc = guard.as_ref().ok_or_else(not_open)?;
+            let page = doc
+                .page_infos
+                .get(page_index)
+                .ok_or_else(|| format!("Страница {} не найдена", page_index + 1))?;
+            let width = page.width.min(doc.original.width()).max(1);
+            let y = page.y.min(doc.original.height().saturating_sub(1));
+            let height = page
+                .height
+                .min(doc.original.height().saturating_sub(y))
+                .max(1);
+            (
+                image::imageops::crop_imm(&doc.original, 0, y, width, height).to_image(),
+                y,
+            )
+        };
+        let mut result = ocr::recognize_page(&crop, page_index, &language)?;
+        for region in &mut result.regions {
+            region.y += offset as f32;
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn ocr_chapter(
+    app: tauri::AppHandle,
+    language: String,
+) -> Result<ocr::OcrChapterResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        let state = app.state::<AppState>();
+        let total = {
+            let guard = state.doc.lock().map_err(|_| lock_error())?;
+            let doc = guard.as_ref().ok_or_else(not_open)?;
+            doc.page_infos.len()
+        };
+        if total == 0 {
+            return Err("OCR главы доступен только для главы, открытой из папки".to_string());
+        }
+        state
+            .ocr_cancel
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+
+        let mut pages = Vec::new();
+        let mut errors = Vec::new();
+        let mut cancelled = false;
+        let mut total_regions = 0usize;
+        let mut low_confidence = 0usize;
+
+        for index in 0..total {
+            if ocr::is_cancelled(&state.ocr_cancel) {
+                cancelled = true;
+                break;
+            }
+            let (crop, offset) = {
+                let guard = state.doc.lock().map_err(|_| lock_error())?;
+                let doc = guard.as_ref().ok_or_else(not_open)?;
+                let page = match doc.page_infos.get(index) {
+                    Some(page) => page,
+                    None => break,
+                };
+                let width = page.width.min(doc.original.width()).max(1);
+                let y = page.y.min(doc.original.height().saturating_sub(1));
+                let height = page
+                    .height
+                    .min(doc.original.height().saturating_sub(y))
+                    .max(1);
+                (
+                    image::imageops::crop_imm(&doc.original, 0, y, width, height).to_image(),
+                    y,
+                )
+            };
+            match ocr::recognize_page(&crop, index, &language) {
+                Ok(mut result) => {
+                    for region in &mut result.regions {
+                        region.y += offset as f32;
+                    }
+                    total_regions += result.regions.len();
+                    low_confidence += result
+                        .regions
+                        .iter()
+                        .filter(|region| region.confidence < 60.0)
+                        .count();
+                    pages.push(result);
+                }
+                Err(error) => {
+                    errors.push(format!("Страница {}: {error}", index + 1));
+                }
+            }
+            let _ = app.emit(
+                "ocr-progress",
+                ocr::OcrProgress {
+                    done: index + 1,
+                    total,
+                    page: index,
+                    regions: total_regions,
+                    error: errors.last().cloned(),
+                    cancelled,
+                },
+            );
+        }
+
+        let processed_pages = pages.len();
+        let empty_pages = pages.iter().filter(|page| page.empty).count();
+        Ok(ocr::OcrChapterResult {
+            pages,
+            total_regions,
+            processed_pages,
+            empty_pages,
+            low_confidence,
+            cancelled,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+            errors,
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn ocr_cancel(state: State<'_, AppState>) {
+    state
+        .ocr_cancel
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[tauri::command]
+async fn clean_regions(
+    app: tauri::AppHandle,
+    rects: Vec<CleanRect>,
+    radius: u32,
+    method: String,
+    smart: bool,
+) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_mut().ok_or_else(not_open)?;
+        let before = doc.clean.clone();
+        for rect in &rects {
+            let _ = cleaner::inpaint_rect(
+                &mut doc.clean,
+                rect.x,
+                rect.y,
+                rect.w,
+                rect.h,
+                radius,
+                &method,
+                smart,
+            );
+        }
+        let after = doc.clean.clone();
+        doc.push(HistoryEntry::Replace { before, after });
+        Ok(doc.rev())
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn export_chapter_v2(
+    app: tauri::AppHandle,
+    out_dir: String,
+    options: exporter::ExportOptions,
+    items: Vec<Value>,
+) -> Result<ExportInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_ref().ok_or_else(not_open)?;
+        let result = exporter::export_chapter_v2(
+            &doc.clean,
+            &items,
+            std::path::Path::new(&out_dir),
+            &options,
+        )?;
+        Ok(ExportInfo {
+            files: result
+                .files
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect(),
+            zip_path: result
+                .zip_path
+                .as_ref()
+                .map(|path| path.display().to_string()),
+            pages: result.files.len(),
+            cuts: result.cuts,
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn ai_translate_batch(
+    provider: ProviderConfig,
+    requests: Vec<TranslateRequest>,
+    target: String,
+    glossary: Vec<GlossaryEntry>,
+    context: String,
+    api_key: Option<String>,
+) -> Result<Vec<TranslateResponse>, String> {
+    let pairs: Vec<(String, String)> = requests
+        .into_iter()
+        .map(|request| (request.id, request.text))
+        .collect();
+    let terms: Vec<(String, String)> = glossary
+        .into_iter()
+        .map(|entry| (entry.source, entry.target))
+        .collect();
+    let translated = ai::translate_batch(
+        &provider,
+        api_key.as_deref(),
+        &pairs,
+        &target,
+        &terms,
+        &context,
+    )
+    .await?;
+    Ok(translated
+        .into_iter()
+        .map(|(id, text)| TranslateResponse { id, text })
+        .collect())
+}
+
 pub fn run() {
     secrets::init();
     tauri::Builder::default()
@@ -624,7 +976,18 @@ pub fn run() {
             ai_models,
             ai_test_connection,
             ai_chat,
-            ai_translate_selection
+            ai_translate_selection,
+            recovery_status,
+            recover_autosave,
+            discard_autosave,
+            mark_session_clean,
+            ocr_status,
+            ocr_page,
+            ocr_chapter,
+            ocr_cancel,
+            clean_regions,
+            export_chapter_v2,
+            ai_translate_batch
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");

@@ -2,6 +2,7 @@ use crate::stitcher::PageInfo;
 use crate::util;
 use image::RgbImage;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 
 pub enum HistoryEntry {
@@ -135,6 +136,8 @@ impl Document {
 pub struct AppState {
     pub doc: Mutex<Option<Document>>,
     pub startup_path: Mutex<Option<String>>,
+    pub current_project: Mutex<Option<String>>,
+    pub ocr_cancel: AtomicBool,
 }
 
 impl Default for AppState {
@@ -142,6 +145,8 @@ impl Default for AppState {
         Self {
             doc: Mutex::new(None),
             startup_path: Mutex::new(std::env::args().nth(1)),
+            current_project: Mutex::new(None),
+            ocr_cancel: AtomicBool::new(false),
         }
     }
 }

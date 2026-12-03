@@ -43,8 +43,15 @@ export interface DocInfo {
   path: string | null;
 }
 
-export interface ShapeItem {
+export interface BaseItem {
   id: string;
+  name?: string;
+  visible?: boolean;
+  locked?: boolean;
+  groupId?: string | null;
+}
+
+export interface ShapeItem extends BaseItem {
   kind: "rect" | "round" | "ellipse" | "line";
   x: number;
   y: number;
@@ -59,8 +66,7 @@ export interface ShapeItem {
   layer: "shapes";
 }
 
-export interface TextItem {
-  id: string;
+export interface TextItem extends BaseItem {
   kind: "text";
   x: number;
   y: number;
@@ -206,6 +212,109 @@ export type HistoryEntry =
 export interface HistoryState {
   entries: HistoryEntry[];
   index: number;
+}
+
+export interface OcrRegion {
+  id: string;
+  pageIndex: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  confidence: number;
+  language: string;
+  order: number;
+}
+
+export type TranslationStatus = "pending" | "translated" | "edited" | "error";
+
+export interface TranslationItem {
+  id: string;
+  regionId: string | null;
+  itemId: string | null;
+  source: string;
+  target: string;
+  status: TranslationStatus;
+  provider?: string;
+  model?: string;
+  error?: string;
+  updatedAt: number;
+}
+
+export interface ItemGroup {
+  id: string;
+  name: string;
+  itemIds: string[];
+  createdAt: number;
+}
+
+export interface ProjectVersion {
+  id: string;
+  name: string;
+  items: Item[];
+  createdAt: number;
+}
+
+export interface GlossaryEntry {
+  source: string;
+  target: string;
+}
+
+export interface Viewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export type ThemeMode = "dark" | "light" | "system";
+
+export interface RecoveryInfo {
+  pending: boolean;
+  autosavePath: string | null;
+  projectPath: string | null;
+  savedAt: number | null;
+  valid: boolean;
+  reason: string | null;
+  width: number | null;
+  height: number | null;
+  items?: number;
+}
+
+export interface OcrStatus {
+  available: boolean;
+  version: string | null;
+  languages: string[];
+  error: string | null;
+}
+
+export interface OcrProgress {
+  done: number;
+  total: number;
+  page: number;
+  regions: number;
+  error: string | null;
+  cancelled: boolean;
+}
+
+export interface OcrPageResult {
+  pageIndex: number;
+  regions: OcrRegion[];
+  width: number;
+  height: number;
+  empty: boolean;
+  elapsedMs: number;
+}
+
+export interface OcrChapterResult {
+  pages: OcrPageResult[];
+  totalRegions: number;
+  processedPages: number;
+  emptyPages: number;
+  lowConfidence: number;
+  cancelled: boolean;
+  elapsedMs: number;
+  errors: string[];
 }
 
 export const TOOL_LABELS: Record<Tool, string> = {

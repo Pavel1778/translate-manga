@@ -47,7 +47,7 @@ export function TextEditModal({
   return (
     <Overlay onClose={onClose}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="text-sm font-semibold text-white">Редактирование текста</div>
+        <div className="text-sm font-semibold text-body">Редактирование текста</div>
         <button className="icon-btn h-8 w-8" onClick={onClose}>
           <X size={16} />
         </button>
@@ -93,7 +93,11 @@ export function SettingsModal({
   onKeySet,
   onKeyDelete,
   onClose,
+  theme,
+  onThemeChange,
 }: {
+  theme: "dark" | "light" | "system";
+  onThemeChange: (theme: "dark" | "light" | "system") => void;
   settings: AiSettings;
   activeProviderId: string;
   keyStatus: Record<string, boolean>;
@@ -236,13 +240,28 @@ export function SettingsModal({
   return (
     <Overlay onClose={onClose} width="max-w-3xl">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="text-sm font-semibold text-white">Настройки ИИ</div>
+        <div className="text-sm font-semibold text-body">Настройки ИИ</div>
         <button className="icon-btn h-8 w-8" onClick={onClose}>
           <X size={16} />
         </button>
       </div>
 
       <div className="max-h-[70vh] space-y-4 overflow-y-auto p-4">
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-panel2/50 px-3 py-2 text-xs">
+          <span className="font-medium text-body">Оформление</span>
+          <select
+            className="field h-8 max-w-[180px] py-0"
+            value={theme}
+            onChange={(event) =>
+              onThemeChange(event.target.value as "dark" | "light" | "system")
+            }
+          >
+            <option value="dark">Тёмная тема</option>
+            <option value="light">Светлая тема</option>
+            <option value="system">Как в системе</option>
+          </select>
+          <span className="text-muted">Тема сохраняется между запусками</span>
+        </div>
         <div className="grid gap-3 md:grid-cols-[210px_1fr]">
           <div className="space-y-1.5">
             <div className="panel-title">Провайдеры</div>
@@ -251,8 +270,8 @@ export function SettingsModal({
                 key={item.id}
                 className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs ${
                   item.id === selected.id
-                    ? "border-accent bg-accent/10 text-white"
-                    : "border-line bg-panel/50 text-slate-300"
+                    ? "border-accent bg-accent/10 text-body"
+                    : "border-line bg-panel/50 text-body"
                 }`}
                 onClick={() => {
                   setSelectedId(item.id);
@@ -470,7 +489,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <label className="flex items-start gap-2 text-xs text-slate-300">
+        <label className="flex items-start gap-2 text-xs text-body">
           <input
             type="checkbox"
             checked={agentMode}
@@ -483,7 +502,7 @@ export function SettingsModal({
           </span>
         </label>
 
-        <div className="rounded-lg border border-line bg-[#11141b] p-3 text-[11px] text-muted">
+        <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">
           Ollama: запустите «ollama serve» и скачайте модель. Для перевода по изображению
           нужна мультимодальная модель. Ключи не попадают в проекты и экспорт.
         </div>
@@ -530,7 +549,7 @@ export function HotkeysModal({ onClose }: { onClose: () => void }) {
   return (
     <Overlay onClose={onClose} width="max-w-xl">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="text-sm font-semibold text-white">Горячие клавиши</div>
+        <div className="text-sm font-semibold text-body">Горячие клавиши</div>
         <button className="icon-btn h-8 w-8" onClick={onClose}>
           <X size={16} />
         </button>
@@ -543,7 +562,7 @@ export function HotkeysModal({ onClose }: { onClose: () => void }) {
                 <td className="w-40 py-2 pr-3 font-mono text-[11px] text-accent">
                   {keys}
                 </td>
-                <td className="py-2 text-slate-300">{description}</td>
+                <td className="py-2 text-body">{description}</td>
               </tr>
             ))}
           </tbody>
@@ -565,27 +584,27 @@ export function ExportResultModal({
   return (
     <Overlay onClose={onClose} width="max-w-lg">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="text-sm font-semibold text-white">Экспорт завершён</div>
+        <div className="text-sm font-semibold text-body">Экспорт завершён</div>
         <button className="icon-btn h-8 w-8" onClick={onClose}>
           <X size={16} />
         </button>
       </div>
-      <div className="space-y-3 p-4 text-sm text-slate-300">
-        <div className="text-2xl font-semibold text-white">{result.pages} страниц</div>
+      <div className="space-y-3 p-4 text-sm text-body">
+        <div className="text-2xl font-semibold text-body">{result.pages} страниц</div>
         <div className="text-xs text-muted">
           Нарезка по пробелам между кадрами · JPEG с заданным качеством
         </div>
         {result.zip_path && (
-          <div className="rounded-lg border border-line bg-[#11141b] p-3 text-xs">
+          <div className="rounded-lg border border-line bg-field p-3 text-xs">
             <div className="label">ZIP-архив</div>
-            <div className="break-all font-mono text-[11px] text-slate-200">
+            <div className="break-all font-mono text-[11px] text-body">
               {result.zip_path}
             </div>
           </div>
         )}
-        <div className="rounded-lg border border-line bg-[#11141b] p-3 text-xs">
+        <div className="rounded-lg border border-line bg-field p-3 text-xs">
           <div className="label">Файлы</div>
-          <div className="break-all font-mono text-[11px] text-slate-200">
+          <div className="break-all font-mono text-[11px] text-body">
             {result.files[0]} … {result.files[result.files.length - 1]}
           </div>
         </div>
