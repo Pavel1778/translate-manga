@@ -50,7 +50,7 @@ function Section({
 }) {
   return (
     <section className="space-y-3 rounded-xl border border-line bg-panel/70 p-3">
-      <div className="flex items-center gap-2 text-slate-200">
+      <div className="flex items-center gap-2 text-body">
         <span className="text-accent">{icon}</span>
         <span className="text-xs font-semibold uppercase tracking-widest">{title}</span>
       </div>
@@ -67,7 +67,7 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="flex items-center justify-between gap-2 text-xs text-slate-300">
+    <label className="flex items-center justify-between gap-2 text-xs text-body">
       <span className="text-muted">{label}</span>
       <span className="flex items-center gap-2">{children}</span>
     </label>
@@ -216,7 +216,7 @@ export default function ToolsPanel({
             <option value="ns">Navier–Stokes</option>
           </select>
         </Field>
-        <label className="flex items-center gap-2 text-xs text-slate-300">
+        <label className="flex items-center gap-2 text-xs text-body">
           <input
             type="checkbox"
             checked={brush.smartMask}
@@ -225,7 +225,7 @@ export default function ToolsPanel({
           />
           Умная маска — удалять только текст и логотипы
         </label>
-        <div className="rounded-lg border border-line bg-[#11141b] px-2 py-1.5 text-[11px] text-muted">
+        <div className="rounded-lg border border-line bg-field px-2 py-1.5 text-[11px] text-muted">
           {selection
             ? `Выделение: ${Math.round(selection.w)}×${Math.round(selection.h)} px`
             : "Выделите бабл рамкой (R) или нарисуйте маску кистью (E)."}
@@ -408,7 +408,7 @@ export default function ToolsPanel({
             />
           </Field>
         </div>
-        <div className="flex items-center gap-4 text-xs text-slate-300">
+        <div className="flex items-center gap-4 text-xs text-body">
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"
@@ -503,7 +503,7 @@ export default function ToolsPanel({
           />
         </Field>
         {selectedText && (
-          <div className="rounded-lg border border-line bg-[#11141b] px-2 py-1.5 text-[11px] text-muted">
+          <div className="rounded-lg border border-line bg-field px-2 py-1.5 text-[11px] text-muted">
             Выделен текст: «{selectedText.text.slice(0, 60)}»
           </div>
         )}

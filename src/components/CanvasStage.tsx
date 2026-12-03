@@ -23,6 +23,9 @@ import {
   Transformer,
 } from "react-konva";
 import { applyBrush, applyStamp, getPixel, getTile } from "../lib/api";
+import { toHex } from "../lib/color";
+import { selectInRect, toggleSelection } from "../lib/selection";
+import { expandSelectionWithGroups } from "../lib/grouping";
 import type {
   BrushSettings,
   DocInfo,
@@ -35,6 +38,7 @@ import type {
   TextStyle,
   Tool,
 } from "../types";
+import VectorNode from "./VectorNode";
 
 const TILE = 640;
 
@@ -44,6 +48,7 @@ export interface CanvasHandle {
   fitWidth: () => void;
   actualSize: () => void;
   goToPage: (y: number) => void;
+  centerOnItem: (item: Item) => void;
 }
 
 interface Props {
@@ -68,173 +73,12 @@ interface Props {
   onCursorChange: (x: number, y: number) => void;
   onSelectionChange: (selection: Selection | null) => void;
   onMessage: (text: string) => void;
-  selectedId: string | null;
-  setSelectedId: (id: string | null) => void;
+  selectedIds: string[];
+  setSelectedIds: (ids: string[]) => void;
 }
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
-
-const toHex = (r: number, g: number, b: number) =>
-  `#${[r, g, b]
-    .map((channel) => channel.toString(16).padStart(2, "0"))
-    .join("")}`;
-
-const rgba = (value: string, alphaOverride?: number) => {
-  const hex = value.replace("#", "");
-  if (hex.length === 8) {
-    const a = parseInt(hex.slice(0, 2), 16);
-    const r = parseInt(hex.slice(2, 4), 16);
-    const g = parseInt(hex.slice(4, 6), 16);
-    const b = parseInt(hex.slice(6, 8), 16);
-    return `rgba(${r},${g},${b},${a / 255})`;
-  }
-  if (hex.length < 6) return `rgba(255,255,255,${(alphaOverride ?? 255) / 255})`;
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${(alphaOverride ?? 255) / 255})`;
-};
-
-interface NodeProps {
-  item: Item;
-  listening: boolean;
-  register: (id: string, node: Konva.Group | null) => void;
-  onSelect: (id: string) => void;
-  onCommit: (item: Item, label: string) => void;
-  onEdit: (item: TextItem) => void;
-}
-
-function VectorNode({ item, listening, register, onSelect, onCommit, onEdit }: NodeProps) {
-  const groupRef = useRef<Konva.Group>(null);
-
-  useEffect(() => {
-    register(item.id, groupRef.current);
-    return () => register(item.id, null);
-  }, [item.id, register]);
-
-  const handleDragEnd = (event: KonvaEventObject<DragEvent>) => {
-    const node = event.target;
-    onCommit(
-      { ...item, x: node.x() - item.w / 2, y: node.y() - item.h / 2 },
-      "Перемещение объекта"
-    );
-  };
-
-  const handleTransformEnd = (event: KonvaEventObject<Event>) => {
-    const node = event.target;
-    const scaleX = node.scaleX();
-    const scaleY = node.scaleY();
-    node.scaleX(1);
-    node.scaleY(1);
-    const width = Math.max(14, item.w * scaleX);
-    const height = Math.max(14, item.h * scaleY);
-    onCommit(
-      {
-        ...item,
-        x: node.x() - width / 2,
-        y: node.y() - height / 2,
-        w: width,
-        h: height,
-        rotation: node.rotation(),
-      },
-      "Изменение объекта"
-    );
-  };
-
-  return (
-    <Group
-      ref={groupRef}
-      x={item.x + item.w / 2}
-      y={item.y + item.h / 2}
-      offsetX={item.w / 2}
-      offsetY={item.h / 2}
-      rotation={item.rotation}
-      draggable={listening}
-      listening={listening}
-      onMouseDown={() => onSelect(item.id)}
-      onTap={() => onSelect(item.id)}
-      onDragEnd={handleDragEnd}
-      onTransformEnd={handleTransformEnd}
-      onDblClick={() => item.kind === "text" && onEdit(item as TextItem)}
-      onDblTap={() => item.kind === "text" && onEdit(item as TextItem)}
-    >
-      {item.kind === "text" ? (
-        <>
-          {item.bgAlpha > 0 && (
-            <Rect
-              x={0}
-              y={0}
-              width={item.w}
-              height={item.h}
-              fill={rgba(item.bgColor, item.bgAlpha)}
-              cornerRadius={10}
-              listening={false}
-            />
-          )}
-          <KonvaText
-            x={0}
-            y={0}
-            width={item.w}
-            height={item.h}
-            text={item.text}
-            fontFamily={item.fontFamily}
-            fontSize={item.fontSize}
-            fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
-            fill={item.color}
-            stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
-            strokeWidth={item.strokeWidth}
-            fillAfterStrokeEnabled
-            shadowEnabled={item.shadow}
-            shadowColor="#000000"
-            shadowBlur={4}
-            shadowOffsetX={3}
-            shadowOffsetY={3}
-            align={item.align}
-            verticalAlign="middle"
-            lineHeight={item.lineSpacing}
-            wrap="word"
-            listening={false}
-          />
-        </>
-      ) : item.kind === "ellipse" ? (
-        <Ellipse
-          x={item.w / 2}
-          y={item.h / 2}
-          radiusX={item.w / 2}
-          radiusY={item.h / 2}
-          fill={rgba(item.fill)}
-          stroke={item.stroke}
-          strokeWidth={item.strokeWidth}
-          opacity={item.opacity}
-          listening={false}
-        />
-      ) : item.kind === "line" ? (
-        <Line
-          points={[0, 0, item.w, item.h]}
-          stroke={item.stroke}
-          strokeWidth={item.strokeWidth}
-          opacity={item.opacity}
-          lineCap="round"
-          listening={false}
-        />
-      ) : (
-        <Rect
-          x={0}
-          y={0}
-          width={item.w}
-          height={item.h}
-          fill={item.fill}
-          stroke={item.stroke}
-          strokeWidth={item.strokeWidth}
-          cornerRadius={item.kind === "round" ? item.radius : 0}
-          opacity={item.opacity}
-          listening={false}
-        />
-      )}
-    </Group>
-  );
-}
 
 const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   {
@@ -259,8 +103,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     onCursorChange,
     onSelectionChange,
     onMessage,
-    selectedId,
-    setSelectedId,
+    selectedIds,
+    setSelectedIds,
   },
   ref
 ) {
@@ -277,6 +121,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [strokePoints, setStrokePoints] = useState<number[][]>([]);
   const [maskDraft, setMaskDraft] = useState<number[][]>([]);
   const [draft, setDraft] = useState<Selection | null>(null);
+  const [marquee, setMarquee] = useState<Selection | null>(null);
+  const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const marqueeAdditiveRef = useRef(false);
   const [stampSource, setStampSource] = useState<[number, number] | null>(null);
   const [tileCount, setTileCount] = useState(0);
   const [tileError, setTileError] = useState<string | null>(null);
@@ -387,6 +234,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       goToPage: (y: number) => {
         setPan({ x: 28, y: 24 - y * zoom });
       },
+      centerOnItem: (item: Item) => {
+        setPan({
+          x: size.width / 2 - (item.x + item.w / 2) * zoom,
+          y: size.height / 2 - (item.y + item.h / 2) * zoom,
+        });
+      },
     }),
     [applyZoom, doc.width, onZoomChange, size.height, size.width, zoom]
   );
@@ -487,17 +340,19 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   ]);
 
   useEffect(() => {
-    const node = selectedId ? nodesRef.current.get(selectedId) : null;
+    const nodes = selectedIds
+      .map((id) => nodesRef.current.get(id))
+      .filter((node): node is Konva.Group => !!node);
     const transformer = transformerRef.current;
     if (transformer) {
-      transformer.nodes(node ? [node] : []);
+      transformer.nodes(nodes);
       transformer.getLayer()?.batchDraw();
     }
-  }, [selectedId, items, zoom, tileTick]);
+  }, [selectedIds, items, zoom, tileTick]);
 
   useEffect(() => {
-    if (tool !== "select") setSelectedId(null);
-  }, [tool]);
+    if (tool !== "select") setSelectedIds([]);
+  }, [tool, setSelectedIds]);
 
   const finishStroke = async (points: number[][]) => {
     if (points.length === 0) return;
@@ -536,7 +391,13 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (!scene) return;
 
     if (tool === "select") {
-      if (event.target === stage) setSelectedId(null);
+      if (event.target === stage) {
+        marqueeStartRef.current = scene;
+        marqueeAdditiveRef.current =
+          event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey;
+        setMarquee({ x: scene.x, y: scene.y, w: 0, h: 0 });
+        if (!marqueeAdditiveRef.current) setSelectedIds([]);
+      }
       return;
     }
 
@@ -636,6 +497,17 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       return;
     }
 
+    if (marqueeStartRef.current) {
+      const start = marqueeStartRef.current;
+      setMarquee({
+        x: Math.min(start.x, scene.x),
+        y: Math.min(start.y, scene.y),
+        w: Math.abs(scene.x - start.x),
+        h: Math.abs(scene.y - start.y),
+      });
+      return;
+    }
+
     if (selectionStartRef.current) {
       const start = selectionStartRef.current;
       setSelection({
@@ -681,6 +553,28 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         strokeRef.current = [];
         setStrokePoints([]);
         finishStroke(points);
+      }
+      return;
+    }
+
+    if (marqueeStartRef.current) {
+      const start = marqueeStartRef.current;
+      marqueeStartRef.current = null;
+      const scene = pointer && stage ? pointerScene() : null;
+      const additive = marqueeAdditiveRef.current;
+      setMarquee(null);
+      if (start && scene) {
+        const rect = {
+          x: Math.min(start.x, scene.x),
+          y: Math.min(start.y, scene.y),
+          w: Math.abs(scene.x - start.x),
+          h: Math.abs(scene.y - start.y),
+        };
+        if (rect.w >= 4 && rect.h >= 4) {
+          const base = additive ? selectedIds : [];
+          const picked = selectInRect(items, rect, base);
+          setSelectedIds(expandSelectionWithGroups(items, picked));
+        }
       }
       return;
     }
@@ -768,7 +662,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full overflow-hidden bg-[#0b0d11]"
+      className="relative h-full w-full overflow-hidden bg-canvas"
       style={{
         cursor:
           tool === "select"
@@ -815,20 +709,42 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
             })}
 
             {items
-              .filter((item) =>
-                item.layer === "shapes" ? layers.shapes : layers.text
+              .filter(
+                (item) =>
+                  item.visible !== false &&
+                  (item.layer === "shapes" ? layers.shapes : layers.text)
               )
               .map((item) => (
                 <VectorNode
                   key={item.id}
                   item={item}
-                  listening={tool === "select"}
+                  listening={tool === "select" && item.locked !== true}
                   register={register}
-                  onSelect={setSelectedId}
-                  onCommit={(next, label) =>
+                  onSelect={(id, additive) => {
+                    if (!id) {
+                      setSelectedIds([]);
+                      return;
+                    }
+                    const next = toggleSelection(selectedIds, id, additive);
+                    setSelectedIds(expandSelectionWithGroups(items, next));
+                  }}
+                  onMove={(id, dx, dy) => {
+                    const moving = selectedIds.includes(id) ? selectedIds : [id];
                     onItemsChange(
-                      items.map((entry) => (entry.id === next.id ? next : entry)),
-                      label
+                      items.map((entry) =>
+                        moving.includes(entry.id)
+                          ? { ...entry, x: entry.x + dx, y: entry.y + dy }
+                          : entry
+                      ),
+                      "Перемещение объекта"
+                    );
+                  }}
+                  onTransform={(id, patch) =>
+                    onItemsChange(
+                      items.map((entry) =>
+                        entry.id === id ? { ...entry, ...patch } : entry
+                      ),
+                      "Изменение объекта"
                     )
                   }
                   onEdit={onTextEdit}
@@ -845,6 +761,20 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 strokeWidth={1.5 / zoom}
                 dash={[6 / zoom, 4 / zoom]}
                 fill="rgba(124,156,255,0.12)"
+                listening={false}
+              />
+            )}
+
+            {marquee && marquee.w > 1 && marquee.h > 1 && (
+              <Rect
+                x={marquee.x}
+                y={marquee.y}
+                width={marquee.w}
+                height={marquee.h}
+                stroke="#39c07a"
+                strokeWidth={1.5 / zoom}
+                dash={[6 / zoom, 4 / zoom]}
+                fill="rgba(57,192,122,0.12)"
                 listening={false}
               />
             )}

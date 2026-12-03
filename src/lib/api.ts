@@ -6,10 +6,15 @@ import type {
   ChatResponse,
   DocInfo,
   ExportResult,
+  GlossaryEntry,
   Item,
   LayersState,
+  OcrChapterResult,
+  OcrPageResult,
+  OcrStatus,
   ProjectInfo,
   ProviderConfig,
+  RecoveryInfo,
 } from "../types";
 
 export const openChapter = (path: string, recursive = false) =>
@@ -197,3 +202,70 @@ export async function pageThumbnail(
   );
   return { width, height, data };
 }
+
+export interface ExportOptions {
+  format: string;
+  maxHeight: number;
+  quality: number;
+  scale: number;
+  zip: boolean;
+  archiveName: string;
+}
+
+export const exportChapterV2 = (
+  outDir: string,
+  options: ExportOptions,
+  items: Item[]
+) => invoke<ExportResult>("export_chapter_v2", { outDir, options, items });
+
+export const recoveryStatus = () => invoke<RecoveryInfo>("recovery_status");
+
+export const recoverAutosave = () => invoke<ProjectInfo>("recover_autosave");
+
+export const discardAutosave = () => invoke<void>("discard_autosave");
+
+export const markSessionClean = () => invoke<void>("mark_session_clean");
+
+export const ocrStatus = () => invoke<OcrStatus>("ocr_status");
+
+export const ocrPage = (pageIndex: number, language: string) =>
+  invoke<OcrPageResult>("ocr_page", { pageIndex, language });
+
+export const ocrChapter = (language: string) =>
+  invoke<OcrChapterResult>("ocr_chapter", { language });
+
+export const ocrCancel = () => invoke<void>("ocr_cancel");
+
+export const cleanRegions = (
+  rects: Array<{ x: number; y: number; w: number; h: number }>,
+  radius: number,
+  method: string,
+  smart: boolean
+) => invoke<number>("clean_regions", { rects, radius, method, smart });
+
+export interface TranslateRequest {
+  id: string;
+  text: string;
+}
+
+export interface TranslateResponse {
+  id: string;
+  text: string;
+}
+
+export const aiTranslateBatch = (
+  provider: ProviderConfig,
+  requests: TranslateRequest[],
+  target: string,
+  glossary: GlossaryEntry[],
+  context: string,
+  apiKey?: string
+) =>
+  invoke<TranslateResponse[]>("ai_translate_batch", {
+    provider,
+    requests,
+    target,
+    glossary,
+    context,
+    apiKey,
+  });

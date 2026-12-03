@@ -4,10 +4,13 @@ import {
   FileArchive,
   FolderOpen,
   Maximize,
+  Moon,
   Redo2,
   Save,
   Scan,
   Settings,
+  SplitSquareHorizontal,
+  Sun,
   Undo2,
   ZoomIn,
   ZoomOut,
@@ -31,6 +34,10 @@ interface Props {
   onActual: () => void;
   onSettings: () => void;
   onHelp: () => void;
+  splitView: boolean;
+  onToggleSplit: () => void;
+  theme: "dark" | "light" | "system";
+  onToggleTheme: () => void;
 }
 
 export default function TopBar({
@@ -51,6 +58,10 @@ export default function TopBar({
   onActual,
   onSettings,
   onHelp,
+  splitView,
+  onToggleSplit,
+  theme,
+  onToggleTheme,
 }: Props) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
@@ -59,7 +70,7 @@ export default function TopBar({
           ЗП
         </div>
         <div className="leading-tight">
-          <div className="text-sm font-semibold text-white">Зато Перевели Studio</div>
+          <div className="text-sm font-semibold text-body">Зато Перевели Studio</div>
           <div className="max-w-[320px] truncate text-[11px] text-muted">
             {title}
             {dirty ? " •" : ""}
@@ -133,6 +144,21 @@ export default function TopBar({
       </div>
 
       <div className="ml-auto flex items-center gap-1">
+        <button
+          className={`icon-btn ${splitView ? "icon-btn-active" : ""}`}
+          onClick={onToggleSplit}
+          disabled={!hasDocument}
+          title="Split View: оригинал и результат"
+        >
+          <SplitSquareHorizontal size={17} />
+        </button>
+        <button
+          className="icon-btn"
+          onClick={onToggleTheme}
+          title={theme === "light" ? "Тёмная тема" : "Светлая тема"}
+        >
+          {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+        </button>
         <button className="icon-btn" onClick={onSettings} title="Настройки ИИ">
           <Settings size={17} />
         </button>
