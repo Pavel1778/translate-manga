@@ -454,7 +454,7 @@ fn main() {
                 page_index: None,
                 mobile_width: Some(720),
                 text_boost: Some(1.2),
-                page_wise: true,
+                page_wise: format != "jpg-long",
             };
             let t0 = Instant::now();
             let pages: Vec<(u32, u32)> = stitched
@@ -462,7 +462,12 @@ fn main() {
                 .iter()
                 .map(|page| (page.y, page.height))
                 .collect();
-            match exporter::export_pages(image, items, &dir, &options, &pages) {
+            let outcome = if format == "jpg-long" {
+                exporter::export_chapter_v2(image, items, &dir, &options, 0)
+            } else {
+                exporter::export_pages(image, items, &dir, &options, &pages)
+            };
+            match outcome {
                 Ok(result) => {
                     let files: Vec<String> = result
                         .files
@@ -493,6 +498,7 @@ fn main() {
     run_export("translated_png", &clean, &items, "png", 1600);
     run_export("translated_cbz", &clean, &items, "cbz", 1600);
     run_export("mobile", &clean, &items, "mobile", 1280);
+    run_export("translated_long", &clean, &items, "jpg-long", 0);
     report["exports"] = export_report;
 
     report["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
