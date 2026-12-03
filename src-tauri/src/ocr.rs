@@ -297,7 +297,7 @@ fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
         .arg("-l")
         .arg(language)
         .arg("--psm")
-        .arg("6")
+        .arg("11")
         .arg("tsv")
         .output()
         .map_err(|error| format!("Не удалось запустить Tesseract: {error}"));
