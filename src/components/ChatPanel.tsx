@@ -40,7 +40,7 @@ export default function ChatPanel({
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-accent" />
           <div className="leading-tight">
-            <div className="text-xs font-semibold text-slate-200">ИИ-ассистент</div>
+            <div className="text-xs font-semibold text-body">ИИ-ассистент</div>
             <div className="text-[10px] text-muted">
               {provider.name} · {provider.model || "модель не выбрана"}
             </div>
@@ -68,8 +68,8 @@ export default function ChatPanel({
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
-          <div className="space-y-3 rounded-xl border border-line bg-panel/60 p-3 text-xs text-slate-300">
-            <p className="text-slate-200">
+          <div className="space-y-3 rounded-xl border border-line bg-panel/60 p-3 text-xs text-body">
+            <p className="text-body">
               Привет! Я помогу с литературным переводом и могу управлять приложением.
             </p>
             <p className="text-muted">
@@ -84,7 +84,7 @@ export default function ChatPanel({
               ].map((hint) => (
                 <button
                   key={hint}
-                  className="chip hover:border-accent/60 hover:text-white"
+                  className="chip hover:border-accent/60 hover:text-body"
                   onClick={() => onSend(hint)}
                 >
                   {hint}
@@ -99,8 +99,8 @@ export default function ChatPanel({
             return (
               <div key={index} className="flex items-start gap-2 text-[11px] text-muted">
                 <Bot size={13} className="mt-0.5 text-accent2" />
-                <div className="rounded-lg border border-line bg-[#12151c] px-2 py-1.5">
-                  <span className="text-slate-300">
+                <div className="rounded-lg border border-line bg-field px-2 py-1.5">
+                  <span className="text-body">
                     Результат инструмента {message.tool_name ?? ""}:
                   </span>{" "}
                   <span className="whitespace-pre-wrap">{message.content}</span>
@@ -122,8 +122,8 @@ export default function ChatPanel({
               <div
                 className={`max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
                   isUser
-                    ? "bg-accent/20 text-slate-100"
-                    : "border border-line bg-panel/80 text-slate-200"
+                    ? "bg-accent/20 text-body"
+                    : "border border-line bg-panel/80 text-body"
                 }`}
               >
                 <div className="whitespace-pre-wrap">{message.content || "…"}</div>
@@ -141,7 +141,7 @@ export default function ChatPanel({
                 )}
               </div>
               {isUser && (
-                <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-panel2 text-slate-300">
+                <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-panel2 text-body">
                   <User size={14} />
                 </div>
               )}

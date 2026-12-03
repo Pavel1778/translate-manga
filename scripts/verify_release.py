@@ -161,6 +161,8 @@ def check_secrets() -> None:
         if not raw:
             continue
         relative = raw.decode("utf-8", "replace")
+        if relative == "scripts/verify_release.py":
+            continue  # the scanner contains the patterns it searches for
         path = ROOT / relative
         name = path.name
         if name in {"id_rsa", "id_ed25519"} or name.endswith((".key", ".pem")):

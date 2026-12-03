@@ -66,11 +66,11 @@ function PageThumb({ page, active, onSelect }: PageThumbProps) {
       className={`w-full rounded-lg border p-1.5 text-left transition ${
         active
           ? "border-accent bg-accent/10"
-          : "border-line bg-panel/50 hover:border-slate-500"
+          : "border-line bg-panel/50 hover:border-accent"
       }`}
       title={`${page.name} · ${page.format}${page.extension_mismatch ? " · расширение не совпадает" : ""}`}
     >
-      <div className="relative flex min-h-[40px] items-center justify-center overflow-hidden rounded bg-[#0b0d11]">
+      <div className="relative flex min-h-[40px] items-center justify-center overflow-hidden rounded bg-canvas">
         <canvas ref={canvasRef} className="h-auto w-full" />
         {page.extension_mismatch && (
           <span className="absolute right-1 top-1 rounded bg-amber-500/90 p-0.5 text-black">
@@ -80,7 +80,7 @@ function PageThumb({ page, active, onSelect }: PageThumbProps) {
       </div>
       <div className="mt-1 flex items-center gap-1">
         <FileImage size={11} className="shrink-0 text-muted" />
-        <span className="truncate text-[10px] text-slate-300">{page.name}</span>
+        <span className="truncate text-[10px] text-body">{page.name}</span>
       </div>
       <div className="text-[9px] text-muted">
         {page.width}×{page.height} · {page.format}

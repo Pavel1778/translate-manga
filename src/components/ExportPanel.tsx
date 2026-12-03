@@ -1,11 +1,31 @@
 import { Download, FolderOpen, Loader2 } from "lucide-react";
 
+export type ExportFormat =
+  | "jpg-parts"
+  | "jpg-long"
+  | "png"
+  | "zip"
+  | "cbz"
+  | "folder";
+
 export interface ExportSettings {
   directory: string;
   maxHeight: number;
   quality: number;
   zip: boolean;
+  format: ExportFormat;
+  scale: number;
+  scope: "chapter" | "page";
 }
+
+export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
+  ["jpg-parts", "JPEG, части"],
+  ["jpg-long", "JPEG, одна длинная"],
+  ["png", "PNG, части"],
+  ["zip", "JPEG + ZIP"],
+  ["cbz", "CBZ"],
+  ["folder", "Только папка"],
+];
 
 interface Props {
   settings: ExportSettings;
@@ -13,6 +33,8 @@ interface Props {
   onChooseDirectory: () => void;
   onExport: () => void;
   busy: boolean;
+  pageCount: number;
+  activePage: number;
 }
 
 export default function ExportPanel({
@@ -21,11 +43,13 @@ export default function ExportPanel({
   onChooseDirectory,
   onExport,
   busy,
+  pageCount,
+  activePage,
 }: Props) {
   return (
     <div className="space-y-3 p-3">
       <section className="space-y-3 rounded-xl border border-line bg-panel/70 p-3">
-        <div className="flex items-center gap-2 text-slate-200">
+        <div className="flex items-center gap-2 text-body">
           <Download size={15} className="text-accent" />
           <span className="text-xs font-semibold uppercase tracking-widest">
             Экспорт для ReadManga
@@ -54,7 +78,43 @@ export default function ExportPanel({
           </div>
         </label>
 
-        <div className="grid grid-cols-2 gap-2">
+        <label className="block space-y-1">
+          <span className="label">Область экспорта</span>
+          <select
+            className="field"
+            value={settings.scope}
+            onChange={(event) =>
+              setSettings({
+                ...settings,
+                scope: event.target.value as "chapter" | "page",
+              })
+            }
+          >
+            <option value="chapter">Вся глава ({pageCount || "—"} стр.)</option>
+            <option value="page" disabled={pageCount === 0}>
+              Текущая страница ({activePage + 1})
+            </option>
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="label">Формат</span>
+          <select
+            className="field"
+            value={settings.format}
+            onChange={(event) =>
+              setSettings({ ...settings, format: event.target.value as ExportFormat })
+            }
+          >
+            {EXPORT_FORMATS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="grid grid-cols-3 gap-2">
           <label className="block space-y-1">
             <span className="label">Макс. высота, px</span>
             <input
@@ -82,25 +142,31 @@ export default function ExportPanel({
               }
             />
           </label>
+          <label className="block space-y-1">
+            <span className="label">Масштаб, %</span>
+            <input
+              type="number"
+              min={10}
+              max={200}
+              step={5}
+              className="field"
+              value={Math.round(settings.scale * 100)}
+              onChange={(event) =>
+                setSettings({ ...settings, scale: Number(event.target.value) / 100 })
+              }
+            />
+          </label>
         </div>
-
-        <label className="flex items-center gap-2 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={settings.zip}
-            onChange={(event) => setSettings({ ...settings, zip: event.target.checked })}
-            className="accent-[#7c9cff]"
-          />
-          Упаковать готовые страницы в .zip
-        </label>
 
         <button className="btn btn-primary w-full" onClick={onExport} disabled={busy}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-          Экспортировать главу
+          {settings.scope === "page"
+            ? `Экспортировать страницу ${activePage + 1}`
+            : "Экспортировать главу"}
         </button>
 
-        <div className="rounded-lg border border-line bg-[#11141b] p-3 text-[11px] text-muted">
-          <div className="font-medium text-slate-300">Как работает нарезка</div>
+        <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">
+          <div className="font-medium text-body">Как работает нарезка</div>
           <div>
             Для каждой строки считается дисперсия яркости. Разрез ставится в середину
             длинного однотонного промежутка, поэтому кадры, лица и реплики остаются целыми.

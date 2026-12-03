@@ -142,6 +142,17 @@ pub fn collect_images(folder: &Path, recursive: bool) -> Result<Vec<PathBuf>, St
 }
 
 fn load_page(path: &Path) -> Result<LoadedPage, String> {
+    if let Ok(probe) = image::ImageReader::open(path)
+        .and_then(|reader| reader.with_guessed_format().map_err(std::io::Error::other))
+    {
+        if let Ok((probe_width, probe_height)) = probe.into_dimensions() {
+            if probe_width as u64 * probe_height as u64 > MAX_PIXELS {
+                return Err(format!(
+                    "страница слишком большая: {probe_width}x{probe_height} px"
+                ));
+            }
+        }
+    }
     let reader = image::ImageReader::open(path)
         .map_err(|error| format!("не удалось открыть файл: {error}"))?;
     let reader = reader
