@@ -211,6 +211,9 @@ export interface ExportOptions {
   zip: boolean;
   archiveName: string;
   pageIndex?: number | null;
+  mobileWidth?: number;
+  textBoost?: number;
+  pageWise?: boolean;
 }
 
 export const exportChapterV2 = (

@@ -16,6 +16,7 @@ export interface VectorNodeProps {
     patch: { x: number; y: number; w: number; h: number; rotation: number }
   ) => void;
   onEdit: (item: TextItem) => void;
+  fontScale?: number;
 }
 
 export default function VectorNode({
@@ -26,6 +27,7 @@ export default function VectorNode({
   onMove,
   onTransform,
   onEdit,
+  fontScale = 1,
 }: VectorNodeProps) {
   const groupRef = useRef<Konva.Group>(null);
 
@@ -88,6 +90,18 @@ export default function VectorNode({
       onDblClick={() => item.kind === "text" && onEdit(item as TextItem)}
       onDblTap={() => item.kind === "text" && onEdit(item as TextItem)}
     >
+      {/* Konva only hit-tests shapes, not groups. A nearly transparent rect gives
+          the whole object a clickable/draggable area even though its children are
+          non-interactive. */}
+      <Rect
+        x={0}
+        y={0}
+        width={item.w}
+        height={item.h}
+        fill="rgba(0,0,0,0.001)"
+        listening={listening}
+        perfectDrawEnabled={false}
+      />
       {item.kind === "text" ? (
         <>
           {item.bgAlpha > 0 && (
@@ -108,7 +122,7 @@ export default function VectorNode({
             height={item.h}
             text={item.text}
             fontFamily={item.fontFamily}
-            fontSize={item.fontSize}
+            fontSize={item.fontSize * fontScale}
             fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
             fill={item.color}
             stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}

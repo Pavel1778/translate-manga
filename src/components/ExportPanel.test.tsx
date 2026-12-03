@@ -26,7 +26,7 @@ describe("ExportPanel", () => {
         activePage={7}
       />
     );
-    fireEvent.change(screen.getByDisplayValue("Вся глава (82 стр.)"), {
+    fireEvent.change(screen.getByDisplayValue("Вся глава лентой (82 стр.)"), {
       target: { value: "page" },
     });
     expect(setSettings).toHaveBeenCalledWith({ ...settings, scope: "page" });

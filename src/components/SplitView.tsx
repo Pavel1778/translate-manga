@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, Link2, Maximize2, Minus, Plus, SplitSquareHorizontal, Unlink2, X } from "lucide-react";
+import {
+  Eye,
+  Link2,
+  Maximize2,
+  Minus,
+  Plus,
+  Smartphone,
+  SplitSquareHorizontal,
+  Unlink2,
+  X,
+} from "lucide-react";
 import type {
   DocInfo,
   Item,
@@ -11,6 +21,7 @@ import type {
 import ViewportPane from "./ViewportPane";
 
 const SYNC_KEY = "zps-split-sync";
+const LAYOUT_KEY = "zps-split-layout";
 
 interface Props {
   doc: DocInfo;
@@ -36,6 +47,13 @@ interface SyncPrefs {
   pan: boolean;
 }
 
+interface LayoutPrefs {
+  ratio: number;
+  mobile: boolean;
+  leftSource: string;
+  rightSource: string;
+}
+
 const loadSync = (): SyncPrefs => {
   try {
     const raw = localStorage.getItem(SYNC_KEY);
@@ -47,6 +65,25 @@ const loadSync = (): SyncPrefs => {
     // ignore malformed preferences
   }
   return { zoom: true, pan: true };
+};
+
+const loadLayout = (): LayoutPrefs => {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<LayoutPrefs>;
+      const ratio = Number(parsed.ratio);
+      return {
+        ratio: Number.isFinite(ratio) ? Math.min(80, Math.max(20, ratio)) : 50,
+        mobile: parsed.mobile === true,
+        leftSource: parsed.leftSource ?? "original",
+        rightSource: parsed.rightSource ?? "current",
+      };
+    }
+  } catch {
+    // ignore malformed preferences
+  }
+  return { ratio: 50, mobile: false, leftSource: "original", rightSource: "current" };
 };
 
 export default function SplitView({
@@ -65,13 +102,17 @@ export default function SplitView({
   onClose,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(900);
+  const initialLayout = useRef(loadLayout()).current;
   const [sync, setSync] = useState<SyncPrefs>(loadSync);
+  const [ratio, setRatio] = useState(initialLayout.ratio);
+  const [mobile, setMobile] = useState(initialLayout.mobile);
   const [left, setLeft] = useState<Viewport>({ x: 24, y: 24, zoom: 0.6 });
   const [right, setRight] = useState<Viewport>({ x: 24, y: 24, zoom: 0.6 });
+  const [mobileView, setMobileView] = useState<Viewport>({ x: 10, y: 24, zoom: 0.35 });
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
-  const [rightSource, setRightSource] = useState<string>("current");
-  const [leftSource, setLeftSource] = useState<string>("original");
+  const [rightSource, setRightSource] = useState<string>(initialLayout.rightSource);
+  const [leftSource, setLeftSource] = useState<string>(initialLayout.leftSource);
+  const dragRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -82,24 +123,27 @@ export default function SplitView({
   }, [sync]);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(() => {
-      setWidth(Math.max(320, container.clientWidth));
-    });
-    observer.observe(container);
-    setWidth(Math.max(320, container.clientWidth));
-    return () => observer.disconnect();
-  }, []);
-
-  const paneWidth = Math.max(160, (width - 12) / 2);
+    try {
+      localStorage.setItem(
+        LAYOUT_KEY,
+        JSON.stringify({ ratio, mobile, leftSource, rightSource })
+      );
+    } catch {
+      // ignore storage failures
+    }
+  }, [ratio, mobile, leftSource, rightSource]);
 
   const fit = useCallback(() => {
-    const zoom = Math.min(4, Math.max(0.03, (paneWidth - 40) / Math.max(1, doc.width)));
+    const container = containerRef.current;
+    const width = container ? container.clientWidth : 900;
+    const leftPane = Math.max(160, (width * ratio) / 100 - 40);
+    const zoom = Math.min(4, Math.max(0.03, leftPane / Math.max(1, doc.width)));
     const next = { x: 20, y: 20, zoom };
     setLeft(next);
     setRight(next);
-  }, [doc.width, paneWidth]);
+    const mobileZoom = Math.min(4, Math.max(0.03, 260 / Math.max(1, doc.width)));
+    setMobileView({ x: 10, y: 24, zoom: mobileZoom });
+  }, [doc.width, ratio]);
 
   useEffect(() => {
     fit();
@@ -110,14 +154,15 @@ export default function SplitView({
     if (pageY === null || pageY === undefined) return;
     setLeft((previous) => ({ ...previous, y: 24 - pageY * previous.zoom }));
     setRight((previous) => ({ ...previous, y: 24 - pageY * previous.zoom }));
+    setMobileView((previous) => ({ ...previous, y: 24 - pageY * previous.zoom }));
   }, [pageY]);
 
   // Pan is stored in screen pixels. When the panes have different zoom levels the
   // same world point must stay aligned, so the mirrored pan is scaled by the zoom ratio.
   const mirrorPan = (from: Viewport, to: Viewport, targetZoom: number) => {
     if (!sync.pan) return { x: to.x, y: to.y };
-    const ratio = targetZoom / from.zoom;
-    return { x: from.x * ratio, y: from.y * ratio };
+    const zoomRatio = targetZoom / from.zoom;
+    return { x: from.x * zoomRatio, y: from.y * zoomRatio };
   };
 
   const applyLeft = (next: Viewport) => {
@@ -143,11 +188,42 @@ export default function SplitView({
     applyLeft(nextLeft);
   };
 
-  const zoomPane = (side: "left" | "right", factor: number) => {
+  const zoomPane = (side: "left" | "right" | "mobile", factor: number) => {
     if (side === "left") {
       applyLeft({ ...left, zoom: Math.min(8, Math.max(0.03, left.zoom * factor)) });
-    } else {
+    } else if (side === "right") {
       applyRight({ ...right, zoom: Math.min(8, Math.max(0.03, right.zoom * factor)) });
+    } else {
+      setMobileView((previous) => ({
+        ...previous,
+        zoom: Math.min(8, Math.max(0.03, previous.zoom * factor)),
+      }));
+    }
+  };
+
+  const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    dragRef.current = true;
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // pointer capture is optional (older runtimes and jsdom)
+    }
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const percent = ((event.clientX - rect.left) / rect.width) * 100;
+    setRatio(Math.min(80, Math.max(20, percent)));
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    dragRef.current = false;
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // pointer capture may already be released
     }
   };
 
@@ -163,6 +239,9 @@ export default function SplitView({
     return versions.find((version) => version.id === leftSource)?.items ?? [];
   })();
 
+  const leftLayers = leftSource === "original" ? ["original"] : ["clean"];
+  const rightLayers = ["clean"];
+
   return (
     <div className="flex h-full flex-col bg-ink" ref={containerRef}>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 text-[11px]">
@@ -171,6 +250,13 @@ export default function SplitView({
         </span>
         <span className="text-muted">Слева: оригинал · Справа: результат</span>
         <div className="ml-auto flex items-center gap-1">
+          <button
+            className={`icon-btn h-8 w-8 ${mobile ? "icon-btn-active" : ""}`}
+            title="Мобильная версия рядом"
+            onClick={() => setMobile((value) => !value)}
+          >
+            <Smartphone size={14} />
+          </button>
           <button
             className={`icon-btn h-8 w-8 ${sync.zoom ? "icon-btn-active" : ""}`}
             title="Синхронный зум"
@@ -203,8 +289,11 @@ export default function SplitView({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-1.5 p-1.5">
-        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line">
+      <div className="flex min-h-0 flex-1 p-1.5">
+        <section
+          className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line"
+          style={{ flexBasis: `${ratio}%`, flexGrow: 0, flexShrink: 0 }}
+        >
           <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 text-[11px]">
             <span className="font-semibold text-body">Оригинал</span>
             <select
@@ -251,7 +340,7 @@ export default function SplitView({
               rev={rev}
               viewport={left}
               onViewportChange={applyLeft}
-              layers={["original"]}
+              layers={leftLayers}
               items={leftItems}
               selectedIds={leftSource === "original" ? [] : selectedIds}
               onSelectItem={leftSource === "original" ? undefined : (id, additive) => {
@@ -272,6 +361,17 @@ export default function SplitView({
             />
           </div>
         </section>
+
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          title="Перетащите, чтобы изменить ширину панелей"
+          className="mx-1 w-1.5 shrink-0 cursor-col-resize rounded bg-line/60 hover:bg-accent/60"
+          onPointerDown={beginDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        />
 
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-line">
           <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 text-[11px]">
@@ -308,7 +408,7 @@ export default function SplitView({
               rev={rev}
               viewport={right}
               onViewportChange={applyRight}
-              layers={["clean"]}
+              layers={rightLayers}
               items={rightItems}
               selectedIds={selectedIds}
               onSelectItem={(id, additive) => {
@@ -322,6 +422,38 @@ export default function SplitView({
             />
           </div>
         </section>
+
+        {mobile && (
+          <section className="ml-1.5 flex w-[290px] shrink-0 flex-col overflow-hidden rounded-lg border border-line">
+            <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line bg-panel px-2 text-[11px]">
+              <Smartphone size={12} className="text-accent" />
+              <span className="font-semibold text-body">Мобильная</span>
+              <span className="text-muted">{Math.round(mobileView.zoom * 100)}%</span>
+              <span className="ml-auto flex items-center gap-0.5">
+                <button className="icon-btn h-6 w-6" title="Уменьшить мобильную версию" onClick={() => zoomPane("mobile", 1 / 1.2)}>
+                  <Minus size={11} />
+                </button>
+                <button className="icon-btn h-6 w-6" title="Увеличить мобильную версию" onClick={() => zoomPane("mobile", 1.2)}>
+                  <Plus size={11} />
+                </button>
+              </span>
+            </header>
+            <div className="flex min-h-0 flex-1 justify-center bg-black/60 p-2">
+              <div className="h-full w-full max-w-[260px] overflow-hidden rounded-[20px] border-2 border-line bg-black shadow-xl">
+                <ViewportPane
+                  testId="split-mobile"
+                  doc={doc}
+                  rev={rev}
+                  viewport={mobileView}
+                  onViewportChange={setMobileView}
+                  layers={rightLayers}
+                  items={items}
+                  fontScale={1.25}
+                />
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
