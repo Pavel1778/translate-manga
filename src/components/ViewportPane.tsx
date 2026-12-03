@@ -28,6 +28,7 @@ interface Props {
   onSelectRegion?: (region: OcrRegion | null) => void;
   emptyHint?: string;
   testId?: string;
+  fontScale?: number;
 }
 
 const clamp = (value: number, min: number, max: number) =>
@@ -51,6 +52,7 @@ export default function ViewportPane({
   onSelectRegion,
   emptyHint,
   testId,
+  fontScale = 1,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -254,6 +256,7 @@ export default function ViewportPane({
                   onMove={(id, dx, dy) => onMoveItems?.([id], dx, dy)}
                   onTransform={(id, patch) => onTransformItem?.(id, patch)}
                   onEdit={(value) => onEditText?.(value)}
+                  fontScale={fontScale}
                 />
               ))}
 
