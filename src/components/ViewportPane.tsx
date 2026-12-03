@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { Group, Image as KonvaImage, Layer, Rect, Stage, Text as KonvaText } from "react-konva";
+import { selectInRect } from "../lib/selection";
 import { sortedTiles, useTiles } from "../lib/tiles";
 import type { DocInfo, Item, OcrRegion, TextItem, Viewport } from "../types";
 import VectorNode from "./VectorNode";
@@ -15,6 +16,7 @@ interface Props {
   items?: Item[];
   selectedIds?: string[];
   onSelectItem?: (id: string, additive: boolean) => void;
+  onSelectItems?: (ids: string[], additive: boolean) => void;
   onMoveItems?: (ids: string[], dx: number, dy: number) => void;
   onTransformItem?: (
     id: string,
@@ -40,6 +42,7 @@ export default function ViewportPane({
   items = [],
   selectedIds = [],
   onSelectItem,
+  onSelectItems,
   onMoveItems,
   onTransformItem,
   onEditText,
@@ -54,7 +57,12 @@ export default function ViewportPane({
   const nodesRef = useRef<Map<string, Konva.Group>>(new Map());
   const [size, setSize] = useState({ width: 600, height: 600 });
   const [spaceDown, setSpaceDown] = useState(false);
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(
+    null
+  );
   const panningRef = useRef<{ x: number; y: number } | null>(null);
+  const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const marqueeAdditiveRef = useRef(false);
 
   const pan = { x: viewport.x, y: viewport.y };
   const zoom = viewport.zoom;
@@ -144,6 +152,14 @@ export default function ViewportPane({
       return;
     }
     if (event.evt.button === 0 && event.target === stage) {
+      if (onSelectItems) {
+        const scene = { x: (pointer.x - pan.x) / zoom, y: (pointer.y - pan.y) / zoom };
+        marqueeStartRef.current = scene;
+        marqueeAdditiveRef.current =
+          event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey;
+        setMarquee({ x: scene.x, y: scene.y, w: 0, h: 0 });
+        return;
+      }
       onSelectRegion?.(null);
       onSelectItem?.("", false);
     }
@@ -151,7 +167,19 @@ export default function ViewportPane({
 
   const handleMouseMove = () => {
     const pointer = stageRef.current?.getPointerPosition();
-    if (!pointer || !panningRef.current) return;
+    if (!pointer) return;
+    if (marqueeStartRef.current) {
+      const start = marqueeStartRef.current;
+      const scene = { x: (pointer.x - pan.x) / zoom, y: (pointer.y - pan.y) / zoom };
+      setMarquee({
+        x: Math.min(start.x, scene.x),
+        y: Math.min(start.y, scene.y),
+        w: Math.abs(scene.x - start.x),
+        h: Math.abs(scene.y - start.y),
+      });
+      return;
+    }
+    if (!panningRef.current) return;
     const dx = pointer.x - panningRef.current.x;
     const dy = pointer.y - panningRef.current.y;
     panningRef.current = { x: pointer.x, y: pointer.y };
@@ -160,6 +188,18 @@ export default function ViewportPane({
 
   const handleMouseUp = () => {
     panningRef.current = null;
+    const start = marqueeStartRef.current;
+    marqueeStartRef.current = null;
+    if (start && marquee) {
+      setMarquee(null);
+      if (marquee.w >= 4 && marquee.h >= 4) {
+        const base = marqueeAdditiveRef.current ? selectedIds : [];
+        onSelectItems?.(selectInRect(items, marquee, base), marqueeAdditiveRef.current);
+      } else {
+        onSelectRegion?.(null);
+        onSelectItem?.("", false);
+      }
+    }
   };
 
   const selected = items.filter((item) => selectedIds.includes(item.id));
@@ -216,6 +256,20 @@ export default function ViewportPane({
                   onEdit={(value) => onEditText?.(value)}
                 />
               ))}
+
+            {marquee && marquee.w > 1 && marquee.h > 1 && (
+              <Rect
+                x={marquee.x}
+                y={marquee.y}
+                width={marquee.w}
+                height={marquee.h}
+                stroke="#39c07a"
+                strokeWidth={1.5 / zoom}
+                dash={[6 / zoom, 4 / zoom]}
+                fill="rgba(57,192,122,0.12)"
+                listening={false}
+              />
+            )}
 
             {selected.map((item) => (
               <Rect

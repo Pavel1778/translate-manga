@@ -15,6 +15,7 @@ export interface ExportSettings {
   zip: boolean;
   format: ExportFormat;
   scale: number;
+  scope: "chapter" | "page";
 }
 
 export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
@@ -32,6 +33,8 @@ interface Props {
   onChooseDirectory: () => void;
   onExport: () => void;
   busy: boolean;
+  pageCount: number;
+  activePage: number;
 }
 
 export default function ExportPanel({
@@ -40,6 +43,8 @@ export default function ExportPanel({
   onChooseDirectory,
   onExport,
   busy,
+  pageCount,
+  activePage,
 }: Props) {
   return (
     <div className="space-y-3 p-3">
@@ -71,6 +76,25 @@ export default function ExportPanel({
               <FolderOpen size={15} />
             </button>
           </div>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="label">Область экспорта</span>
+          <select
+            className="field"
+            value={settings.scope}
+            onChange={(event) =>
+              setSettings({
+                ...settings,
+                scope: event.target.value as "chapter" | "page",
+              })
+            }
+          >
+            <option value="chapter">Вся глава ({pageCount || "—"} стр.)</option>
+            <option value="page" disabled={pageCount === 0}>
+              Текущая страница ({activePage + 1})
+            </option>
+          </select>
         </label>
 
         <label className="block space-y-1">
@@ -134,20 +158,11 @@ export default function ExportPanel({
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-body">
-          <input
-            type="checkbox"
-            checked={settings.zip}
-            disabled={settings.format === "png"}
-            onChange={(event) => setSettings({ ...settings, zip: event.target.checked })}
-            className="accent-[#7c9cff]"
-          />
-          Упаковать готовые страницы в .zip
-        </label>
-
         <button className="btn btn-primary w-full" onClick={onExport} disabled={busy}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-          Экспортировать главу
+          {settings.scope === "page"
+            ? `Экспортировать страницу ${activePage + 1}`
+            : "Экспортировать главу"}
         </button>
 
         <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">

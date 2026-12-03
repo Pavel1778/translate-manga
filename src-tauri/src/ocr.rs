@@ -40,6 +40,7 @@ pub struct OcrChapterResult {
     pub total_regions: usize,
     pub processed_pages: usize,
     pub empty_pages: usize,
+    pub skipped_pages: usize,
     pub low_confidence: usize,
     pub cancelled: bool,
     pub elapsed_ms: u64,
@@ -326,6 +327,15 @@ pub fn recognize_page(
         height: page.height(),
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
+}
+
+pub fn chapter_targets(total: usize, skip: &[usize]) -> Vec<usize> {
+    let skip: std::collections::HashSet<usize> = skip
+        .iter()
+        .copied()
+        .filter(|index| *index < total)
+        .collect();
+    (0..total).filter(|index| !skip.contains(index)).collect()
 }
 
 pub fn is_cancelled(flag: &AtomicBool) -> bool {

@@ -79,6 +79,25 @@ pub fn mark_dirty(project_path: Option<&Path>) {
     let _ = write_session(&session);
 }
 
+fn remove_autosave() {
+    let Ok(autosave) = project::autosave_path() else {
+        return;
+    };
+    if autosave.is_dir() {
+        let _ = std::fs::remove_dir_all(&autosave);
+    }
+    let backup_name = autosave
+        .file_name()
+        .and_then(|value| value.to_str())
+        .map(|value| format!("{value}.backup"));
+    if let Some(name) = backup_name {
+        let backup = autosave.with_file_name(name);
+        if backup.is_dir() {
+            let _ = std::fs::remove_dir_all(&backup);
+        }
+    }
+}
+
 pub fn mark_saved(project_path: &Path) -> Result<(), String> {
     let session = Session {
         project_path: Some(project_path.display().to_string()),
@@ -86,10 +105,7 @@ pub fn mark_saved(project_path: &Path) -> Result<(), String> {
         clean: true,
     };
     write_session(&session)?;
-    let autosave = project::autosave_path()?;
-    if autosave.is_dir() {
-        let _ = std::fs::remove_dir_all(autosave);
-    }
+    remove_autosave();
     Ok(())
 }
 
@@ -100,11 +116,7 @@ pub fn mark_clean_exit() {
         clean: true,
     };
     let _ = write_session(&session);
-    if let Ok(autosave) = project::autosave_path() {
-        if autosave.is_dir() {
-            let _ = std::fs::remove_dir_all(autosave);
-        }
-    }
+    remove_autosave();
 }
 
 pub fn recovery_info() -> RecoveryInfo {
@@ -172,6 +184,7 @@ pub fn discard() -> Result<(), String> {
         std::fs::remove_dir_all(&autosave)
             .map_err(|error| format!("Не удалось удалить автосохранение: {error}"))?;
     }
+    remove_autosave();
     if let Ok(path) = session_path() {
         let _ = std::fs::remove_file(path);
     }

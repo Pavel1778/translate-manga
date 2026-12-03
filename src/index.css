@@ -88,3 +88,13 @@ input:focus, textarea:focus, select:focus { outline: none; }
   }
   .divider { @apply h-px w-full bg-line; }
 }
+
+
+/* Status colours use fixed Tailwind shades; keep them readable on the light theme. */
+[data-theme="light"] .text-emerald-400 { color: #047857; }
+[data-theme="light"] .text-emerald-200 { color: #065f46; }
+[data-theme="light"] .text-amber-400,
+[data-theme="light"] .text-amber-300,
+[data-theme="light"] .text-amber-200 { color: #92400e; }
+[data-theme="light"] .text-rose-400,
+[data-theme="light"] .text-rose-300 { color: #be123c; }
