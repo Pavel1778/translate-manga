@@ -1652,10 +1652,10 @@ fn export_skips_hidden_and_transparent_text() {
 
 #[test]
 fn ai_error_redacts_key_material() {
-    let raw = "bad request gsk_abcdefghijklmnopqrstuvwxyz123456 Bearer sk-test1234";
+    let raw = "bad request gsk_dummy Bearer sk-dummy";
     let redacted = crate::ai::redact_secrets(raw);
-    assert!(!redacted.contains("abcdefghijklmnopqrstuvwxyz123456"));
-    assert!(!redacted.contains("test1234"));
+    assert!(!redacted.contains("dummy"));
+    assert!(!redacted.contains("dummy"));
     assert!(redacted.contains("***"));
 }
 
