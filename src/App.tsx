@@ -896,6 +896,9 @@ export default function App() {
             zip,
             archiveName: sanitizeName(docRef.current.title),
             pageIndex,
+            mobileWidth: 720,
+            textBoost: 1.2,
+            pageWise: settings.scope === "pages",
           },
           itemsRef.current
         );

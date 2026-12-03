@@ -97,7 +97,6 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     onItemsChange,
     onRasterChange,
     onTextEdit,
-    onToolChange,
     onColorPicked,
     onZoomChange,
     onCursorChange,
@@ -391,13 +390,11 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (!scene) return;
 
     if (tool === "select") {
-      if (event.target === stage) {
-        marqueeStartRef.current = scene;
-        marqueeAdditiveRef.current =
-          event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey;
-        setMarquee({ x: scene.x, y: scene.y, w: 0, h: 0 });
-        if (!marqueeAdditiveRef.current) setSelectedIds([]);
-      }
+      marqueeStartRef.current = scene;
+      marqueeAdditiveRef.current =
+        event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey;
+      setMarquee({ x: scene.x, y: scene.y, w: 0, h: 0 });
+      if (!marqueeAdditiveRef.current) setSelectedIds([]);
       return;
     }
 
@@ -452,7 +449,6 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         layer: "text",
       };
       onItemsChange([...items, item], "Добавлен текст");
-      onToolChange("select");
       onTextEdit(item);
       return;
     }
@@ -637,7 +633,6 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         layer: "shapes",
       };
       onItemsChange([...items, item], "Добавлена фигура");
-      onToolChange("select");
     }
   };
 

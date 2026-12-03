@@ -6,6 +6,7 @@ export type ExportFormat =
   | "png"
   | "zip"
   | "cbz"
+  | "mobile"
   | "folder";
 
 export interface ExportSettings {
@@ -15,7 +16,7 @@ export interface ExportSettings {
   zip: boolean;
   format: ExportFormat;
   scale: number;
-  scope: "chapter" | "page";
+  scope: "chapter" | "pages" | "page";
 }
 
 export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
@@ -24,6 +25,7 @@ export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
   ["png", "PNG, части"],
   ["zip", "JPEG + ZIP"],
   ["cbz", "CBZ"],
+  ["mobile", "Мобильная версия"],
   ["folder", "Только папка"],
 ];
 
@@ -86,11 +88,14 @@ export default function ExportPanel({
             onChange={(event) =>
               setSettings({
                 ...settings,
-                scope: event.target.value as "chapter" | "page",
+                scope: event.target.value as "chapter" | "pages" | "page",
               })
             }
           >
-            <option value="chapter">Вся глава ({pageCount || "—"} стр.)</option>
+            <option value="chapter">Вся глава лентой ({pageCount || "—"} стр.)</option>
+            <option value="pages" disabled={pageCount === 0}>
+              Глава по страницам ({pageCount || "—"} файлов)
+            </option>
             <option value="page" disabled={pageCount === 0}>
               Текущая страница ({activePage + 1})
             </option>
@@ -162,6 +167,8 @@ export default function ExportPanel({
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
           {settings.scope === "page"
             ? `Экспортировать страницу ${activePage + 1}`
+            : settings.scope === "pages"
+            ? "Экспортировать по страницам"
             : "Экспортировать главу"}
         </button>
 

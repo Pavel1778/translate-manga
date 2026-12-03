@@ -11,6 +11,7 @@ vi.mock("./ViewportPane", () => ({
     layers,
     regions,
     onSelectRegion,
+    fontScale,
   }: {
     viewport: { x: number; y: number; zoom: number };
     onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
@@ -18,6 +19,7 @@ vi.mock("./ViewportPane", () => ({
     layers: string[];
     regions?: Array<{ id: string }>;
     onSelectRegion?: (region: { id: string } | null) => void;
+    fontScale?: number;
   }) => (
     <div
       data-testid={testId}
@@ -26,6 +28,7 @@ vi.mock("./ViewportPane", () => ({
       data-y={viewport.y}
       data-layers={layers.join(",")}
       data-regions={regions?.length ?? 0}
+      data-font-scale={fontScale ?? 1}
     >
       <button
         onClick={() =>
@@ -163,5 +166,46 @@ describe("SplitView", () => {
     );
     fireEvent.click(screen.getByTitle("Закрыть Split View"));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows a phone-sized mobile pane with enlarged text", () => {
+    renderSplit();
+    expect(screen.queryByTestId("split-mobile")).toBeNull();
+    fireEvent.click(screen.getByTitle("Мобильная версия рядом"));
+    const mobile = screen.getByTestId("split-mobile");
+    expect(mobile.getAttribute("data-layers")).toBe("clean");
+    expect(Number(mobile.getAttribute("data-font-scale"))).toBeGreaterThan(1);
+    expect(JSON.parse(localStorage.getItem("zps-split-layout") ?? "{}").mobile).toBe(true);
+  });
+
+  it("resizes the panes with the divider", () => {
+    const { container } = renderSplit();
+    const separator = screen.getByTitle("Перетащите, чтобы изменить ширину панелей");
+    const root = container.firstElementChild as HTMLElement;
+    vi.spyOn(root, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 600,
+      right: 1000,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.pointerDown(separator, { pointerId: 1, clientX: 500 });
+    fireEvent.pointerMove(separator, { pointerId: 1, clientX: 700 });
+    fireEvent.pointerUp(separator, { pointerId: 1, clientX: 700 });
+    const left = screen.getByTestId("split-left").closest("section") as HTMLElement;
+    expect(left.style.flexBasis).toBe("70%");
+    expect(JSON.parse(localStorage.getItem("zps-split-layout") ?? "{}").ratio).toBe(70);
+  });
+
+  it("switches the left pane to the cleaned layer for translated versions", () => {
+    renderSplit();
+    fireEvent.change(screen.getByTitle("Что показывать в левой панели"), {
+      target: { value: "current" },
+    });
+    expect(screen.getByTestId("split-left").getAttribute("data-layers")).toBe("clean");
   });
 });
