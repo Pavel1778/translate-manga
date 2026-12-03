@@ -8,17 +8,17 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 ## Ветки и правила
 
-- Рабочая ветка: `release/v1.0.0-hardening`.
-- Запрещено: force push, удаление веток, `git reset --hard`, push, remote merge, теги,
-  GitHub Release. Локальные коммиты разрешены.
-- Не выполнять merge в `main` без отдельного разрешения.
+- Рабочая ветка: `release/v1.0.0-hardening`; интеграция в `main` разрешена отдельной
+  задачей с обычным merge и push в `origin/main`.
+- Запрещено: force push, удаление веток, `git reset --hard`, теги, GitHub Release.
+- Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
 ## Команды
 
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 49 тестов
+npm test                 # vitest, 57 тестов
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
@@ -74,6 +74,7 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_a
 
 - Advanced AI image editing отсутствует — не изобретать фиктивный endpoint.
 - OCR не идеален: сложные пузыри, текстурный фон, мелкий шрифт.
-- Windows EXE и AppImage в репозитории — от предыдущей сборки; после изменений не
-  пересобирались в этой среде.
-- GUI-автоматизация экспорта/AppImage не выполнялась (нет дисплея).
+- AppImage пересобран и проверен в GUI (Xvfb); Windows EXE — старая сборка,
+  Windows runtime NOT TESTED.
+- GUI-проверки выполнялись через Xvfb + xdotool; FUSE-запуск AppImage в контейнере
+  недоступен (нет `/dev/fuse`).
