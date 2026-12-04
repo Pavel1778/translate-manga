@@ -138,6 +138,7 @@ pub struct AppState {
     pub startup_path: Mutex<Option<String>>,
     pub current_project: Mutex<Option<String>>,
     pub ocr_cancel: AtomicBool,
+    pub dirty: AtomicBool,
 }
 
 impl Default for AppState {
@@ -147,6 +148,7 @@ impl Default for AppState {
             startup_path: Mutex::new(std::env::args().nth(1)),
             current_project: Mutex::new(None),
             ocr_cancel: AtomicBool::new(false),
+            dirty: AtomicBool::new(false),
         }
     }
 }
