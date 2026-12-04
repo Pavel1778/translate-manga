@@ -22,7 +22,14 @@ import {
   Text as KonvaText,
   Transformer,
 } from "react-konva";
-import { applyBrush, applyStamp, getPixel, getTile } from "../lib/api";
+import {
+  applyBrush,
+  applyStamp,
+  eraseToOriginal,
+  floodFill,
+  getPixel,
+  getTile,
+} from "../lib/api";
 import { toHex } from "../lib/color";
 import { selectInRect, toggleSelection } from "../lib/selection";
 import { expandSelectionWithGroups } from "../lib/grouping";
@@ -119,6 +126,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [zoom, setZoom] = useState(1);
   const [strokePoints, setStrokePoints] = useState<number[][]>([]);
   const [maskDraft, setMaskDraft] = useState<number[][]>([]);
+  const [polygonPoints, setPolygonPoints] = useState<number[][]>([]);
   const [draft, setDraft] = useState<Selection | null>(null);
   const [marquee, setMarquee] = useState<Selection | null>(null);
   const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -368,11 +376,79 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       } else if (tool === "stamp" && strokeSourceRef.current) {
         await applyStamp(points, strokeSourceRef.current, brush.stampSize);
         onRasterChange("Штамп");
+      } else if (tool === "eraser") {
+        await eraseToOriginal(points, Math.max(1, brush.size / 2));
+        onRasterChange("Ластик");
       }
     } catch (error) {
       console.error(error);
     }
   };
+
+  const finishPolygon = useCallback(() => {
+    if (polygonPoints.length < 3) {
+      setPolygonPoints([]);
+      return;
+    }
+    const xs = polygonPoints.map((point) => point[0]);
+    const ys = polygonPoints.map((point) => point[1]);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+    const item: ShapeItem = {
+      id: crypto.randomUUID(),
+      kind: "polygon",
+      points: polygonPoints.map((point) => [point[0], point[1]]),
+      x: minX,
+      y: minY,
+      w: Math.max(14, maxX - minX),
+      h: Math.max(14, maxY - minY),
+      rotation: 0,
+      ...shapeStyle,
+      layer: "shapes",
+    };
+    onItemsChange([...items, item], "Добавлен многоугольник");
+    setPolygonPoints([]);
+  }, [polygonPoints, items, shapeStyle, onItemsChange]);
+
+  useEffect(() => {
+    if (tool !== "polygon") setPolygonPoints([]);
+  }, [tool]);
+
+  useEffect(() => {
+    const handleKeys = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "Escape") {
+        setPolygonPoints([]);
+        setDraft(null);
+        setMarquee(null);
+        setStrokePoints([]);
+        setMaskDraft([]);
+        strokeRef.current = [];
+        maskStrokeRef.current = [];
+        shapeStartRef.current = null;
+        selectionStartRef.current = null;
+        marqueeStartRef.current = null;
+        drawingRef.current = false;
+        return;
+      }
+      if (event.key === "Enter" && polygonPoints.length >= 3) {
+        event.preventDefault();
+        finishPolygon();
+      }
+    };
+    window.addEventListener("keydown", handleKeys);
+    return () => window.removeEventListener("keydown", handleKeys);
+  }, [polygonPoints, finishPolygon]);
 
   const handleMouseDown = (event: KonvaEventObject<MouseEvent>) => {
     const stage = stageRef.current;
@@ -398,6 +474,23 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       return;
     }
 
+    if (tool === "fill") {
+      floodFill(
+        Math.round(scene.x),
+        Math.round(scene.y),
+        brush.color,
+        24
+      )
+        .then(() => onRasterChange("Заливка"))
+        .catch((error) => onMessage(String(error)));
+      return;
+    }
+
+    if (tool === "polygon") {
+      setPolygonPoints((previous) => [...previous, [scene.x, scene.y]]);
+      return;
+    }
+
     if (tool === "pipette") {
       getPixel(Math.round(scene.x), Math.round(scene.y), layers.clean ? "clean" : "original")
         .then(([r, g, b]) => onColorPicked(toHex(r, g, b)))
@@ -411,7 +504,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       return;
     }
 
-    if (tool === "brush" || tool === "stamp") {
+    if (tool === "brush" || tool === "stamp" || tool === "eraser") {
       if (tool === "stamp" && event.evt.altKey) {
         setStampSource([Math.round(scene.x), Math.round(scene.y)]);
         onMessage("Источник штампа задан. Alt+клик меняет источник.");
@@ -457,7 +550,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       tool === "shape-rect" ||
       tool === "shape-round" ||
       tool === "shape-ellipse" ||
-      tool === "line"
+      tool === "line" ||
+      tool === "arrow"
     ) {
       shapeStartRef.current = scene;
       setDraft({ x: scene.x, y: scene.y, w: 0, h: 0 });
@@ -620,6 +714,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
           ? "ellipse"
           : tool === "line"
           ? "line"
+          : tool === "arrow"
+          ? "arrow"
           : "rect";
       const item: ShapeItem = {
         id: crypto.randomUUID(),
@@ -664,6 +760,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
             ? "default"
             : tool === "text"
             ? "text"
+            : tool === "fill"
+            ? "copy"
+            : tool === "eraser"
+            ? "cell"
             : "crosshair",
         backgroundImage:
           "radial-gradient(circle at 1px 1px, var(--canvas-dot) 1px, transparent 0)",
@@ -677,6 +777,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onDblClick={() => {
+          if (tool === "polygon") finishPolygon();
+        }}
         onWheel={handleWheel}
         onContextMenu={(event) => event.evt.preventDefault()}
       >
@@ -772,6 +875,28 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 fill="rgba(57,192,122,0.12)"
                 listening={false}
               />
+            )}
+
+            {polygonPoints.length > 0 && (
+              <>
+                <Line
+                  points={polygonPoints.flat()}
+                  stroke="#7c9cff"
+                  strokeWidth={1.5 / zoom}
+                  dash={[6 / zoom, 4 / zoom]}
+                  listening={false}
+                />
+                {polygonPoints.map((point, index) => (
+                  <Circle
+                    key={index}
+                    x={point[0]}
+                    y={point[1]}
+                    radius={4 / zoom}
+                    fill="#7c9cff"
+                    listening={false}
+                  />
+                ))}
+              </>
             )}
 
             {draft && (

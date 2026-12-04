@@ -381,7 +381,7 @@ export default function ToolsPanel({
             ))}
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <Field label="Размер">
             <input
               type="number"
@@ -403,6 +403,22 @@ export default function ToolsPanel({
               value={textStyle.lineSpacing}
               onChange={(event) =>
                 setTextStyle({ ...textStyle, lineSpacing: Number(event.target.value) })
+              }
+              className="field w-16 py-1"
+            />
+          </Field>
+          <Field label="Трекинг">
+            <input
+              type="number"
+              min={-5}
+              max={30}
+              step={0.5}
+              value={textStyle.letterSpacing ?? 0}
+              onChange={(event) =>
+                setTextStyle({
+                  ...textStyle,
+                  letterSpacing: Number(event.target.value),
+                })
               }
               className="field w-16 py-1"
             />

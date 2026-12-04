@@ -1917,3 +1917,120 @@ fn cleaning_radius_widens_the_inpaint_mask() {
         dark(&small)
     );
 }
+
+#[test]
+fn flood_fill_repaints_only_the_matching_region() {
+    let mut image = RgbImage::from_pixel(40, 24, Rgb([255, 255, 255]));
+    for y in 6..18 {
+        for x in 6..18 {
+            image.put_pixel(x, y, Rgb([10, 10, 10]));
+        }
+    }
+    let patch = cleaner::flood_fill(&mut image, 10, 10, "#ff0000", 12).expect("fill");
+    assert_eq!(patch.after.get_pixel(0, 0)[0], 255);
+    assert_eq!(patch.after.get_pixel(0, 0)[1], 0);
+    assert_eq!(patch.before.width(), 12);
+    assert_eq!(image.get_pixel(0, 0)[0], 255);
+    assert_eq!(image.get_pixel(10, 10)[0], 255);
+}
+
+#[test]
+fn flood_fill_rejects_out_of_bounds_seed() {
+    let mut image = RgbImage::from_pixel(10, 10, Rgb([255, 255, 255]));
+    assert!(cleaner::flood_fill(&mut image, -1, 4, "#000000", 0).is_none());
+    assert!(cleaner::flood_fill(&mut image, 4, 99, "#000000", 0).is_none());
+}
+
+#[test]
+fn eraser_restores_pixels_from_the_original() {
+    let mut clean = RgbImage::from_pixel(30, 30, Rgb([0, 0, 0]));
+    let original = RgbImage::from_pixel(30, 30, Rgb([210, 210, 210]));
+    let patch =
+        cleaner::erase_to_original(&mut clean, &original, &[[15.0, 15.0]], 4.0).expect("erase");
+    assert_eq!(clean.get_pixel(15, 15)[0], 210);
+    assert_eq!(clean.get_pixel(1, 1)[0], 0);
+    assert!(patch.before.width() >= 8);
+}
+
+#[test]
+fn renderer_draws_arrow_and_polygon() {
+    let mut canvas = RgbaImage::from_pixel(240, 140, Rgba([255, 255, 255, 255]));
+    let items = vec![
+        json!({
+            "kind": "arrow", "x": 10, "y": 10, "w": 90, "h": 50,
+            "rotation": 0, "fill": "#111111", "stroke": "#111111",
+            "strokeWidth": 3, "radius": 0, "opacity": 1
+        }),
+        json!({
+            "kind": "polygon", "x": 110, "y": 10, "w": 80, "h": 80,
+            "rotation": 0, "fill": "#22cc22", "stroke": "#111111",
+            "strokeWidth": 2, "radius": 0, "opacity": 1,
+            "points": [[110, 10], [190, 10], [150, 90]]
+        }),
+    ];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    let dark = canvas.pixels().filter(|pixel| pixel[0] < 60).count();
+    let green = canvas
+        .pixels()
+        .filter(|pixel| pixel[1] > 150 && pixel[0] < 120)
+        .count();
+    assert!(dark > 80, "arrow stroke should be visible");
+    assert!(green > 400, "polygon fill should be visible");
+}
+
+fn ink_width(image: &RgbaImage) -> usize {
+    let mut min_x = usize::MAX;
+    let mut max_x = 0usize;
+    for y in 0..image.height() {
+        for x in 0..image.width() {
+            if image.get_pixel(x, y)[0] < 100 {
+                min_x = min_x.min(x as usize);
+                max_x = max_x.max(x as usize);
+            }
+        }
+    }
+    if min_x == usize::MAX {
+        0
+    } else {
+        max_x - min_x + 1
+    }
+}
+
+#[test]
+fn letter_spacing_widens_text_run() {
+    let make = |spacing: f32| {
+        let mut canvas = RgbaImage::from_pixel(360, 80, Rgba([255, 255, 255, 255]));
+        let items = vec![json!({
+            "kind": "text", "x": 10, "y": 10, "w": 340, "h": 60,
+            "text": "WAVE", "fontFamily": "DejaVu Sans", "fontSize": 30,
+            "color": "#111111", "strokeWidth": 0, "letterSpacing": spacing
+        })];
+        let mut fonts = render::FontCache::new();
+        render::render_items(&mut canvas, &items, 0, &mut fonts);
+        canvas
+    };
+    let normal = make(0.0);
+    let spaced = make(14.0);
+    assert!(ink_width(&normal) > 10);
+    assert!(
+        ink_width(&spaced) > ink_width(&normal) + 20,
+        "normal={} spaced={}",
+        ink_width(&normal),
+        ink_width(&spaced)
+    );
+}
+
+#[test]
+fn tile_rgba_copies_the_requested_window() {
+    let mut image = RgbImage::new(4, 4);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        *pixel = Rgb([(x * 10) as u8, (y * 10) as u8, 5]);
+    }
+    let bytes = util::tile_rgba(&image, 1, 1, 2, 2);
+    assert_eq!(bytes.len(), 2 * 2 * 4);
+    assert_eq!(&bytes[0..4], &[10, 10, 5, 255]);
+    assert_eq!(&bytes[4..8], &[20, 10, 5, 255]);
+    assert_eq!(&bytes[8..12], &[10, 20, 5, 255]);
+    assert!(util::tile_rgba(&image, 3, 3, 8, 8).len() <= 4 * 4);
+}

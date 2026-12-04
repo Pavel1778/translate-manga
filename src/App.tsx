@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  confirm as confirmDialog,
+  open as openDialog,
+  save as saveDialog,
+} from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { Download, FolderOpen, Loader2, Sparkles, Wrench } from "lucide-react";
 import CanvasStage, { type CanvasHandle } from "./components/CanvasStage";
@@ -39,6 +43,7 @@ import {
   type DistributeAxis,
 } from "./lib/ordering";
 import { checkForUpdates } from "./lib/updater";
+import { nudgeDelta, toolForShortcut } from "./lib/shortcuts";
 import {
   TOOL_LABELS,
   type BrushSettings,
@@ -102,6 +107,7 @@ const DEFAULT_TEXT_STYLE: TextStyle = {
   shadow: false,
   align: "center",
   lineSpacing: 1.15,
+  letterSpacing: 0,
   bgColor: "#ffffff",
   bgAlpha: 0,
 };
@@ -521,6 +527,20 @@ export default function App() {
     updateItems(next, "Удаление объектов", pruneGroups(groupsRef.current, next));
     setSelectedIds([]);
   }, [notify, updateItems]);
+
+  const nudgeSelected = useCallback(
+    (dx: number, dy: number) => {
+      const ids = selectedIdsRef.current;
+      if (!ids.length) return;
+      const next = itemsRef.current.map((item) =>
+        ids.includes(item.id) && item.locked !== true
+          ? { ...item, x: item.x + dx, y: item.y + dy }
+          : item
+      );
+      updateItems(next, "Перемещение стрелками");
+    },
+    [updateItems]
+  );
 
   const duplicateSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -1105,6 +1125,7 @@ export default function App() {
           shadow: false,
           align: "center",
           lineSpacing: 1.15,
+  letterSpacing: 0,
           bgAlpha: 0,
         },
         thought: {
@@ -1116,6 +1137,7 @@ export default function App() {
           shadow: false,
           align: "left",
           lineSpacing: 1.25,
+  letterSpacing: 0,
           bgColor: "#ffffff",
           bgAlpha: 225,
         },
@@ -1129,6 +1151,7 @@ export default function App() {
           shadow: true,
           align: "center",
           lineSpacing: 1.05,
+  letterSpacing: 0,
           bgAlpha: 0,
         },
       };
@@ -1346,6 +1369,7 @@ export default function App() {
     pasteClipboard,
     groupSelected,
     ungroupSelected,
+    nudgeSelected,
     selectAll: () => undefined as void,
   });
   actionsRef.current = {
@@ -1361,6 +1385,7 @@ export default function App() {
     pasteClipboard,
     groupSelected,
     ungroupSelected,
+    nudgeSelected,
     selectAll: () =>
       setSelectedIds(
         itemsRef.current
@@ -1447,6 +1472,14 @@ export default function App() {
         actionsRef.current.selectAll();
         return;
       }
+      if (!ctrl && !event.altKey) {
+        const move = nudgeDelta(event.key, event.shiftKey);
+        if (move && selectedIdsRef.current.length) {
+          event.preventDefault();
+          actionsRef.current.nudgeSelected(move[0], move[1]);
+          return;
+        }
+      }
       if (event.key === "Delete") {
         event.preventDefault();
         actionsRef.current.deleteSelected();
@@ -1458,20 +1491,7 @@ export default function App() {
         return;
       }
       if (!ctrl && !event.altKey) {
-        const map: Record<string, Tool> = {
-          v: "select",
-          i: "pipette",
-          b: "brush",
-          s: "stamp",
-          e: "inpaint",
-          r: "rect",
-          t: "text",
-          "1": "shape-rect",
-          "2": "shape-round",
-          "3": "shape-ellipse",
-          "4": "line",
-        };
-        const next = map[key];
+        const next = toolForShortcut(key);
         if (next) setTool(next);
       }
     };
@@ -1494,6 +1514,28 @@ export default function App() {
   const translateAbortRef = useRef<AbortController | null>(null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+
+  useEffect(() => {
+    void api.setDirty(dirty);
+  }, [dirty]);
+
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    listen("confirm-close", async () => {
+      try {
+        const accepted = await confirmDialog(
+          "Есть несохранённые изменения. Закрыть без сохранения?",
+          { title: "Зато Перевели Studio", kind: "warning" }
+        );
+        if (accepted) await api.closeApp();
+      } catch (error) {
+        console.error(error);
+      }
+    }).then((unlisten) => {
+      dispose = unlisten;
+    });
+    return () => dispose?.();
+  }, []);
 
   useEffect(() => {
     saveTheme(theme);
