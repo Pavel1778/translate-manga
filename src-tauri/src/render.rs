@@ -162,6 +162,101 @@ fn clear_at(layer: &mut RgbaImage, x: i32, y: i32, coverage: f32) {
     pixel[3] = alpha.clamp(0.0, 255.0) as u8;
 }
 
+fn point_in_polygon(x: f32, y: f32, points: &[[f32; 2]]) -> bool {
+    let mut inside = false;
+    let count = points.len();
+    if count < 3 {
+        return false;
+    }
+    let mut j = count - 1;
+    for i in 0..count {
+        let (xi, yi) = (points[i][0], points[i][1]);
+        let (xj, yj) = (points[j][0], points[j][1]);
+        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn draw_polygon(
+    layer: &mut RgbaImage,
+    points: &[[f32; 2]],
+    fill: [u8; 4],
+    stroke: [u8; 4],
+    stroke_width: f32,
+) {
+    if points.len() < 2 {
+        return;
+    }
+    let min_x = points.iter().map(|p| p[0]).fold(f32::MAX, f32::min).floor() as i32 - 2;
+    let max_x = points.iter().map(|p| p[0]).fold(f32::MIN, f32::max).ceil() as i32 + 2;
+    let min_y = points.iter().map(|p| p[1]).fold(f32::MAX, f32::min).floor() as i32 - 2;
+    let max_y = points.iter().map(|p| p[1]).fold(f32::MIN, f32::max).ceil() as i32 + 2;
+    if fill[3] > 0 && points.len() >= 3 {
+        for y in min_y..=max_y {
+            for x in min_x..=max_x {
+                if point_in_polygon(x as f32 + 0.5, y as f32 + 0.5, points) {
+                    blend_at(layer, x, y, fill, 1.0);
+                }
+            }
+        }
+    }
+    if stroke[3] == 0 || stroke_width <= 0.0 {
+        return;
+    }
+    let radius = (stroke_width / 2.0).max(0.5);
+    let count = points.len();
+    for index in 0..count {
+        let start = points[index];
+        let end = points[(index + 1) % count];
+        let seg_min_x = (start[0].min(end[0]) - radius - 1.0).floor() as i32;
+        let seg_max_x = (start[0].max(end[0]) + radius + 1.0).ceil() as i32;
+        let seg_min_y = (start[1].min(end[1]) - radius - 1.0).floor() as i32;
+        let seg_max_y = (start[1].max(end[1]) + radius + 1.0).ceil() as i32;
+        for y in seg_min_y..=seg_max_y {
+            for x in seg_min_x..=seg_max_x {
+                let distance = distance_to_segment(
+                    x as f32 + 0.5,
+                    y as f32 + 0.5,
+                    start[0],
+                    start[1],
+                    end[0],
+                    end[1],
+                );
+                let coverage = (radius + 0.5 - distance).clamp(0.0, 1.0);
+                if coverage > 0.0 {
+                    blend_at(layer, x, y, stroke, coverage);
+                }
+            }
+        }
+    }
+}
+
+fn draw_arrow_head(
+    layer: &mut RgbaImage,
+    start: [f32; 2],
+    tip: [f32; 2],
+    color: [u8; 4],
+    stroke_width: f32,
+) {
+    let dx = tip[0] - start[0];
+    let dy = tip[1] - start[1];
+    let length = (dx * dx + dy * dy).sqrt();
+    if length < 1.0 {
+        return;
+    }
+    let ux = dx / length;
+    let uy = dy / length;
+    let head = (stroke_width * 4.0).max(10.0).min(length);
+    let half = head * 0.45;
+    let base = [tip[0] - ux * head, tip[1] - uy * head];
+    let left = [base[0] - uy * half, base[1] + ux * half];
+    let right = [base[0] + uy * half, base[1] - ux * half];
+    draw_polygon(layer, &[tip, left, right], color, color, 0.0);
+}
+
 fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32, height: f32) {
     let kind = value_str(item, "kind", "rect");
     let fill = parse_color(&value_str(item, "fill", "#00000000"), 255);
@@ -187,7 +282,29 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
     let ox_i = ox.round() as i32;
     let oy_i = oy.round() as i32;
 
-    if kind == "line" {
+    if kind == "polygon" {
+        let item_x = value_f32(item, "x", 0.0);
+        let item_y = value_f32(item, "y", 0.0);
+        let points: Vec<[f32; 2]> = item
+            .get("points")
+            .and_then(|value| value.as_array())
+            .map(|list| {
+                list.iter()
+                    .filter_map(|point| {
+                        let pair = point.as_array()?;
+                        Some([
+                            pair.first()?.as_f64()? as f32 - item_x + ox,
+                            pair.get(1)?.as_f64()? as f32 - item_y + oy,
+                        ])
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        draw_polygon(layer, &points, fill, stroke, stroke_width);
+        return;
+    }
+
+    if kind == "line" || kind == "arrow" {
         let radius_px = (stroke_width / 2.0).max(0.5);
         let x0 = ox_i;
         let y0 = oy_i;
@@ -210,6 +327,15 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
                 let coverage = (radius_px + 0.5 - distance).clamp(0.0, 1.0);
                 blend_at(layer, x, y, stroke, coverage);
             }
+        }
+        if kind == "arrow" {
+            draw_arrow_head(
+                layer,
+                [x0 as f32, y0 as f32],
+                [x1 as f32, y1 as f32],
+                stroke,
+                stroke_width,
+            );
         }
         return;
     }
@@ -246,14 +372,27 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
     }
 }
 
-fn measure(font: &FontArc, scale: PxScale, text: &str) -> f32 {
+fn measure(font: &FontArc, scale: PxScale, text: &str, spacing: f32) -> f32 {
     let scaled = font.as_scaled(scale);
-    text.chars()
+    let chars = text.chars().count();
+    let advances: f32 = text
+        .chars()
         .map(|character| scaled.h_advance(font.glyph_id(character)))
-        .sum()
+        .sum();
+    if chars > 1 {
+        advances + spacing * (chars - 1) as f32
+    } else {
+        advances
+    }
 }
 
-fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<String> {
+fn wrap_text(
+    font: &FontArc,
+    scale: PxScale,
+    text: &str,
+    max_width: f32,
+    spacing: f32,
+) -> Vec<String> {
     let mut lines = Vec::new();
     for raw in text.split('\n') {
         if raw.is_empty() {
@@ -267,7 +406,7 @@ fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<
             } else {
                 format!("{current} {word}")
             };
-            if measure(font, scale, &candidate) <= max_width || current.is_empty() {
+            if measure(font, scale, &candidate, spacing) <= max_width || current.is_empty() {
                 current = candidate;
             } else {
                 lines.push(current);
@@ -290,6 +429,7 @@ fn draw_text_run(
     scale: PxScale,
     color: [u8; 4],
     text: &str,
+    spacing: f32,
 ) {
     let scaled = font.as_scaled(scale);
     let mut pen_x = x;
@@ -309,7 +449,7 @@ fn draw_text_run(
                 );
             });
         }
-        pen_x += scaled.h_advance(glyph_id);
+        pen_x += scaled.h_advance(glyph_id) + spacing;
     }
 }
 
@@ -336,6 +476,7 @@ fn draw_text_item(
     let shadow = value_bool(item, "shadow", false);
     let align = value_str(item, "align", "center");
     let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
+    let letter_spacing = value_f32(item, "letterSpacing", 0.0);
     let background = parse_color(&value_str(item, "bgColor", "#ffffff"), 255);
     let background_alpha = (value_u32(item, "bgAlpha", 0).min(255) as f32 * opacity).round() as u8;
 
@@ -371,12 +512,18 @@ fn draw_text_item(
     let descent = scaled_font.descent();
     let line_gap = scaled_font.line_gap();
     let line_height = (ascent - descent + line_gap) * line_spacing;
-    let lines = wrap_text(&font, scale, &text, (width - 12.0).max(10.0));
+    let lines = wrap_text(
+        &font,
+        scale,
+        &text,
+        (width - 12.0).max(10.0),
+        letter_spacing,
+    );
     let total_height = line_height * lines.len() as f32;
     let mut baseline = oy + (height - total_height) / 2.0 + ascent;
 
     for line in &lines {
-        let line_width = measure(&font, scale, line);
+        let line_width = measure(&font, scale, line, letter_spacing);
         let x = match align.as_str() {
             "left" => ox + 6.0,
             "right" => ox + width - 6.0 - line_width,
@@ -391,6 +538,7 @@ fn draw_text_item(
                 scale,
                 [0, 0, 0, 150],
                 line,
+                letter_spacing,
             );
         }
         if stroke_width > 0.2 {
@@ -413,10 +561,20 @@ fn draw_text_item(
                     scale,
                     stroke_color,
                     line,
+                    letter_spacing,
                 );
             }
         }
-        draw_text_run(layer, x, baseline, &font, scale, color, line);
+        draw_text_run(
+            layer,
+            x,
+            baseline,
+            &font,
+            scale,
+            color,
+            line,
+            letter_spacing,
+        );
         baseline += line_height;
     }
 }

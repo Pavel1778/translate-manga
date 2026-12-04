@@ -616,3 +616,132 @@ fn fill_pyramid(
         }
     }
 }
+
+/// Flood fill on the clean layer with a colour tolerance. One patch is returned
+/// so the whole fill becomes a single undo step.
+pub fn flood_fill(
+    image: &mut RgbImage,
+    x: i32,
+    y: i32,
+    color: &str,
+    tolerance: u8,
+) -> Option<Patch> {
+    let width = image.width() as i32;
+    let height = image.height() as i32;
+    if x < 0 || y < 0 || x >= width || y >= height {
+        return None;
+    }
+    let target = *image.get_pixel(x as u32, y as u32);
+    let fill = parse_color(color, 255);
+    let tolerance = tolerance as i32;
+    let mut mask = vec![false; (width * height) as usize];
+    let mut stack = vec![(x, y)];
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (x, x, y, y);
+    while let Some((cx, cy)) = stack.pop() {
+        if cx < 0 || cy < 0 || cx >= width || cy >= height {
+            continue;
+        }
+        let index = (cy * width + cx) as usize;
+        if mask[index] {
+            continue;
+        }
+        let pixel = *image.get_pixel(cx as u32, cy as u32);
+        let diff = (pixel[0] as i32 - target[0] as i32)
+            .abs()
+            .max((pixel[1] as i32 - target[1] as i32).abs())
+            .max((pixel[2] as i32 - target[2] as i32).abs());
+        if diff > tolerance {
+            continue;
+        }
+        mask[index] = true;
+        min_x = min_x.min(cx);
+        max_x = max_x.max(cx);
+        min_y = min_y.min(cy);
+        max_y = max_y.max(cy);
+        stack.push((cx - 1, cy));
+        stack.push((cx + 1, cy));
+        stack.push((cx, cy - 1));
+        stack.push((cx, cy + 1));
+    }
+    if max_x < min_x || max_y < min_y {
+        return None;
+    }
+    let before = crop_clamped(
+        image,
+        min_x,
+        min_y,
+        (max_x - min_x + 1) as u32,
+        (max_y - min_y + 1) as u32,
+    );
+    for cy in min_y..=max_y {
+        for cx in min_x..=max_x {
+            if mask[(cy * width + cx) as usize] {
+                image.put_pixel(cx as u32, cy as u32, Rgb([fill[0], fill[1], fill[2]]));
+            }
+        }
+    }
+    let after = crop_clamped(
+        image,
+        min_x,
+        min_y,
+        (max_x - min_x + 1) as u32,
+        (max_y - min_y + 1) as u32,
+    );
+    Some(Patch {
+        x: min_x as u32,
+        y: min_y as u32,
+        before,
+        after,
+    })
+}
+
+/// Eraser that restores pixels from the untouched original instead of painting
+/// over them. Useful to undo a cleaning mistake locally.
+pub fn erase_to_original(
+    clean: &mut RgbImage,
+    original: &RgbImage,
+    points: &[[f32; 2]],
+    radius: f32,
+) -> Option<Patch> {
+    let width = clean.width();
+    let height = clean.height();
+    if original.width() != width || original.height() != height {
+        return None;
+    }
+    let radius = radius.max(0.5);
+    let (x0, y0, bw, bh) = bbox(points, radius + 2.0, width, height)?;
+    let before = crop_clamped(clean, x0 as i32, y0 as i32, bw, bh);
+    let mut patch = before.clone();
+    for stamp in stamps(points, (radius * 0.5).max(1.0)) {
+        let r = radius.round() as i32;
+        let cx = stamp[0].round() as i32;
+        let cy = stamp[1].round() as i32;
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx * dx + dy * dy > r * r {
+                    continue;
+                }
+                let px = cx + dx;
+                let py = cy + dy;
+                if px < x0 as i32 || py < y0 as i32 {
+                    continue;
+                }
+                let lx = px - x0 as i32;
+                let ly = py - y0 as i32;
+                if lx < 0 || ly < 0 || lx >= bw as i32 || ly >= bh as i32 {
+                    continue;
+                }
+                let source = *original.get_pixel(px as u32, py as u32);
+                patch.put_pixel(lx as u32, ly as u32, source);
+            }
+        }
+    }
+    image::imageops::replace(clean, &patch, x0 as i64, y0 as i64);
+    let after = crop_clamped(clean, x0 as i32, y0 as i32, bw, bh);
+    Some(Patch {
+        x: x0,
+        y: y0,
+        before,
+        after,
+    })
+}
