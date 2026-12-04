@@ -745,3 +745,65 @@ pub fn erase_to_original(
         after,
     })
 }
+
+/// Crops a single page band out of the chapter strip. The cropped pixels are
+/// moved to the left edge of the strip and the rest of the band is padded with
+/// white, so the strip keeps a uniform width while the page becomes narrower.
+/// Returns the new image and the cropped page size.
+pub fn crop_page_band(
+    image: &RgbImage,
+    page_y: u32,
+    page_height: u32,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+) -> Option<(RgbImage, u32, u32)> {
+    let strip_width = image.width();
+    let page_y = page_y.min(image.height());
+    let page_height = page_height.min(image.height().saturating_sub(page_y));
+    if page_height == 0 || width == 0 || height == 0 {
+        return None;
+    }
+    let x0 = x.min(page_height.min(u32::MAX).min(strip_width.saturating_sub(1)));
+    let y0 = y.min(page_height.saturating_sub(1));
+    let w = width.min(strip_width.saturating_sub(x0)).max(1);
+    let h = height.min(page_height.saturating_sub(y0)).max(1);
+    let new_height = image.height() - page_height + h;
+    let mut output = RgbImage::from_pixel(strip_width, new_height, Rgb([255, 255, 255]));
+
+    for row in 0..page_y {
+        for column in 0..strip_width {
+            output.put_pixel(column, row, *image.get_pixel(column, row));
+        }
+    }
+    for row in 0..h {
+        let source_y = page_y + y0 + row;
+        if source_y >= image.height() {
+            break;
+        }
+        for column in 0..w {
+            let source_x = x0 + column;
+            if source_x >= strip_width {
+                break;
+            }
+            output.put_pixel(column, page_y + row, *image.get_pixel(source_x, source_y));
+        }
+    }
+    let suffix_start = page_y + page_height;
+    let suffix_rows = image.height().saturating_sub(suffix_start);
+    for row in 0..suffix_rows {
+        let target_y = page_y + h + row;
+        if target_y >= new_height {
+            break;
+        }
+        for column in 0..strip_width {
+            output.put_pixel(
+                column,
+                target_y,
+                *image.get_pixel(column, suffix_start + row),
+            );
+        }
+    }
+    Some((output, w, h))
+}

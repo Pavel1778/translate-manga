@@ -2034,3 +2034,55 @@ fn tile_rgba_copies_the_requested_window() {
     assert_eq!(&bytes[8..12], &[10, 20, 5, 255]);
     assert!(util::tile_rgba(&image, 3, 3, 8, 8).len() <= 4 * 4);
 }
+
+#[test]
+fn crop_page_band_trims_one_page_and_keeps_neighbours() {
+    let mut image = RgbImage::new(10, 30);
+    for y in 0..30u32 {
+        for x in 0..10u32 {
+            image.put_pixel(x, y, Rgb([y as u8, 0, 0]));
+        }
+    }
+    let (output, width, height) = cleaner::crop_page_band(&image, 10, 10, 2, 3, 4, 5).unwrap();
+    assert_eq!((width, height), (4, 5));
+    assert_eq!(output.height(), 25);
+    assert_eq!(output.get_pixel(0, 0)[0], 0);
+    assert_eq!(output.get_pixel(0, 9)[0], 9);
+    assert_eq!(output.get_pixel(0, 10)[0], 13);
+    assert_eq!(output.get_pixel(9, 10)[0], 255);
+    assert_eq!(output.get_pixel(0, 15)[0], 20);
+}
+
+#[test]
+fn crop_page_band_rejects_empty_selection() {
+    let image = RgbImage::new(10, 20);
+    assert!(cleaner::crop_page_band(&image, 0, 10, 0, 0, 0, 0).is_none());
+}
+
+#[test]
+fn vertical_glyphs_follow_the_shared_layout_rules() {
+    let (glyphs, cell) = render::vertical_glyphs("あA1", 120.0, 200.0, 20.0, 1.2, 0.0, "center");
+    assert_eq!(cell, 20.0);
+    assert_eq!(glyphs.len(), 3);
+    assert_eq!(glyphs[0].1, 100.0);
+    assert!(!glyphs[0].3);
+    assert!(glyphs[1].3 && glyphs[2].3);
+
+    let (columns, _) = render::vertical_glyphs("あ\nい", 120.0, 200.0, 20.0, 1.2, 0.0, "left");
+    assert_eq!(columns[1].1, 76.0);
+    assert_eq!(columns[0].2, 0.0);
+}
+
+#[test]
+fn renderer_draws_vertical_text_inside_the_box() {
+    let mut canvas = RgbaImage::from_pixel(160, 260, Rgba([255, 255, 255, 255]));
+    let items = vec![json!({
+        "kind": "text", "x": 20, "y": 20, "w": 100, "h": 200,
+        "text": "Вертикаль1", "fontFamily": "DejaVu Sans", "fontSize": 28,
+        "color": "#111111", "strokeWidth": 0, "direction": "vertical"
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    let dark = canvas.pixels().filter(|pixel| pixel[0] < 60).count();
+    assert!(dark > 100, "vertical glyphs should be drawn");
+}

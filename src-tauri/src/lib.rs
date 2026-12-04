@@ -327,6 +327,57 @@ fn crop_vertical(state: State<'_, AppState>, top: u32, bottom: u32) -> Result<Do
 }
 
 #[tauri::command]
+async fn crop_page(
+    app: tauri::AppHandle,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+) -> Result<DocInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_mut().ok_or_else(not_open)?;
+        let page = doc
+            .page_infos
+            .get(page_index)
+            .cloned()
+            .ok_or_else(|| format!("Страница {} не найдена", page_index + 1))?;
+        let (new_image, new_width, new_height) =
+            cleaner::crop_page_band(&doc.clean, page.y, page.height, x, y, width, height)
+                .ok_or_else(|| "Не удалось обрезать страницу: пустая область".to_string())?;
+        let removed = page.height.saturating_sub(new_height);
+        let mut pages = doc.page_infos.clone();
+        if let Some(entry) = pages.get_mut(page_index) {
+            entry.width = new_width;
+            entry.height = new_height;
+        }
+        for entry in pages.iter_mut().skip(page_index + 1) {
+            entry.y = entry.y.saturating_sub(removed);
+        }
+        doc.apply_crop(new_image, pages);
+        Ok(DocInfo {
+            width: doc.width(),
+            height: doc.height(),
+            rev: doc.rev(),
+            title: doc.title.clone(),
+            pages: doc.pages,
+            path: doc.path.as_ref().map(|value| value.display().to_string()),
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn page_infos(state: State<'_, AppState>) -> Result<Vec<stitcher::PageInfo>, String> {
+    let guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_ref().ok_or_else(not_open)?;
+    Ok(doc.page_infos.clone())
+}
+
+#[tauri::command]
 fn remove_band(state: State<'_, AppState>, y0: u32, y1: u32) -> Result<DocInfo, String> {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
@@ -1101,6 +1152,8 @@ pub fn run() {
             ocr_chapter,
             ocr_cancel,
             clean_regions,
+            crop_page,
+            page_infos,
             flood_fill,
             erase_to_original,
             export_chapter_v2,

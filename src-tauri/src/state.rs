@@ -16,6 +16,12 @@ pub enum HistoryEntry {
         before: RgbImage,
         after: RgbImage,
     },
+    Crop {
+        before: RgbImage,
+        after: RgbImage,
+        before_pages: Vec<PageInfo>,
+        after_pages: Vec<PageInfo>,
+    },
 }
 
 pub struct Document {
@@ -86,6 +92,14 @@ impl Document {
             HistoryEntry::Replace { before, .. } => {
                 *clean = before.clone();
             }
+            HistoryEntry::Crop {
+                before,
+                before_pages,
+                ..
+            } => {
+                *clean = before.clone();
+                self.page_infos = before_pages.clone();
+            }
         }
         true
     }
@@ -102,6 +116,12 @@ impl Document {
             }
             HistoryEntry::Replace { after, .. } => {
                 *clean = after.clone();
+            }
+            HistoryEntry::Crop {
+                after, after_pages, ..
+            } => {
+                *clean = after.clone();
+                self.page_infos = after_pages.clone();
             }
         }
         self.index += 1;
@@ -120,6 +140,19 @@ impl Document {
             y: patch.y,
             before: patch.before,
             after: patch.after,
+        });
+    }
+
+    pub fn apply_crop(&mut self, new_image: RgbImage, new_pages: Vec<PageInfo>) {
+        let before = self.clean.clone();
+        let before_pages = self.page_infos.clone();
+        self.clean = new_image;
+        self.page_infos = new_pages;
+        self.push(HistoryEntry::Crop {
+            before,
+            after: self.clean.clone(),
+            before_pages,
+            after_pages: self.page_infos.clone(),
         });
     }
 
