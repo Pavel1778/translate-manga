@@ -44,6 +44,18 @@ export function TextEditModal({
   onClose: () => void;
 }) {
   const [value, setValue] = useState(item.text);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
   return (
     <Overlay onClose={onClose}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">

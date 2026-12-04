@@ -9,6 +9,7 @@ describe("toolForShortcut", () => {
     expect(toolForShortcut("f")).toBe("fill");
     expect(toolForShortcut("5")).toBe("arrow");
     expect(toolForShortcut("6")).toBe("polygon");
+    expect(toolForShortcut("c")).toBe("crop");
   });
 
   it("is case insensitive and ignores unknown keys", () => {
