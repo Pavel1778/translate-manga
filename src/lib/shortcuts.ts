@@ -16,6 +16,7 @@ export const TOOL_SHORTCUTS: Record<string, Tool> = {
   "4": "line",
   "5": "arrow",
   "6": "polygon",
+  c: "crop",
 };
 
 export function toolForShortcut(key: string): Tool | null {

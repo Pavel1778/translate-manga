@@ -12,6 +12,7 @@ import type {
   OcrChapterResult,
   OcrPageResult,
   OcrStatus,
+  PageInfo,
   ProjectInfo,
   ProviderConfig,
   RecoveryInfo,
@@ -71,6 +72,16 @@ export const floodFill = (x: number, y: number, color: string, tolerance: number
 
 export const eraseToOriginal = (points: number[][], radius: number) =>
   invoke<number>("erase_to_original", { points, radius });
+
+export const cropPage = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) => invoke<DocInfo>("crop_page", { pageIndex, x, y, width, height });
+
+export const pageInfos = () => invoke<PageInfo[]>("page_infos");
 
 export const cropVertical = (top: number, bottom: number) =>
   invoke<DocInfo>("crop_vertical", { top, bottom });

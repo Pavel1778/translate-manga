@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Crop, Droplets, Eraser, Layers, Type } from "lucide-react";
+import { Crop, Droplets, Eraser, Grid3x3, Layers, Move3d, Type } from "lucide-react";
+import type { Guide, GridSettings } from "../lib/positioning";
 import type {
   BrushSettings,
   Item,
@@ -37,6 +38,16 @@ interface Props {
   onCreateText: () => void;
   onResetClean: () => void;
   busy: boolean;
+  grid: GridSettings;
+  setGrid: (grid: GridSettings) => void;
+  guides: Guide[];
+  onAddGuide: (orientation: "vertical" | "horizontal") => void;
+  onClearGuides: () => void;
+  cropRect: Selection | null;
+  onApplyCrop: () => void;
+  onCancelCrop: () => void;
+  fillTolerance: number;
+  setFillTolerance: (value: number) => void;
 }
 
 function Section({
@@ -121,6 +132,16 @@ export default function ToolsPanel({
   onCreateText,
   onResetClean,
   busy,
+  grid,
+  setGrid,
+  guides,
+  onAddGuide,
+  onClearGuides,
+  cropRect,
+  onApplyCrop,
+  onCancelCrop,
+  fillTolerance,
+  setFillTolerance,
 }: Props) {
   const [cropTop, setCropTop] = useState(0);
   const [cropBottom, setCropBottom] = useState(0);
@@ -355,6 +376,27 @@ export default function ToolsPanel({
       </Section>
 
       <Section icon={<Type size={15} />} title="Тайпсеттинг">
+        <Field label="Направление">
+          <span className="flex gap-1">
+            <button
+              className={`btn h-7 px-2 text-[11px] ${
+                (textStyle.direction ?? "horizontal") === "horizontal" ? "btn-primary" : ""
+              }`}
+              onClick={() => setTextStyle({ ...textStyle, direction: "horizontal" })}
+            >
+              Горизонт.
+            </button>
+            <button
+              className={`btn h-7 px-2 text-[11px] ${
+                textStyle.direction === "vertical" ? "btn-primary" : ""
+              }`}
+              onClick={() => setTextStyle({ ...textStyle, direction: "vertical" })}
+            >
+              Вертикально
+            </button>
+          </span>
+        </Field>
+
         <div className="grid grid-cols-3 gap-2">
           <button className="btn text-[11px]" onClick={() => onApplyPreset("dialog")}>
             Обычный диалог
@@ -536,6 +578,93 @@ export default function ToolsPanel({
           </button>
         </div>
       </Section>
+
+      <Section icon={<Grid3x3 size={15} />} title="Сетка и направляющие">
+        <label className="flex items-center justify-between text-xs text-body">
+          <span className="text-muted">Показать сетку</span>
+          <input
+            type="checkbox"
+            checked={grid.enabled}
+            onChange={(event) => setGrid({ ...grid, enabled: event.target.checked })}
+            className="accent-[#7c9cff]"
+          />
+        </label>
+        <label className="flex items-center justify-between text-xs text-body">
+          <span className="text-muted">Привязка (Alt — отключить)</span>
+          <input
+            type="checkbox"
+            checked={grid.snap}
+            onChange={(event) => setGrid({ ...grid, snap: event.target.checked })}
+            className="accent-[#7c9cff]"
+          />
+        </label>
+        <Field label="Шаг сетки">
+          <input
+            type="number"
+            min={4}
+            max={512}
+            value={grid.size}
+            onChange={(event) =>
+              setGrid({ ...grid, size: Math.max(4, Number(event.target.value) || 4) })
+            }
+            className="field w-16 py-1"
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn" onClick={() => onAddGuide("vertical")}>
+            + Вертикальная
+          </button>
+          <button className="btn" onClick={() => onAddGuide("horizontal")}>
+            + Горизонтальная
+          </button>
+        </div>
+        <div className="text-[11px] text-muted">
+          Направляющих: {guides.length}. Перетащите линию на холсте, двойной клик — удалить.
+        </div>
+        <button className="btn w-full" onClick={onClearGuides} disabled={!guides.length}>
+          Удалить все направляющие
+        </button>
+      </Section>
+
+      {tool === "crop" && (
+        <Section icon={<Crop size={15} />} title="Обрезка страницы">
+          <div className="text-[11px] text-muted">
+            {cropRect
+              ? `Рамка: ${Math.round(cropRect.w)} × ${Math.round(cropRect.h)} px`
+              : "Нарисуйте рамку на странице. Маркеры меняют размер, рамку можно двигать."}
+          </div>
+          <div className="flex gap-2">
+            <button
+              className="btn btn-primary flex-1"
+              onClick={onApplyCrop}
+              disabled={!cropRect || busy}
+            >
+              Применить
+            </button>
+            <button className="btn flex-1" onClick={onCancelCrop} disabled={!cropRect}>
+              Отменить
+            </button>
+          </div>
+        </Section>
+      )}
+
+      {tool === "fill" && (
+        <Section icon={<Move3d size={15} />} title="Заливка">
+          <Field label="Допуск цвета">
+            <input
+              type="number"
+              min={0}
+              max={255}
+              value={fillTolerance}
+              onChange={(event) => setFillTolerance(Number(event.target.value))}
+              className="field w-16 py-1"
+            />
+          </Field>
+          <div className="text-[11px] text-muted">
+            Клик по области заливает пиксели, близкие по цвету, текущим цветом.
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

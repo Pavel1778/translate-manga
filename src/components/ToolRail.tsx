@@ -1,5 +1,6 @@
 import {
   Circle,
+  Crop,
   Eraser,
   Minus,
   MousePointer2,
@@ -44,6 +45,7 @@ const TOOLS: Array<{
   { id: "line", icon: Minus, label: "Линия", shortcut: "4" },
   { id: "arrow", icon: MoveUpRight, label: "Стрелка", shortcut: "5" },
   { id: "polygon", icon: Pentagon, label: "Многоугольник (Enter — завершить)", shortcut: "6" },
+  { id: "crop", icon: Crop, label: "Обрезка страницы", shortcut: "C" },
 ];
 
 export default function ToolRail({ tool, setTool, color, setColor }: Props) {

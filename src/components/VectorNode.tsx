@@ -3,6 +3,7 @@ import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { Arrow, Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
+import { layoutVerticalText } from "../lib/verticalText";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -104,6 +105,49 @@ export default function VectorNode({
       />
       {item.kind === "text" ? (
         <>
+          {item.direction === "vertical" ? (
+            <>
+              {(() => {
+                const layout = layoutVerticalText(item.text, {
+                  width: item.w,
+                  height: item.h,
+                  fontSize: item.fontSize * fontScale,
+                  lineSpacing: item.lineSpacing,
+                  letterSpacing: item.letterSpacing ?? 0,
+                  align: item.align,
+                });
+                return layout.glyphs.map((glyph, index) => (
+                  <KonvaText
+                    key={`v-${index}`}
+                    x={glyph.x + layout.cell / 2}
+                    y={glyph.y + layout.cell / 2}
+                    offsetX={layout.cell / 2}
+                    offsetY={layout.cell / 2}
+                    width={layout.cell}
+                    height={layout.cell}
+                    text={glyph.char}
+                    fontFamily={item.fontFamily}
+                    fontSize={item.fontSize * fontScale}
+                    fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
+                    fill={item.color}
+                    stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
+                    strokeWidth={item.strokeWidth}
+                    fillAfterStrokeEnabled
+                    shadowEnabled={item.shadow}
+                    shadowColor="#000000"
+                    shadowBlur={4}
+                    shadowOffsetX={3}
+                    shadowOffsetY={3}
+                    align="center"
+                    verticalAlign="middle"
+                    rotation={glyph.rotate ? 90 : 0}
+                    listening={false}
+                  />
+                ));
+              })()}
+            </>
+          ) : (
+        <>
           {item.bgAlpha > 0 && (
             <Rect
               x={0}
@@ -140,6 +184,8 @@ export default function VectorNode({
             wrap="word"
             listening={false}
           />
+        </>
+          )}
         </>
       ) : item.kind === "ellipse" ? (
         <Ellipse

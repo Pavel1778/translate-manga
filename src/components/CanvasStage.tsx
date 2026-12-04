@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type Dispatch,
+  type ReactElement,
   type SetStateAction,
 } from "react";
 import type Konva from "konva";
@@ -33,10 +34,19 @@ import {
 import { toHex } from "../lib/color";
 import { selectInRect, toggleSelection } from "../lib/selection";
 import { expandSelectionWithGroups } from "../lib/grouping";
+import {
+  SHAPES_LAYER_ID,
+  TEXT_LAYER_ID,
+  itemEditable,
+  resolveLayerId,
+  visibleItems,
+} from "../lib/layers";
+import { snapPoint, snapRect, type Guide, type GridSettings } from "../lib/positioning";
 import type {
   BrushSettings,
   DocInfo,
   Item,
+  Layer as LayerModel,
   LayersState,
   Selection,
   ShapeItem,
@@ -71,6 +81,15 @@ interface Props {
   maskPoints: number[][];
   setMaskPoints: Dispatch<SetStateAction<number[][]>>;
   layers: LayersState;
+  layersList: LayerModel[];
+  activeLayerId: string;
+  grid: GridSettings;
+  guides: Guide[];
+  onMoveGuide: (id: string, position: number) => void;
+  onRemoveGuide: (id: string) => void;
+  cropRect: Selection | null;
+  onCropRectChange: (rect: Selection | null) => void;
+  fillTolerance: number;
   onItemsChange: (next: Item[], label: string) => void;
   onRasterChange: (label: string) => void;
   onTextEdit: (item: TextItem) => void;
@@ -101,6 +120,15 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     maskPoints,
     setMaskPoints,
     layers,
+    layersList,
+    activeLayerId,
+    grid,
+    guides,
+    onMoveGuide,
+    onRemoveGuide,
+    cropRect,
+    onCropRectChange,
+    fillTolerance,
     onItemsChange,
     onRasterChange,
     onTextEdit,
@@ -117,6 +145,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
+  const cropNodeRef = useRef<Konva.Rect>(null);
+  const cropTransformerRef = useRef<Konva.Transformer>(null);
   const nodesRef = useRef<Map<string, Konva.Group>>(new Map());
   const tilesRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const loadingRef = useRef<Set<string>>(new Set());
@@ -127,6 +157,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [strokePoints, setStrokePoints] = useState<number[][]>([]);
   const [maskDraft, setMaskDraft] = useState<number[][]>([]);
   const [polygonPoints, setPolygonPoints] = useState<number[][]>([]);
+  const cropStartRef = useRef<{ x: number; y: number } | null>(null);
+  const altRef = useRef(false);
   const [draft, setDraft] = useState<Selection | null>(null);
   const [marquee, setMarquee] = useState<Selection | null>(null);
   const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -172,6 +204,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      altRef.current = event.altKey;
       if (event.code === "Space") {
         const target = event.target as HTMLElement | null;
         if (
@@ -188,6 +221,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     };
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.code === "Space") spaceRef.current = false;
+      altRef.current = event.altKey;
     };
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
@@ -361,6 +395,14 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (tool !== "select") setSelectedIds([]);
   }, [tool, setSelectedIds]);
 
+  useEffect(() => {
+    const transformer = cropTransformerRef.current;
+    const node = cropNodeRef.current;
+    if (!transformer) return;
+    transformer.nodes(tool === "crop" && node ? [node] : []);
+    transformer.getLayer()?.batchDraw();
+  }, [tool, cropRect]);
+
   const finishStroke = async (points: number[][]) => {
     if (points.length === 0) return;
     try {
@@ -385,6 +427,22 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     }
   };
 
+  const activeLayerModel = layersList.find((layer) => layer.id === activeLayerId);
+  const drawLayerId =
+    activeLayerModel &&
+    (activeLayerModel.kind === "text" ||
+      activeLayerModel.kind === "shapes" ||
+      activeLayerModel.kind === "custom")
+      ? activeLayerId
+      : null;
+
+  const snapInput = {
+    grid,
+    guides,
+    threshold: 8 / zoom,
+    disabled: altRef.current,
+  };
+
   const finishPolygon = useCallback(() => {
     if (polygonPoints.length < 3) {
       setPolygonPoints([]);
@@ -407,6 +465,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       rotation: 0,
       ...shapeStyle,
       layer: "shapes",
+      layerId: drawLayerId ?? SHAPES_LAYER_ID,
     };
     onItemsChange([...items, item], "Добавлен многоугольник");
     setPolygonPoints([]);
@@ -479,7 +538,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         Math.round(scene.x),
         Math.round(scene.y),
         brush.color,
-        24
+        fillTolerance
       )
         .then(() => onRasterChange("Заливка"))
         .catch((error) => onMessage(String(error)));
@@ -487,7 +546,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     }
 
     if (tool === "polygon") {
-      setPolygonPoints((previous) => [...previous, [scene.x, scene.y]]);
+      const point = snapPoint(scene.x, scene.y, snapInput);
+      setPolygonPoints((previous) => [...previous, [point.x, point.y]]);
       return;
     }
 
@@ -529,20 +589,28 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     }
 
     if (tool === "text") {
+      const point = snapPoint(scene.x, scene.y, snapInput);
       const item: TextItem = {
         id: crypto.randomUUID(),
         kind: "text",
-        x: scene.x,
-        y: scene.y,
+        x: point.x,
+        y: point.y,
         w: 300,
         h: 150,
         rotation: 0,
         text: "Текст",
         ...textStyle,
         layer: "text",
+        layerId: drawLayerId ?? TEXT_LAYER_ID,
       };
       onItemsChange([...items, item], "Добавлен текст");
       onTextEdit(item);
+      return;
+    }
+
+    if (tool === "crop") {
+      cropStartRef.current = scene;
+      onCropRectChange({ x: scene.x, y: scene.y, w: 0, h: 0 });
       return;
     }
 
@@ -606,6 +674,23 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         w: Math.abs(scene.x - start.x),
         h: Math.abs(scene.y - start.y),
       });
+      return;
+    }
+
+    if (cropStartRef.current) {
+      const start = cropStartRef.current;
+      onCropRectChange({
+        x: Math.min(start.x, scene.x),
+        y: Math.min(start.y, scene.y),
+        w: Math.abs(scene.x - start.x),
+        h: Math.abs(scene.y - start.y),
+      });
+      return;
+    }
+
+    if (cropStartRef.current) {
+      cropStartRef.current = null;
+      if (!cropRect || cropRect.w < 8 || cropRect.h < 8) onCropRectChange(null);
       return;
     }
 
@@ -691,6 +776,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       return;
     }
 
+    if (cropStartRef.current) {
+      cropStartRef.current = null;
+      if (!cropRect || cropRect.w < 8 || cropRect.h < 8) onCropRectChange(null);
+      return;
+    }
+
     if (shapeStartRef.current) {
       const start = shapeStartRef.current;
       shapeStartRef.current = null;
@@ -705,8 +796,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         : draft;
       setDraft(null);
       if (!current) return;
-      const width = current.w < 14 ? 240 : current.w;
-      const height = current.h < 14 ? 150 : current.h;
+      const snapped = snapRect(current, snapInput);
+      const width = snapped.w < 14 ? 240 : snapped.w;
+      const height = snapped.h < 14 ? 150 : snapped.h;
       const kind =
         tool === "shape-round"
           ? "round"
@@ -720,13 +812,14 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       const item: ShapeItem = {
         id: crypto.randomUUID(),
         kind,
-        x: current.x,
-        y: current.y,
+        x: snapped.x,
+        y: snapped.y,
         w: width,
         h: height,
         rotation: 0,
         ...shapeStyle,
         layer: "shapes",
+        layerId: drawLayerId ?? SHAPES_LAYER_ID,
       };
       onItemsChange([...items, item], "Добавлена фигура");
     }
@@ -806,17 +899,45 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               );
             })}
 
-            {items
-              .filter(
-                (item) =>
-                  item.visible !== false &&
-                  (item.layer === "shapes" ? layers.shapes : layers.text)
-              )
-              .map((item) => (
+            {grid.enabled && grid.size >= 2 && (() => {
+              const left = Math.max(0, -pan.x / zoom);
+              const top = Math.max(0, -pan.y / zoom);
+              const right = Math.min(doc.width, (size.width - pan.x) / zoom);
+              const bottom = Math.min(doc.height, (size.height - pan.y) / zoom);
+              const lines: ReactElement[] = [];
+              let guard = 0;
+              for (let x = Math.ceil(left / grid.size) * grid.size; x <= right && guard < 400; x += grid.size) {
+                lines.push(
+                  <Line
+                    key={`grid-x-${x}`}
+                    points={[x, top, x, bottom]}
+                    stroke="rgba(124,156,255,0.22)"
+                    strokeWidth={1 / zoom}
+                    listening={false}
+                  />
+                );
+                guard += 1;
+              }
+              for (let y = Math.ceil(top / grid.size) * grid.size; y <= bottom && guard < 400; y += grid.size) {
+                lines.push(
+                  <Line
+                    key={`grid-y-${y}`}
+                    points={[left, y, right, y]}
+                    stroke="rgba(124,156,255,0.22)"
+                    strokeWidth={1 / zoom}
+                    listening={false}
+                  />
+                );
+                guard += 1;
+              }
+              return <>{lines}</>;
+            })()}
+
+            {visibleItems(items, layersList).map((item) => (
                 <VectorNode
                   key={item.id}
                   item={item}
-                  listening={tool === "select" && item.locked !== true}
+                  listening={tool === "select" && itemEditable(item, layersList)}
                   register={register}
                   onSelect={(id, additive) => {
                     if (!id) {
@@ -828,10 +949,18 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                   }}
                   onMove={(id, dx, dy) => {
                     const moving = selectedIds.includes(id) ? selectedIds : [id];
+                    const primary = items.find((entry) => entry.id === id);
+                    let deltaX = dx;
+                    let deltaY = dy;
+                    if (primary) {
+                      const snapped = snapPoint(primary.x + dx, primary.y + dy, snapInput);
+                      deltaX = snapped.x - primary.x;
+                      deltaY = snapped.y - primary.y;
+                    }
                     onItemsChange(
                       items.map((entry) =>
                         moving.includes(entry.id)
-                          ? { ...entry, x: entry.x + dx, y: entry.y + dy }
+                          ? { ...entry, x: entry.x + deltaX, y: entry.y + deltaY }
                           : entry
                       ),
                       "Перемещение объекта"
@@ -848,6 +977,105 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                   onEdit={onTextEdit}
                 />
               ))}
+
+            {guides.map((guide) =>
+              guide.orientation === "vertical" ? (
+                <Line
+                  key={guide.id}
+                  x={guide.position}
+                  points={[0, 0, 0, doc.height]}
+                  stroke="#39c07a"
+                  strokeWidth={1.5 / zoom}
+                  draggable
+                  onDragEnd={(event) => {
+                    onMoveGuide(guide.id, event.target.x());
+                    event.target.x(guide.position);
+                  }}
+                  onDblClick={() => onRemoveGuide(guide.id)}
+                  onDblTap={() => onRemoveGuide(guide.id)}
+                />
+              ) : (
+                <Line
+                  key={guide.id}
+                  y={guide.position}
+                  points={[0, 0, doc.width, 0]}
+                  stroke="#39c07a"
+                  strokeWidth={1.5 / zoom}
+                  draggable
+                  onDragEnd={(event) => {
+                    onMoveGuide(guide.id, event.target.y());
+                    event.target.y(guide.position);
+                  }}
+                  onDblClick={() => onRemoveGuide(guide.id)}
+                  onDblTap={() => onRemoveGuide(guide.id)}
+                />
+              )
+            )}
+
+            {cropRect && cropRect.w > 0 && (
+              <>
+                <Rect x={0} y={0} width={doc.width} height={Math.max(0, cropRect.y)} fill="rgba(0,0,0,0.45)" listening={false} />
+                <Rect
+                  x={0}
+                  y={cropRect.y + cropRect.h}
+                  width={doc.width}
+                  height={Math.max(0, doc.height - cropRect.y - cropRect.h)}
+                  fill="rgba(0,0,0,0.45)"
+                  listening={false}
+                />
+                <Rect
+                  x={0}
+                  y={cropRect.y}
+                  width={Math.max(0, cropRect.x)}
+                  height={cropRect.h}
+                  fill="rgba(0,0,0,0.45)"
+                  listening={false}
+                />
+                <Rect
+                  x={cropRect.x + cropRect.w}
+                  y={cropRect.y}
+                  width={Math.max(0, doc.width - cropRect.x - cropRect.w)}
+                  height={cropRect.h}
+                  fill="rgba(0,0,0,0.45)"
+                  listening={false}
+                />
+                <Rect
+                  ref={cropNodeRef}
+                  x={cropRect.x}
+                  y={cropRect.y}
+                  width={cropRect.w}
+                  height={cropRect.h}
+                  stroke="#ffb84d"
+                  strokeWidth={2 / zoom}
+                  draggable
+                  onDragEnd={(event) =>
+                    onCropRectChange({ ...cropRect, x: event.target.x(), y: event.target.y() })
+                  }
+                  onTransformEnd={(event) => {
+                    const node = event.target;
+                    const scaleX = node.scaleX();
+                    const scaleY = node.scaleY();
+                    node.scaleX(1);
+                    node.scaleY(1);
+                    onCropRectChange({
+                      x: node.x(),
+                      y: node.y(),
+                      w: Math.max(8, cropRect.w * scaleX),
+                      h: Math.max(8, cropRect.h * scaleY),
+                    });
+                  }}
+                />
+                <Transformer
+                  ref={cropTransformerRef}
+                  rotateEnabled={false}
+                  keepRatio={false}
+                  anchorSize={9}
+                  anchorStroke="#ffb84d"
+                  anchorFill="#0e1014"
+                  borderStroke="#ffb84d"
+                />
+              </>
+            )}
 
             {selection && selection.w > 1 && selection.h > 1 && (
               <Rect
