@@ -178,3 +178,37 @@ pub fn natural_cmp(left: &str, right: &str) -> Ordering {
     }
     left_chunks.len().cmp(&right_chunks.len())
 }
+
+/// Copies a tile into an RGBA byte buffer. Rows are read in bulk so canvas
+/// scrolling does not pay for a bounds-checked `get_pixel` per pixel.
+pub fn tile_rgba(image: &RgbImage, x: u32, y: u32, width: u32, height: u32) -> Vec<u8> {
+    let width = width.min(image.width().saturating_sub(x));
+    let height = height.min(image.height().saturating_sub(y));
+    let mut bytes = vec![0u8; (width as usize) * (height as usize) * 4];
+    if width == 0 || height == 0 {
+        return bytes;
+    }
+    let source = image.as_raw();
+    let stride = image.width() as usize * 3;
+    let row_bytes = width as usize * 3;
+    let out_stride = width as usize * 4;
+    for row in 0..height as usize {
+        let start = (y as usize + row) * stride + x as usize * 3;
+        let end = start + row_bytes;
+        if end > source.len() {
+            break;
+        }
+        let dst_start = row * out_stride;
+        let dst = &mut bytes[dst_start..dst_start + out_stride];
+        for (pixel, out) in source[start..end]
+            .chunks_exact(3)
+            .zip(dst.chunks_exact_mut(4))
+        {
+            out[0] = pixel[0];
+            out[1] = pixel[1];
+            out[2] = pixel[2];
+            out[3] = 255;
+        }
+    }
+    bytes
+}
