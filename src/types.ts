@@ -1,3 +1,5 @@
+import type { Guide } from "./lib/positioning";
+
 export type Tool =
   | "select"
   | "pipette"
@@ -236,8 +238,8 @@ export type HistoryEntry =
       afterGroups?: ItemGroup[];
       beforeLayers?: Layer[];
       afterLayers?: Layer[];
-      beforeGuides?: Array<{ id: string; orientation: "vertical" | "horizontal"; position: number }>;
-      afterGuides?: Array<{ id: string; orientation: "vertical" | "horizontal"; position: number }>;
+      beforeGuides?: Guide[];
+      afterGuides?: Guide[];
       label: string;
     }
   | { type: "raster"; label: string };

@@ -58,3 +58,12 @@ describe("settings", () => {
     expect(migrateSettings({ tool: "warp" }).tool).toBe("select");
   });
 });
+
+describe("text direction persistence", () => {
+  it("keeps vertical direction and rejects unknown values", () => {
+    const vertical = migrateSettings({ textStyle: { direction: "vertical" } });
+    expect(vertical.textStyle.direction).toBe("vertical");
+    const fallback = migrateSettings({ textStyle: { direction: "diagonal" } });
+    expect(fallback.textStyle.direction).toBe("horizontal");
+  });
+});

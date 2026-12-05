@@ -223,6 +223,7 @@ const sanitizeName = (value: string) =>
 export default function App() {
   const [doc, setDoc] = useState<DocInfo | null>(null);
   const [pages, setPages] = useState<PageInfo[]>([]);
+  const pagesRef = useRef<PageInfo[]>(pages);
   const [activePage, setActivePage] = useState(0);
   const [recursiveImport, setRecursiveImport] = useState(false);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -336,6 +337,7 @@ export default function App() {
   selectionRef.current = selection;
   maskRef.current = maskPoints;
   historyRef.current = history;
+  pagesRef.current = pages;
   providerRef.current = provider;
   agentRef.current = agentMode;
   docRef.current = doc;
@@ -682,10 +684,17 @@ export default function App() {
   }, [activePage, cropRect, notify, pages, pushHistory]);
 
   const refreshDocument = useCallback(async () => {
-    const info = await api.documentInfo();
+    const [info, infos] = await Promise.all([
+      api.documentInfo(),
+      api.pageInfos().catch(() => null),
+    ]);
     docRef.current = info;
     setDoc(info);
     setRev(info.rev);
+    if (infos) {
+      pagesRef.current = infos;
+      setPages(infos);
+    }
     return info;
   }, []);
 
@@ -728,11 +737,6 @@ export default function App() {
       } else {
         await api.undoRaster();
         await refreshDocument();
-        try {
-          setPages(await api.pageInfos());
-        } catch {
-          // page info may be unavailable for single-image documents
-        }
       }
       const next = { entries: current.entries, index: current.index - 1 };
       historyRef.current = next;
@@ -767,11 +771,6 @@ export default function App() {
       } else {
         await api.redoRaster();
         await refreshDocument();
-        try {
-          setPages(await api.pageInfos());
-        } catch {
-          // page info may be unavailable for single-image documents
-        }
       }
       const next = { entries: current.entries, index: current.index + 1 };
       historyRef.current = next;
@@ -970,6 +969,7 @@ export default function App() {
       layers: layersListRef.current,
       activeLayerId: activeLayerRef.current,
       guides: guidesRef.current,
+      page_infos: pagesRef.current,
     }),
     []
   );
@@ -1063,7 +1063,9 @@ export default function App() {
       };
       docRef.current = docInfo;
       setDoc(docInfo);
-      setPages([]);
+      const loadedPages = await api.pageInfos().catch(() => [] as PageInfo[]);
+      pagesRef.current = loadedPages;
+      setPages(loadedPages);
       setActivePage(0);
       setImportErrors([]);
       setImportWarnings([]);
@@ -1083,7 +1085,18 @@ export default function App() {
           : "layer-text";
       setActiveLayerId(restoredActive);
       setGuides(Array.isArray(rawMeta.guides) ? (rawMeta.guides as Guide[]) : []);
-      const restoredItems = assignMissingLayers(info.items ?? [], loadedLayers);
+      const restoredItems = assignMissingLayers(info.items ?? [], loadedLayers).map((item) =>
+        item.kind === "text"
+          ? {
+              ...item,
+              letterSpacing: typeof item.letterSpacing === "number" ? item.letterSpacing : 0,
+              direction:
+                item.direction === "vertical"
+                  ? ("vertical" as const)
+                  : ("horizontal" as const),
+            }
+          : item
+      );
       setItems(restoredItems);
       itemsRef.current = restoredItems;
       setMeta(info.meta ?? {});
@@ -2228,7 +2241,9 @@ export default function App() {
       };
       docRef.current = docInfo;
       setDoc(docInfo);
-      setPages([]);
+      const recoveredPages = await api.pageInfos().catch(() => [] as PageInfo[]);
+      pagesRef.current = recoveredPages;
+      setPages(recoveredPages);
       setItems(info.items ?? []);
       itemsRef.current = info.items ?? [];
       const loadedMeta = (info.meta ?? {}) as Record<string, unknown>;
