@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -22,15 +23,30 @@ import {
   Text as KonvaText,
   Transformer,
 } from "react-konva";
-import { applyBrush, applyStamp, getPixel, getTile } from "../lib/api";
+import { applyBrush, applyStamp, fillFlood, getPixel, getTile, inpaintMask, restoreBrush } from "../lib/api";
 import { toHex } from "../lib/color";
 import { selectInRect, toggleSelection } from "../lib/selection";
 import { expandSelectionWithGroups } from "../lib/grouping";
+import {
+  CROP_CURSORS,
+  CROP_HANDLES,
+  clampRect,
+  cropHandleAt,
+  normalizeRect,
+  pointInEllipse,
+  pointInPolygon,
+  pointInRect,
+  resizeRect,
+  type Point,
+} from "../lib/geometry";
 import type {
   BrushSettings,
   DocInfo,
+  InteractionMode,
   Item,
   LayersState,
+  OcrRegion,
+  PageInfo,
   Selection,
   ShapeItem,
   ShapeStyle,
@@ -39,6 +55,7 @@ import type {
   Tool,
 } from "../types";
 import VectorNode from "./VectorNode";
+import TextOverlay from "./editor/TextOverlay";
 
 const TILE = 640;
 
@@ -49,6 +66,14 @@ export interface CanvasHandle {
   actualSize: () => void;
   goToPage: (y: number) => void;
   centerOnItem: (item: Item) => void;
+  getViewport: () => { pan: { x: number; y: number }; zoom: number };
+  setZoom: (zoom: number, anchor?: Point) => void;
+  setPan: (pan: { x: number; y: number }) => void;
+}
+
+export interface SplitPreview {
+  orientation: "horizontal" | "vertical";
+  position: number;
 }
 
 interface Props {
@@ -64,15 +89,41 @@ interface Props {
   maskPoints: number[][];
   setMaskPoints: Dispatch<SetStateAction<number[][]>>;
   layers: LayersState;
+  pages?: PageInfo[];
+  renderItems?: Item[];
+  selectableItems?: Item[];
+  layerOpacity?: Map<string, number>;
+  ocrRegions?: OcrRegion[];
+  selectedRegionId?: string | null;
+  showOcr?: boolean;
+  onSelectRegion?: (region: OcrRegion | null) => void;
+  guides?: { horizontal: number[]; vertical: number[] };
+  showGrid?: boolean;
+  gridSize?: number;
+  showPageBounds?: boolean;
+  cropRect?: Selection | null;
+  setCropRect?: (rect: Selection | null) => void;
+  cropAspect?: number;
+  splitPreview?: SplitPreview | null;
+  editingTextId?: string | null;
   onItemsChange: (next: Item[], label: string) => void;
   onRasterChange: (label: string) => void;
   onTextEdit: (item: TextItem) => void;
+  onCreateText?: (x: number, y: number) => void;
+  onTextDraft?: (id: string, text: string) => void;
+  onTextCommit?: () => void;
+  onTextCancel?: () => void;
+  onToggleTextFormat?: (kind: "bold" | "italic" | "underline") => void;
   onToolChange: (tool: Tool) => void;
   onColorPicked: (color: string) => void;
   onZoomChange: (zoom: number) => void;
   onCursorChange: (x: number, y: number) => void;
   onSelectionChange: (selection: Selection | null) => void;
   onMessage: (text: string) => void;
+  onModeChange?: (mode: InteractionMode) => void;
+  onSplitPoint?: (position: number, orientation: "horizontal" | "vertical") => void;
+  onEmptyClick?: (y: number) => void;
+  onContextMenu?: (payload: { x: number; y: number; itemId?: string }) => void;
   selectedIds: string[];
   setSelectedIds: (ids: string[]) => void;
 }
@@ -94,14 +145,40 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     maskPoints,
     setMaskPoints,
     layers,
+    pages = [],
+    renderItems,
+    selectableItems,
+    layerOpacity,
+    ocrRegions = [],
+    selectedRegionId = null,
+    showOcr = true,
+    onSelectRegion,
+    guides = { horizontal: [], vertical: [] },
+    showGrid = false,
+    gridSize = 100,
+    showPageBounds = true,
+    cropRect = null,
+    setCropRect,
+    cropAspect = 0,
+    splitPreview = null,
+    editingTextId = null,
     onItemsChange,
     onRasterChange,
     onTextEdit,
+    onCreateText,
+    onTextDraft,
+    onTextCommit,
+    onTextCancel,
+    onToggleTextFormat,
     onColorPicked,
     onZoomChange,
     onCursorChange,
     onSelectionChange,
     onMessage,
+    onModeChange,
+    onSplitPoint,
+    onEmptyClick,
+    onContextMenu,
     selectedIds,
     setSelectedIds,
   },
@@ -121,10 +198,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [maskDraft, setMaskDraft] = useState<number[][]>([]);
   const [draft, setDraft] = useState<Selection | null>(null);
   const [marquee, setMarquee] = useState<Selection | null>(null);
-  const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const marqueeAdditiveRef = useRef(false);
+  const [ellipseDraft, setEllipseDraft] = useState<Selection | null>(null);
+  const [lasso, setLasso] = useState<Point[]>([]);
   const [stampSource, setStampSource] = useState<[number, number] | null>(null);
-  const [tileCount, setTileCount] = useState(0);
+  const [hoverHandle, setHoverHandle] = useState<string | null>(null);
   const [tileError, setTileError] = useState<string | null>(null);
   const revRef = useRef(rev);
   const docKeyRef = useRef(`${doc.width}x${doc.height}`);
@@ -133,12 +210,39 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
   const strokeRef = useRef<number[][]>([]);
   const maskStrokeRef = useRef<number[][]>([]);
+  const marqueeStartRef = useRef<{ x: number; y: number } | null>(null);
   const selectionStartRef = useRef<{ x: number; y: number } | null>(null);
   const shapeStartRef = useRef<{ x: number; y: number } | null>(null);
   const panningRef = useRef<{ x: number; y: number } | null>(null);
   const spaceRef = useRef(false);
   const strokeSourceRef = useRef<[number, number] | null>(null);
   const drawingRef = useRef(false);
+  const lassoRef = useRef<Point[]>([]);
+  const cropDragRef = useRef<
+    | { mode: "new"; start: Point }
+    | { mode: "move"; start: Point; origin: Selection }
+    | { mode: "resize"; handle: string; origin: Selection }
+    | null
+  >(null);
+
+  const selectable = useMemo(
+    () => selectableItems ?? items,
+    [items, selectableItems]
+  );
+  const orderedItems = renderItems ?? items;
+  const selectableIds = useMemo(
+    () => new Set(selectable.map((item) => item.id)),
+    [selectable]
+  );
+  const editingItem = useMemo(
+    () => (editingTextId ? (items.find((item) => item.id === editingTextId) as TextItem | undefined) : undefined),
+    [editingTextId, items]
+  );
+
+  const setMode = useCallback(
+    (mode: InteractionMode) => onModeChange?.(mode),
+    [onModeChange]
+  );
 
   const register = useCallback((id: string, node: Konva.Group | null) => {
     if (node) nodesRef.current.set(id, node);
@@ -164,19 +268,18 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code === "Space") {
-        const target = event.target as HTMLElement | null;
-        if (
-          target &&
-          (target.tagName === "INPUT" ||
-            target.tagName === "TEXTAREA" ||
-            target.isContentEditable)
-        ) {
-          return;
-        }
-        spaceRef.current = true;
-        event.preventDefault();
+      if (event.code !== "Space") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
       }
+      spaceRef.current = true;
+      event.preventDefault();
     };
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.code === "Space") spaceRef.current = false;
@@ -189,7 +292,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     };
   }, []);
 
-  const pointerScene = useCallback((): { x: number; y: number } | null => {
+  const pointerScene = useCallback((): Point | null => {
     const stage = stageRef.current;
     if (!stage) return null;
     const pointer = stage.getPointerPosition();
@@ -198,7 +301,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   }, [pan.x, pan.y, zoom]);
 
   const applyZoom = useCallback(
-    (nextZoom: number, anchor: { x: number; y: number }) => {
+    (nextZoom: number, anchor: Point) => {
       const clamped = clamp(nextZoom, 0.03, 8);
       const world = {
         x: (anchor.x - pan.x) / zoom,
@@ -239,8 +342,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
           y: size.height / 2 - (item.y + item.h / 2) * zoom,
         });
       },
+      getViewport: () => ({ pan, zoom }),
+      setZoom: (next: number, anchor?: Point) =>
+        applyZoom(next, anchor ?? { x: size.width / 2, y: size.height / 2 }),
+      setPan: (next: { x: number; y: number }) => setPan(next),
     }),
-    [applyZoom, doc.width, onZoomChange, size.height, size.width, zoom]
+    [applyZoom, doc.width, onZoomChange, pan, size.height, size.width, zoom]
   );
 
   useEffect(() => {
@@ -315,7 +422,6 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
     Promise.all(Array.from({ length: 6 }, () => worker())).then(() => {
       if (revRef.current === requestRev && docKeyRef.current === requestDocKey) {
-        setTileCount(tilesRef.current.size);
         setTileTick((value) => value + 1);
       }
     });
@@ -347,7 +453,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       transformer.nodes(nodes);
       transformer.getLayer()?.batchDraw();
     }
-  }, [selectedIds, items, zoom, tileTick]);
+  }, [selectedIds, orderedItems, zoom, tileTick]);
 
   useEffect(() => {
     if (tool !== "select") setSelectedIds([]);
@@ -357,21 +463,40 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (points.length === 0) return;
     try {
       if (tool === "brush") {
-        await applyBrush(
-          points,
-          brush.size,
-          brush.hardness,
-          brush.color,
-          brush.opacity
-        );
+        await applyBrush(points, brush.size, brush.hardness, brush.color, brush.opacity);
         onRasterChange("Кисть");
+      } else if (tool === "eraser") {
+        await restoreBrush(points, brush.size, brush.hardness);
+        onRasterChange("Ластик");
+      } else if (tool === "restore") {
+        await inpaintMask(points, brush.inpaintRadius, brush.inpaintMethod);
+        onRasterChange("Восстановление");
       } else if (tool === "stamp" && strokeSourceRef.current) {
         await applyStamp(points, strokeSourceRef.current, brush.stampSize);
         onRasterChange("Штамп");
       }
     } catch (error) {
       console.error(error);
+      onMessage(`Ошибка инструмента: ${String(error)}`);
     }
+  };
+
+  const handleCropDown = (scene: Point) => {
+    if (!setCropRect) return;
+    const tolerance = 9 / zoom;
+    if (cropRect) {
+      const handle = cropHandleAt(scene, cropRect, tolerance);
+      if (handle) {
+        cropDragRef.current = { mode: "resize", handle, origin: cropRect };
+        return;
+      }
+      if (pointInRect(scene, cropRect)) {
+        cropDragRef.current = { mode: "move", start: scene, origin: cropRect };
+        return;
+      }
+    }
+    cropDragRef.current = { mode: "new", start: scene };
+    setCropRect(clampRect({ x: scene.x, y: scene.y, w: 0, h: 0 }, doc.width, doc.height));
   };
 
   const handleMouseDown = (event: KonvaEventObject<MouseEvent>) => {
@@ -380,8 +505,13 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     const pointer = stage.getPointerPosition();
     if (!pointer) return;
 
-    if (event.evt.button === 1 || (spaceRef.current && event.evt.button === 0)) {
+    if (
+      event.evt.button === 1 ||
+      (spaceRef.current && event.evt.button === 0) ||
+      (tool === "hand" && event.evt.button === 0)
+    ) {
       panningRef.current = { x: pointer.x, y: pointer.y };
+      setMode("panning");
       return;
     }
     if (event.evt.button !== 0) return;
@@ -389,29 +519,59 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     const scene = pointerScene();
     if (!scene) return;
 
+    if (tool === "crop") {
+      handleCropDown(scene);
+      setMode("crop");
+      return;
+    }
+
+    if (tool === "split") {
+      const orientation = event.evt.shiftKey ? "vertical" : "horizontal";
+      onSplitPoint?.(orientation === "horizontal" ? scene.y : scene.x, orientation);
+      setMode("split");
+      return;
+    }
+
     if (tool === "select") {
       marqueeStartRef.current = scene;
-      marqueeAdditiveRef.current =
-        event.evt.shiftKey || event.evt.ctrlKey || event.evt.metaKey;
       setMarquee({ x: scene.x, y: scene.y, w: 0, h: 0 });
-      if (!marqueeAdditiveRef.current) setSelectedIds([]);
+      setMode("marquee");
       return;
     }
 
     if (tool === "pipette") {
-      getPixel(Math.round(scene.x), Math.round(scene.y), layers.clean ? "clean" : "original")
+      getPixel(
+        Math.round(scene.x),
+        Math.round(scene.y),
+        layers.clean ? "clean" : "original"
+      )
         .then(([r, g, b]) => onColorPicked(toHex(r, g, b)))
         .catch((error) => console.error(error));
       return;
     }
 
-    if (tool === "rect") {
-      selectionStartRef.current = scene;
-      setSelection({ x: scene.x, y: scene.y, w: 0, h: 0 });
+    if (tool === "fill") {
+      fillFlood(Math.round(scene.x), Math.round(scene.y), brush.color, brush.fillTolerance ?? 24)
+        .then(() => onRasterChange("Заливка"))
+        .catch((error) => onMessage(`Заливка не удалась: ${String(error)}`));
       return;
     }
 
-    if (tool === "brush" || tool === "stamp") {
+    if (tool === "rect" || tool === "ellipse-select") {
+      selectionStartRef.current = scene;
+      setSelection({ x: scene.x, y: scene.y, w: 0, h: 0 });
+      setMode("marquee");
+      return;
+    }
+
+    if (tool === "lasso") {
+      lassoRef.current = [scene];
+      setLasso([scene]);
+      setMode("marquee");
+      return;
+    }
+
+    if (tool === "brush" || tool === "eraser" || tool === "restore" || tool === "stamp") {
       if (tool === "stamp" && event.evt.altKey) {
         setStampSource([Math.round(scene.x), Math.round(scene.y)]);
         onMessage("Источник штампа задан. Alt+клик меняет источник.");
@@ -425,6 +585,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       strokeRef.current = [[scene.x, scene.y]];
       strokeSourceRef.current = stampSource;
       setStrokePoints([...strokeRef.current]);
+      setMode("drawing");
       return;
     }
 
@@ -432,24 +593,33 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       drawingRef.current = true;
       maskStrokeRef.current = [[scene.x, scene.y]];
       setMaskDraft([...maskStrokeRef.current]);
+      setMode("drawing");
       return;
     }
 
     if (tool === "text") {
-      const item: TextItem = {
-        id: crypto.randomUUID(),
-        kind: "text",
-        x: scene.x,
-        y: scene.y,
-        w: 300,
-        h: 150,
-        rotation: 0,
-        text: "Текст",
-        ...textStyle,
-        layer: "text",
-      };
-      onItemsChange([...items, item], "Добавлен текст");
-      onTextEdit(item);
+      if (onCreateText) onCreateText(scene.x, scene.y);
+      else {
+        const item: TextItem = {
+          id: crypto.randomUUID(),
+          kind: "text",
+          x: scene.x,
+          y: scene.y,
+          w: 300,
+          h: 150,
+          rotation: 0,
+          text: "",
+          padding: 10,
+          verticalAlign: "middle",
+          autoFit: true,
+          underline: false,
+          letterSpacing: 0,
+          ...textStyle,
+          layer: "text",
+        };
+        onItemsChange([...items, item], "Добавлен текст");
+        onTextEdit(item);
+      }
       return;
     }
 
@@ -461,7 +631,11 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     ) {
       shapeStartRef.current = scene;
       setDraft({ x: scene.x, y: scene.y, w: 0, h: 0 });
+      setMode("drawing");
+      return;
     }
+
+    if (onEmptyClick) onEmptyClick(scene.y);
   };
 
   const handleMouseMove = () => {
@@ -482,6 +656,37 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (!scene) return;
     onCursorChange(Math.round(scene.x), Math.round(scene.y));
 
+    if (tool === "crop") {
+      const drag = cropDragRef.current;
+      if (drag && setCropRect) {
+        if (drag.mode === "new") {
+          const rect = normalizeRect(drag.start, scene);
+          setCropRect(clampRect(rect, doc.width, doc.height));
+        } else if (drag.mode === "move") {
+          const dx = scene.x - drag.start.x;
+          const dy = scene.y - drag.start.y;
+          setCropRect(
+            clampRect(
+              { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy },
+              doc.width,
+              doc.height
+            )
+          );
+        } else {
+          setCropRect(
+            clampRect(
+              resizeRect(drag.origin, drag.handle, scene, 8 / zoom, cropAspect || undefined),
+              doc.width,
+              doc.height
+            )
+          );
+        }
+        return;
+      }
+      if (cropRect) setHoverHandle(cropHandleAt(scene, cropRect, 9 / zoom));
+      return;
+    }
+
     if (drawingRef.current) {
       if (tool === "inpaint") {
         maskStrokeRef.current.push([scene.x, scene.y]);
@@ -495,34 +700,48 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
     if (marqueeStartRef.current) {
       const start = marqueeStartRef.current;
-      setMarquee({
-        x: Math.min(start.x, scene.x),
-        y: Math.min(start.y, scene.y),
-        w: Math.abs(scene.x - start.x),
-        h: Math.abs(scene.y - start.y),
-      });
+      const rect = normalizeRect(start, scene);
+      setMarquee(rect);
+      if (tool === "ellipse-select") setEllipseDraft(rect);
+      return;
+    }
+
+    if (lassoRef.current.length > 0) {
+      lassoRef.current = [...lassoRef.current, scene];
+      setLasso(lassoRef.current);
       return;
     }
 
     if (selectionStartRef.current) {
       const start = selectionStartRef.current;
-      setSelection({
-        x: Math.min(start.x, scene.x),
-        y: Math.min(start.y, scene.y),
-        w: Math.abs(scene.x - start.x),
-        h: Math.abs(scene.y - start.y),
-      });
+      setSelection(normalizeRect(start, scene));
       return;
     }
 
     if (shapeStartRef.current) {
       const start = shapeStartRef.current;
-      setDraft({
-        x: Math.min(start.x, scene.x),
-        y: Math.min(start.y, scene.y),
-        w: Math.abs(scene.x - start.x),
-        h: Math.abs(scene.y - start.y),
-      });
+      setDraft(normalizeRect(start, scene));
+    }
+  };
+
+  const finishSelection = (rect: Selection, additive: boolean) => {
+    if (rect.w < 4 || rect.h < 4) return;
+    if (tool === "ellipse-select") {
+      const center = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+      const picked = selectable.filter((item) =>
+        pointInEllipse({ x: item.x + item.w / 2, y: item.y + item.h / 2 }, rect) ||
+        pointInEllipse(center, { x: item.x, y: item.y, w: item.w, h: item.h })
+      );
+      setSelectedIds(
+        expandSelectionWithGroups(
+          items,
+          additive ? Array.from(new Set([...selectedIds, ...picked.map((item) => item.id)])) : picked.map((item) => item.id)
+        )
+      );
+    } else {
+      const base = additive ? selectedIds : [];
+      const picked = selectInRect(selectable, rect, base);
+      setSelectedIds(expandSelectionWithGroups(items, picked));
     }
   };
 
@@ -531,11 +750,19 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     const pointer = stage?.getPointerPosition();
     if (panningRef.current) {
       panningRef.current = null;
+      setMode("idle");
+      return;
+    }
+
+    if (cropDragRef.current) {
+      cropDragRef.current = null;
+      setMode("idle");
       return;
     }
 
     if (drawingRef.current) {
       drawingRef.current = false;
+      setMode("idle");
       if (tool === "inpaint") {
         const stroke = maskStrokeRef.current;
         maskStrokeRef.current = [];
@@ -548,7 +775,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         const points = strokeRef.current;
         strokeRef.current = [];
         setStrokePoints([]);
-        finishStroke(points);
+        void finishStroke(points);
       }
       return;
     }
@@ -556,21 +783,33 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (marqueeStartRef.current) {
       const start = marqueeStartRef.current;
       marqueeStartRef.current = null;
+      const additive = false;
       const scene = pointer && stage ? pointerScene() : null;
-      const additive = marqueeAdditiveRef.current;
       setMarquee(null);
+      setEllipseDraft(null);
+      setMode("idle");
       if (start && scene) {
-        const rect = {
-          x: Math.min(start.x, scene.x),
-          y: Math.min(start.y, scene.y),
-          w: Math.abs(scene.x - start.x),
-          h: Math.abs(scene.y - start.y),
-        };
-        if (rect.w >= 4 && rect.h >= 4) {
-          const base = additive ? selectedIds : [];
-          const picked = selectInRect(items, rect, base);
-          setSelectedIds(expandSelectionWithGroups(items, picked));
-        }
+        const rect = normalizeRect(start, scene);
+        if (rect.w >= 4 && rect.h >= 4) finishSelection(rect, additive);
+      }
+      return;
+    }
+
+    if (lassoRef.current.length > 0) {
+      const polygon = lassoRef.current;
+      lassoRef.current = [];
+      setLasso([]);
+      setMode("idle");
+      if (polygon.length >= 3) {
+        const picked = selectable.filter((item) =>
+          pointInPolygon(
+            { x: item.x + item.w / 2, y: item.y + item.h / 2 },
+            polygon
+          )
+        );
+        setSelectedIds(
+          expandSelectionWithGroups(items, picked.map((item) => item.id))
+        );
       }
       return;
     }
@@ -579,13 +818,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       const start = selectionStartRef.current;
       selectionStartRef.current = null;
       const scene = pointer && stage ? pointerScene() : null;
+      setMode("idle");
       if (start && scene) {
-        const rect = {
-          x: Math.min(start.x, scene.x),
-          y: Math.min(start.y, scene.y),
-          w: Math.abs(scene.x - start.x),
-          h: Math.abs(scene.y - start.y),
-        };
+        const rect = normalizeRect(start, scene);
         if (rect.w < 5 || rect.h < 5) {
           setSelection(null);
           onSelectionChange(null);
@@ -601,15 +836,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       const start = shapeStartRef.current;
       shapeStartRef.current = null;
       const scene = pointer && stage ? pointerScene() : null;
-      const current = scene
-        ? {
-            x: Math.min(start.x, scene.x),
-            y: Math.min(start.y, scene.y),
-            w: Math.abs(scene.x - start.x),
-            h: Math.abs(scene.y - start.y),
-          }
-        : draft;
+      const current = scene ? normalizeRect(start, scene) : draft;
       setDraft(null);
+      setMode("idle");
       if (!current) return;
       const width = current.w < 14 ? 240 : current.w;
       const height = current.h < 14 ? 150 : current.h;
@@ -653,18 +882,41 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const worldTransform = { x: pan.x, y: pan.y, scaleX: zoom, scaleY: zoom };
   const strokeFlat = strokePoints.flat();
   const maskFlat = maskDraft.flat();
+  const visibleWorld = {
+    x0: -pan.x / zoom,
+    y0: -pan.y / zoom,
+    x1: (size.width - pan.x) / zoom,
+    y1: (size.height - pan.y) / zoom,
+  };
+  const gridLines: Array<{ points: number[]; key: string }> = [];
+  if (showGrid) {
+    const step = Math.max(10, gridSize);
+    const startX = Math.max(0, Math.floor(visibleWorld.x0 / step) * step);
+    const endX = Math.min(doc.width, visibleWorld.x1);
+    const startY = Math.max(0, Math.floor(visibleWorld.y0 / step) * step);
+    const endY = Math.min(doc.height, visibleWorld.y1);
+    for (let x = startX; x <= endX && gridLines.length < 400; x += step) {
+      gridLines.push({ points: [x, Math.max(0, visibleWorld.y0), x, Math.min(doc.height, visibleWorld.y1)], key: `gx-${x}` });
+    }
+    for (let y = startY; y <= endY && gridLines.length < 400; y += step) {
+      gridLines.push({ points: [Math.max(0, visibleWorld.x0), y, Math.min(doc.width, visibleWorld.x1), y], key: `gy-${y}` });
+    }
+  }
+
+  const cursor = (() => {
+    if (tool === "hand") return panningRef.current ? "grabbing" : "grab";
+    if (tool === "crop") return hoverHandle ? CROP_CURSORS[hoverHandle] : "crosshair";
+    if (tool === "text") return "text";
+    if (tool === "select") return "default";
+    return "crosshair";
+  })();
 
   return (
     <div
       ref={containerRef}
       className="relative h-full w-full overflow-hidden bg-canvas"
       style={{
-        cursor:
-          tool === "select"
-            ? "default"
-            : tool === "text"
-            ? "text"
-            : "crosshair",
+        cursor,
         backgroundImage:
           "radial-gradient(circle at 1px 1px, var(--canvas-dot) 1px, transparent 0)",
         backgroundSize: "22px 22px",
@@ -678,7 +930,15 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onWheel={handleWheel}
-        onContextMenu={(event) => event.evt.preventDefault()}
+        onContextMenu={(event) => {
+          event.evt.preventDefault();
+          const scene = pointerScene();
+          if (!scene) return;
+          const stage = stageRef.current;
+          const target = stage?.getIntersection(stage.getPointerPosition() ?? { x: 0, y: 0 });
+          const nodeId = target?.findAncestor?.("Group")?.id?.() ?? undefined;
+          onContextMenu?.({ x: scene.x, y: scene.y, itemId: nodeId });
+        }}
       >
         <Layer>
           <Group {...worldTransform}>
@@ -689,31 +949,105 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                   (right.startsWith("original") ? 0 : 1)
               )
               .map(([key, canvas]) => {
-              const [layer, xs, ys] = key.split(":");
-              if (layer === "clean" && !layers.clean) return null;
-              if (layer === "original" && !layers.original) return null;
-              return (
-                <KonvaImage
-                  key={key}
-                  image={canvas}
-                  x={Number(xs)}
-                  y={Number(ys)}
-                  listening={false}
-                />
-              );
-            })}
+                const [layer, xs, ys] = key.split(":");
+                if (layer === "clean" && !layers.clean) return null;
+                if (layer === "original" && !layers.original) return null;
+                return (
+                  <KonvaImage
+                    key={key}
+                    image={canvas}
+                    x={Number(xs)}
+                    y={Number(ys)}
+                    listening={false}
+                  />
+                );
+              })}
 
-            {items
-              .filter(
-                (item) =>
-                  item.visible !== false &&
-                  (item.layer === "shapes" ? layers.shapes : layers.text)
-              )
+            {showPageBounds &&
+              pages.map((page, index) => (
+                <Group key={`page-${page.index}-${index}`} listening={false}>
+                  <Line
+                    points={[0, page.y, doc.width, page.y]}
+                    stroke="rgba(124,156,255,0.35)"
+                    strokeWidth={1 / zoom}
+                    dash={[8 / zoom, 6 / zoom]}
+                    listening={false}
+                  />
+                  <KonvaText
+                    x={6 / zoom}
+                    y={page.y + 4 / zoom}
+                    text={`${index + 1}`}
+                    fontSize={11 / zoom}
+                    fill="rgba(124,156,255,0.9)"
+                    listening={false}
+                  />
+                </Group>
+              ))}
+
+            {guides.horizontal.map((y, index) => (
+              <Line
+                key={`guide-h-${index}`}
+                points={[0, y, doc.width, y]}
+                stroke="rgba(0,200,255,0.75)"
+                strokeWidth={1 / zoom}
+                listening={false}
+              />
+            ))}
+            {guides.vertical.map((x, index) => (
+              <Line
+                key={`guide-v-${index}`}
+                points={[x, 0, x, doc.height]}
+                stroke="rgba(0,200,255,0.75)"
+                strokeWidth={1 / zoom}
+                listening={false}
+              />
+            ))}
+
+            {gridLines.map((line) => (
+              <Line
+                key={line.key}
+                points={line.points}
+                stroke="rgba(124,156,255,0.16)"
+                strokeWidth={1 / zoom}
+                listening={false}
+              />
+            ))}
+
+            {showOcr &&
+              ocrRegions.map((region) => {
+                const selected = region.id === selectedRegionId;
+                const low = region.confidence < 60;
+                return (
+                  <Rect
+                    key={`ocr-${region.id}`}
+                    x={region.x}
+                    y={region.y}
+                    width={region.w}
+                    height={region.h}
+                    stroke={selected ? "#ffd24d" : low ? "#ff8a5c" : "#39c07a"}
+                    strokeWidth={(selected ? 2 : 1.2) / zoom}
+                    dash={selected ? undefined : [5 / zoom, 3 / zoom]}
+                    fill={selected ? "rgba(255,210,77,0.10)" : "rgba(57,192,122,0.05)"}
+                    listening={onSelectRegion != null}
+                    onMouseDown={(event) => {
+                      event.cancelBubble = true;
+                      onSelectRegion?.(region);
+                    }}
+                  />
+                );
+              })}
+
+            {orderedItems
+              .filter((item) => {
+                const layerVisible = item.layer === "shapes" ? layers.shapes : layers.text;
+                return item.visible !== false && layerVisible;
+              })
               .map((item) => (
                 <VectorNode
                   key={item.id}
                   item={item}
-                  listening={tool === "select" && item.locked !== true}
+                  listening={tool === "select" && selectableIds.has(item.id)}
+                  editing={item.id === editingTextId}
                   register={register}
                   onSelect={(id, additive) => {
                     if (!id) {
@@ -743,6 +1077,13 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                     )
                   }
                   onEdit={onTextEdit}
+                  opacityScale={item.layerId ? layerOpacity?.get(item.layerId) ?? 1 : 1}
+                  onContextMenu={(target, event) => {
+                    const scene = pointerScene();
+                    if (!scene) return;
+                    event.cancelBubble = true;
+                    onContextMenu?.({ x: scene.x, y: scene.y, itemId: target.id });
+                  }}
                 />
               ))}
 
@@ -774,6 +1115,31 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               />
             )}
 
+            {ellipseDraft && ellipseDraft.w > 1 && ellipseDraft.h > 1 && (
+              <Ellipse
+                x={ellipseDraft.x + ellipseDraft.w / 2}
+                y={ellipseDraft.y + ellipseDraft.h / 2}
+                radiusX={ellipseDraft.w / 2}
+                radiusY={ellipseDraft.h / 2}
+                stroke="#39c07a"
+                strokeWidth={1.5 / zoom}
+                dash={[6 / zoom, 4 / zoom]}
+                fill="rgba(57,192,122,0.12)"
+                listening={false}
+              />
+            )}
+
+            {lasso.length > 1 && (
+              <Line
+                points={lasso.flatMap((point) => [point.x, point.y])}
+                stroke="#39c07a"
+                strokeWidth={1.5 / zoom}
+                closed
+                fill="rgba(57,192,122,0.12)"
+                listening={false}
+              />
+            )}
+
             {draft && (
               <Rect
                 x={draft.x}
@@ -791,7 +1157,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
             {strokeFlat.length >= 2 && (
               <Line
                 points={strokeFlat}
-                stroke={brush.color}
+                stroke={tool === "eraser" ? "#ff8a8a" : brush.color}
                 strokeWidth={tool === "stamp" ? brush.stampSize : brush.size}
                 opacity={brush.opacity * 0.55}
                 lineCap="round"
@@ -823,6 +1189,122 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               />
             )}
 
+            {splitPreview && (
+              <Line
+                points={
+                  splitPreview.orientation === "horizontal"
+                    ? [0, splitPreview.position, doc.width, splitPreview.position]
+                    : [splitPreview.position, 0, splitPreview.position, doc.height]
+                }
+                stroke="#ffb84d"
+                strokeWidth={2 / zoom}
+                dash={[10 / zoom, 6 / zoom]}
+                listening={false}
+              />
+            )}
+
+            {cropRect && cropRect.w > 1 && cropRect.h > 1 && (
+              <Group listening={false}>
+                <Rect x={0} y={0} width={doc.width} height={Math.max(0, cropRect.y)} fill="rgba(0,0,0,0.45)" />
+                <Rect
+                  x={0}
+                  y={cropRect.y + cropRect.h}
+                  width={doc.width}
+                  height={Math.max(0, doc.height - cropRect.y - cropRect.h)}
+                  fill="rgba(0,0,0,0.45)"
+                />
+                <Rect x={0} y={cropRect.y} width={Math.max(0, cropRect.x)} height={cropRect.h} fill="rgba(0,0,0,0.45)" />
+                <Rect
+                  x={cropRect.x + cropRect.w}
+                  y={cropRect.y}
+                  width={Math.max(0, doc.width - cropRect.x - cropRect.w)}
+                  height={cropRect.h}
+                  fill="rgba(0,0,0,0.45)"
+                />
+                <Rect
+                  x={cropRect.x}
+                  y={cropRect.y}
+                  width={cropRect.w}
+                  height={cropRect.h}
+                  stroke="#ffffff"
+                  strokeWidth={1.5 / zoom}
+                  listening={false}
+                />
+                <Line
+                  points={[
+                    cropRect.x + cropRect.w / 3,
+                    cropRect.y,
+                    cropRect.x + cropRect.w / 3,
+                    cropRect.y + cropRect.h,
+                  ]}
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth={1 / zoom}
+                  listening={false}
+                />
+                <Line
+                  points={[
+                    cropRect.x + (cropRect.w * 2) / 3,
+                    cropRect.y,
+                    cropRect.x + (cropRect.w * 2) / 3,
+                    cropRect.y + cropRect.h,
+                  ]}
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth={1 / zoom}
+                  listening={false}
+                />
+                <Line
+                  points={[
+                    cropRect.x,
+                    cropRect.y + cropRect.h / 3,
+                    cropRect.x + cropRect.w,
+                    cropRect.y + cropRect.h / 3,
+                  ]}
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth={1 / zoom}
+                  listening={false}
+                />
+                <Line
+                  points={[
+                    cropRect.x,
+                    cropRect.y + (cropRect.h * 2) / 3,
+                    cropRect.x + cropRect.w,
+                    cropRect.y + (cropRect.h * 2) / 3,
+                  ]}
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth={1 / zoom}
+                  listening={false}
+                />
+                {CROP_HANDLES.map((handle) => {
+                  const size = 9 / zoom;
+                  const x =
+                    handle.includes("w")
+                      ? cropRect.x
+                      : handle.includes("e")
+                      ? cropRect.x + cropRect.w
+                      : cropRect.x + cropRect.w / 2;
+                  const y =
+                    handle.includes("n")
+                      ? cropRect.y
+                      : handle.includes("s")
+                      ? cropRect.y + cropRect.h
+                      : cropRect.y + cropRect.h / 2;
+                  return (
+                    <Rect
+                      key={handle}
+                      x={x - size / 2}
+                      y={y - size / 2}
+                      width={size}
+                      height={size}
+                      fill="#ffffff"
+                      stroke="#7c9cff"
+                      strokeWidth={1 / zoom}
+                      listening={false}
+                    />
+                  );
+                })}
+              </Group>
+            )}
+
             <Transformer
               ref={transformerRef}
               rotateEnabled
@@ -846,6 +1328,24 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
           </Group>
         </Layer>
       </Stage>
+
+      {editingItem && onTextDraft && onTextCommit && onTextCancel && onToggleTextFormat && (
+        <TextOverlay
+          item={editingItem}
+          pan={pan}
+          zoom={zoom}
+          onChange={(text) => onTextDraft(editingItem.id, text)}
+          onCommit={onTextCommit}
+          onCancel={onTextCancel}
+          onToggleFormat={onToggleTextFormat}
+        />
+      )}
+
+      {tileError && (
+        <div className="pointer-events-none absolute bottom-2 left-2 max-w-md rounded border border-rose-500/40 bg-panel/90 px-2 py-1 text-[10px] text-rose-300">
+          Ошибка загрузки тайлов: {tileError}
+        </div>
+      )}
     </div>
   );
 });

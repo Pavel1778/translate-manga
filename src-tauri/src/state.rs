@@ -23,6 +23,7 @@ pub enum HistoryEntry {
         after: Vec<u8>,
         label: String,
     },
+    #[allow(dead_code)]
     Pages {
         before: Vec<PageInfo>,
         after: Vec<PageInfo>,
@@ -385,6 +386,7 @@ impl Document {
     }
 
     /// Page table change without touching pixels.
+    #[allow(dead_code)]
     pub fn apply_page_table(&mut self, new_pages: Vec<PageInfo>, label: &str) {
         let before_pages = self.page_infos.clone();
         let before_count = self.pages;

@@ -1,15 +1,33 @@
 export type Tool =
   | "select"
+  | "hand"
   | "pipette"
   | "brush"
+  | "eraser"
   | "stamp"
+  | "restore"
   | "inpaint"
+  | "fill"
   | "rect"
+  | "ellipse-select"
+  | "lasso"
+  | "crop"
+  | "split"
   | "text"
   | "shape-rect"
   | "shape-round"
   | "shape-ellipse"
   | "line";
+
+/** Editor interaction modes are explicit so one mode can never leak into another. */
+export type InteractionMode =
+  | "idle"
+  | "text-edit"
+  | "crop"
+  | "split"
+  | "marquee"
+  | "drawing"
+  | "panning";
 
 export interface PageInfo {
   index: number;
@@ -41,6 +59,7 @@ export interface DocInfo {
   title: string;
   pages: number;
   path: string | null;
+  pages_info?: PageInfo[];
 }
 
 export interface BaseItem {
@@ -49,6 +68,7 @@ export interface BaseItem {
   visible?: boolean;
   locked?: boolean;
   groupId?: string | null;
+  layerId?: string;
 }
 
 export interface ShapeItem extends BaseItem {
@@ -87,6 +107,11 @@ export interface TextItem extends BaseItem {
   bgColor: string;
   bgAlpha: number;
   opacity?: number;
+  padding?: number;
+  verticalAlign?: "top" | "middle" | "bottom";
+  autoFit?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
   layer: "text";
 }
 
@@ -170,6 +195,15 @@ export interface ProjectInfo {
   items: Item[];
   layers: LayersState;
   meta: Record<string, unknown>;
+  pages_info?: PageInfo[];
+}
+
+export interface Layer {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
 }
 
 export interface BrushSettings {
@@ -181,6 +215,7 @@ export interface BrushSettings {
   inpaintRadius: number;
   inpaintMethod: "telea" | "ns";
   smartMask: boolean;
+  fillTolerance: number;
 }
 
 export interface TextStyle {
@@ -196,6 +231,11 @@ export interface TextStyle {
   lineSpacing: number;
   bgColor: string;
   bgAlpha: number;
+  padding?: number;
+  verticalAlign?: "top" | "middle" | "bottom";
+  autoFit?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
 }
 
 export interface ShapeStyle {
@@ -329,14 +369,44 @@ export interface OcrChapterResult {
 
 export const TOOL_LABELS: Record<Tool, string> = {
   select: "Выбор и перемещение",
+  hand: "Рука (панорамирование)",
   pipette: "Пипетка",
   brush: "Кисть",
+  eraser: "Ластик (возврат оригинала)",
   stamp: "Штамп",
+  restore: "Восстанавливающая кисть",
   inpaint: "Inpainting-маска",
+  fill: "Заливка",
   rect: "Прямоугольное выделение",
+  "ellipse-select": "Эллиптическое выделение",
+  lasso: "Лассо",
+  crop: "Обрезка",
+  split: "Разрезание страницы",
   text: "Текст",
   "shape-rect": "Прямоугольник",
   "shape-round": "Скруглённая плашка",
   "shape-ellipse": "Овал",
   line: "Линия",
+};
+
+export const TOOL_SHORTCUTS: Partial<Record<Tool, string>> = {
+  select: "V",
+  hand: "H",
+  pipette: "I",
+  brush: "B",
+  eraser: "E",
+  stamp: "S",
+  restore: "J",
+  inpaint: "Shift+E",
+  fill: "G",
+  rect: "R",
+  "ellipse-select": "Shift+R",
+  lasso: "L",
+  crop: "C",
+  split: "K",
+  text: "T",
+  "shape-rect": "U",
+  "shape-round": "2",
+  "shape-ellipse": "3",
+  line: "4",
 };
