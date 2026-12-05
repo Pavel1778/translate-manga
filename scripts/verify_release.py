@@ -366,6 +366,7 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true", help="BLOCKED считать ошибкой")
     args = parser.parse_args()
 
+    args.releases_dir = args.releases_dir.resolve()
     version = args.version or read_json(ROOT / "package.json")["version"]
     print(f"=== Release verification for {version} ===")
     check_versions(version)
