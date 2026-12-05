@@ -43,6 +43,7 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
   align: "center",
   lineSpacing: 1.15,
   letterSpacing: 0,
+  direction: "horizontal",
   bgColor: "#ffffff",
   bgAlpha: 0,
 };
@@ -119,6 +120,7 @@ export function migrateSettings(raw: unknown): AppSettings {
         text.align === "left" || text.align === "right" ? text.align : "center",
       lineSpacing: numberOr(text.lineSpacing, base.textStyle.lineSpacing, 0.6, 4),
       letterSpacing: numberOr(text.letterSpacing, 0, -10, 60),
+      direction: text.direction === "vertical" ? "vertical" : "horizontal",
       bgColor: stringOr(text.bgColor, base.textStyle.bgColor),
       bgAlpha: numberOr(text.bgAlpha, base.textStyle.bgAlpha, 0, 255),
     },

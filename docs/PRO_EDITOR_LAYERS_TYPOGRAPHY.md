@@ -158,8 +158,8 @@
 |---|---|
 | `cargo fmt --check` | OK |
 | `cargo check --locked` | OK |
-| `cargo test --locked` | 86 passed, 0 failed, 4 ignored |
-| `npm test` | 95 passed (16 файлов) |
+| `cargo test --locked` | 89 passed, 0 failed, 4 ignored |
+| `npm test` | 96 passed (16 файлов) |
 | `npm run build` | OK |
 | `npm audit --audit-level=high` | 0 уязвимостей |
 

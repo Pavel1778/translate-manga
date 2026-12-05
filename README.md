@@ -10,8 +10,8 @@
 
 - Версия 1.1.0 — развитие линейки 1.0.0: пользовательские слои, сетка и
   направляющие, вертикальный текст, Crop и сохраняемые настройки редактора.
-- Rust: **86** тестов PASS, 4 ignored (реальные OCR/AI/export/save); frontend:
-  **95** тестов PASS. `cargo fmt --check`, `cargo check --locked`,
+- Rust: **89** тестов PASS, 4 ignored (реальные OCR/AI/export/save); frontend:
+  **96** тестов PASS. `cargo fmt --check`, `cargo check --locked`,
   `npm run build` — PASS; `npm audit --audit-level=high` — 0 уязвимостей.
 - GUI проверен в живом приложении (Xvfb + openbox): слои, вертикальный текст,
   сетка и направляющие, Crop и Undo, маска страницы, сохранение проекта и
