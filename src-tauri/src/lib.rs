@@ -453,6 +453,28 @@ async fn save_project(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+fn page_infos_from_meta(
+    meta: &serde_json::Value,
+    width: u32,
+    height: u32,
+) -> Vec<stitcher::PageInfo> {
+    meta.get("page_infos")
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .filter(|pages: &Vec<stitcher::PageInfo>| !pages.is_empty())
+        .unwrap_or_else(|| {
+            vec![stitcher::PageInfo {
+                index: 0,
+                name: "page".into(),
+                path: String::new(),
+                width,
+                height,
+                y: 0,
+                format: String::new(),
+                extension_mismatch: false,
+            }]
+        })
+}
+
 #[tauri::command]
 async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -465,14 +487,16 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
             .to_string();
         let width = loaded.clean.width();
         let height = loaded.clean.height();
+        let page_infos = page_infos_from_meta(&loaded.meta, width, height);
+        let pages_count = page_infos.len();
         let state = app.state::<AppState>();
         let mut guard = state.doc.lock().map_err(|_| lock_error())?;
         let document = Document::new(
             loaded.original,
             title.clone(),
             Some(PathBuf::from(&path)),
-            loaded.items.len(),
-            Vec::new(),
+            pages_count,
+            page_infos,
         );
         let mut document = document;
         document.clean = loaded.clean;
@@ -487,7 +511,7 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
             height,
             rev,
             title,
-            pages: loaded.items.len(),
+            pages: pages_count,
             path,
             items: loaded.items,
             layers: loaded.layers,
@@ -696,7 +720,8 @@ async fn recover_autosave(app: tauri::AppHandle) -> Result<ProjectInfo, String> 
             .to_string();
         let width = loaded.clean.width();
         let height = loaded.clean.height();
-        let items_count = loaded.items.len();
+        let page_infos = page_infos_from_meta(&loaded.meta, width, height);
+        let items_count = page_infos.len();
         let project_path = info.project_path.clone();
         let state = app.state::<AppState>();
         let mut guard = state.doc.lock().map_err(|_| lock_error())?;
@@ -705,7 +730,7 @@ async fn recover_autosave(app: tauri::AppHandle) -> Result<ProjectInfo, String> 
             title.clone(),
             project_path.as_ref().map(PathBuf::from),
             items_count,
-            Vec::new(),
+            page_infos,
         );
         document.clean = loaded.clean;
         let rev = document.rev();
@@ -1023,10 +1048,10 @@ async fn export_chapter_v2(
         };
         options.archive_name = archive_name;
         let result = if options.page_wise && options.page_index.is_none() {
-            let pages: Vec<(u32, u32)> = doc
+            let pages: Vec<(u32, u32, u32)> = doc
                 .page_infos
                 .iter()
-                .map(|page| (page.y, page.height))
+                .map(|page| (page.y, page.height, page.width))
                 .collect();
             exporter::export_pages(
                 image,
