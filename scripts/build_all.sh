@@ -18,6 +18,8 @@ if [ "${SKIP_WINDOWS:-0}" != "1" ]; then
   python3 scripts/package_windows.py
 fi
 
-sha256sum releases/*.deb releases/*.exe releases/*.AppImage > releases/SHA256SUMS.txt
-python3 scripts/verify_release.py
-ls -lh releases
+VERSION="$(python3 -c 'import json;print(json.load(open("package.json"))["version"])')"
+OUT="releases/${VERSION}"
+sha256sum "$OUT"/*.deb "$OUT"/*.exe "$OUT"/*.AppImage > "$OUT"/SHA256SUMS.txt
+python3 scripts/verify_release.py --releases-dir "$OUT"
+ls -lh "$OUT"

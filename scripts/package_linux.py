@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE_DIR = ROOT / "src-tauri" / "target" / "release" / "bundle" / "deb"
-RELEASES = ROOT / "releases"
 VERSION = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+RELEASES = ROOT / "releases" / VERSION
 
 
 def main() -> int:
