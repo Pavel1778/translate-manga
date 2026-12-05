@@ -505,6 +505,27 @@ export default function App() {
     [pushHistory]
   );
 
+  const updateGuides = useCallback(
+    (next: Guide[], label: string) => {
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: itemsRef.current,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeLayers: layersListRef.current,
+        afterLayers: layersListRef.current,
+        beforeGuides: guidesRef.current,
+        afterGuides: next,
+        label,
+      });
+      guidesRef.current = next;
+      setGuides(next);
+      setDirty(true);
+    },
+    [pushHistory]
+  );
+
   const activeLayer =
     layersList.find((layer) => layer.id === activeLayerId) ??
     layersList[layersList.length - 1];
@@ -610,18 +631,14 @@ export default function App() {
       const position =
         orientation === "vertical" ? cursor.x : cursor.y;
       const next = [...guidesRef.current, createGuide(orientation, position)];
-      guidesRef.current = next;
-      setGuides(next);
-      setDirty(true);
+      updateGuides(next, "Добавлена направляющая");
     },
-    [cursor.x, cursor.y]
+    [cursor.x, cursor.y, updateGuides]
   );
 
   const clearGuides = useCallback(() => {
-    guidesRef.current = [];
-    setGuides([]);
-    setDirty(true);
-  }, []);
+    updateGuides([], "Удалены направляющие");
+  }, [updateGuides]);
 
   const applyCrop = useCallback(async () => {
     if (!cropRect) return;
@@ -703,6 +720,10 @@ export default function App() {
           layersListRef.current = entry.beforeLayers;
           setLayersList(entry.beforeLayers);
         }
+        if (entry.beforeGuides) {
+          guidesRef.current = entry.beforeGuides;
+          setGuides(entry.beforeGuides);
+        }
         setSelectedIds([]);
       } else {
         await api.undoRaster();
@@ -737,6 +758,10 @@ export default function App() {
         if (entry.afterLayers) {
           layersListRef.current = entry.afterLayers;
           setLayersList(entry.afterLayers);
+        }
+        if (entry.afterGuides) {
+          guidesRef.current = entry.afterGuides;
+          setGuides(entry.afterGuides);
         }
         setSelectedIds([]);
       } else {
@@ -2358,18 +2383,14 @@ export default function App() {
                 activeLayerId={activeLayerId}
                 grid={grid}
                 guides={guides}
-                onMoveGuide={(id, position) => {
-                  const next = moveGuide(guides, id, position);
-                  guidesRef.current = next;
-                  setGuides(next);
-                  setDirty(true);
-                }}
-                onRemoveGuide={(id) => {
-                  const next = removeGuide(guides, id);
-                  guidesRef.current = next;
-                  setGuides(next);
-                  setDirty(true);
-                }}
+                onMoveGuide={(id, position) =>
+                  updateGuides(moveGuide(guidesRef.current, id, position), "Направляющая перемещена")
+                }
+                onRemoveGuide={(id) =>
+                  updateGuides(removeGuide(guidesRef.current, id), "Направляющая удалена")
+                }
+                pages={pages}
+                pageMaskColor={theme === "light" ? "#eef1f5" : "#0e1014"}
                 cropRect={cropRect}
                 onCropRectChange={setCropRect}
                 fillTolerance={fillTolerance}
