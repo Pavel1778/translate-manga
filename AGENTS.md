@@ -8,7 +8,8 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 ## Ветки и правила
 
-- Релиз 1.1.0 собран в `main` (`ab205f0`) fast-forward из `feat/pro-editor-final`.
+- Релиз 1.1.0 собран в `main` и помечен тегом `v1.1.0`; интеграция Pro Editor
+  выполнена fast-forward из `feat/pro-editor-final`.
 - Резервные refs: `refs/backup/main-v1.0.0`, `refs/backup/feat-pro-editor-final`,
   `refs/backup/release-v1.1.0-pro-editor`, `refs/backup/layers-typography`.
 - Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
@@ -19,7 +20,7 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 95 тестов
+npm test                 # vitest, 96 тестов
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
