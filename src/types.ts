@@ -2,14 +2,19 @@ export type Tool =
   | "select"
   | "pipette"
   | "brush"
+  | "eraser"
   | "stamp"
   | "inpaint"
+  | "fill"
   | "rect"
   | "text"
   | "shape-rect"
   | "shape-round"
   | "shape-ellipse"
-  | "line";
+  | "line"
+  | "arrow"
+  | "polygon"
+  | "crop";
 
 export interface PageInfo {
   index: number;
@@ -43,16 +48,28 @@ export interface DocInfo {
   path: string | null;
 }
 
+export type LayerKind = "image" | "raster" | "text" | "shapes" | "custom";
+
+export interface Layer {
+  id: string;
+  name: string;
+  kind: LayerKind;
+  visible: boolean;
+  locked: boolean;
+}
+
 export interface BaseItem {
   id: string;
   name?: string;
   visible?: boolean;
   locked?: boolean;
   groupId?: string | null;
+  layerId?: string;
 }
 
 export interface ShapeItem extends BaseItem {
-  kind: "rect" | "round" | "ellipse" | "line";
+  kind: "rect" | "round" | "ellipse" | "line" | "arrow" | "polygon";
+  points?: number[][];
   x: number;
   y: number;
   w: number;
@@ -84,6 +101,8 @@ export interface TextItem extends BaseItem {
   shadow: boolean;
   align: "left" | "center" | "right";
   lineSpacing: number;
+  letterSpacing: number;
+  direction?: "horizontal" | "vertical";
   bgColor: string;
   bgAlpha: number;
   opacity?: number;
@@ -194,6 +213,8 @@ export interface TextStyle {
   shadow: boolean;
   align: "left" | "center" | "right";
   lineSpacing: number;
+  letterSpacing: number;
+  direction?: "horizontal" | "vertical";
   bgColor: string;
   bgAlpha: number;
 }
@@ -213,6 +234,8 @@ export type HistoryEntry =
       after: Item[];
       beforeGroups?: ItemGroup[];
       afterGroups?: ItemGroup[];
+      beforeLayers?: Layer[];
+      afterLayers?: Layer[];
       label: string;
     }
   | { type: "raster"; label: string };
@@ -333,10 +356,15 @@ export const TOOL_LABELS: Record<Tool, string> = {
   brush: "Кисть",
   stamp: "Штамп",
   inpaint: "Inpainting-маска",
+  eraser: "Ластик (возврат оригинала)",
+  fill: "Заливка",
   rect: "Прямоугольное выделение",
   text: "Текст",
   "shape-rect": "Прямоугольник",
   "shape-round": "Скруглённая плашка",
   "shape-ellipse": "Овал",
   line: "Линия",
+  arrow: "Стрелка",
+  polygon: "Многоугольник",
+  crop: "Обрезка страницы",
 };

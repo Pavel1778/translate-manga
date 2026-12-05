@@ -44,6 +44,18 @@ export function TextEditModal({
   onClose: () => void;
 }) {
   const [value, setValue] = useState(item.text);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
   return (
     <Overlay onClose={onClose}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -529,20 +541,29 @@ export function SettingsModal({
 const HOTKEYS: Array<[string, string]> = [
   ["V", "Выбор и перемещение объектов"],
   ["I", "Пипетка — взять цвет с ленты"],
-  ["B", "Кисть"],
+  ["B / X", "Кисть / ластик (возврат оригинала)"],
   ["S", "Штамп (Alt+клик — источник)"],
   ["E", "Умный ластик / inpainting-маска"],
+  ["F", "Заливка области"],
   ["R", "Прямоугольное выделение"],
   ["T", "Текст"],
   ["1 / 2 / 3 / 4", "Прямоугольник / скругление / овал / линия"],
+  ["5 / 6", "Стрелка / многоугольник (Enter — завершить)"],
+  ["Стрелки / Shift + стрелки", "Сдвиг объекта на 1 / 10 px"],
   ["Ctrl + колесо", "Масштаб холста"],
   ["Space + ЛКМ / СКМ", "Панорамирование"],
-  ["Ctrl + Z / Ctrl + Y", "Отменить / повторить"],
+  ["Ctrl + Z / Ctrl + Shift + Z", "Отменить / повторить"],
+  ["Ctrl + C / Ctrl + V", "Копировать / вставить объекты"],
+  ["Ctrl + D", "Дублировать объекты"],
+  ["Ctrl + A", "Выделить все объекты"],
+  ["Ctrl + G / Ctrl + Shift + G", "Сгруппировать / разгруппировать"],
   ["Ctrl + O", "Открыть папку с главой"],
   ["Ctrl + S", "Сохранить проект"],
   ["Ctrl + E", "Экспортировать главу"],
+  ["Ctrl + Shift + D", "Split View"],
+  ["Ctrl + Shift + L", "Сменить тему"],
   ["Delete", "Удалить выделенный объект"],
-  ["Esc", "Снять выделение"],
+  ["Esc", "Отменить текущую операцию / снять выделение"],
 ];
 
 export function HotkeysModal({ onClose }: { onClose: () => void }) {

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  confirm as confirmDialog,
+  open as openDialog,
+  save as saveDialog,
+} from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { Download, FolderOpen, Loader2, Sparkles, Wrench } from "lucide-react";
 import CanvasStage, { type CanvasHandle } from "./components/CanvasStage";
@@ -19,6 +23,7 @@ import ObjectPanel from "./components/ObjectPanel";
 import OcrPanel from "./components/OcrPanel";
 import TranslationPanel from "./components/TranslationPanel";
 import SplitView from "./components/SplitView";
+import LayersPanel from "./components/LayersPanel";
 import RecoveryModal from "./components/RecoveryModal";
 import * as api from "./lib/api";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
@@ -39,6 +44,37 @@ import {
   type DistributeAxis,
 } from "./lib/ordering";
 import { checkForUpdates } from "./lib/updater";
+import { nudgeDelta, toolForShortcut } from "./lib/shortcuts";
+import {
+  CLEAN_LAYER_ID,
+  DEFAULT_LAYERS,
+  ORIGINAL_LAYER_ID,
+  assignMissingLayers,
+  createLayer,
+  deleteLayer,
+  duplicateLayer,
+  itemEditable,
+  migrateLayers,
+  moveItemsToLayer,
+  moveLayer,
+  objectCounts,
+  renameLayer,
+  reorderLayer,
+  resolveLayerId,
+  setLayerLocked,
+  setLayerVisible,
+  visibleItems,
+} from "./lib/layers";
+import {
+  type Guide,
+  type GridSettings,
+  createGuide,
+  moveGuide,
+  removeGuide,
+  snapPoint,
+  snapRect,
+} from "./lib/positioning";
+import { loadSettings, saveSettings, type AppSettings } from "./lib/settings";
 import {
   TOOL_LABELS,
   type BrushSettings,
@@ -48,6 +84,7 @@ import {
   type HistoryEntry,
   type HistoryState,
   type Item,
+  type Layer,
   type LayersState,
   type PageInfo,
   type ProviderConfig,
@@ -102,6 +139,7 @@ const DEFAULT_TEXT_STYLE: TextStyle = {
   shadow: false,
   align: "center",
   lineSpacing: 1.15,
+  letterSpacing: 0,
   bgColor: "#ffffff",
   bgAlpha: 0,
 };
@@ -190,27 +228,27 @@ export default function App() {
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
-  const [tool, setTool] = useState<Tool>("select");
-  const [brush, setBrush] = useState<BrushSettings>({
-    size: 28,
-    hardness: 0.75,
-    opacity: 1,
-    color: "#ffffff",
-    stampSize: 60,
-    inpaintRadius: 5,
-    inpaintMethod: "telea",
-    smartMask: true,
-  });
-  const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
+  const initialSettings = useRef<AppSettings | null>(null);
+  if (!initialSettings.current) initialSettings.current = loadSettings();
+  const [tool, setTool] = useState<Tool>(initialSettings.current.tool);
+  const [brush, setBrush] = useState<BrushSettings>(initialSettings.current!.brush);
+  const [fillTolerance, setFillTolerance] = useState(initialSettings.current!.fillTolerance);
+  const [textStyle, setTextStyle] = useState<TextStyle>(initialSettings.current!.textStyle);
   const [shapeStyle, setShapeStyle] = useState<ShapeStyle>(DEFAULT_SHAPE_STYLE);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [maskPoints, setMaskPoints] = useState<number[][]>([]);
-  const [layers, setLayers] = useState<LayersState>({
-    original: true,
-    clean: true,
+  const [layersList, setLayersList] = useState<Layer[]>(DEFAULT_LAYERS);
+  const [activeLayerId, setActiveLayerId] = useState<string>("layer-text");
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [cropRect, setCropRect] = useState<Selection | null>(null);
+  const [grid, setGrid] = useState<GridSettings>(initialSettings.current!.grid);
+  const layers: LayersState = {
+    original: layersList.find((layer) => layer.id === ORIGINAL_LAYER_ID)?.visible !== false,
+    clean: layersList.find((layer) => layer.id === CLEAN_LAYER_ID)?.visible !== false,
     shapes: true,
     text: true,
-  });
+  };
+  const layerCounts = objectCounts(items, layersList);
   const [rev, setRev] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
@@ -279,6 +317,9 @@ export default function App() {
   const brushRef = useRef(brush);
   const selectedIdsRef = useRef(selectedIds);
   const groupsRef = useRef(groups);
+  const layersListRef = useRef<Layer[]>(layersList);
+  const activeLayerRef = useRef<string>(activeLayerId);
+  const guidesRef = useRef<Guide[]>(guides);
   const versionsRef = useRef(versions);
   const ocrRegionsRef = useRef(ocrRegions);
   const translationsRef = useRef(translations);
@@ -303,6 +344,9 @@ export default function App() {
   brushRef.current = brush;
   selectedIdsRef.current = selectedIds;
   groupsRef.current = groups;
+  layersListRef.current = layersList;
+  activeLayerRef.current = activeLayerId;
+  guidesRef.current = guides;
   versionsRef.current = versions;
   ocrRegionsRef.current = ocrRegions;
   translationsRef.current = translations;
@@ -410,16 +454,20 @@ export default function App() {
   }, []);
 
   const updateItems = useCallback(
-    (next: Item[], label: string, nextGroups?: ItemGroup[]) => {
+    (next: Item[], label: string, nextGroups?: ItemGroup[], nextLayers?: Layer[]) => {
       const before = itemsRef.current;
       const beforeGroups = groupsRef.current;
+      const beforeLayers = layersListRef.current;
       const afterGroups = nextGroups ?? beforeGroups;
+      const afterLayers = nextLayers ?? beforeLayers;
       pushHistory({
         type: "vector",
         before,
         after: next,
         beforeGroups,
         afterGroups,
+        beforeLayers,
+        afterLayers,
         label,
       });
       itemsRef.current = next;
@@ -428,10 +476,193 @@ export default function App() {
         groupsRef.current = nextGroups;
         setGroups(nextGroups);
       }
+      if (nextLayers) {
+        layersListRef.current = nextLayers;
+        setLayersList(nextLayers);
+      }
       setDirty(true);
     },
     [pushHistory]
   );
+
+  const updateLayers = useCallback(
+    (next: Layer[], label: string) => {
+      const before = layersListRef.current;
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: itemsRef.current,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeLayers: before,
+        afterLayers: next,
+        label,
+      });
+      layersListRef.current = next;
+      setLayersList(next);
+      setDirty(true);
+    },
+    [pushHistory]
+  );
+
+  const activeLayer =
+    layersList.find((layer) => layer.id === activeLayerId) ??
+    layersList[layersList.length - 1];
+  const activeLayerKind = activeLayer?.kind ?? "custom";
+
+  const handleCreateLayer = useCallback(() => {
+    const result = createLayer(layersListRef.current);
+    updateLayers(result.layers, "Новый слой");
+    setActiveLayerId(result.layer.id);
+  }, [updateLayers]);
+
+  const handleRenameLayer = useCallback(
+    (id: string, name: string) => {
+      updateLayers(renameLayer(layersListRef.current, id, name), "Переименование слоя");
+    },
+    [updateLayers]
+  );
+
+  const handleToggleLayerVisible = useCallback(
+    (id: string) => {
+      const layer = layersListRef.current.find((entry) => entry.id === id);
+      if (!layer) return;
+      updateLayers(
+        setLayerVisible(layersListRef.current, id, !layer.visible),
+        layer.visible ? "Скрыть слой" : "Показать слой"
+      );
+    },
+    [updateLayers]
+  );
+
+  const handleToggleLayerLock = useCallback(
+    (id: string) => {
+      const layer = layersListRef.current.find((entry) => entry.id === id);
+      if (!layer) return;
+      updateLayers(
+        setLayerLocked(layersListRef.current, id, !layer.locked),
+        layer.locked ? "Разблокировать слой" : "Заблокировать слой"
+      );
+    },
+    [updateLayers]
+  );
+
+  const handleMoveLayer = useCallback(
+    (id: string, direction: -1 | 1) => {
+      updateLayers(moveLayer(layersListRef.current, id, direction), "Порядок слоёв");
+    },
+    [updateLayers]
+  );
+
+  const handleReorderLayer = useCallback(
+    (id: string, targetIndex: number) => {
+      updateLayers(reorderLayer(layersListRef.current, id, targetIndex), "Порядок слоёв");
+    },
+    [updateLayers]
+  );
+
+  const handleDuplicateLayer = useCallback(
+    (id: string) => {
+      const result = duplicateLayer(layersListRef.current, itemsRef.current, id);
+      if (!result) return;
+      updateItems(result.items, "Дублирование слоя", undefined, result.layers);
+      setActiveLayerId(result.layer.id);
+    },
+    [updateItems]
+  );
+
+  const handleDeleteLayer = useCallback(
+    async (id: string) => {
+      const layer = layersListRef.current.find((entry) => entry.id === id);
+      if (!layer) return;
+      const accepted = await confirmDialog(
+        `Удалить слой «${layer.name}»? Объекты перейдут на другой слой.`,
+        { title: "Удаление слоя", kind: "warning" }
+      );
+      if (!accepted) return;
+      const result = deleteLayer(layersListRef.current, itemsRef.current, id);
+      if (!result) {
+        notify("Базовый слой удалить нельзя");
+        return;
+      }
+      updateItems(result.items, "Удаление слоя", undefined, result.layers);
+      if (activeLayerId === id) {
+        setActiveLayerId(result.layers[result.layers.length - 1]?.id ?? "layer-text");
+      }
+    },
+    [activeLayerId, notify, updateItems]
+  );
+
+  const moveSelectionToLayer = useCallback(
+    (layerId: string) => {
+      const ids = selectedIdsRef.current;
+      if (!ids.length) {
+        notify("Выделите объекты, чтобы перенести их на слой");
+        return;
+      }
+      updateItems(moveItemsToLayer(itemsRef.current, ids, layerId), "Перенос на слой");
+    },
+    [notify, updateItems]
+  );
+
+  const addGuide = useCallback(
+    (orientation: "vertical" | "horizontal") => {
+      const position =
+        orientation === "vertical" ? cursor.x : cursor.y;
+      const next = [...guidesRef.current, createGuide(orientation, position)];
+      guidesRef.current = next;
+      setGuides(next);
+      setDirty(true);
+    },
+    [cursor.x, cursor.y]
+  );
+
+  const clearGuides = useCallback(() => {
+    guidesRef.current = [];
+    setGuides([]);
+    setDirty(true);
+  }, []);
+
+  const applyCrop = useCallback(async () => {
+    if (!cropRect) return;
+    const pageIndex = pages.findIndex(
+      (page) => cropRect.y >= page.y && cropRect.y < page.y + page.height
+    );
+    const index = pageIndex >= 0 ? pageIndex : activePage;
+    const page = pages[index];
+    if (!page) {
+      notify("Страница не найдена");
+      return;
+    }
+    const x = Math.max(0, Math.round(cropRect.x));
+    const y = Math.max(0, Math.round(cropRect.y - page.y));
+    const width = Math.min(page.width - x, Math.round(cropRect.w));
+    const height = Math.min(page.height - y, Math.round(cropRect.h));
+    if (width < 8 || height < 8) {
+      notify("Слишком маленькая область обрезки");
+      return;
+    }
+    setBusy("Обрезаю страницу…");
+    try {
+      await api.cropPage(index, x, y, width, height);
+      const infos = await api.pageInfos();
+      setPages(infos);
+      setActivePage(Math.min(index, Math.max(0, infos.length - 1)));
+      const info = await api.documentInfo();
+      docRef.current = info;
+      setDoc(info);
+      setRev(info.rev);
+      pushHistory({ type: "raster", label: "Обрезка страницы" });
+      setCropRect(null);
+      setTool("select");
+      setDirty(true);
+      notify(`Страница ${index + 1} обрезана до ${width}×${height}`);
+    } catch (error) {
+      notify(String(error));
+    } finally {
+      setBusy(null);
+    }
+  }, [activePage, cropRect, notify, pages, pushHistory]);
 
   const refreshDocument = useCallback(async () => {
     const info = await api.documentInfo();
@@ -468,6 +699,10 @@ export default function App() {
           groupsRef.current = entry.beforeGroups;
           setGroups(entry.beforeGroups);
         }
+        if (entry.beforeLayers) {
+          layersListRef.current = entry.beforeLayers;
+          setLayersList(entry.beforeLayers);
+        }
         setSelectedIds([]);
       } else {
         await api.undoRaster();
@@ -493,6 +728,10 @@ export default function App() {
         if (entry.afterGroups) {
           groupsRef.current = entry.afterGroups;
           setGroups(entry.afterGroups);
+        }
+        if (entry.afterLayers) {
+          layersListRef.current = entry.afterLayers;
+          setLayersList(entry.afterLayers);
         }
         setSelectedIds([]);
       } else {
@@ -521,6 +760,20 @@ export default function App() {
     updateItems(next, "Удаление объектов", pruneGroups(groupsRef.current, next));
     setSelectedIds([]);
   }, [notify, updateItems]);
+
+  const nudgeSelected = useCallback(
+    (dx: number, dy: number) => {
+      const ids = selectedIdsRef.current;
+      if (!ids.length) return;
+      const next = itemsRef.current.map((item) =>
+        ids.includes(item.id) && item.locked !== true
+          ? { ...item, x: item.x + dx, y: item.y + dy }
+          : item
+      );
+      updateItems(next, "Перемещение стрелками");
+    },
+    [updateItems]
+  );
 
   const duplicateSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -679,6 +932,9 @@ export default function App() {
       translations: translationsRef.current,
       glossary: glossaryRef.current,
       versions: versionsRef.current,
+      layers: layersListRef.current,
+      activeLayerId: activeLayerRef.current,
+      guides: guidesRef.current,
     }),
     []
   );
@@ -704,7 +960,9 @@ export default function App() {
         setImportWarnings(info.warnings ?? []);
         setItems([]);
         itemsRef.current = [];
-        setLayers({ original: true, clean: true, shapes: true, text: true });
+        setLayersList(DEFAULT_LAYERS);
+        setActiveLayerId("layer-text");
+        setGuides([]);
         setHistory({ entries: [], index: 0 });
         historyRef.current = { entries: [], index: 0 };
         setProjectPath(null);
@@ -776,13 +1034,23 @@ export default function App() {
       setImportWarnings([]);
       setItems(info.items ?? []);
       itemsRef.current = info.items ?? [];
-      const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
-      setLayers({
-        original: loadedLayers.original ?? true,
-        clean: loadedLayers.clean ?? true,
-        shapes: loadedLayers.shapes ?? true,
-        text: loadedLayers.text ?? true,
+      const rawMeta = (info.meta ?? {}) as Record<string, unknown>;
+      const loadedLayers = migrateLayers({
+        layers: Array.isArray(rawMeta.layers) ? (rawMeta.layers as Layer[]) : undefined,
+        layersState: (info.layers ?? rawMeta.layersState) as LayersState | undefined,
+        activeLayerId: typeof rawMeta.activeLayerId === "string" ? rawMeta.activeLayerId : undefined,
       });
+      setLayersList(loadedLayers);
+      const restoredActive =
+        typeof rawMeta.activeLayerId === "string" &&
+        loadedLayers.some((layer) => layer.id === rawMeta.activeLayerId)
+          ? (rawMeta.activeLayerId as string)
+          : "layer-text";
+      setActiveLayerId(restoredActive);
+      setGuides(Array.isArray(rawMeta.guides) ? (rawMeta.guides as Guide[]) : []);
+      const restoredItems = assignMissingLayers(info.items ?? [], loadedLayers);
+      setItems(restoredItems);
+      itemsRef.current = restoredItems;
       setMeta(info.meta ?? {});
       const loadedMeta = (info.meta ?? {}) as Record<string, unknown>;
       setGroups(Array.isArray(loadedMeta.groups) ? (loadedMeta.groups as ItemGroup[]) : []);
@@ -900,7 +1168,7 @@ export default function App() {
             textBoost: 1.2,
             pageWise: settings.scope === "pages",
           },
-          itemsRef.current
+          visibleItems(itemsRef.current, layersListRef.current)
         );
         setExportResult(result);
         notify(
@@ -1105,6 +1373,7 @@ export default function App() {
           shadow: false,
           align: "center",
           lineSpacing: 1.15,
+  letterSpacing: 0,
           bgAlpha: 0,
         },
         thought: {
@@ -1116,6 +1385,7 @@ export default function App() {
           shadow: false,
           align: "left",
           lineSpacing: 1.25,
+  letterSpacing: 0,
           bgColor: "#ffffff",
           bgAlpha: 225,
         },
@@ -1129,6 +1399,7 @@ export default function App() {
           shadow: true,
           align: "center",
           lineSpacing: 1.05,
+  letterSpacing: 0,
           bgAlpha: 0,
         },
       };
@@ -1346,6 +1617,7 @@ export default function App() {
     pasteClipboard,
     groupSelected,
     ungroupSelected,
+    nudgeSelected,
     selectAll: () => undefined as void,
   });
   actionsRef.current = {
@@ -1361,6 +1633,7 @@ export default function App() {
     pasteClipboard,
     groupSelected,
     ungroupSelected,
+    nudgeSelected,
     selectAll: () =>
       setSelectedIds(
         itemsRef.current
@@ -1447,6 +1720,14 @@ export default function App() {
         actionsRef.current.selectAll();
         return;
       }
+      if (!ctrl && !event.altKey) {
+        const move = nudgeDelta(event.key, event.shiftKey);
+        if (move && selectedIdsRef.current.length) {
+          event.preventDefault();
+          actionsRef.current.nudgeSelected(move[0], move[1]);
+          return;
+        }
+      }
       if (event.key === "Delete") {
         event.preventDefault();
         actionsRef.current.deleteSelected();
@@ -1458,20 +1739,7 @@ export default function App() {
         return;
       }
       if (!ctrl && !event.altKey) {
-        const map: Record<string, Tool> = {
-          v: "select",
-          i: "pipette",
-          b: "brush",
-          s: "stamp",
-          e: "inpaint",
-          r: "rect",
-          t: "text",
-          "1": "shape-rect",
-          "2": "shape-round",
-          "3": "shape-ellipse",
-          "4": "line",
-        };
-        const next = map[key];
+        const next = toolForShortcut(key);
         if (next) setTool(next);
       }
     };
@@ -1494,6 +1762,41 @@ export default function App() {
   const translateAbortRef = useRef<AbortController | null>(null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+
+  useEffect(() => {
+    void api.setDirty(dirty);
+  }, [dirty]);
+
+  useEffect(() => {
+    saveSettings({
+      version: 2,
+      tool,
+      brush,
+      fillTolerance,
+      textStyle,
+      grid,
+      panels: { rightTab, showPageStrip: true },
+      theme,
+    });
+  }, [tool, brush, fillTolerance, textStyle, grid, rightTab, theme]);
+
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    listen("confirm-close", async () => {
+      try {
+        const accepted = await confirmDialog(
+          "Есть несохранённые изменения. Закрыть без сохранения?",
+          { title: "Зато Перевели Studio", kind: "warning" }
+        );
+        if (accepted) await api.closeApp();
+      } catch (error) {
+        console.error(error);
+      }
+    }).then((unlisten) => {
+      dispose = unlisten;
+    });
+    return () => dispose?.();
+  }, []);
 
   useEffect(() => {
     saveTheme(theme);
@@ -2041,6 +2344,25 @@ export default function App() {
                 maskPoints={maskPoints}
                 setMaskPoints={setMaskPoints}
                 layers={layers}
+                layersList={layersList}
+                activeLayerId={activeLayerId}
+                grid={grid}
+                guides={guides}
+                onMoveGuide={(id, position) => {
+                  const next = moveGuide(guides, id, position);
+                  guidesRef.current = next;
+                  setGuides(next);
+                  setDirty(true);
+                }}
+                onRemoveGuide={(id) => {
+                  const next = removeGuide(guides, id);
+                  guidesRef.current = next;
+                  setGuides(next);
+                  setDirty(true);
+                }}
+                cropRect={cropRect}
+                onCropRectChange={setCropRect}
+                fillTolerance={fillTolerance}
                 onItemsChange={updateItems}
                 onRasterChange={(label) => void afterRaster(label)}
                 onTextEdit={setEditingText}
@@ -2139,28 +2461,45 @@ export default function App() {
                 </select>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1 text-[11px] text-body">
-              {(
-                [
-                  ["original", "Оригинал"],
-                  ["clean", "Клин"],
-                  ["shapes", "Фигуры"],
-                  ["text", "Текст"],
-                ] as Array<[keyof LayersState, string]>
-              ).map(([key, label]) => (
-                <label key={key} className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={layers[key]}
-                    onChange={(event) =>
-                      setLayers({ ...layers, [key]: event.target.checked })
-                    }
-                    className="accent-[#7c9cff]"
-                  />
-                  {label}
-                </label>
-              ))}
+            <LayersPanel
+              layers={layersList}
+              activeLayerId={activeLayerId}
+              counts={layerCounts}
+              onSelect={setActiveLayerId}
+              onToggleVisible={handleToggleLayerVisible}
+              onToggleLock={handleToggleLayerLock}
+              onRename={handleRenameLayer}
+              onReorder={handleReorderLayer}
+              onMove={handleMoveLayer}
+              onCreate={handleCreateLayer}
+              onDuplicate={handleDuplicateLayer}
+              onDelete={(id) => void handleDeleteLayer(id)}
+            />
+            <div className="flex items-center gap-1 px-2 pb-1 text-[10px] text-muted">
+              <span>Активный:</span>
+              <span className="truncate text-body">{activeLayer?.name ?? "—"}</span>
             </div>
+            {selectedIds.length > 0 && (
+              <div className="px-2 pb-1">
+                <select
+                  className="w-full rounded border border-line bg-field px-1 py-0.5 text-[10px] text-body"
+                  value=""
+                  onChange={(event) => {
+                    if (event.target.value) moveSelectionToLayer(event.target.value);
+                  }}
+                  title="Перенести выбранные объекты на слой"
+                >
+                  <option value="">Перенести в слой…</option>
+                  {layersList
+                    .filter((layer) => layer.kind !== "image" && layer.kind !== "raster")
+                    .map((layer) => (
+                      <option key={layer.id} value={layer.id}>
+                        {layer.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex border-b border-line">
@@ -2295,6 +2634,16 @@ export default function App() {
                     onCreateText={() => setTool("text")}
                     onResetClean={resetClean}
                     busy={!!busy}
+                    grid={grid}
+                    setGrid={setGrid}
+                    guides={guides}
+                    onAddGuide={addGuide}
+                    onClearGuides={clearGuides}
+                    cropRect={cropRect}
+                    onApplyCrop={() => void applyCrop()}
+                    onCancelCrop={() => setCropRect(null)}
+                    fillTolerance={fillTolerance}
+                    setFillTolerance={setFillTolerance}
                   />
                 ) : (
                   <ExportPanel

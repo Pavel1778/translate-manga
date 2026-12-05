@@ -1,9 +1,13 @@
 import {
   Circle,
+  Crop,
   Eraser,
   Minus,
   MousePointer2,
+  MoveUpRight,
+  PaintBucket,
   Paintbrush,
+  Pentagon,
   Pipette,
   RectangleHorizontal,
   Square,
@@ -29,14 +33,19 @@ const TOOLS: Array<{
   { id: "select", icon: MousePointer2, label: "Выбор и перемещение", shortcut: "V" },
   { id: "pipette", icon: Pipette, label: "Пипетка", shortcut: "I" },
   { id: "brush", icon: Paintbrush, label: "Кисть", shortcut: "B" },
+  { id: "eraser", icon: Eraser, label: "Ластик — вернуть оригинал", shortcut: "X" },
   { id: "stamp", icon: Stamp, label: "Штамп (Alt+клик — источник)", shortcut: "S" },
-  { id: "inpaint", icon: Eraser, label: "Умный ластик / Inpainting", shortcut: "E" },
+  { id: "inpaint", icon: SquareDashed, label: "Умный ластик / Inpainting", shortcut: "E" },
+  { id: "fill", icon: PaintBucket, label: "Заливка области", shortcut: "F" },
   { id: "rect", icon: SquareDashed, label: "Прямоугольное выделение", shortcut: "R" },
   { id: "text", icon: Type, label: "Текст", shortcut: "T" },
   { id: "shape-rect", icon: Square, label: "Прямоугольник", shortcut: "1" },
   { id: "shape-round", icon: RectangleHorizontal, label: "Скруглённая плашка", shortcut: "2" },
   { id: "shape-ellipse", icon: Circle, label: "Овал (пустой бабл)", shortcut: "3" },
   { id: "line", icon: Minus, label: "Линия", shortcut: "4" },
+  { id: "arrow", icon: MoveUpRight, label: "Стрелка", shortcut: "5" },
+  { id: "polygon", icon: Pentagon, label: "Многоугольник (Enter — завершить)", shortcut: "6" },
+  { id: "crop", icon: Crop, label: "Обрезка страницы", shortcut: "C" },
 ];
 
 export default function ToolRail({ tool, setTool, color, setColor }: Props) {
@@ -47,7 +56,7 @@ export default function ToolRail({ tool, setTool, color, setColor }: Props) {
         const active = tool === entry.id;
         return (
           <div key={entry.id} className="contents">
-            {index === 7 && <div className="my-1 h-px w-8 bg-line" />}
+            {index === 8 && <div className="my-1 h-px w-8 bg-line" />}
             <button
               className={`icon-btn h-10 w-10 ${active ? "icon-btn-active" : ""}`}
               onClick={() => setTool(entry.id)}
