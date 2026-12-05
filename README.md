@@ -6,24 +6,25 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.0.0
+## Статус релиза 1.1.0
 
-- Исходники этой итерации: Rust **70** тестов PASS, frontend **57** тестов PASS,
-  `cargo fmt --check` PASS, `npm run build` PASS, `npm audit --audit-level=high` — 0.
-- AppImage **пересобран** из финального release-бинарника и проверен в GUI:
-  запуск, импорт 82 страниц, Split View, OCR, темы, сохранение/открытие, экспорт
-  главы и одной страницы.
-- Windows NSIS в `releases/` собран **до** текущих изменений; Windows runtime
-  **NOT TESTED**.
-- Linux DEB в `releases/` также собран до текущих изменений.
-- Реальный AI проверен: Groq `qwen/qwen3.8-27b`, 12 блоков за 4.7 с; GUI — 24 из 29
-  блоков страницы, ручная правка защищена.
-- Production updater подготовлен, но ключ создаёт владелец проекта вне репозитория;
-  подписи и `latest.json` не публиковались.
-- Staging-тест обновления подготовлен, но не выполнялся.
-- Архив старого парсера в репозитории отсутствует: его анализ **не выполнялся**.
+- Версия 1.1.0 — развитие линейки 1.0.0: пользовательские слои, сетка и
+  направляющие, вертикальный текст, Crop и сохраняемые настройки редактора.
+- Rust: **86** тестов PASS, 4 ignored (реальные OCR/AI/export/save); frontend:
+  **95** тестов PASS. `cargo fmt --check`, `cargo check --locked`,
+  `npm run build` — PASS; `npm audit --audit-level=high` — 0 уязвимостей.
+- GUI проверен в живом приложении (Xvfb + openbox): слои, вертикальный текст,
+  сетка и направляющие, Crop и Undo, маска страницы, сохранение проекта и
+  настроек.
+- Формат `.zpproj` не менялся: проекты 1.0.0 открываются без конвертации.
+- Windows-установщик собран и проверен структурно; запуск на реальной Windows
+  не выполнялся.
+- Production updater подготовлен, но ключ создаёт владелец проекта вне
+  репозитория; подписи и `latest.json` не публиковались.
 
-Подробности: [docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
+Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
+[docs/PRO_EDITOR_LAYERS_TYPOGRAPHY.md](docs/PRO_EDITOR_LAYERS_TYPOGRAPHY.md),
+[docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
 [docs/UPDATER.md](docs/UPDATER.md), [docs/TESTING.md](docs/TESTING.md),
 [docs/IMPORT.md](docs/IMPORT.md), [docs/AI.md](docs/AI.md).
 
@@ -78,12 +79,37 @@
 - **Тайпсеттинг (`T`):** текстовые блоки поверх баблов, перетаскивание, масштабирование,
   поворот. Подгружаются системные шрифты Linux и Windows. Пресеты «Обычный диалог»,
   «Мысли», «Звук / Крик» с обводкой и тенью.
-- **Слои:** «Оригинал», «Клин», «Фигуры», «Текст» с независимым включением.
-- **История:** отмена/повтор `Ctrl+Z` / `Ctrl+Y` до 50 шагов.
+- **Слои:** базовые «Оригинал», «Клин», «Фигуры», «Текст» плюс пользовательские
+  слои — создание, переименование, порядок, видимость, блокировка, дублирование.
+- **История:** отмена/повтор `Ctrl+Z` / `Ctrl+Y` до 50 шагов, включая направляющие
+  и обрезку страниц.
 - **Проект `.zpproj`:** папка с `clean.png`, `original.jpg` и `project.json`
   (текст, стили, фигуры, слои, группы, OCR, переводы, глоссарий, версии).
   Автосохранение каждые 3 минуты; перед перезаписью создаётся резервная копия.
 - **FPS-счётчик** в статусной строке для проверки плавности.
+
+### Pro Editor: слои, сетка, вертикальный текст, Crop
+
+- **Пользовательские слои.** Создание, переименование, удаление с переносом
+  объектов, drag-and-drop порядка, видимость и блокировка. Панель слоёв
+  показывает активный слой и число объектов. Экспорт учитывает видимость и
+  порядок слоёв.
+- **Сетка и направляющие.** Сетка с настраиваемым шагом, привязка (Alt
+  отключает), направляющие: добавление, перетаскивание, удаление по одной и
+  все сразу. Направляющие входят в Undo/Redo.
+- **Вертикальный текст** для CJK: колонки справа налево, перенос по высоте,
+  поворот латиницы, интервалы и выравнивание. Предпросмотр и Rust-экспорт
+  используют один алгоритм.
+- **Crop.** Рамка с восемью маркерами, применение и отмена. Страница
+  вырезается из полосы, следующие страницы сдвигаются, Undo восстанавливает
+  изображение и `page_infos`. Область вне страницы маскируется цветом рабочей
+  области.
+- **Настройки редактора** (инструмент, кисть, заливка, текст, сетка, тема)
+  сохраняются между запусками.
+- **Дополнительные инструменты:** стрелка, многоугольник, заливка, ластик,
+  межбуквенный интервал, сдвиг стрелками, отмена по `Esc`, защита от закрытия
+  с несохранёнными изменениями.
+- Подробности: [docs/PRO_EDITOR_LAYERS_TYPOGRAPHY.md](docs/PRO_EDITOR_LAYERS_TYPOGRAPHY.md).
 
 ### ИИ-ассистент
 - Чат в правой панели. Провайдеры:
@@ -135,13 +161,13 @@
 ### Debian Linux
 
 ```bash
-sudo apt install ./releases/zato-pereveli-studio_1.0.0_amd64.deb
+sudo apt install ./releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.deb
 ```
 
 или
 
 ```bash
-sudo dpkg -i releases/zato-pereveli-studio_1.0.0_amd64.deb
+sudo dpkg -i releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.deb
 sudo apt -f install
 ```
 
@@ -153,8 +179,8 @@ sudo apt -f install
 ### AppImage
 
 ```bash
-chmod +x releases/zato-pereveli-studio_1.0.0_amd64.AppImage
-./releases/zato-pereveli-studio_1.0.0_amd64.AppImage
+chmod +x releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.AppImage
+./releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.AppImage
 ```
 
 AppImage нужен для самообновления на Linux. В текущем наборе `releases/` файл
@@ -162,7 +188,7 @@ AppImage нужен для самообновления на Linux. В теку�
 
 ### Windows 10/11
 
-Запустите `releases/zato-pereveli-studio_1.0.0_x64-setup.exe` и следуйте инструкциям
+Запустите `releases/1.1.0/zato-pereveli-studio_1.1.0_x64-setup.exe` и следуйте инструкциям
 установщика. Установщик использует WebView2 download bootstrapper: на Windows 11
 Runtime уже установлен, на Windows 10 он скачивается при установке (нужен интернет).
 
@@ -194,9 +220,9 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 Готовые файлы складываются в `releases/`:
 
-- `releases/zato-pereveli-studio_1.0.0_amd64.deb` — установщик Debian;
-- `releases/zato-pereveli-studio_1.0.0_amd64.AppImage` — AppImage для Linux updater;
-- `releases/zato-pereveli-studio_1.0.0_x64-setup.exe` — установщик Windows (NSIS).
+- `releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.deb` — установщик Debian;
+- `releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.AppImage` — AppImage для Linux updater;
+- `releases/1.1.0/zato-pereveli-studio_1.1.0_x64-setup.exe` — установщик Windows (NSIS).
 
 ## Архитектура
 
@@ -218,9 +244,9 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 | Файл | Платформа | Размер | Статус |
 | --- | --- | --- | --- |
-| `zato-pereveli-studio_1.0.0_amd64.deb` | Debian 13 / amd64 | ~3,0 МБ | метаданные и checksum проверены |
-| `zato-pereveli-studio_1.0.0_x64-setup.exe` | Windows 10/11 / x64 | ~3,0 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
-| `zato-pereveli-studio_1.0.0_amd64.AppImage` | Linux / amd64 | ~92 МБ | ELF и headless-запуск проверены |
+| `zato-pereveli-studio_1.1.0_amd64.deb` | Debian 13 / amd64 | ~3,0 МБ | метаданные и checksum проверены |
+| `zato-pereveli-studio_1.1.0_x64-setup.exe` | Windows 10/11 / x64 | ~3,0 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
+| `zato-pereveli-studio_1.1.0_amd64.AppImage` | Linux / amd64 | ~92 МБ | ELF и headless-запуск проверены |
 
 Контрольные суммы — в `releases/SHA256SUMS.txt`.
 
