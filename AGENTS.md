@@ -8,9 +8,10 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 ## Ветки и правила
 
-- Рабочая ветка: `release/v1.0.0-hardening`; интеграция в `main` разрешена отдельной
-  задачей с обычным merge и push в `origin/main`.
-- Запрещено: force push, удаление веток, `git reset --hard`, теги, GitHub Release.
+- Релиз 1.1.0 собран в `main` (`ab205f0`) fast-forward из `feat/pro-editor-final`.
+- Резервные refs: `refs/backup/main-v1.0.0`, `refs/backup/feat-pro-editor-final`,
+  `refs/backup/release-v1.1.0-pro-editor`, `refs/backup/layers-typography`.
+- Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
 ## Команды
@@ -18,7 +19,7 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 57 тестов
+npm test                 # vitest, 95 тестов
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
@@ -74,7 +75,9 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_a
 
 - Advanced AI image editing отсутствует — не изобретать фиктивный endpoint.
 - OCR не идеален: сложные пузыри, текстурный фон, мелкий шрифт.
-- AppImage пересобран и проверен в GUI (Xvfb); Windows EXE — старая сборка,
-  Windows runtime NOT TESTED.
+- Windows-установщик 1.1.0 собран кросс-сборкой, проверен структурно;
+  запуск на реальной Windows не выполнялся.
+- Для вертикального CJK нужен системный CJK-шрифт.
+- Импорт главы не откатывается Undo; long-image экспорт имеет единую ширину.
 - GUI-проверки выполнялись через Xvfb + xdotool; FUSE-запуск AppImage в контейнере
   недоступен (нет `/dev/fuse`).
