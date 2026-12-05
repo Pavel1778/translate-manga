@@ -707,6 +707,11 @@ export default function App() {
       } else {
         await api.undoRaster();
         await refreshDocument();
+        try {
+          setPages(await api.pageInfos());
+        } catch {
+          // page info may be unavailable for single-image documents
+        }
       }
       const next = { entries: current.entries, index: current.index - 1 };
       historyRef.current = next;
@@ -737,6 +742,11 @@ export default function App() {
       } else {
         await api.redoRaster();
         await refreshDocument();
+        try {
+          setPages(await api.pageInfos());
+        } catch {
+          // page info may be unavailable for single-image documents
+        }
       }
       const next = { entries: current.entries, index: current.index + 1 };
       historyRef.current = next;
