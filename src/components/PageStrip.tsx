@@ -6,10 +6,11 @@ import type { PageInfo } from "../types";
 interface PageThumbProps {
   page: PageInfo;
   active: boolean;
+  version?: number;
   onSelect: (page: PageInfo) => void;
 }
 
-function PageThumb({ page, active, onSelect }: PageThumbProps) {
+export function PageThumb({ page, active, version, onSelect }: PageThumbProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -56,7 +57,7 @@ function PageThumb({ page, active, onSelect }: PageThumbProps) {
       cancelled = true;
       observer.disconnect();
     };
-  }, [page.index, page.name]);
+  }, [page.index, page.name, page.width, page.height, version]);
 
   return (
     <button
@@ -92,6 +93,7 @@ function PageThumb({ page, active, onSelect }: PageThumbProps) {
 interface Props {
   pages: PageInfo[];
   activeIndex: number;
+  version?: number;
   onSelect: (page: PageInfo, index: number) => void;
   recursive: boolean;
   onRecursiveChange: (value: boolean) => void;
@@ -102,6 +104,7 @@ interface Props {
 export default function PageStrip({
   pages,
   activeIndex,
+  version,
   onSelect,
   recursive,
   onRecursiveChange,
@@ -129,6 +132,7 @@ export default function PageStrip({
             key={`${page.index}:${page.path}`}
             page={page}
             active={index === activeIndex}
+            version={version}
             onSelect={(selected) => onSelect(selected, index)}
           />
         ))}

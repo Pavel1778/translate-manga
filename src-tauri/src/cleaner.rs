@@ -616,3 +616,185 @@ fn fill_pyramid(
         }
     }
 }
+
+/// Restore pixels from the pristine original layer through a soft brush.
+/// This is the real "eraser": it removes brush/inpaint edits without guessing.
+pub fn restore_stroke(
+    image: &mut RgbImage,
+    original: &RgbImage,
+    points: &[[f32; 2]],
+    size: f32,
+    hardness: f32,
+) -> Option<Patch> {
+    let diameter = size.max(1.0);
+    let (x0, y0, width, height) =
+        bbox(points, diameter / 2.0 + 2.0, image.width(), image.height())?;
+    let before = crop_clamped(image, x0 as i32, y0 as i32, width, height);
+    let mut patch = before.clone();
+    let (mask_size, mask) = brush_mask(diameter, hardness);
+    let mask_half = mask_size as i32 / 2;
+    let original_width = original.width() as i32;
+    let original_height = original.height() as i32;
+
+    for stamp in stamps(points, (diameter * 0.12).max(1.0)) {
+        let center_x = stamp[0].round() as i32;
+        let center_y = stamp[1].round() as i32;
+        for mask_y in 0..mask_size as i32 {
+            for mask_x in 0..mask_size as i32 {
+                let alpha = mask[(mask_y as u32 * mask_size + mask_x as u32) as usize];
+                if alpha <= 0.002 {
+                    continue;
+                }
+                let px = center_x - mask_half + mask_x;
+                let py = center_y - mask_half + mask_y;
+                if px < 0 || py < 0 || px >= original_width || py >= original_height {
+                    continue;
+                }
+                let local_x = px - x0 as i32;
+                let local_y = py - y0 as i32;
+                if local_x < 0 || local_y < 0 || local_x >= width as i32 || local_y >= height as i32
+                {
+                    continue;
+                }
+                let source = original.get_pixel(px as u32, py as u32);
+                blend_pixel(
+                    patch.get_pixel_mut(local_x as u32, local_y as u32),
+                    [source[0], source[1], source[2], (alpha * 255.0) as u8],
+                );
+            }
+        }
+    }
+
+    image::imageops::replace(image, &patch, x0 as i64, y0 as i64);
+    let after = crop_clamped(image, x0 as i32, y0 as i32, width, height);
+    Some(Patch {
+        x: x0,
+        y: y0,
+        before,
+        after,
+    })
+}
+
+/// Flood fill with tolerance, bounded to the region actually painted.
+pub fn fill_flood(
+    image: &mut RgbImage,
+    x: i32,
+    y: i32,
+    color: &str,
+    tolerance: u8,
+) -> Option<Patch> {
+    if x < 0 || y < 0 || x as u32 >= image.width() || y as u32 >= image.height() {
+        return None;
+    }
+    let width = image.width();
+    let height = image.height();
+    let target = *image.get_pixel(x as u32, y as u32);
+    let tolerance = tolerance as i32;
+    let mut visited = vec![false; (width * height) as usize];
+    let mut stack = vec![(x, y)];
+    let mut min_x = x;
+    let mut min_y = y;
+    let mut max_x = x;
+    let mut max_y = y;
+    let mut mask = Vec::new();
+    while let Some((px, py)) = stack.pop() {
+        if px < 0 || py < 0 || px as u32 >= width || py as u32 >= height {
+            continue;
+        }
+        let index = py as usize * width as usize + px as usize;
+        if visited[index] {
+            continue;
+        }
+        let pixel = image.get_pixel(px as u32, py as u32);
+        let distance = (pixel[0] as i32 - target[0] as i32)
+            .abs()
+            .max((pixel[1] as i32 - target[1] as i32).abs())
+            .max((pixel[2] as i32 - target[2] as i32).abs());
+        if distance > tolerance {
+            continue;
+        }
+        visited[index] = true;
+        mask.push((px as u32, py as u32));
+        min_x = min_x.min(px);
+        min_y = min_y.min(py);
+        max_x = max_x.max(px);
+        max_y = max_y.max(py);
+        stack.push((px + 1, py));
+        stack.push((px - 1, py));
+        stack.push((px, py + 1));
+        stack.push((px, py - 1));
+    }
+    if mask.is_empty() {
+        return None;
+    }
+    let patch_width = (max_x - min_x + 1) as u32;
+    let patch_height = (max_y - min_y + 1) as u32;
+    let before = crop_clamped(image, min_x, min_y, patch_width, patch_height);
+    let mut patch = before.clone();
+    let fill = parse_color(color, 255);
+    for (px, py) in mask {
+        blend_pixel(
+            patch.get_pixel_mut(px - min_x as u32, py - min_y as u32),
+            fill,
+        );
+    }
+    image::imageops::replace(image, &patch, min_x as i64, min_y as i64);
+    let after = crop_clamped(image, min_x, min_y, patch_width, patch_height);
+    Some(Patch {
+        x: min_x as u32,
+        y: min_y as u32,
+        before,
+        after,
+    })
+}
+
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    use image::Rgb;
+
+    #[test]
+    fn restore_stroke_brings_back_original_pixels() {
+        let original = RgbImage::from_pixel(40, 40, Rgb([200, 10, 20]));
+        let mut clean = RgbImage::from_pixel(40, 40, Rgb([240, 240, 240]));
+        // Paint a white brush stroke first.
+        brush_stroke(&mut clean, &[[20.0, 20.0]], 12.0, 0.9, "#ffffff", 1.0).unwrap();
+        assert_ne!(clean.get_pixel(20, 20), original.get_pixel(20, 20));
+        let patch = restore_stroke(&mut clean, &original, &[[20.0, 20.0]], 12.0, 0.9);
+        assert!(patch.is_some());
+        let pixel = clean.get_pixel(20, 20);
+        assert!(
+            pixel[0] < 220,
+            "restored pixel should come from the original"
+        );
+        assert_eq!(pixel[1], 10);
+        assert_eq!(pixel[2], 20);
+    }
+
+    #[test]
+    fn flood_fill_paints_only_similar_pixels() {
+        let mut image = RgbImage::from_pixel(20, 20, Rgb([255, 255, 255]));
+        for y in 0..20 {
+            image.put_pixel(10, y, Rgb([0, 0, 0]));
+        }
+        let patch = fill_flood(&mut image, 0, 0, "#ff0000", 10).unwrap();
+        assert_eq!(image.get_pixel(0, 0), &Rgb([255, 0, 0]));
+        assert_eq!(image.get_pixel(9, 9), &Rgb([255, 0, 0]));
+        assert_eq!(image.get_pixel(10, 9), &Rgb([0, 0, 0]));
+        assert_eq!(image.get_pixel(11, 9), &Rgb([255, 255, 255]));
+        assert!(patch.after.width() > 0);
+    }
+
+    #[test]
+    fn flood_fill_respects_tolerance() {
+        let mut image = RgbImage::from_pixel(10, 10, Rgb([100, 100, 100]));
+        image.put_pixel(5, 5, Rgb([110, 110, 110]));
+        fill_flood(&mut image, 0, 0, "#0000ff", 5).unwrap();
+        assert_eq!(image.get_pixel(5, 5), &Rgb([110, 110, 110]));
+
+        let mut tolerant = RgbImage::from_pixel(10, 10, Rgb([100, 100, 100]));
+        tolerant.put_pixel(5, 5, Rgb([110, 110, 110]));
+        fill_flood(&mut tolerant, 0, 0, "#00ff00", 20).unwrap();
+        assert_eq!(tolerant.get_pixel(5, 5), &Rgb([0, 255, 0]));
+    }
+}
