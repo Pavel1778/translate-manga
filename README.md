@@ -244,11 +244,11 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 | Файл | Платформа | Размер | Статус |
 | --- | --- | --- | --- |
-| `zato-pereveli-studio_1.1.0_amd64.deb` | Debian 13 / amd64 | ~3,0 МБ | метаданные и checksum проверены |
-| `zato-pereveli-studio_1.1.0_x64-setup.exe` | Windows 10/11 / x64 | ~3,0 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
-| `zato-pereveli-studio_1.1.0_amd64.AppImage` | Linux / amd64 | ~92 МБ | ELF и headless-запуск проверены |
+| `zato-pereveli-studio_1.1.0_amd64.deb` | Debian 13 / amd64 | 3,6 МБ | метаданные, зависимости и SHA256 проверены; запуск в GUI проверен |
+| `zato-pereveli-studio_1.1.0_x64-setup.exe` | Windows 10/11 / x64 | 3,5 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
+| `zato-pereveli-studio_1.1.0_amd64.AppImage` | Linux / amd64 | 92 МБ | ELF и запуск в GUI (Xvfb) проверены |
 
-Контрольные суммы — в `releases/SHA256SUMS.txt`.
+Контрольные суммы — в `releases/1.1.0/SHA256SUMS.txt`.
 
 Полная пересборка Linux-артефактов:
 
