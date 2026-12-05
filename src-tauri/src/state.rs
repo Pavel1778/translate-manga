@@ -16,6 +16,12 @@ pub enum HistoryEntry {
         before: RgbImage,
         after: RgbImage,
     },
+    Crop {
+        before: RgbImage,
+        after: RgbImage,
+        before_pages: Vec<PageInfo>,
+        after_pages: Vec<PageInfo>,
+    },
 }
 
 pub struct Document {
@@ -86,6 +92,14 @@ impl Document {
             HistoryEntry::Replace { before, .. } => {
                 *clean = before.clone();
             }
+            HistoryEntry::Crop {
+                before,
+                before_pages,
+                ..
+            } => {
+                *clean = before.clone();
+                self.page_infos = before_pages.clone();
+            }
         }
         true
     }
@@ -102,6 +116,12 @@ impl Document {
             }
             HistoryEntry::Replace { after, .. } => {
                 *clean = after.clone();
+            }
+            HistoryEntry::Crop {
+                after, after_pages, ..
+            } => {
+                *clean = after.clone();
+                self.page_infos = after_pages.clone();
             }
         }
         self.index += 1;
@@ -123,6 +143,19 @@ impl Document {
         });
     }
 
+    pub fn apply_crop(&mut self, new_image: RgbImage, new_pages: Vec<PageInfo>) {
+        let before = self.clean.clone();
+        let before_pages = self.page_infos.clone();
+        self.clean = new_image;
+        self.page_infos = new_pages;
+        self.push(HistoryEntry::Crop {
+            before,
+            after: self.clean.clone(),
+            before_pages,
+            after_pages: self.page_infos.clone(),
+        });
+    }
+
     pub fn apply_replace(&mut self, new_image: RgbImage) {
         let before = self.clean.clone();
         self.clean = new_image;
@@ -138,6 +171,7 @@ pub struct AppState {
     pub startup_path: Mutex<Option<String>>,
     pub current_project: Mutex<Option<String>>,
     pub ocr_cancel: AtomicBool,
+    pub dirty: AtomicBool,
 }
 
 impl Default for AppState {
@@ -147,6 +181,7 @@ impl Default for AppState {
             startup_path: Mutex::new(std::env::args().nth(1)),
             current_project: Mutex::new(None),
             ocr_cancel: AtomicBool::new(false),
+            dirty: AtomicBool::new(false),
         }
     }
 }

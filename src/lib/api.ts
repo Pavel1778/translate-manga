@@ -12,6 +12,7 @@ import type {
   OcrChapterResult,
   OcrPageResult,
   OcrStatus,
+  PageInfo,
   ProjectInfo,
   ProviderConfig,
   RecoveryInfo,
@@ -65,6 +66,22 @@ export const fillRect = (
   color: string,
   alpha: number
 ) => invoke<number>("fill_rect", { x, y, w, h, color, alpha });
+
+export const floodFill = (x: number, y: number, color: string, tolerance: number) =>
+  invoke<number>("flood_fill", { x, y, color, tolerance });
+
+export const eraseToOriginal = (points: number[][], radius: number) =>
+  invoke<number>("erase_to_original", { points, radius });
+
+export const cropPage = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) => invoke<DocInfo>("crop_page", { pageIndex, x, y, width, height });
+
+export const pageInfos = () => invoke<PageInfo[]>("page_infos");
 
 export const cropVertical = (top: number, bottom: number) =>
   invoke<DocInfo>("crop_vertical", { top, bottom });
@@ -229,6 +246,10 @@ export const recoverAutosave = () => invoke<ProjectInfo>("recover_autosave");
 export const discardAutosave = () => invoke<void>("discard_autosave");
 
 export const markSessionClean = () => invoke<void>("mark_session_clean");
+
+export const setDirty = (dirty: boolean) => invoke<void>("set_dirty", { dirty });
+
+export const closeApp = () => invoke<void>("close_app");
 
 export const ocrStatus = () => invoke<OcrStatus>("ocr_status");
 

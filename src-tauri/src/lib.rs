@@ -162,13 +162,7 @@ fn get_tile(
     let y0 = y.clamp(0, image.height() as i32) as u32;
     let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
     let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
-    let mut bytes = Vec::with_capacity((width as u64 * height as u64 * 4) as usize);
-    for row in 0..height {
-        for column in 0..width {
-            let pixel = image.get_pixel(x0 + column, y0 + row);
-            bytes.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
-        }
-    }
+    let bytes = util::tile_rgba(image, x0, y0, width, height);
     Ok(tauri::ipc::Response::new(bytes))
 }
 
@@ -330,6 +324,57 @@ fn crop_vertical(state: State<'_, AppState>, top: u32, bottom: u32) -> Result<Do
         pages: doc.pages,
         path: doc.path.as_ref().map(|value| value.display().to_string()),
     })
+}
+
+#[tauri::command]
+async fn crop_page(
+    app: tauri::AppHandle,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+) -> Result<DocInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_mut().ok_or_else(not_open)?;
+        let page = doc
+            .page_infos
+            .get(page_index)
+            .cloned()
+            .ok_or_else(|| format!("Страница {} не найдена", page_index + 1))?;
+        let (new_image, new_width, new_height) =
+            cleaner::crop_page_band(&doc.clean, page.y, page.height, x, y, width, height)
+                .ok_or_else(|| "Не удалось обрезать страницу: пустая область".to_string())?;
+        let removed = page.height.saturating_sub(new_height);
+        let mut pages = doc.page_infos.clone();
+        if let Some(entry) = pages.get_mut(page_index) {
+            entry.width = new_width;
+            entry.height = new_height;
+        }
+        for entry in pages.iter_mut().skip(page_index + 1) {
+            entry.y = entry.y.saturating_sub(removed);
+        }
+        doc.apply_crop(new_image, pages);
+        Ok(DocInfo {
+            width: doc.width(),
+            height: doc.height(),
+            rev: doc.rev(),
+            title: doc.title.clone(),
+            pages: doc.pages,
+            path: doc.path.as_ref().map(|value| value.display().to_string()),
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn page_infos(state: State<'_, AppState>) -> Result<Vec<stitcher::PageInfo>, String> {
+    let guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_ref().ok_or_else(not_open)?;
+    Ok(doc.page_infos.clone())
 }
 
 #[tauri::command]
@@ -690,6 +735,18 @@ fn discard_autosave() -> Result<(), String> {
 }
 
 #[tauri::command]
+fn set_dirty(state: State<'_, AppState>, dirty: bool) {
+    state
+        .dirty
+        .store(dirty, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn close_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 fn mark_session_clean() -> Result<(), String> {
     recovery::mark_clean_exit();
     Ok(())
@@ -884,6 +941,56 @@ async fn clean_regions(
 }
 
 #[tauri::command]
+async fn flood_fill(
+    app: tauri::AppHandle,
+    x: i32,
+    y: i32,
+    color: String,
+    tolerance: u8,
+) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_mut().ok_or_else(not_open)?;
+        if let Some(patch) = cleaner::flood_fill(&mut doc.clean, x, y, &color, tolerance) {
+            doc.apply_patch(patch);
+        }
+        Ok(doc.rev())
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn erase_to_original(
+    app: tauri::AppHandle,
+    points: Vec<Vec<f32>>,
+    radius: u32,
+) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let stroke: Vec<[f32; 2]> = points
+            .iter()
+            .filter_map(|point| match point.as_slice() {
+                [x, y, ..] => Some([*x, *y]),
+                _ => None,
+            })
+            .collect();
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        let doc = guard.as_mut().ok_or_else(not_open)?;
+        let original = doc.original.clone();
+        if let Some(patch) =
+            cleaner::erase_to_original(&mut doc.clean, &original, &stroke, radius as f32)
+        {
+            doc.apply_patch(patch);
+        }
+        Ok(doc.rev())
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
 async fn export_chapter_v2(
     app: tauri::AppHandle,
     out_dir: String,
@@ -994,6 +1101,15 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<AppState>();
+                if state.dirty.load(std::sync::atomic::Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.emit("confirm-close", ());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             open_chapter,
             startup_path,
@@ -1029,11 +1145,17 @@ pub fn run() {
             recover_autosave,
             discard_autosave,
             mark_session_clean,
+            set_dirty,
+            close_app,
             ocr_status,
             ocr_page,
             ocr_chapter,
             ocr_cancel,
             clean_regions,
+            crop_page,
+            page_infos,
+            flood_fill,
+            erase_to_original,
             export_chapter_v2,
             ai_translate_batch
         ])
