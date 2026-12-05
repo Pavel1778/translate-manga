@@ -1,7 +1,7 @@
 use crate::util::natural_cmp;
 use image::{imageops::FilterType, ImageFormat, RgbImage};
 use rayon::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ const EXTENSIONS: &[&str] = &[
 ];
 const MAX_PIXELS: u64 = 600_000_000;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageInfo {
     pub index: usize,
     pub name: String,
