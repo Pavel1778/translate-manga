@@ -56,7 +56,7 @@ function PageThumb({ page, active, onSelect }: PageThumbProps) {
       cancelled = true;
       observer.disconnect();
     };
-  }, [page.index, page.name]);
+  }, [page.index, page.name, page.width, page.height]);
 
   return (
     <button
