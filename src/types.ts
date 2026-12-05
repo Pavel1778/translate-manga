@@ -236,6 +236,8 @@ export type HistoryEntry =
       afterGroups?: ItemGroup[];
       beforeLayers?: Layer[];
       afterLayers?: Layer[];
+      beforeGuides?: Array<{ id: string; orientation: "vertical" | "horizontal"; position: number }>;
+      afterGuides?: Array<{ id: string; orientation: "vertical" | "horizontal"; position: number }>;
       label: string;
     }
   | { type: "raster"; label: string };

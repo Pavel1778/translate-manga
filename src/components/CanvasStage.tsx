@@ -48,6 +48,7 @@ import type {
   Item,
   Layer as LayerModel,
   LayersState,
+  PageInfo,
   Selection,
   ShapeItem,
   ShapeStyle,
@@ -87,6 +88,8 @@ interface Props {
   guides: Guide[];
   onMoveGuide: (id: string, position: number) => void;
   onRemoveGuide: (id: string) => void;
+  pages: PageInfo[];
+  pageMaskColor: string;
   cropRect: Selection | null;
   onCropRectChange: (rect: Selection | null) => void;
   fillTolerance: number;
@@ -126,6 +129,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     guides,
     onMoveGuide,
     onRemoveGuide,
+    pages,
+    pageMaskColor,
     cropRect,
     onCropRectChange,
     fillTolerance,
@@ -898,6 +903,25 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 />
               );
             })}
+
+            {pages
+              .filter(
+                (page) =>
+                  page.width < doc.width &&
+                  page.y + page.height >= -pan.y / zoom &&
+                  page.y <= (size.height - pan.y) / zoom
+              )
+              .map((page) => (
+                <Rect
+                  key={`page-mask-${page.index}`}
+                  x={page.width}
+                  y={page.y}
+                  width={doc.width - page.width}
+                  height={page.height}
+                  fill={pageMaskColor}
+                  listening={false}
+                />
+              ))}
 
             {grid.enabled && grid.size >= 2 && (() => {
               const left = Math.max(0, -pan.x / zoom);
