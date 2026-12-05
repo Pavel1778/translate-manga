@@ -440,7 +440,6 @@ pub fn merge_pages(
     let span_bottom = (infos[last].y + infos[last].height).min(image.height());
     let mut parts: Vec<RgbImage> = Vec::new();
     let mut new_infos: Vec<PageInfo> = Vec::new();
-    let mut offset = 0u32;
 
     if span_top > 0 {
         parts.push(image::imageops::crop_imm(image, 0, 0, width, span_top).to_image());
@@ -463,7 +462,7 @@ pub fn merge_pages(
         width,
         derived_name(&infos[first], "_merged"),
     ));
-    offset = span_top + merged.height();
+    let offset = span_top + merged.height();
     if span_bottom < image.height() {
         parts.push(
             image::imageops::crop_imm(image, 0, span_bottom, width, image.height() - span_bottom)
@@ -537,7 +536,6 @@ pub fn transform_page(
 
     let mut parts: Vec<RgbImage> = Vec::new();
     let mut new_infos: Vec<PageInfo> = Vec::new();
-    let mut offset = 0u32;
     if top > 0 {
         parts.push(image::imageops::crop_imm(image, 0, 0, width, top).to_image());
     }
@@ -559,7 +557,7 @@ pub fn transform_page(
         width,
         info.name.clone(),
     ));
-    offset = top + transformed.height();
+    let offset = top + transformed.height();
     if bottom < image.height() {
         parts.push(
             image::imageops::crop_imm(image, 0, bottom, width, image.height() - bottom).to_image(),

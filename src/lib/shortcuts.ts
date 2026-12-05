@@ -1,0 +1,148 @@
+import type { Tool } from "../types";
+
+export type ShortcutId =
+  | "file.new"
+  | "file.open"
+  | "file.openProject"
+  | "file.save"
+  | "file.saveAs"
+  | "file.export"
+  | "edit.undo"
+  | "edit.redo"
+  | "edit.cut"
+  | "edit.copy"
+  | "edit.paste"
+  | "edit.selectAll"
+  | "edit.duplicate"
+  | "edit.group"
+  | "edit.ungroup"
+  | "edit.delete"
+  | "edit.bold"
+  | "edit.italic"
+  | "edit.underline"
+  | "view.split"
+  | "view.theme"
+  | "view.fit"
+  | "view.actual"
+  | "view.zoomIn"
+  | "view.zoomOut"
+  | "view.grid"
+  | "help.shortcuts"
+  | `tool.${Tool}`;
+
+const TOOL_KEYS: Record<string, Tool> = {
+  v: "select",
+  h: "hand",
+  i: "pipette",
+  b: "brush",
+  e: "eraser",
+  s: "stamp",
+  j: "restore",
+  g: "fill",
+  r: "rect",
+  l: "lasso",
+  c: "crop",
+  k: "split",
+  t: "text",
+  u: "shape-rect",
+  "1": "shape-rect",
+  "2": "shape-round",
+  "3": "shape-ellipse",
+  "4": "line",
+};
+
+/** Any element that owns text input must never receive editor commands. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  if (!element) return false;
+  const tag = element.tagName;
+  const editableAttribute = element.getAttribute("contenteditable");
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    element.isContentEditable === true ||
+    editableAttribute === "true" ||
+    editableAttribute === ""
+  );
+}
+
+/**
+ * Central keyboard mapping. Returns `null` for keys the editor should ignore
+ * (plain typing, browser shortcuts, modifier-only presses).
+ */
+export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
+  const ctrl = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+
+  if (ctrl && !event.shiftKey && key === "n") return "file.new";
+  if (ctrl && !event.shiftKey && key === "o") return "file.open";
+  if (ctrl && event.shiftKey && key === "o") return "file.openProject";
+  if (ctrl && event.shiftKey && key === "s") return "file.saveAs";
+  if (ctrl && !event.shiftKey && key === "s") return "file.save";
+  if (ctrl && !event.shiftKey && key === "e") return "file.export";
+  if (ctrl && event.shiftKey && key === "z") return "edit.redo";
+  if (ctrl && !event.shiftKey && key === "z") return "edit.undo";
+  if (ctrl && key === "y") return "edit.redo";
+  if (ctrl && key === "x") return "edit.cut";
+  if (ctrl && key === "c") return "edit.copy";
+  if (ctrl && key === "v") return "edit.paste";
+  if (ctrl && key === "a") return "edit.selectAll";
+  if (ctrl && key === "d") return "edit.duplicate";
+  if (ctrl && key === "b") return "edit.bold";
+  if (ctrl && key === "i") return "edit.italic";
+  if (ctrl && key === "u") return "edit.underline";
+  if (ctrl && event.shiftKey && key === "g") return "edit.ungroup";
+  if (ctrl && key === "g") return "edit.group";
+  if (ctrl && event.shiftKey && key === "d") return "view.split";
+  if (ctrl && event.shiftKey && key === "l") return "view.theme";
+  if (ctrl && event.shiftKey && key === "h") return "help.shortcuts";
+  if (ctrl && (key === "=" || key === "+")) return "view.zoomIn";
+  if (ctrl && key === "-") return "view.zoomOut";
+  if (ctrl && key === "0") return "view.fit";
+  if (ctrl && key === "1") return "view.actual";
+  if (ctrl && key === "'") return "view.grid";
+
+  if (event.key === "Delete" || event.key === "Backspace") return "edit.delete";
+  if (event.key === "F1") return "help.shortcuts";
+
+  if (!ctrl && !event.altKey && !event.metaKey) {
+    if (event.shiftKey && key === "e") return "tool.inpaint";
+    if (event.shiftKey && key === "r") return "tool.ellipse-select";
+    const tool = TOOL_KEYS[key];
+    if (tool) return `tool.${tool}` as ShortcutId;
+  }
+  return null;
+}
+
+export interface ShortcutDescription {
+  keys: string;
+  label: string;
+}
+
+export const SHORTCUT_REFERENCE: ShortcutDescription[] = [
+  { keys: "Ctrl+Z", label: "Отменить" },
+  { keys: "Ctrl+Shift+Z / Ctrl+Y", label: "Повторить" },
+  { keys: "Ctrl+X / Ctrl+C / Ctrl+V", label: "Вырезать / копировать / вставить" },
+  { keys: "Ctrl+A", label: "Выделить всё (вне текстового поля)" },
+  { keys: "Ctrl+D", label: "Дублировать объект" },
+  { keys: "Ctrl+G / Ctrl+Shift+G", label: "Группировать / разгруппировать" },
+  { keys: "Ctrl+S / Ctrl+Shift+S", label: "Сохранить / сохранить как" },
+  { keys: "Ctrl+O / Ctrl+Shift+O", label: "Открыть главу / проект" },
+  { keys: "Ctrl+N", label: "Новый проект" },
+  { keys: "Ctrl+E", label: "Экспорт" },
+  { keys: "Ctrl+0 / Ctrl+1", label: "Вписать по ширине / 100%" },
+  { keys: "Ctrl+= / Ctrl+-", label: "Приблизить / отдалить" },
+  { keys: "Space + мышь", label: "Панорамирование холста" },
+  { keys: "Ctrl + колесо", label: "Масштаб под курсором" },
+  { keys: "Delete", label: "Удалить выбранные объекты" },
+  { keys: "Escape", label: "Отменить текущее действие" },
+  { keys: "V", label: "Выбор и перемещение" },
+  { keys: "H", label: "Рука" },
+  { keys: "B / E / J", label: "Кисть / ластик / восстанавливающая кисть" },
+  { keys: "S / G / I", label: "Штамп / заливка / пипетка" },
+  { keys: "R / Shift+R / L", label: "Прямоугольник / эллипс / лассо" },
+  { keys: "C / K", label: "Обрезка / разрезание" },
+  { keys: "T", label: "Текст" },
+  { keys: "U / 2 / 3 / 4", label: "Фигуры: прямоугольник / плашка / овал / линия" },
+];

@@ -144,6 +144,32 @@ fn startup_path(state: State<'_, AppState>) -> Option<String> {
 }
 
 #[tauri::command]
+fn new_document(state: State<'_, AppState>, width: u32, height: u32) -> Result<DocInfo, String> {
+    let width = width.clamp(100, 20_000);
+    let height = height.clamp(100, 200_000);
+    let image = RgbImage::from_pixel(width, height, image::Rgb([255, 255, 255]));
+    let pages = vec![stitcher::PageInfo {
+        index: 0,
+        name: "Страница 1".into(),
+        path: String::new(),
+        width,
+        height,
+        y: 0,
+        format: "png".into(),
+        extension_mismatch: false,
+    }];
+    let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+    let mut document = Document::new(image, "Без названия".into(), None, 1, pages);
+    document.ensure_pages();
+    let info = doc_info(&document);
+    *guard = Some(document);
+    if let Ok(mut current) = state.current_project.lock() {
+        *current = None;
+    }
+    Ok(info)
+}
+
+#[tauri::command]
 fn document_info(state: State<'_, AppState>) -> Result<DocInfo, String> {
     let guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_ref().ok_or_else(not_open)?;
@@ -324,6 +350,39 @@ fn fill_rect(
     Ok(doc.rev())
 }
 
+#[tauri::command]
+fn fill_flood(
+    state: State<'_, AppState>,
+    x: i32,
+    y: i32,
+    color: String,
+    tolerance: u8,
+) -> Result<u64, String> {
+    let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_mut().ok_or_else(not_open)?;
+    if let Some(patch) = cleaner::fill_flood(&mut doc.clean, x, y, &color, tolerance) {
+        doc.apply_patch(patch);
+    }
+    Ok(doc.rev())
+}
+
+#[tauri::command]
+fn restore_brush(
+    state: State<'_, AppState>,
+    points: Vec<[f32; 2]>,
+    size: f32,
+    hardness: f32,
+) -> Result<u64, String> {
+    let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_mut().ok_or_else(not_open)?;
+    if let Some(patch) =
+        cleaner::restore_stroke(&mut doc.clean, &doc.original, &points, size, hardness)
+    {
+        doc.apply_patch(patch);
+    }
+    Ok(doc.rev())
+}
+
 fn with_doc<F>(state: State<'_, AppState>, label: &str, operation: F) -> Result<DocInfo, String>
 where
     F: Fn(&RgbImage, &[stitcher::PageInfo]) -> Result<(RgbImage, Vec<stitcher::PageInfo>), String>,
@@ -338,7 +397,7 @@ where
 }
 
 #[tauri::command]
-fn crop_region(
+async fn crop_region(
     state: State<'_, AppState>,
     x: u32,
     y: u32,
@@ -351,7 +410,11 @@ fn crop_region(
 }
 
 #[tauri::command]
-fn crop_vertical(state: State<'_, AppState>, top: u32, bottom: u32) -> Result<DocInfo, String> {
+async fn crop_vertical(
+    state: State<'_, AppState>,
+    top: u32,
+    bottom: u32,
+) -> Result<DocInfo, String> {
     with_doc(state, "Обрезка ленты", |image, infos| {
         let height = image.height();
         if top.saturating_add(bottom) >= height {
@@ -362,14 +425,14 @@ fn crop_vertical(state: State<'_, AppState>, top: u32, bottom: u32) -> Result<Do
 }
 
 #[tauri::command]
-fn remove_band(state: State<'_, AppState>, y0: u32, y1: u32) -> Result<DocInfo, String> {
+async fn remove_band(state: State<'_, AppState>, y0: u32, y1: u32) -> Result<DocInfo, String> {
     with_doc(state, "Удаление полосы", |image, infos| {
         pages::remove_band(image, infos, y0, y1)
     })
 }
 
 #[tauri::command]
-fn split_page(
+async fn split_page(
     state: State<'_, AppState>,
     page_index: usize,
     orientation: String,
@@ -389,7 +452,7 @@ fn split_page(
 }
 
 #[tauri::command]
-fn split_page_line(
+async fn split_page_line(
     state: State<'_, AppState>,
     page_index: usize,
     x1: i32,
@@ -406,7 +469,7 @@ fn split_page_line(
 }
 
 #[tauri::command]
-fn merge_pages(
+async fn merge_pages(
     state: State<'_, AppState>,
     indices: Vec<usize>,
     gap: u32,
@@ -425,7 +488,7 @@ fn merge_pages(
 }
 
 #[tauri::command]
-fn transform_page(
+async fn transform_page(
     state: State<'_, AppState>,
     page_index: usize,
     op: String,
@@ -447,7 +510,7 @@ fn transform_page(
 }
 
 #[tauri::command]
-fn resize_page(
+async fn resize_page(
     state: State<'_, AppState>,
     page_index: usize,
     width: u32,
@@ -468,7 +531,11 @@ fn resize_page(
 }
 
 #[tauri::command]
-fn resize_document(state: State<'_, AppState>, width: u32, height: u32) -> Result<DocInfo, String> {
+async fn resize_document(
+    state: State<'_, AppState>,
+    width: u32,
+    height: u32,
+) -> Result<DocInfo, String> {
     with_doc(
         state,
         "Изменение размера изображения",
@@ -477,7 +544,7 @@ fn resize_document(state: State<'_, AppState>, width: u32, height: u32) -> Resul
 }
 
 #[tauri::command]
-fn delete_page(state: State<'_, AppState>, page_index: usize) -> Result<DocInfo, String> {
+async fn delete_page(state: State<'_, AppState>, page_index: usize) -> Result<DocInfo, String> {
     with_doc(
         state,
         "Удаление страницы",
@@ -486,7 +553,7 @@ fn delete_page(state: State<'_, AppState>, page_index: usize) -> Result<DocInfo,
 }
 
 #[tauri::command]
-fn move_page(state: State<'_, AppState>, from: usize, to: usize) -> Result<DocInfo, String> {
+async fn move_page(state: State<'_, AppState>, from: usize, to: usize) -> Result<DocInfo, String> {
     with_doc(
         state,
         "Перемещение страницы",
@@ -495,7 +562,7 @@ fn move_page(state: State<'_, AppState>, from: usize, to: usize) -> Result<DocIn
 }
 
 #[tauri::command]
-fn undo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
+async fn undo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     if doc.undo() {
@@ -506,7 +573,7 @@ fn undo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
 }
 
 #[tauri::command]
-fn redo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
+async fn redo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     if doc.redo() {
@@ -524,7 +591,7 @@ fn history_info(state: State<'_, AppState>) -> Result<Vec<(String, bool)>, Strin
 }
 
 #[tauri::command]
-fn reset_clean(state: State<'_, AppState>) -> Result<DocInfo, String> {
+async fn reset_clean(state: State<'_, AppState>) -> Result<DocInfo, String> {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     let original = doc.original.clone();
@@ -1185,6 +1252,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_chapter,
             startup_path,
+            new_document,
             document_info,
             get_tile,
             page_thumbnail,
@@ -1194,6 +1262,8 @@ pub fn run() {
             inpaint_rect,
             inpaint_mask,
             fill_rect,
+            fill_flood,
+            restore_brush,
             crop_region,
             crop_vertical,
             remove_band,

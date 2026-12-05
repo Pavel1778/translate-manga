@@ -24,6 +24,9 @@ export const startupPath = () => invoke<string | null>("startup_path");
 
 export const documentInfo = () => invoke<DocInfo>("document_info");
 
+export const newDocument = (width = 1200, height = 1600) =>
+  invoke<DocInfo>("new_document", { width, height });
+
 export const getPixel = (x: number, y: number, layer: string) =>
   invoke<[number, number, number]>("get_pixel", { x, y, layer });
 
@@ -69,12 +72,63 @@ export const fillRect = (
 export const cropVertical = (top: number, bottom: number) =>
   invoke<DocInfo>("crop_vertical", { top, bottom });
 
+export const cropRegion = (x: number, y: number, w: number, h: number) =>
+  invoke<DocInfo>("crop_region", { x, y, w, h });
+
 export const removeBand = (y0: number, y1: number) =>
   invoke<DocInfo>("remove_band", { y0, y1 });
 
-export const undoRaster = () => invoke<boolean>("undo");
-export const redoRaster = () => invoke<boolean>("redo");
+export const splitPage = (
+  pageIndex: number,
+  orientation: "horizontal" | "vertical",
+  position: number,
+  gap = 0
+) => invoke<DocInfo>("split_page", { pageIndex, orientation, position, gap });
+
+export const splitPageLine = (
+  pageIndex: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  gap = 0
+) => invoke<DocInfo>("split_page_line", { pageIndex, x1, y1, x2, y2, gap });
+
+export const mergePages = (
+  indices: number[],
+  gap = 0,
+  orientation: "horizontal" | "vertical" = "vertical"
+) => invoke<DocInfo>("merge_pages", { indices, gap, orientation });
+
+export const transformPage = (
+  pageIndex: number,
+  op: "rotate90" | "rotate180" | "rotate270" | "flip-h" | "flip-v" | "trim"
+) => invoke<DocInfo>("transform_page", { pageIndex, op });
+
+export const resizePage = (pageIndex: number, width: number, height: number) =>
+  invoke<DocInfo>("resize_page", { pageIndex, width, height });
+
+export const resizeDocument = (width: number, height: number) =>
+  invoke<DocInfo>("resize_document", { width, height });
+
+export const deletePage = (pageIndex: number) =>
+  invoke<DocInfo>("delete_page", { pageIndex });
+
+export const movePage = (from: number, to: number) =>
+  invoke<DocInfo>("move_page", { from, to });
+
+export const historyInfo = () =>
+  invoke<Array<[string, boolean]>>("history_info");
+
+export const undoRaster = () => invoke<DocInfo | null>("undo");
+export const redoRaster = () => invoke<DocInfo | null>("redo");
 export const resetClean = () => invoke<DocInfo>("reset_clean");
+
+export const fillFlood = (x: number, y: number, color: string, tolerance: number) =>
+  invoke<number>("fill_flood", { x, y, color, tolerance });
+
+export const restoreBrush = (points: number[][], size: number, hardness: number) =>
+  invoke<number>("restore_brush", { points, size, hardness });
 
 export const saveProject = (
   path: string,

@@ -3,6 +3,7 @@ import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
+import { effectiveFontSize, textPadding, textVerticalAlign } from "../lib/textMetrics";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -17,6 +18,9 @@ export interface VectorNodeProps {
   ) => void;
   onEdit: (item: TextItem) => void;
   fontScale?: number;
+  editing?: boolean;
+  opacityScale?: number;
+  onContextMenu?: (item: Item, event: KonvaEventObject<MouseEvent>) => void;
 }
 
 export default function VectorNode({
@@ -28,6 +32,9 @@ export default function VectorNode({
   onTransform,
   onEdit,
   fontScale = 1,
+  editing = false,
+  opacityScale = 1,
+  onContextMenu,
 }: VectorNodeProps) {
   const groupRef = useRef<Konva.Group>(null);
 
@@ -69,6 +76,7 @@ export default function VectorNode({
   return (
     <Group
       ref={groupRef}
+      id={item.id}
       x={item.x + item.w / 2}
       y={item.y + item.h / 2}
       offsetX={item.w / 2}
@@ -76,7 +84,7 @@ export default function VectorNode({
       rotation={item.rotation}
       draggable={listening}
       listening={listening}
-      opacity={item.visible === false ? 0 : item.opacity ?? 1}
+      opacity={item.visible === false ? 0 : (item.opacity ?? 1) * opacityScale}
       onMouseDown={(event) => {
         onSelect(item.id, additive(event));
         event.cancelBubble = true;
@@ -89,6 +97,10 @@ export default function VectorNode({
       onTransformEnd={handleTransformEnd}
       onDblClick={() => item.kind === "text" && onEdit(item as TextItem)}
       onDblTap={() => item.kind === "text" && onEdit(item as TextItem)}
+      onContextMenu={(event) => {
+        event.evt.preventDefault();
+        onContextMenu?.(item, event);
+      }}
     >
       {/* Konva only hit-tests shapes, not groups. A nearly transparent rect gives
           the whole object a clickable/draggable area even though its children are
@@ -116,14 +128,16 @@ export default function VectorNode({
             />
           )}
           <KonvaText
-            x={0}
-            y={0}
-            width={item.w}
-            height={item.h}
+            x={textPadding(item)}
+            y={textPadding(item)}
+            width={Math.max(1, item.w - textPadding(item) * 2)}
+            height={Math.max(1, item.h - textPadding(item) * 2)}
             text={item.text}
             fontFamily={item.fontFamily}
-            fontSize={item.fontSize * fontScale}
+            fontSize={effectiveFontSize(item) * fontScale}
             fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
+            textDecoration={item.underline ? "underline" : ""}
+            letterSpacing={item.letterSpacing ?? 0}
             fill={item.color}
             stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
             strokeWidth={item.strokeWidth}
@@ -134,9 +148,10 @@ export default function VectorNode({
             shadowOffsetX={3}
             shadowOffsetY={3}
             align={item.align}
-            verticalAlign="middle"
+            verticalAlign={textVerticalAlign(item)}
             lineHeight={item.lineSpacing}
             wrap="word"
+            opacity={editing ? 0 : 1}
             listening={false}
           />
         </>

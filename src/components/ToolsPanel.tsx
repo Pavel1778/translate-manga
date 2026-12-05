@@ -178,12 +178,33 @@ export default function ToolsPanel({
             className="field w-20 py-1"
           />
         </Field>
-        <div className="flex gap-2 pt-1">
-          <button className="btn flex-1" onClick={() => setTool("brush")}>
+        <Field label={`Допуск заливки · ${brush.fillTolerance ?? 24}`}>
+          <input
+            type="range"
+            min={0}
+            max={120}
+            value={brush.fillTolerance ?? 24}
+            onChange={(event) =>
+              setBrush({ ...brush, fillTolerance: Number(event.target.value) })
+            }
+            className="w-32 accent-[#7c9cff]"
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button className="btn" onClick={() => setTool("brush")}>
             Кисть (B)
           </button>
-          <button className="btn flex-1" onClick={() => setTool("stamp")}>
+          <button className="btn" onClick={() => setTool("eraser")}>
+            Ластик (E)
+          </button>
+          <button className="btn" onClick={() => setTool("restore")}>
+            Восстановление (J)
+          </button>
+          <button className="btn" onClick={() => setTool("stamp")}>
             Штамп (S)
+          </button>
+          <button className="btn col-span-2" onClick={() => setTool("fill")}>
+            Заливка (G)
           </button>
         </div>
       </Section>
