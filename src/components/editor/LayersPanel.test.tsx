@@ -109,6 +109,7 @@ describe("LayersPanel", () => {
     const props = setup();
     const slider = screen.getByRole("slider");
     fireEvent.change(slider, { target: { value: "40" } });
+    fireEvent.pointerUp(slider);
     expect(props.onOpacity).toHaveBeenCalledWith("text", 0.4);
   });
 });

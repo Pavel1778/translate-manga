@@ -530,10 +530,12 @@ export default function App() {
   }, []);
 
   const updateItems = useCallback(
-    (next: Item[], label: string, nextGroups?: ItemGroup[]) => {
+    (next: Item[], label: string, nextGroups?: ItemGroup[], nextLayers?: Layer[]) => {
       const before = itemsRef.current;
       const beforeGroups = groupsRef.current;
       const afterGroups = nextGroups ?? beforeGroups;
+      const beforeLayers = layerListRef.current;
+      const afterLayers = nextLayers ?? beforeLayers;
       const normalized = next.map((item) => {
         if (item.layerId && layerListRef.current.some((layer) => layer.id === item.layerId)) {
           return item;
@@ -550,6 +552,8 @@ export default function App() {
         after: normalized,
         beforeGroups,
         afterGroups,
+        beforeLayers,
+        afterLayers,
         label,
       });
       itemsRef.current = normalized;
@@ -558,6 +562,30 @@ export default function App() {
         groupsRef.current = nextGroups;
         setGroups(nextGroups);
       }
+      if (nextLayers) {
+        layerListRef.current = nextLayers;
+        setLayerList(nextLayers);
+      }
+      setDirty(true);
+    },
+    [pushHistory]
+  );
+
+  const updateLayers = useCallback(
+    (next: Layer[], label: string) => {
+      const beforeLayers = layerListRef.current;
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: itemsRef.current,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeLayers,
+        afterLayers: next,
+        label,
+      });
+      layerListRef.current = next;
+      setLayerList(next);
       setDirty(true);
     },
     [pushHistory]
@@ -614,6 +642,10 @@ export default function App() {
           groupsRef.current = entry.beforeGroups;
           setGroups(entry.beforeGroups);
         }
+        if (entry.beforeLayers) {
+          layerListRef.current = entry.beforeLayers;
+          setLayerList(entry.beforeLayers);
+        }
         setSelectedIds([]);
       } else {
         const info = await api.undoRaster();
@@ -639,6 +671,10 @@ export default function App() {
         if (entry.afterGroups) {
           groupsRef.current = entry.afterGroups;
           setGroups(entry.afterGroups);
+        }
+        if (entry.afterLayers) {
+          layerListRef.current = entry.afterLayers;
+          setLayerList(entry.afterLayers);
         }
         setSelectedIds([]);
       } else {
@@ -1103,11 +1139,9 @@ export default function App() {
   const addLayer = useCallback(() => {
     const layer = createLayer(layerListRef.current, newId());
     const next = [...layerListRef.current, layer];
-    layerListRef.current = next;
-    setLayerList(next);
+    updateLayers(next, "Новый слой");
     setActiveLayerId(layer.id);
-    setDirty(true);
-  }, []);
+  }, [updateLayers]);
 
   const duplicateLayer = useCallback(
     (id: string) => {
@@ -1118,10 +1152,8 @@ export default function App() {
         .filter((item) => item.layerId === id)
         .map((item) => ({ ...item, id: newId(), layerId: layer.id, groupId: null }));
       const nextLayers = [...layerListRef.current, layer];
-      layerListRef.current = nextLayers;
-      setLayerList(nextLayers);
       setActiveLayerId(layer.id);
-      updateItems([...itemsRef.current, ...copies], "Дублирование слоя");
+      updateItems([...itemsRef.current, ...copies], "Дублирование слоя", undefined, nextLayers);
       notify(`Слой «${source.name}» продублирован`);
     },
     [notify, updateItems]
@@ -1138,32 +1170,32 @@ export default function App() {
       const fallback = layerListRef.current[index > 0 ? index - 1 : 1];
       const moved = moveItemsToLayer(itemsRef.current, itemsRef.current.filter((item) => item.layerId === id).map((item) => item.id), fallback.id);
       const nextLayers = layerListRef.current.filter((layer) => layer.id !== id);
-      layerListRef.current = nextLayers;
-      setLayerList(nextLayers);
       if (activeLayerIdRef.current === id) setActiveLayerId(fallback.id);
-      updateItems(moved, "Удаление слоя");
+      updateItems(moved, "Удаление слоя", undefined, nextLayers);
     },
     [notify, updateItems]
   );
 
-  const renameLayer = useCallback((id: string, name: string) => {
-    if (!name.trim()) return;
-    const next = layerListRef.current.map((layer) =>
-      layer.id === id ? { ...layer, name: name.trim() } : layer
-    );
-    layerListRef.current = next;
-    setLayerList(next);
-    setDirty(true);
-  }, []);
+  const renameLayer = useCallback(
+    (id: string, name: string) => {
+      if (!name.trim()) return;
+      const next = layerListRef.current.map((layer) =>
+        layer.id === id ? { ...layer, name: name.trim() } : layer
+      );
+      updateLayers(next, "Переименование слоя");
+    },
+    [updateLayers]
+  );
 
-  const patchLayer = useCallback((id: string, patch: Partial<Layer>) => {
-    const next = layerListRef.current.map((layer) =>
-      layer.id === id ? { ...layer, ...patch } : layer
-    );
-    layerListRef.current = next;
-    setLayerList(next);
-    setDirty(true);
-  }, []);
+  const patchLayer = useCallback(
+    (id: string, patch: Partial<Layer>) => {
+      const next = layerListRef.current.map((layer) =>
+        layer.id === id ? { ...layer, ...patch } : layer
+      );
+      updateLayers(next, "Свойства слоя");
+    },
+    [updateLayers]
+  );
 
   const moveSelectionToLayer = useCallback(
     (layerId: string) => {
@@ -2781,16 +2813,10 @@ export default function App() {
         }),
         separator,
         menuEntry("Слой выше", () => {
-          const next = moveLayer(layerList, activeLayerId, "up");
-          layerListRef.current = next;
-          setLayerList(next);
-          setDirty(true);
+          updateLayers(moveLayer(layerList, activeLayerId, "up"), "Порядок слоёв");
         }),
         menuEntry("Слой ниже", () => {
-          const next = moveLayer(layerList, activeLayerId, "down");
-          layerListRef.current = next;
-          setLayerList(next);
-          setDirty(true);
+          updateLayers(moveLayer(layerList, activeLayerId, "down"), "Порядок слоёв");
         }),
       ],
     },
@@ -3243,10 +3269,7 @@ export default function App() {
                     onDuplicate={duplicateLayer}
                     onDelete={deleteLayer}
                     onMove={(id, direction) => {
-                      const next = moveLayer(layerList, id, direction);
-                      layerListRef.current = next;
-                      setLayerList(next);
-                      setDirty(true);
+                      updateLayers(moveLayer(layerList, id, direction), "Порядок слоёв");
                     }}
                     onMoveSelection={moveSelectionToLayer}
                     onSelectLayerItems={selectLayerItems}

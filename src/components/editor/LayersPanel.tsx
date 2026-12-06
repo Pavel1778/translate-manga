@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -53,6 +53,11 @@ export default function LayersPanel({
   const [draft, setDraft] = useState("");
   const ordered = useMemo(() => [...layers].reverse(), [layers]);
   const active = layers.find((layer) => layer.id === activeLayerId) ?? layers[0];
+  const [opacityDraft, setOpacityDraft] = useState(active?.opacity ?? 1);
+
+  useEffect(() => {
+    setOpacityDraft(active?.opacity ?? 1);
+  }, [active?.id, active?.opacity]);
 
   return (
     <div className="flex h-full flex-col text-[11px]">
@@ -182,12 +187,14 @@ export default function LayersPanel({
             type="range"
             min={0}
             max={100}
-            value={Math.round((active?.opacity ?? 1) * 100)}
-            onChange={(event) => onOpacity(active.id, Number(event.target.value) / 100)}
+            value={Math.round(opacityDraft * 100)}
+            onChange={(event) => setOpacityDraft(Number(event.target.value) / 100)}
+            onPointerUp={() => active && onOpacity(active.id, opacityDraft)}
+            onKeyUp={() => active && onOpacity(active.id, opacityDraft)}
             className="flex-1 accent-[#7c9cff]"
           />
           <span className="w-8 text-right text-muted">
-            {Math.round((active?.opacity ?? 1) * 100)}%
+            {Math.round(opacityDraft * 100)}%
           </span>
         </div>
         <div className="flex gap-1">
