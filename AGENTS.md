@@ -8,10 +8,10 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 ## Ветки и правила
 
-- Текущая рабочая ветка: `main` (после v1.0.0). Интеграция выполняется обычным
-  коммитом/merge; push — только после проверки diff, тестов и secret scan.
-- Запрещено: force push, удаление незамёрженных веток, `git reset --hard`, теги,
-  GitHub Release без отдельной задачи.
+- 1.2.0 собрана на каркасе `feat/pro-editor-v2-ui` в ветке
+  `feat/pro-editor-1.2.0`; тег `v1.1.0` сохраняется как история.
+- Резервные refs: `refs/backup/main-v1.1.0`, `refs/backup/feat-pro-editor-v2-ui`.
+- Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
 ## Команды
@@ -24,7 +24,7 @@ npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
 # rust (toolchain ставится в ~/.cargo, PATH)
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="/workspace/.toolchain/cargo/bin:$PATH"  # toolchain переживает сброс песочницы
 cd src-tauri
 CARGO_TARGET_DIR=/tmp/target cargo fmt --check
 CARGO_TARGET_DIR=/tmp/target cargo check --locked
@@ -91,7 +91,7 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_a
 
 ```bash
 Xvfb :98 -screen 0 1600x1000x24 &
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="/workspace/.toolchain/cargo/bin:$PATH"  # toolchain переживает сброс песочницы
 (cd src-tauri && CARGO_TARGET_DIR=/tmp/target cargo build --locked)
 DISPLAY=:98 ZPS_DATA_DIR=/tmp/mts-gui \
   /tmp/target/debug/zato-pereveli-studio /tmp/mts-data/small &
