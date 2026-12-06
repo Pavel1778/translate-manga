@@ -8,11 +8,10 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 ## Ветки и правила
 
-- Релиз 1.1.0 собран в `main` и помечен тегом `v1.1.0`; интеграция Pro Editor
-  выполнена fast-forward из `feat/pro-editor-final`.
-- Резервные refs: `refs/backup/main-v1.0.0`, `refs/backup/feat-pro-editor-final`,
-  `refs/backup/release-v1.1.0-pro-editor`, `refs/backup/layers-typography`.
-- Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
+- Текущая рабочая ветка: `main` (после v1.0.0). Интеграция выполняется обычным
+  коммитом/merge; push — только после проверки diff, тестов и secret scan.
+- Запрещено: force push, удаление незамёрженных веток, `git reset --hard`, теги,
+  GitHub Release без отдельной задачи.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
 ## Команды
@@ -20,7 +19,7 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 96 тестов
+npm test                 # vitest, 107 тестов
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
@@ -39,7 +38,23 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked
 - Импорт склеивает страницы в одну вертикальную ленту (`Document.original`), страницы
   описаны `page_infos` (смещение `y`). Координаты холста и объектов — глобальные по ленте.
 - `Document.clean` — слой клина. Undo/redo: растр в Rust (`state::HistoryEntry`), вектор —
-  снимки `items` в `App.tsx`.
+  снимки `items` в `App.tsx`. Полные страничные операции хранятся в истории как PNG-снимки
+  с бюджетом памяти (`MAX_HISTORY_BYTES`).
+- Страничные операции — `src-tauri/src/pages.rs`: crop region, split (axis/line), merge,
+  rotate/flip, resize, trim, delete, move. Все применяются и к `clean`, и к `original`,
+  пересчитывают `page_infos` и сохраняют их в `meta.page_infos`.
+- UI v2: `components/editor/*` — MenuBar, LayersPanel, PropertiesPanel, HistoryPanel,
+  PagesPanel, PageOpsPanel, StatusBar, TextFormatBar, TextOverlay, ContextMenu,
+  PanelResizer. `App.tsx` остаётся оркестратором состояния.
+- Режимы взаимодействия: `InteractionMode` (`idle`, `text-edit`, `crop`, `split`, `marquee`,
+  `drawing`, `panning`). Ввод текста — DOM-textarea поверх Konva (`TextOverlay`), клавиши
+  не доходят до глобальных горячих клавиш; commit — Ctrl+Enter/«Готово»/клик вне блока,
+  отмена — Escape.
+- Слои: `meta.layers` (`{id,name,visible,locked,opacity}`) + `item.layerId`; старые
+  проекты мигрируют в слои «Текст»/«Фигуры» (`lib/layers.ts`).
+- Горячие клавиши централизованы в `lib/shortcuts.ts`; текстовые поля определяются через
+  `isTypingTarget` и не получают команды редактора.
+- Геометрия выделений/кропа — `lib/geometry.ts`; автоподгонка текста — `lib/textMetrics.ts`.
 - `items` (текст/фигуры) бэкенд хранит как непрозрачный JSON. Дополнительные поля
   (`name`, `visible`, `locked`, `groupId`) не требуют изменений Rust.
 - Всё «редакторское» состояние проекта лежит в `meta` (`groups`, `ocr_regions`,
@@ -72,13 +87,30 @@ ZPS_SAVE_CHAPTER=/tmp/mts-data/ch69/Глава_69 \
 CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_ai_translation_batches
 ```
 
+## GUI-проверки (Xvfb)
+
+```bash
+Xvfb :98 -screen 0 1600x1000x24 &
+export PATH="$HOME/.cargo/bin:$PATH"
+(cd src-tauri && CARGO_TARGET_DIR=/tmp/target cargo build --locked)
+DISPLAY=:98 ZPS_DATA_DIR=/tmp/mts-gui \
+  /tmp/target/debug/zato-pereveli-studio /tmp/mts-data/small &
+DISPLAY=:98 import -window root /tmp/shot.png
+```
+
+Tesseract для OCR: `sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim
+tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено, 5.5.0).
+
 ## Известные ограничения
 
 - Advanced AI image editing отсутствует — не изобретать фиктивный endpoint.
 - OCR не идеален: сложные пузыри, текстурный фон, мелкий шрифт.
-- Windows-установщик 1.1.0 собран кросс-сборкой, проверен структурно;
-  запуск на реальной Windows не выполнялся.
-- Для вертикального CJK нужен системный CJK-шрифт.
-- Импорт главы не откатывается Undo; long-image экспорт имеет единую ширину.
-- GUI-проверки выполнялись через Xvfb + xdotool; FUSE-запуск AppImage в контейнере
-  недоступен (нет `/dev/fuse`).
+- Crop применяется к области всей ленты: страницы вне области удаляются; операция
+  отменяема. Разрезание/объединение/поворот сбрасывают OCR-регионы (координаты
+  перестают быть валидными).
+- Rich-text по отдельным словам не реализован: форматирование применяется к блоку,
+  выделение/копирование внутри блока — нативное (textarea).
+- Настройка горячих клавиш пользователем не реализована (есть справочник и централизованная
+  карта); произвольный поворот изображения (не 90/180/270) не реализован.
+- Windows EXE — старая сборка v1.0.0, Windows runtime NOT TESTED.
+- FUSE-запуск AppImage в контейнере недоступен (нет `/dev/fuse`).

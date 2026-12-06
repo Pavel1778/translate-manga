@@ -617,127 +617,56 @@ fn fill_pyramid(
     }
 }
 
-/// Flood fill on the clean layer with a colour tolerance. One patch is returned
-/// so the whole fill becomes a single undo step.
-pub fn flood_fill(
+/// Restore pixels from the pristine original layer through a soft brush.
+/// This is the real "eraser": it removes brush/inpaint edits without guessing.
+pub fn restore_stroke(
     image: &mut RgbImage,
-    x: i32,
-    y: i32,
-    color: &str,
-    tolerance: u8,
-) -> Option<Patch> {
-    let width = image.width() as i32;
-    let height = image.height() as i32;
-    if x < 0 || y < 0 || x >= width || y >= height {
-        return None;
-    }
-    let target = *image.get_pixel(x as u32, y as u32);
-    let fill = parse_color(color, 255);
-    let tolerance = tolerance as i32;
-    let mut mask = vec![false; (width * height) as usize];
-    let mut stack = vec![(x, y)];
-    let (mut min_x, mut max_x, mut min_y, mut max_y) = (x, x, y, y);
-    while let Some((cx, cy)) = stack.pop() {
-        if cx < 0 || cy < 0 || cx >= width || cy >= height {
-            continue;
-        }
-        let index = (cy * width + cx) as usize;
-        if mask[index] {
-            continue;
-        }
-        let pixel = *image.get_pixel(cx as u32, cy as u32);
-        let diff = (pixel[0] as i32 - target[0] as i32)
-            .abs()
-            .max((pixel[1] as i32 - target[1] as i32).abs())
-            .max((pixel[2] as i32 - target[2] as i32).abs());
-        if diff > tolerance {
-            continue;
-        }
-        mask[index] = true;
-        min_x = min_x.min(cx);
-        max_x = max_x.max(cx);
-        min_y = min_y.min(cy);
-        max_y = max_y.max(cy);
-        stack.push((cx - 1, cy));
-        stack.push((cx + 1, cy));
-        stack.push((cx, cy - 1));
-        stack.push((cx, cy + 1));
-    }
-    if max_x < min_x || max_y < min_y {
-        return None;
-    }
-    let before = crop_clamped(
-        image,
-        min_x,
-        min_y,
-        (max_x - min_x + 1) as u32,
-        (max_y - min_y + 1) as u32,
-    );
-    for cy in min_y..=max_y {
-        for cx in min_x..=max_x {
-            if mask[(cy * width + cx) as usize] {
-                image.put_pixel(cx as u32, cy as u32, Rgb([fill[0], fill[1], fill[2]]));
-            }
-        }
-    }
-    let after = crop_clamped(
-        image,
-        min_x,
-        min_y,
-        (max_x - min_x + 1) as u32,
-        (max_y - min_y + 1) as u32,
-    );
-    Some(Patch {
-        x: min_x as u32,
-        y: min_y as u32,
-        before,
-        after,
-    })
-}
-
-/// Eraser that restores pixels from the untouched original instead of painting
-/// over them. Useful to undo a cleaning mistake locally.
-pub fn erase_to_original(
-    clean: &mut RgbImage,
     original: &RgbImage,
     points: &[[f32; 2]],
-    radius: f32,
+    size: f32,
+    hardness: f32,
 ) -> Option<Patch> {
-    let width = clean.width();
-    let height = clean.height();
-    if original.width() != width || original.height() != height {
-        return None;
-    }
-    let radius = radius.max(0.5);
-    let (x0, y0, bw, bh) = bbox(points, radius + 2.0, width, height)?;
-    let before = crop_clamped(clean, x0 as i32, y0 as i32, bw, bh);
+    let diameter = size.max(1.0);
+    let (x0, y0, width, height) =
+        bbox(points, diameter / 2.0 + 2.0, image.width(), image.height())?;
+    let before = crop_clamped(image, x0 as i32, y0 as i32, width, height);
     let mut patch = before.clone();
-    for stamp in stamps(points, (radius * 0.5).max(1.0)) {
-        let r = radius.round() as i32;
-        let cx = stamp[0].round() as i32;
-        let cy = stamp[1].round() as i32;
-        for dy in -r..=r {
-            for dx in -r..=r {
-                if dx * dx + dy * dy > r * r {
+    let (mask_size, mask) = brush_mask(diameter, hardness);
+    let mask_half = mask_size as i32 / 2;
+    let original_width = original.width() as i32;
+    let original_height = original.height() as i32;
+
+    for stamp in stamps(points, (diameter * 0.12).max(1.0)) {
+        let center_x = stamp[0].round() as i32;
+        let center_y = stamp[1].round() as i32;
+        for mask_y in 0..mask_size as i32 {
+            for mask_x in 0..mask_size as i32 {
+                let alpha = mask[(mask_y as u32 * mask_size + mask_x as u32) as usize];
+                if alpha <= 0.002 {
                     continue;
                 }
-                let px = cx + dx;
-                let py = cy + dy;
-                if px < x0 as i32 || py < y0 as i32 {
+                let px = center_x - mask_half + mask_x;
+                let py = center_y - mask_half + mask_y;
+                if px < 0 || py < 0 || px >= original_width || py >= original_height {
                     continue;
                 }
-                let lx = px - x0 as i32;
-                let ly = py - y0 as i32;
-                if lx < 0 || ly < 0 || lx >= bw as i32 || ly >= bh as i32 {
+                let local_x = px - x0 as i32;
+                let local_y = py - y0 as i32;
+                if local_x < 0 || local_y < 0 || local_x >= width as i32 || local_y >= height as i32
+                {
                     continue;
                 }
-                let source = *original.get_pixel(px as u32, py as u32);
-                patch.put_pixel(lx as u32, ly as u32, source);
+                let source = original.get_pixel(px as u32, py as u32);
+                blend_pixel(
+                    patch.get_pixel_mut(local_x as u32, local_y as u32),
+                    [source[0], source[1], source[2], (alpha * 255.0) as u8],
+                );
             }
         }
     }
-    image::imageops::replace(clean, &patch, x0 as i64, y0 as i64);
-    let after = crop_clamped(clean, x0 as i32, y0 as i32, bw, bh);
+
+    image::imageops::replace(image, &patch, x0 as i64, y0 as i64);
+    let after = crop_clamped(image, x0 as i32, y0 as i32, width, height);
     Some(Patch {
         x: x0,
         y: y0,
@@ -746,64 +675,126 @@ pub fn erase_to_original(
     })
 }
 
-/// Crops a single page band out of the chapter strip. The cropped pixels are
-/// moved to the left edge of the strip and the rest of the band is padded with
-/// white, so the strip keeps a uniform width while the page becomes narrower.
-/// Returns the new image and the cropped page size.
-pub fn crop_page_band(
-    image: &RgbImage,
-    page_y: u32,
-    page_height: u32,
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
-) -> Option<(RgbImage, u32, u32)> {
-    let strip_width = image.width();
-    let page_y = page_y.min(image.height());
-    let page_height = page_height.min(image.height().saturating_sub(page_y));
-    if page_height == 0 || width == 0 || height == 0 {
+/// Flood fill with tolerance, bounded to the region actually painted.
+pub fn fill_flood(
+    image: &mut RgbImage,
+    x: i32,
+    y: i32,
+    color: &str,
+    tolerance: u8,
+) -> Option<Patch> {
+    if x < 0 || y < 0 || x as u32 >= image.width() || y as u32 >= image.height() {
         return None;
     }
-    let x0 = x.min(page_height.min(u32::MAX).min(strip_width.saturating_sub(1)));
-    let y0 = y.min(page_height.saturating_sub(1));
-    let w = width.min(strip_width.saturating_sub(x0)).max(1);
-    let h = height.min(page_height.saturating_sub(y0)).max(1);
-    let new_height = image.height() - page_height + h;
-    let mut output = RgbImage::from_pixel(strip_width, new_height, Rgb([255, 255, 255]));
+    let width = image.width();
+    let height = image.height();
+    let target = *image.get_pixel(x as u32, y as u32);
+    let tolerance = tolerance as i32;
+    let mut visited = vec![false; (width * height) as usize];
+    let mut stack = vec![(x, y)];
+    let mut min_x = x;
+    let mut min_y = y;
+    let mut max_x = x;
+    let mut max_y = y;
+    let mut mask = Vec::new();
+    while let Some((px, py)) = stack.pop() {
+        if px < 0 || py < 0 || px as u32 >= width || py as u32 >= height {
+            continue;
+        }
+        let index = py as usize * width as usize + px as usize;
+        if visited[index] {
+            continue;
+        }
+        let pixel = image.get_pixel(px as u32, py as u32);
+        let distance = (pixel[0] as i32 - target[0] as i32)
+            .abs()
+            .max((pixel[1] as i32 - target[1] as i32).abs())
+            .max((pixel[2] as i32 - target[2] as i32).abs());
+        if distance > tolerance {
+            continue;
+        }
+        visited[index] = true;
+        mask.push((px as u32, py as u32));
+        min_x = min_x.min(px);
+        min_y = min_y.min(py);
+        max_x = max_x.max(px);
+        max_y = max_y.max(py);
+        stack.push((px + 1, py));
+        stack.push((px - 1, py));
+        stack.push((px, py + 1));
+        stack.push((px, py - 1));
+    }
+    if mask.is_empty() {
+        return None;
+    }
+    let patch_width = (max_x - min_x + 1) as u32;
+    let patch_height = (max_y - min_y + 1) as u32;
+    let before = crop_clamped(image, min_x, min_y, patch_width, patch_height);
+    let mut patch = before.clone();
+    let fill = parse_color(color, 255);
+    for (px, py) in mask {
+        blend_pixel(
+            patch.get_pixel_mut(px - min_x as u32, py - min_y as u32),
+            fill,
+        );
+    }
+    image::imageops::replace(image, &patch, min_x as i64, min_y as i64);
+    let after = crop_clamped(image, min_x, min_y, patch_width, patch_height);
+    Some(Patch {
+        x: min_x as u32,
+        y: min_y as u32,
+        before,
+        after,
+    })
+}
 
-    for row in 0..page_y {
-        for column in 0..strip_width {
-            output.put_pixel(column, row, *image.get_pixel(column, row));
-        }
+#[cfg(test)]
+mod extra_tests {
+    use super::*;
+    use image::Rgb;
+
+    #[test]
+    fn restore_stroke_brings_back_original_pixels() {
+        let original = RgbImage::from_pixel(40, 40, Rgb([200, 10, 20]));
+        let mut clean = RgbImage::from_pixel(40, 40, Rgb([240, 240, 240]));
+        // Paint a white brush stroke first.
+        brush_stroke(&mut clean, &[[20.0, 20.0]], 12.0, 0.9, "#ffffff", 1.0).unwrap();
+        assert_ne!(clean.get_pixel(20, 20), original.get_pixel(20, 20));
+        let patch = restore_stroke(&mut clean, &original, &[[20.0, 20.0]], 12.0, 0.9);
+        assert!(patch.is_some());
+        let pixel = clean.get_pixel(20, 20);
+        assert!(
+            pixel[0] < 220,
+            "restored pixel should come from the original"
+        );
+        assert_eq!(pixel[1], 10);
+        assert_eq!(pixel[2], 20);
     }
-    for row in 0..h {
-        let source_y = page_y + y0 + row;
-        if source_y >= image.height() {
-            break;
+
+    #[test]
+    fn flood_fill_paints_only_similar_pixels() {
+        let mut image = RgbImage::from_pixel(20, 20, Rgb([255, 255, 255]));
+        for y in 0..20 {
+            image.put_pixel(10, y, Rgb([0, 0, 0]));
         }
-        for column in 0..w {
-            let source_x = x0 + column;
-            if source_x >= strip_width {
-                break;
-            }
-            output.put_pixel(column, page_y + row, *image.get_pixel(source_x, source_y));
-        }
+        let patch = fill_flood(&mut image, 0, 0, "#ff0000", 10).unwrap();
+        assert_eq!(image.get_pixel(0, 0), &Rgb([255, 0, 0]));
+        assert_eq!(image.get_pixel(9, 9), &Rgb([255, 0, 0]));
+        assert_eq!(image.get_pixel(10, 9), &Rgb([0, 0, 0]));
+        assert_eq!(image.get_pixel(11, 9), &Rgb([255, 255, 255]));
+        assert!(patch.after.width() > 0);
     }
-    let suffix_start = page_y + page_height;
-    let suffix_rows = image.height().saturating_sub(suffix_start);
-    for row in 0..suffix_rows {
-        let target_y = page_y + h + row;
-        if target_y >= new_height {
-            break;
-        }
-        for column in 0..strip_width {
-            output.put_pixel(
-                column,
-                target_y,
-                *image.get_pixel(column, suffix_start + row),
-            );
-        }
+
+    #[test]
+    fn flood_fill_respects_tolerance() {
+        let mut image = RgbImage::from_pixel(10, 10, Rgb([100, 100, 100]));
+        image.put_pixel(5, 5, Rgb([110, 110, 110]));
+        fill_flood(&mut image, 0, 0, "#0000ff", 5).unwrap();
+        assert_eq!(image.get_pixel(5, 5), &Rgb([110, 110, 110]));
+
+        let mut tolerant = RgbImage::from_pixel(10, 10, Rgb([100, 100, 100]));
+        tolerant.put_pixel(5, 5, Rgb([110, 110, 110]));
+        fill_flood(&mut tolerant, 0, 0, "#00ff00", 20).unwrap();
+        assert_eq!(tolerant.get_pixel(5, 5), &Rgb([0, 255, 0]));
     }
-    Some((output, w, h))
 }

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
-import { Arrow, Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
+import { Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
-import { layoutVerticalText } from "../lib/verticalText";
+import { effectiveFontSize, textPadding, textVerticalAlign } from "../lib/textMetrics";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -18,6 +18,9 @@ export interface VectorNodeProps {
   ) => void;
   onEdit: (item: TextItem) => void;
   fontScale?: number;
+  editing?: boolean;
+  opacityScale?: number;
+  onContextMenu?: (item: Item, event: KonvaEventObject<MouseEvent>) => void;
 }
 
 export default function VectorNode({
@@ -29,6 +32,9 @@ export default function VectorNode({
   onTransform,
   onEdit,
   fontScale = 1,
+  editing = false,
+  opacityScale = 1,
+  onContextMenu,
 }: VectorNodeProps) {
   const groupRef = useRef<Konva.Group>(null);
 
@@ -70,6 +76,7 @@ export default function VectorNode({
   return (
     <Group
       ref={groupRef}
+      id={item.id}
       x={item.x + item.w / 2}
       y={item.y + item.h / 2}
       offsetX={item.w / 2}
@@ -77,7 +84,7 @@ export default function VectorNode({
       rotation={item.rotation}
       draggable={listening}
       listening={listening}
-      opacity={item.visible === false ? 0 : item.opacity ?? 1}
+      opacity={item.visible === false ? 0 : (item.opacity ?? 1) * opacityScale}
       onMouseDown={(event) => {
         onSelect(item.id, additive(event));
         event.cancelBubble = true;
@@ -90,6 +97,10 @@ export default function VectorNode({
       onTransformEnd={handleTransformEnd}
       onDblClick={() => item.kind === "text" && onEdit(item as TextItem)}
       onDblTap={() => item.kind === "text" && onEdit(item as TextItem)}
+      onContextMenu={(event) => {
+        event.evt.preventDefault();
+        onContextMenu?.(item, event);
+      }}
     >
       {/* Konva only hit-tests shapes, not groups. A nearly transparent rect gives
           the whole object a clickable/draggable area even though its children are
@@ -105,49 +116,6 @@ export default function VectorNode({
       />
       {item.kind === "text" ? (
         <>
-          {item.direction === "vertical" ? (
-            <>
-              {(() => {
-                const layout = layoutVerticalText(item.text, {
-                  width: item.w,
-                  height: item.h,
-                  fontSize: item.fontSize * fontScale,
-                  lineSpacing: item.lineSpacing,
-                  letterSpacing: item.letterSpacing ?? 0,
-                  align: item.align,
-                });
-                return layout.glyphs.map((glyph, index) => (
-                  <KonvaText
-                    key={`v-${index}`}
-                    x={glyph.x + layout.cell / 2}
-                    y={glyph.y + layout.cell / 2}
-                    offsetX={layout.cell / 2}
-                    offsetY={layout.cell / 2}
-                    width={layout.cell}
-                    height={layout.cell}
-                    text={glyph.char}
-                    fontFamily={item.fontFamily}
-                    fontSize={item.fontSize * fontScale}
-                    fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
-                    fill={item.color}
-                    stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
-                    strokeWidth={item.strokeWidth}
-                    fillAfterStrokeEnabled
-                    shadowEnabled={item.shadow}
-                    shadowColor="#000000"
-                    shadowBlur={4}
-                    shadowOffsetX={3}
-                    shadowOffsetY={3}
-                    align="center"
-                    verticalAlign="middle"
-                    rotation={glyph.rotate ? 90 : 0}
-                    listening={false}
-                  />
-                ));
-              })()}
-            </>
-          ) : (
-        <>
           {item.bgAlpha > 0 && (
             <Rect
               x={0}
@@ -160,14 +128,16 @@ export default function VectorNode({
             />
           )}
           <KonvaText
-            x={0}
-            y={0}
-            width={item.w}
-            height={item.h}
+            x={textPadding(item)}
+            y={textPadding(item)}
+            width={Math.max(1, item.w - textPadding(item) * 2)}
+            height={Math.max(1, item.h - textPadding(item) * 2)}
             text={item.text}
             fontFamily={item.fontFamily}
-            fontSize={item.fontSize * fontScale}
+            fontSize={effectiveFontSize(item) * fontScale}
             fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
+            textDecoration={item.underline ? "underline" : ""}
+            letterSpacing={item.letterSpacing ?? 0}
             fill={item.color}
             stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
             strokeWidth={item.strokeWidth}
@@ -178,14 +148,12 @@ export default function VectorNode({
             shadowOffsetX={3}
             shadowOffsetY={3}
             align={item.align}
-            verticalAlign="middle"
+            verticalAlign={textVerticalAlign(item)}
             lineHeight={item.lineSpacing}
-            letterSpacing={item.letterSpacing ?? 0}
             wrap="word"
+            opacity={editing ? 0 : 1}
             listening={false}
           />
-        </>
-          )}
         </>
       ) : item.kind === "ellipse" ? (
         <Ellipse
@@ -206,31 +174,6 @@ export default function VectorNode({
           strokeWidth={item.strokeWidth}
           opacity={item.opacity}
           lineCap="round"
-          listening={false}
-        />
-      ) : item.kind === "arrow" ? (
-        <Arrow
-          points={[0, 0, item.w, item.h]}
-          stroke={item.stroke}
-          fill={item.stroke}
-          strokeWidth={item.strokeWidth}
-          opacity={item.opacity}
-          pointerLength={Math.max(10, item.strokeWidth * 4)}
-          pointerWidth={Math.max(10, item.strokeWidth * 4)}
-          lineCap="round"
-          listening={false}
-        />
-      ) : item.kind === "polygon" ? (
-        <Line
-          points={(item.points ?? []).flatMap((point) => [
-            point[0] - item.x,
-            point[1] - item.y,
-          ])}
-          closed
-          fill={item.fill}
-          stroke={item.stroke}
-          strokeWidth={item.strokeWidth}
-          opacity={item.opacity}
           listening={false}
         />
       ) : (

@@ -1,22 +1,33 @@
-import type { Guide } from "./lib/positioning";
-
 export type Tool =
   | "select"
+  | "hand"
   | "pipette"
   | "brush"
   | "eraser"
   | "stamp"
+  | "restore"
   | "inpaint"
   | "fill"
   | "rect"
+  | "ellipse-select"
+  | "lasso"
+  | "crop"
+  | "split"
   | "text"
   | "shape-rect"
   | "shape-round"
   | "shape-ellipse"
-  | "line"
-  | "arrow"
-  | "polygon"
-  | "crop";
+  | "line";
+
+/** Editor interaction modes are explicit so one mode can never leak into another. */
+export type InteractionMode =
+  | "idle"
+  | "text-edit"
+  | "crop"
+  | "split"
+  | "marquee"
+  | "drawing"
+  | "panning";
 
 export interface PageInfo {
   index: number;
@@ -48,16 +59,7 @@ export interface DocInfo {
   title: string;
   pages: number;
   path: string | null;
-}
-
-export type LayerKind = "image" | "raster" | "text" | "shapes" | "custom";
-
-export interface Layer {
-  id: string;
-  name: string;
-  kind: LayerKind;
-  visible: boolean;
-  locked: boolean;
+  pages_info?: PageInfo[];
 }
 
 export interface BaseItem {
@@ -70,8 +72,7 @@ export interface BaseItem {
 }
 
 export interface ShapeItem extends BaseItem {
-  kind: "rect" | "round" | "ellipse" | "line" | "arrow" | "polygon";
-  points?: number[][];
+  kind: "rect" | "round" | "ellipse" | "line";
   x: number;
   y: number;
   w: number;
@@ -103,11 +104,14 @@ export interface TextItem extends BaseItem {
   shadow: boolean;
   align: "left" | "center" | "right";
   lineSpacing: number;
-  letterSpacing: number;
-  direction?: "horizontal" | "vertical";
   bgColor: string;
   bgAlpha: number;
   opacity?: number;
+  padding?: number;
+  verticalAlign?: "top" | "middle" | "bottom";
+  autoFit?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
   layer: "text";
 }
 
@@ -191,6 +195,15 @@ export interface ProjectInfo {
   items: Item[];
   layers: LayersState;
   meta: Record<string, unknown>;
+  pages_info?: PageInfo[];
+}
+
+export interface Layer {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
 }
 
 export interface BrushSettings {
@@ -202,6 +215,7 @@ export interface BrushSettings {
   inpaintRadius: number;
   inpaintMethod: "telea" | "ns";
   smartMask: boolean;
+  fillTolerance: number;
 }
 
 export interface TextStyle {
@@ -215,10 +229,13 @@ export interface TextStyle {
   shadow: boolean;
   align: "left" | "center" | "right";
   lineSpacing: number;
-  letterSpacing: number;
-  direction?: "horizontal" | "vertical";
   bgColor: string;
   bgAlpha: number;
+  padding?: number;
+  verticalAlign?: "top" | "middle" | "bottom";
+  autoFit?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
 }
 
 export interface ShapeStyle {
@@ -238,8 +255,6 @@ export type HistoryEntry =
       afterGroups?: ItemGroup[];
       beforeLayers?: Layer[];
       afterLayers?: Layer[];
-      beforeGuides?: Guide[];
-      afterGuides?: Guide[];
       label: string;
     }
   | { type: "raster"; label: string };
@@ -356,19 +371,44 @@ export interface OcrChapterResult {
 
 export const TOOL_LABELS: Record<Tool, string> = {
   select: "Выбор и перемещение",
+  hand: "Рука (панорамирование)",
   pipette: "Пипетка",
   brush: "Кисть",
-  stamp: "Штамп",
-  inpaint: "Inpainting-маска",
   eraser: "Ластик (возврат оригинала)",
+  stamp: "Штамп",
+  restore: "Восстанавливающая кисть",
+  inpaint: "Inpainting-маска",
   fill: "Заливка",
   rect: "Прямоугольное выделение",
+  "ellipse-select": "Эллиптическое выделение",
+  lasso: "Лассо",
+  crop: "Обрезка",
+  split: "Разрезание страницы",
   text: "Текст",
   "shape-rect": "Прямоугольник",
   "shape-round": "Скруглённая плашка",
   "shape-ellipse": "Овал",
   line: "Линия",
-  arrow: "Стрелка",
-  polygon: "Многоугольник",
-  crop: "Обрезка страницы",
+};
+
+export const TOOL_SHORTCUTS: Partial<Record<Tool, string>> = {
+  select: "V",
+  hand: "H",
+  pipette: "I",
+  brush: "B",
+  eraser: "E",
+  stamp: "S",
+  restore: "J",
+  inpaint: "Shift+E",
+  fill: "G",
+  rect: "R",
+  "ellipse-select": "Shift+R",
+  lasso: "L",
+  crop: "C",
+  split: "K",
+  text: "T",
+  "shape-rect": "U",
+  "shape-round": "2",
+  "shape-ellipse": "3",
+  line: "4",
 };

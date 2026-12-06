@@ -64,19 +64,19 @@ cargo build --release --locked
 
 ## AppImage
 
-`releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.AppImage` пересобран из финального
+`releases/zato-pereveli-studio_1.0.0_amd64.AppImage` пересобран из финального
 release-бинарника этой итерации (≈92 МБ). Проверены запуск, импорт 82 страниц,
 Split View, OCR, темы, сохранение/открытие и экспорт.
 
 ```bash
-chmod +x zato-pereveli-studio_1.1.0_amd64.AppImage
-./zato-pereveli-studio_1.1.0_amd64.AppImage /путь/к/главе
+chmod +x zato-pereveli-studio_1.0.0_amd64.AppImage
+./zato-pereveli-studio_1.0.0_amd64.AppImage /путь/к/главе
 ```
 
 В контейнере без `/dev/fuse` запускайте так:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./zato-pereveli-studio_1.1.0_amd64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./zato-pereveli-studio_1.0.0_amd64.AppImage
 ```
 
 Проверка через FUSE-монтирование на реальном desktop не выполнялась (в тестовом

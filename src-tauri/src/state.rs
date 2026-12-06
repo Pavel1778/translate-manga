@@ -1,9 +1,15 @@
 use crate::stitcher::PageInfo;
 use crate::util;
-use image::RgbImage;
+use image::codecs::png::PngEncoder;
+use image::{ExtendedColorType, ImageEncoder, RgbImage};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
+
+/// Full-image page operations are rare but expensive. Storing them compressed
+/// keeps undo history usable for long webtoon strips.
+const MAX_HISTORY_BYTES: usize = 512 * 1024 * 1024;
+const MAX_HISTORY_ENTRIES: usize = 60;
 
 pub enum HistoryEntry {
     Patch {
@@ -13,15 +19,63 @@ pub enum HistoryEntry {
         after: RgbImage,
     },
     Replace {
-        before: RgbImage,
-        after: RgbImage,
+        before: Vec<u8>,
+        after: Vec<u8>,
+        label: String,
     },
-    Crop {
-        before: RgbImage,
-        after: RgbImage,
+    #[allow(dead_code)]
+    Pages {
+        before: Vec<PageInfo>,
+        after: Vec<PageInfo>,
+        before_count: usize,
+        after_count: usize,
+        label: String,
+    },
+    Snapshot {
         before_pages: Vec<PageInfo>,
         after_pages: Vec<PageInfo>,
+        before_count: usize,
+        after_count: usize,
+        before_clean: Vec<u8>,
+        after_clean: Vec<u8>,
+        before_original: Vec<u8>,
+        after_original: Vec<u8>,
+        label: String,
     },
+}
+
+fn entry_bytes(entry: &HistoryEntry) -> usize {
+    match entry {
+        HistoryEntry::Patch { before, after, .. } => before.as_raw().len() + after.as_raw().len(),
+        HistoryEntry::Replace { before, after, .. } => before.len() + after.len(),
+        HistoryEntry::Pages { .. } => 1024,
+        HistoryEntry::Snapshot {
+            before_clean,
+            after_clean,
+            before_original,
+            after_original,
+            ..
+        } => before_clean.len() + after_clean.len() + before_original.len() + after_original.len(),
+    }
+}
+
+pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, String> {
+    let mut bytes: Vec<u8> = Vec::new();
+    PngEncoder::new(&mut bytes)
+        .write_image(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+            ExtendedColorType::Rgb8,
+        )
+        .map_err(|error| format!("Не удалось сжать снимок изображения: {error}"))?;
+    Ok(bytes)
+}
+
+pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
+    let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+        .map_err(|error| format!("Не удалось восстановить снимок изображения: {error}"))?;
+    Ok(decoded.to_rgb8())
 }
 
 pub struct Document {
@@ -68,40 +122,108 @@ impl Document {
         self.index as u64
     }
 
+    /// Projects saved before page metadata existed get a single page covering
+    /// the whole strip so page operations keep working.
+    pub fn ensure_pages(&mut self) {
+        if self.page_infos.is_empty() {
+            self.page_infos = vec![PageInfo {
+                index: 0,
+                name: "Страница 1".into(),
+                path: String::new(),
+                width: self.width(),
+                height: self.height(),
+                y: 0,
+                format: "png".into(),
+                extension_mismatch: false,
+            }];
+            self.pages = 1;
+        }
+    }
+
+    fn trim_history(&mut self) {
+        while self.history.len() > MAX_HISTORY_ENTRIES {
+            self.history.remove(0);
+            self.index = self.index.saturating_sub(1);
+        }
+        while self.history.len() > 1
+            && self.history.iter().map(entry_bytes).sum::<usize>() > MAX_HISTORY_BYTES
+        {
+            self.history.remove(0);
+            self.index = self.index.saturating_sub(1);
+        }
+        self.index = self.index.min(self.history.len());
+    }
+
     pub fn push(&mut self, entry: HistoryEntry) {
         self.history.truncate(self.index);
         self.history.push(entry);
         self.index += 1;
-        while self.history.len() > 60 {
-            self.history.remove(0);
-            self.index = self.index.saturating_sub(1);
-        }
+        self.trim_history();
     }
 
     pub fn undo(&mut self) -> bool {
         if self.index == 0 {
             return false;
         }
-        self.index -= 1;
-        let index = self.index;
-        let Document { history, clean, .. } = self;
-        match &history[index] {
-            HistoryEntry::Patch { x, y, before, .. } => {
-                util::blit(clean, before, *x as i32, *y as i32)
-            }
-            HistoryEntry::Replace { before, .. } => {
-                *clean = before.clone();
-            }
-            HistoryEntry::Crop {
-                before,
-                before_pages,
+        let index = self.index - 1;
+        let ok = {
+            let Document {
+                history,
+                clean,
+                original,
+                page_infos,
+                pages,
                 ..
-            } => {
-                *clean = before.clone();
-                self.page_infos = before_pages.clone();
+            } = self;
+            match &history[index] {
+                HistoryEntry::Patch { x, y, before, .. } => {
+                    util::blit(clean, before, *x as i32, *y as i32);
+                    true
+                }
+                HistoryEntry::Replace { before, .. } => match decode_png(before) {
+                    Ok(image) => {
+                        *clean = image;
+                        true
+                    }
+                    Err(error) => {
+                        eprintln!("{error}");
+                        false
+                    }
+                },
+                HistoryEntry::Pages {
+                    before,
+                    before_count,
+                    ..
+                } => {
+                    *page_infos = before.clone();
+                    *pages = *before_count;
+                    true
+                }
+                HistoryEntry::Snapshot {
+                    before_pages,
+                    before_count,
+                    before_clean,
+                    before_original,
+                    ..
+                } => match (decode_png(before_clean), decode_png(before_original)) {
+                    (Ok(clean_image), Ok(original_image)) => {
+                        *clean = clean_image;
+                        *original = original_image;
+                        *page_infos = before_pages.clone();
+                        *pages = *before_count;
+                        true
+                    }
+                    (Err(error), _) | (_, Err(error)) => {
+                        eprintln!("{error}");
+                        false
+                    }
+                },
             }
+        };
+        if ok {
+            self.index = index;
         }
-        true
+        ok
     }
 
     pub fn redo(&mut self) -> bool {
@@ -109,23 +231,62 @@ impl Document {
             return false;
         }
         let index = self.index;
-        let Document { history, clean, .. } = self;
-        match &history[index] {
-            HistoryEntry::Patch { x, y, after, .. } => {
-                util::blit(clean, after, *x as i32, *y as i32)
+        let ok = {
+            let Document {
+                history,
+                clean,
+                original,
+                page_infos,
+                pages,
+                ..
+            } = self;
+            match &history[index] {
+                HistoryEntry::Patch { x, y, after, .. } => {
+                    util::blit(clean, after, *x as i32, *y as i32);
+                    true
+                }
+                HistoryEntry::Replace { after, .. } => match decode_png(after) {
+                    Ok(image) => {
+                        *clean = image;
+                        true
+                    }
+                    Err(error) => {
+                        eprintln!("{error}");
+                        false
+                    }
+                },
+                HistoryEntry::Pages {
+                    after, after_count, ..
+                } => {
+                    *page_infos = after.clone();
+                    *pages = *after_count;
+                    true
+                }
+                HistoryEntry::Snapshot {
+                    after_pages,
+                    after_count,
+                    after_clean,
+                    after_original,
+                    ..
+                } => match (decode_png(after_clean), decode_png(after_original)) {
+                    (Ok(clean_image), Ok(original_image)) => {
+                        *clean = clean_image;
+                        *original = original_image;
+                        *page_infos = after_pages.clone();
+                        *pages = *after_count;
+                        true
+                    }
+                    (Err(error), _) | (_, Err(error)) => {
+                        eprintln!("{error}");
+                        false
+                    }
+                },
             }
-            HistoryEntry::Replace { after, .. } => {
-                *clean = after.clone();
-            }
-            HistoryEntry::Crop {
-                after, after_pages, ..
-            } => {
-                *clean = after.clone();
-                self.page_infos = after_pages.clone();
-            }
+        };
+        if ok {
+            self.index = index + 1;
         }
-        self.index += 1;
-        true
+        ok
     }
 
     pub fn apply_patch(&mut self, patch: crate::cleaner::Patch) {
@@ -143,26 +304,117 @@ impl Document {
         });
     }
 
-    pub fn apply_crop(&mut self, new_image: RgbImage, new_pages: Vec<PageInfo>) {
-        let before = self.clean.clone();
-        let before_pages = self.page_infos.clone();
+    /// Replace the clean layer only, keeping page metadata.
+    pub fn apply_replace(&mut self, new_image: RgbImage, label: &str) {
+        let before = match encode_png(&self.clean) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
         self.clean = new_image;
-        self.page_infos = new_pages;
-        self.push(HistoryEntry::Crop {
+        let after = match encode_png(&self.clean) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
+        self.push(HistoryEntry::Replace {
             before,
-            after: self.clean.clone(),
-            before_pages,
-            after_pages: self.page_infos.clone(),
+            after,
+            label: label.to_string(),
         });
     }
 
-    pub fn apply_replace(&mut self, new_image: RgbImage) {
-        let before = self.clean.clone();
-        self.clean = new_image;
-        self.push(HistoryEntry::Replace {
-            before,
-            after: self.clean.clone(),
+    /// Apply a page-level operation to both layers and the page table.
+    pub fn apply_page_operation(
+        &mut self,
+        new_clean: RgbImage,
+        new_original: RgbImage,
+        new_pages: Vec<PageInfo>,
+        label: &str,
+    ) {
+        let before_clean = match encode_png(&self.clean) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
+        let before_original = match encode_png(&self.original) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
+        let before_pages = self.page_infos.clone();
+        let before_count = self.pages;
+
+        self.clean = new_clean;
+        self.original = new_original;
+        self.page_infos = new_pages;
+        self.pages = self.page_infos.len();
+
+        let after_clean = match encode_png(&self.clean) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
+        let after_original = match encode_png(&self.original) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("{error}");
+                return;
+            }
+        };
+        self.push(HistoryEntry::Snapshot {
+            before_pages,
+            after_pages: self.page_infos.clone(),
+            before_count,
+            after_count: self.pages,
+            before_clean,
+            after_clean,
+            before_original,
+            after_original,
+            label: label.to_string(),
         });
+    }
+
+    /// Page table change without touching pixels.
+    #[allow(dead_code)]
+    pub fn apply_page_table(&mut self, new_pages: Vec<PageInfo>, label: &str) {
+        let before_pages = self.page_infos.clone();
+        let before_count = self.pages;
+        self.page_infos = new_pages;
+        self.pages = self.page_infos.len();
+        self.push(HistoryEntry::Pages {
+            before: before_pages,
+            after: self.page_infos.clone(),
+            before_count,
+            after_count: self.pages,
+            label: label.to_string(),
+        });
+    }
+
+    pub fn history_labels(&self) -> Vec<(String, bool)> {
+        self.history
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let label = match entry {
+                    HistoryEntry::Patch { .. } => "Пиксельная правка".to_string(),
+                    HistoryEntry::Replace { label, .. }
+                    | HistoryEntry::Pages { label, .. }
+                    | HistoryEntry::Snapshot { label, .. } => label.clone(),
+                };
+                (label, index < self.index)
+            })
+            .collect()
     }
 }
 
@@ -171,7 +423,6 @@ pub struct AppState {
     pub startup_path: Mutex<Option<String>>,
     pub current_project: Mutex<Option<String>>,
     pub ocr_cancel: AtomicBool,
-    pub dirty: AtomicBool,
 }
 
 impl Default for AppState {
@@ -181,7 +432,92 @@ impl Default for AppState {
             startup_path: Mutex::new(std::env::args().nth(1)),
             current_project: Mutex::new(None),
             ocr_cancel: AtomicBool::new(false),
-            dirty: AtomicBool::new(false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::Rgb;
+
+    fn doc() -> Document {
+        let mut image = image::RgbImage::new(10, 20);
+        for (_, _, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([30, 40, 50]);
+        }
+        let pages = vec![
+            PageInfo {
+                index: 0,
+                name: "a.png".into(),
+                path: String::new(),
+                width: 10,
+                height: 10,
+                y: 0,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+            PageInfo {
+                index: 1,
+                name: "b.png".into(),
+                path: String::new(),
+                width: 10,
+                height: 10,
+                y: 10,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+        ];
+        Document::new(image, "t".into(), None, 2, pages)
+    }
+
+    #[test]
+    fn page_snapshot_undo_restores_images_and_pages() {
+        let mut document = doc();
+        let cropped = image::RgbImage::new(10, 10);
+        document.apply_page_operation(cropped, image::RgbImage::new(10, 10), Vec::new(), "crop");
+        assert_eq!(document.height(), 10);
+        assert_eq!(document.pages, 0);
+        assert!(document.undo());
+        assert_eq!(document.height(), 20);
+        assert_eq!(document.pages, 2);
+        assert_eq!(document.page_infos.len(), 2);
+        assert!(document.redo());
+        assert_eq!(document.height(), 10);
+    }
+
+    #[test]
+    fn page_table_undo_restores_metadata_only() {
+        let mut document = doc();
+        let mut pages = document.page_infos.clone();
+        pages[0].height = 4;
+        pages[1].y = 4;
+        document.apply_page_table(pages, "split");
+        assert_eq!(document.page_infos[0].height, 4);
+        assert!(document.undo());
+        assert_eq!(document.page_infos[0].height, 10);
+    }
+
+    #[test]
+    fn png_roundtrip_preserves_pixels() {
+        let image = image::RgbImage::from_pixel(4, 3, Rgb([12, 34, 56]));
+        let bytes = encode_png(&image).unwrap();
+        let decoded = decode_png(&bytes).unwrap();
+        assert_eq!(decoded.dimensions(), (4, 3));
+        assert_eq!(decoded.get_pixel(1, 1), &Rgb([12, 34, 56]));
+    }
+
+    #[test]
+    fn ensure_pages_creates_single_page_for_legacy_project() {
+        let mut document = Document::new(
+            image::RgbImage::new(5, 7),
+            "legacy".into(),
+            None,
+            0,
+            Vec::new(),
+        );
+        document.ensure_pages();
+        assert_eq!(document.pages, 1);
+        assert_eq!(document.page_infos[0].height, 7);
     }
 }

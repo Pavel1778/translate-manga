@@ -1,7 +1,7 @@
 # Release process
 
-Релиз собирается из `main`. Для 1.1.0 интеграция выполнена fast-forward
-из `feat/pro-editor-final`; история не переписывалась.
+Ветка релиза: `release/v1.0.0-hardening`. Ветка `main` не изменяется в рамках
+hardening-работы.
 
 ## 1. Предварительные условия
 
@@ -12,7 +12,7 @@
 ## 2. Синхронизация версии
 
 ```bash
-python3 scripts/set_version.py 1.1.0
+python3 scripts/set_version.py 1.0.0
 ```
 
 Скрипт обновляет `package.json`, `src-tauri/Cargo.toml` и
@@ -88,11 +88,11 @@ SKIP_WINDOWS=1 ./scripts/build_all.sh
 
 ```bash
 python3 scripts/generate_latest_json.py \
-  --version 1.1.0 \
-  --notes "Зато Перевели Studio 1.1.0" \
-  --base-url "https://github.com/Pavel1778/translate-manga/releases/download/v1.1.0" \
-  --artifact "linux-x86_64=releases/1.1.0/zato-pereveli-studio_1.1.0_amd64.AppImage" \
-  --artifact "windows-x86_64=releases/1.1.0/zato-pereveli-studio_1.1.0_x64-setup.exe" \
+  --version 1.0.0 \
+  --notes "Зато Перевели Studio 1.0.0" \
+  --base-url "https://github.com/Pavel1778/translate-manga/releases/download/v1.0.0" \
+  --artifact "linux-x86_64=releases/zato-pereveli-studio_1.0.0_amd64.AppImage" \
+  --artifact "windows-x86_64=releases/zato-pereveli-studio_1.0.0_x64-setup.exe" \
   --output releases/latest.json
 ```
 
@@ -102,7 +102,7 @@ python3 scripts/generate_latest_json.py \
 ## 7. Проверка артефактов
 
 ```bash
-python3 scripts/verify_release.py --version 1.1.0
+python3 scripts/verify_release.py --version 1.0.0
 ```
 
 Проверяются:
@@ -123,8 +123,8 @@ AppImage или production-подписи), и не считается успе�
 Публикация выполняется **только** после отдельного разрешения владельца:
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 Тег запускает `.github/workflows/release.yml`. Workflow:

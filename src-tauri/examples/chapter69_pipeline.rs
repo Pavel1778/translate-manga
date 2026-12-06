@@ -193,37 +193,6 @@ fn main() {
         stitched.page_infos.len()
     };
 
-    if stage == "bench" {
-        let image = &stitched.image;
-        let started = Instant::now();
-        let mut total = 0usize;
-        let tiles = 60;
-        for index in 0..tiles {
-            let x = ((index * 137) % (image.width().saturating_sub(640).max(1))) as u32;
-            let y = ((index * 613) % (image.height().saturating_sub(640).max(1))) as u32;
-            let bytes = zato_pereveli_studio_lib::util::tile_rgba(image, x, y, 640, 640);
-            total += bytes.len();
-        }
-        let elapsed = started.elapsed();
-        println!(
-            "tile bench: {tiles} tiles, {:.2} ms/tile, {:.1} MB/s, total {:.1} MB",
-            elapsed.as_secs_f64() * 1000.0 / tiles as f64,
-            total as f64 / 1_048_576.0 / elapsed.as_secs_f64(),
-            total as f64 / 1_048_576.0
-        );
-        report["bench"] = json!({
-            "tiles": tiles,
-            "msPerTile": elapsed.as_secs_f64() * 1000.0 / tiles as f64,
-            "megabytesPerSecond": total as f64 / 1_048_576.0 / elapsed.as_secs_f64(),
-        });
-        std::fs::write(
-            out.join("report.json"),
-            serde_json::to_string_pretty(&report).unwrap(),
-        )
-        .ok();
-        return;
-    }
-
     // ---- OCR ----
     println!("== ocr ==");
     let t0 = Instant::now();
@@ -488,10 +457,10 @@ fn main() {
                 page_wise: format != "jpg-long",
             };
             let t0 = Instant::now();
-            let pages: Vec<(u32, u32, u32)> = stitched
+            let pages: Vec<(u32, u32)> = stitched
                 .page_infos
                 .iter()
-                .map(|page| (page.y, page.height, page.width))
+                .map(|page| (page.y, page.height))
                 .collect();
             let outcome = if format == "jpg-long" {
                 exporter::export_chapter_v2(image, items, &dir, &options, 0)
