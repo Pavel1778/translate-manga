@@ -6,26 +6,26 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.0.0
+## Статус релиза 1.2.0
 
-- Исходники этой итерации: Rust **70** тестов PASS, frontend **57** тестов PASS,
-  `cargo fmt --check` PASS, `npm run build` PASS, `npm audit --audit-level=high` — 0.
-- AppImage **пересобран** из финального release-бинарника и проверен в GUI:
-  запуск, импорт 82 страниц, Split View, OCR, темы, сохранение/открытие, экспорт
-  главы и одной страницы.
-- Windows NSIS в `releases/` собран **до** текущих изменений; Windows runtime
-  **NOT TESTED**.
-- Linux DEB в `releases/` также собран до текущих изменений.
-- Реальный AI проверен: Groq `qwen/qwen3.8-27b`, 12 блоков за 4.7 с; GUI — 24 из 29
-  блоков страницы, ручная правка защищена.
-- Production updater подготовлен, но ключ создаёт владелец проекта вне репозитория;
-  подписи и `latest.json` не публиковались.
-- Staging-тест обновления подготовлен, но не выполнялся.
-- Архив старого парсера в репозитории отсутствует: его анализ **не выполнялся**.
+- Pro Editor 1.2.0: новый каркас редактора (меню, панели, inline-редактирование
+  текста, история, операции со страницами) плюс перенесённые из 1.1.0
+  вертикальный текст, сохранение настроек, экспорт по ширине страницы и маска
+  области после Crop.
+- Rust: **102** теста PASS, 4 ignored; frontend: **126** тестов PASS.
+- `cargo fmt --check`, `cargo check --locked`, `npm run build`, `tsc`,
+  `npm audit --audit-level=high` — PASS, 0 уязвимостей.
+- GUI проверен в живом приложении (Xvfb): Crop, текст (включая вертикальный),
+  слои, история, экспорт.
+- Формат `.zpproj` совместим с 1.0.0 и 1.1.0; слои мигрируют автоматически.
+- Windows-установщик проверен структурно; запуск на реальной Windows
+  не выполнялся.
+- Production updater не настроен: ключи подписи задаёт владелец вне репозитория.
 
-Подробности: [docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
-[docs/UPDATER.md](docs/UPDATER.md), [docs/TESTING.md](docs/TESTING.md),
-[docs/IMPORT.md](docs/IMPORT.md), [docs/AI.md](docs/AI.md).
+Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
+[docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
+[docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
+[docs/UPDATER.md](docs/UPDATER.md), [docs/TESTING.md](docs/TESTING.md).
 
 ## Возможности
 
@@ -135,13 +135,13 @@
 ### Debian Linux
 
 ```bash
-sudo apt install ./releases/zato-pereveli-studio_1.0.0_amd64.deb
+sudo apt install ./releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb
 ```
 
 или
 
 ```bash
-sudo dpkg -i releases/zato-pereveli-studio_1.0.0_amd64.deb
+sudo dpkg -i releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb
 sudo apt -f install
 ```
 
@@ -153,8 +153,8 @@ sudo apt -f install
 ### AppImage
 
 ```bash
-chmod +x releases/zato-pereveli-studio_1.0.0_amd64.AppImage
-./releases/zato-pereveli-studio_1.0.0_amd64.AppImage
+chmod +x releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.AppImage
+./releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.AppImage
 ```
 
 AppImage нужен для самообновления на Linux. В текущем наборе `releases/` файл
@@ -162,7 +162,7 @@ AppImage нужен для самообновления на Linux. В теку�
 
 ### Windows 10/11
 
-Запустите `releases/zato-pereveli-studio_1.0.0_x64-setup.exe` и следуйте инструкциям
+Запустите `releases/1.2.0/zato-pereveli-studio_1.2.0_x64-setup.exe` и следуйте инструкциям
 установщика. Установщик использует WebView2 download bootstrapper: на Windows 11
 Runtime уже установлен, на Windows 10 он скачивается при установке (нужен интернет).
 
@@ -194,9 +194,9 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 Готовые файлы складываются в `releases/`:
 
-- `releases/zato-pereveli-studio_1.0.0_amd64.deb` — установщик Debian;
-- `releases/zato-pereveli-studio_1.0.0_amd64.AppImage` — AppImage для Linux updater;
-- `releases/zato-pereveli-studio_1.0.0_x64-setup.exe` — установщик Windows (NSIS).
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb` — установщик Debian;
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.AppImage` — AppImage для Linux updater;
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_x64-setup.exe` — установщик Windows (NSIS).
 
 ## Архитектура
 
@@ -218,9 +218,9 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 | Файл | Платформа | Размер | Статус |
 | --- | --- | --- | --- |
-| `zato-pereveli-studio_1.0.0_amd64.deb` | Debian 13 / amd64 | ~3,0 МБ | метаданные и checksum проверены |
-| `zato-pereveli-studio_1.0.0_x64-setup.exe` | Windows 10/11 / x64 | ~3,0 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
-| `zato-pereveli-studio_1.0.0_amd64.AppImage` | Linux / amd64 | ~92 МБ | ELF и headless-запуск проверены |
+| `zato-pereveli-studio_1.2.0_amd64.deb` | Debian 13 / amd64 | ~3,0 МБ | метаданные и checksum проверены |
+| `zato-pereveli-studio_1.2.0_x64-setup.exe` | Windows 10/11 / x64 | ~3,0 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
+| `zato-pereveli-studio_1.2.0_amd64.AppImage` | Linux / amd64 | ~92 МБ | ELF и headless-запуск проверены |
 
 Контрольные суммы — в `releases/SHA256SUMS.txt`.
 
