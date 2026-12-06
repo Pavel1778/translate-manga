@@ -27,7 +27,6 @@ const item = (id: string, extra: Partial<Item> = {}): Item =>
     shadow: false,
     align: "center",
     lineSpacing: 1,
-  letterSpacing: 0,
     bgColor: "#fff",
     bgAlpha: 0,
     layer: "text",

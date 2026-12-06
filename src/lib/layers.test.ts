@@ -1,146 +1,134 @@
 import { describe, expect, it } from "vitest";
-import type { Item, Layer } from "../types";
 import {
   DEFAULT_LAYERS,
-  CLEAN_LAYER_ID,
+  SHAPE_LAYER_ID,
   TEXT_LAYER_ID,
-  SHAPES_LAYER_ID,
-  ORIGINAL_LAYER_ID,
-  assignMissingLayers,
-  createLayer,
-  deleteLayer,
-  duplicateLayer,
-  itemEditable,
-  migrateLayers,
+  itemIsLocked,
+  itemIsVisible,
+  layerItemCount,
+  layerMap,
+  migrateItems,
   moveItemsToLayer,
   moveLayer,
-  objectCounts,
-  orderedItems,
-  reorderLayer,
-  resolveLayerId,
-  visibleItems,
+  normalizeLayers,
+  sortItemsByLayer,
 } from "./layers";
+import type { Item, TextItem } from "../types";
 
-const text = (id: string, layerId?: string): Item =>
-  ({
-    id,
-    kind: "text",
-    x: 0,
-    y: 0,
-    w: 10,
-    h: 10,
-    rotation: 0,
-    text: "x",
-    fontFamily: "DejaVu Sans",
-    fontSize: 12,
-    bold: false,
-    italic: false,
-    color: "#000",
-    strokeColor: "#fff",
-    strokeWidth: 0,
-    shadow: false,
-    align: "center",
-    lineSpacing: 1,
-    letterSpacing: 0,
-    bgColor: "#fff",
-    bgAlpha: 0,
-    layer: "text",
-    layerId,
-  }) as Item;
+const textItem = (id: string, layerId?: string): TextItem => ({
+  id,
+  kind: "text",
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 40,
+  rotation: 0,
+  text: "hello",
+  fontFamily: "DejaVu Sans",
+  fontSize: 20,
+  bold: false,
+  italic: false,
+  color: "#000000",
+  strokeColor: "#ffffff",
+  strokeWidth: 0,
+  shadow: false,
+  align: "left",
+  lineSpacing: 1.1,
+  bgColor: "#ffffff",
+  bgAlpha: 0,
+  layer: "text",
+  layerId,
+});
 
-describe("layer model", () => {
-  it("creates unique named layers", () => {
-    const first = createLayer(DEFAULT_LAYERS, "Баллоны");
-    const second = createLayer(first.layers, "Баллоны");
-    expect(second.layer.name).toBe("Баллоны 2");
-    expect(second.layers).toHaveLength(DEFAULT_LAYERS.length + 2);
-  });
+const shapeItem = (id: string, layerId?: string): Item => ({
+  id,
+  kind: "rect",
+  x: 0,
+  y: 0,
+  w: 20,
+  h: 20,
+  rotation: 0,
+  fill: "#fff",
+  stroke: "#000",
+  strokeWidth: 1,
+  radius: 0,
+  opacity: 1,
+  layer: "shapes",
+  layerId,
+});
 
-  it("moves layers and keeps render order", () => {
-    const moved = moveLayer(DEFAULT_LAYERS, TEXT_LAYER_ID, -1);
-    expect(moved.map((l) => l.id)).toEqual([
-      ORIGINAL_LAYER_ID,
-      CLEAN_LAYER_ID,
+describe("layers", () => {
+  it("falls back to default layers for legacy projects", () => {
+    expect(normalizeLayers(undefined).map((layer) => layer.id)).toEqual([
+      SHAPE_LAYER_ID,
       TEXT_LAYER_ID,
-      SHAPES_LAYER_ID,
     ]);
-    const reordered = reorderLayer(DEFAULT_LAYERS, TEXT_LAYER_ID, 0);
-    expect(reordered[0].id).toBe(TEXT_LAYER_ID);
+    expect(normalizeLayers(null)).toHaveLength(2);
   });
 
-  it("orders items by layer and keeps stable order inside a layer", () => {
-    const layers = [...DEFAULT_LAYERS];
-    const items = [text("t1", TEXT_LAYER_ID), text("s1", SHAPES_LAYER_ID), text("t2", TEXT_LAYER_ID)];
-    expect(orderedItems(items, layers).map((item) => item.id)).toEqual(["s1", "t1", "t2"]);
+  it("drops duplicate ids and sanitizes names", () => {
+    const layers = normalizeLayers([
+      { id: "a", name: "  ", visible: false, locked: true, opacity: 5 },
+      { id: "a", name: "dup" },
+      { name: "Без id" },
+    ]);
+    expect(layers).toHaveLength(2);
+    expect(layers[0].name).toBe("Слой 1");
+    expect(layers[0].visible).toBe(false);
+    expect(layers[0].locked).toBe(true);
+    expect(layers[0].opacity).toBe(1);
   });
 
-  it("hides items of invisible layers and blocks locked ones", () => {
-    const layers: Layer[] = DEFAULT_LAYERS.map((layer) =>
-      layer.id === TEXT_LAYER_ID ? { ...layer, visible: false } : layer
+  it("assigns missing layer ids by object kind", () => {
+    const layers = DEFAULT_LAYERS.map((layer) => ({ ...layer }));
+    const migrated = migrateItems([textItem("t"), shapeItem("s")], layers);
+    expect(migrated[0].layerId).toBe(TEXT_LAYER_ID);
+    expect(migrated[1].layerId).toBe(SHAPE_LAYER_ID);
+  });
+
+  it("keeps an existing known layer id", () => {
+    const layers = normalizeLayers([{ id: "custom", name: "Свой" }]);
+    const migrated = migrateItems([textItem("t", "custom")], layers);
+    expect(migrated[0].layerId).toBe("custom");
+  });
+
+  it("sorts items by layer order", () => {
+    const layers = normalizeLayers([
+      { id: "bottom", name: "Низ" },
+      { id: "top", name: "Верх" },
+    ]);
+    const sorted = sortItemsByLayer(
+      [textItem("top-item", "top"), shapeItem("bottom-item", "bottom")],
+      layers
     );
-    const items = [text("t1", TEXT_LAYER_ID), text("s1", SHAPES_LAYER_ID)];
-    expect(visibleItems(items, layers).map((item) => item.id)).toEqual(["s1"]);
-    const locked = DEFAULT_LAYERS.map((layer) =>
-      layer.id === SHAPES_LAYER_ID ? { ...layer, locked: true } : layer
-    );
-    expect(itemEditable(items[1], locked)).toBe(false);
+    expect(sorted.map((item) => item.id)).toEqual(["bottom-item", "top-item"]);
   });
 
-  it("moves items between layers without losing them", () => {
-    const items = [text("t1", TEXT_LAYER_ID)];
-    const moved = moveItemsToLayer(items, ["t1"], SHAPES_LAYER_ID);
-    expect(moved[0].layerId).toBe(SHAPES_LAYER_ID);
-    expect(moved).toHaveLength(1);
+  it("honours layer visibility and lock", () => {
+    const layers = normalizeLayers([
+      { id: "l", name: "L", visible: false, locked: true },
+    ]);
+    const map = layerMap(layers);
+    expect(itemIsVisible(textItem("t", "l"), map)).toBe(false);
+    expect(itemIsLocked(textItem("t", "l"), map)).toBe(true);
+    expect(itemIsLocked({ ...textItem("t", "l"), locked: false }, map)).toBe(true);
   });
 
-  it("deletes a layer and reassigns its objects", () => {
-    const created = createLayer(DEFAULT_LAYERS, "Временный");
-    const items = [text("t1", created.layer.id)];
-    const result = deleteLayer(created.layers, items, created.layer.id);
-    expect(result).not.toBeNull();
-    expect(result!.layers).toHaveLength(DEFAULT_LAYERS.length);
-    expect(result!.items[0].layerId).toBe(TEXT_LAYER_ID);
+  it("moves a layer up and down", () => {
+    const layers = normalizeLayers([
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+      { id: "c", name: "C" },
+    ]);
+    expect(moveLayer(layers, "a", "up").map((layer) => layer.id)).toEqual(["b", "a", "c"]);
+    expect(moveLayer(layers, "a", "down").map((layer) => layer.id)).toEqual(["a", "b", "c"]);
+    expect(moveLayer(layers, "c", "down").map((layer) => layer.id)).toEqual(["a", "c", "b"]);
   });
 
-  it("refuses to delete the base image layers", () => {
-    expect(deleteLayer(DEFAULT_LAYERS, [], CLEAN_LAYER_ID)).toBeNull();
-  });
-
-  it("duplicates a layer together with its objects", () => {
-    const items = [text("t1", TEXT_LAYER_ID)];
-    const result = duplicateLayer(DEFAULT_LAYERS, items, TEXT_LAYER_ID);
-    expect(result).not.toBeNull();
-    expect(result!.items).toHaveLength(2);
-    expect(result!.items[1].layerId).toBe(result!.layer.id);
-  });
-
-  it("counts objects per layer", () => {
-    const counts = objectCounts(
-      [text("t1", TEXT_LAYER_ID), text("t2", TEXT_LAYER_ID), text("s1", SHAPES_LAYER_ID)],
-      DEFAULT_LAYERS
-    );
-    expect(counts[TEXT_LAYER_ID]).toBe(2);
-    expect(counts[SHAPES_LAYER_ID]).toBe(1);
-  });
-
-  it("migrates legacy boolean layer state", () => {
-    const migrated = migrateLayers({
-      layersState: { original: true, clean: false, shapes: true, text: false },
-    });
-    expect(migrated.find((l) => l.id === CLEAN_LAYER_ID)!.visible).toBe(false);
-    expect(migrated.find((l) => l.id === TEXT_LAYER_ID)!.visible).toBe(false);
-  });
-
-  it("keeps a stored layer list and restores missing base layers", () => {
-    const stored = [{ ...DEFAULT_LAYERS[2] }];
-    const migrated = migrateLayers({ layers: stored as Layer[] });
-    expect(migrated.map((l) => l.id)).toContain(ORIGINAL_LAYER_ID);
-    expect(migrated.map((l) => l.id)).toContain(SHAPES_LAYER_ID);
-  });
-
-  it("assigns a layer to legacy items", () => {
-    const legacy = [text("t1")];
-    expect(assignMissingLayers(legacy, DEFAULT_LAYERS)[0].layerId).toBe(TEXT_LAYER_ID);
-    expect(resolveLayerId(legacy[0], DEFAULT_LAYERS)).toBe(TEXT_LAYER_ID);
+  it("moves selected items to another layer", () => {
+    const items = [textItem("a", "one"), textItem("b", "one"), textItem("c", "two")];
+    const moved = moveItemsToLayer(items, ["a", "c"], "two");
+    expect(moved.map((item) => item.layerId)).toEqual(["two", "one", "two"]);
+    expect(layerItemCount(moved, "two")).toBe(2);
   });
 });
