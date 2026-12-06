@@ -457,10 +457,10 @@ fn main() {
                 page_wise: format != "jpg-long",
             };
             let t0 = Instant::now();
-            let pages: Vec<(u32, u32)> = stitched
+            let pages: Vec<(u32, u32, u32)> = stitched
                 .page_infos
                 .iter()
-                .map(|page| (page.y, page.height))
+                .map(|page| (page.y, page.height, page.width))
                 .collect();
             let outcome = if format == "jpg-long" {
                 exporter::export_chapter_v2(image, items, &dir, &options, 0)

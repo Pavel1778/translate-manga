@@ -29,6 +29,7 @@ export const DEFAULT_BRUSH: BrushSettings = {
   inpaintRadius: 5,
   inpaintMethod: "telea",
   smartMask: true,
+  fillTolerance: 24,
 };
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {
@@ -75,7 +76,7 @@ const boolOr = (value: unknown, fallback: boolean) =>
 
 const TOOLS: Tool[] = [
   "select", "pipette", "brush", "eraser", "stamp", "inpaint", "fill", "rect",
-  "text", "shape-rect", "shape-round", "shape-ellipse", "line", "arrow", "polygon", "crop",
+  "text", "shape-rect", "shape-round", "shape-ellipse", "line", "crop",
 ];
 
 /** Merges unknown persisted data into a valid settings object. Never throws. */
@@ -105,6 +106,7 @@ export function migrateSettings(raw: unknown): AppSettings {
       inpaintRadius: numberOr(brush.inpaintRadius, base.brush.inpaintRadius, 0, 50),
       inpaintMethod: brush.inpaintMethod === "ns" ? "ns" : "telea",
       smartMask: boolOr(brush.smartMask, base.brush.smartMask),
+      fillTolerance: numberOr(brush.fillTolerance, base.brush.fillTolerance, 0, 255),
     },
     fillTolerance: numberOr(raw.fillTolerance, base.fillTolerance, 0, 255),
     textStyle: {

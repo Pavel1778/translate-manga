@@ -191,6 +191,26 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const tilesRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const loadingRef = useRef<Set<string>>(new Set());
   const [tileTick, setTileTick] = useState(0);
+  const [canvasColor, setCanvasColor] = useState("#0b0d11");
+
+  useEffect(() => {
+    const read = () => {
+      const raw = getComputedStyle(document.documentElement)
+        .getPropertyValue("--c-canvas")
+        .trim();
+      const parts = raw.split(/\s+/).map(Number);
+      if (parts.length === 3 && parts.every(Number.isFinite)) {
+        setCanvasColor(`rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`);
+      }
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
+    return () => observer.disconnect();
+  }, []);
   const [size, setSize] = useState({ width: 900, height: 700 });
   const [pan, setPan] = useState({ x: 40, y: 24 });
   const [zoom, setZoom] = useState(1);
@@ -962,6 +982,20 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                   />
                 );
               })}
+
+            {pages
+              .filter((page) => page.width < doc.width)
+              .map((page) => (
+                <Rect
+                  key={`page-mask-${page.index}`}
+                  x={page.width}
+                  y={page.y}
+                  width={doc.width - page.width}
+                  height={page.height}
+                  fill={canvasColor}
+                  listening={false}
+                />
+              ))}
 
             {showPageBounds &&
               pages.map((page, index) => (

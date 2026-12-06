@@ -62,6 +62,7 @@ import {
 } from "./lib/layers";
 import { isTypingTarget, shortcutFor } from "./lib/shortcuts";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
+import { loadSettings, saveSettings, type AppSettings } from "./lib/settings";
 import { useFps } from "./lib/fps";
 import { runQueue } from "./lib/queue";
 import {
@@ -231,6 +232,7 @@ const sanitizeName = (value: string) =>
   (value || "chapter").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60) || "chapter";
 
 export default function App() {
+  const [initialSettings] = useState<AppSettings>(() => loadSettings());
   const [doc, setDoc] = useState<DocInfo | null>(null);
   const [pages, setPages] = useState<PageInfo[]>([]);
   const [activePage, setActivePage] = useState(0);
@@ -238,19 +240,12 @@ export default function App() {
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
-  const [tool, setTool] = useState<Tool>("select");
-  const [brush, setBrush] = useState<BrushSettings>({
-    size: 28,
-    hardness: 0.75,
-    opacity: 1,
-    color: "#ffffff",
-    stampSize: 60,
-    inpaintRadius: 5,
-    inpaintMethod: "telea",
-    smartMask: true,
-    fillTolerance: 24,
+  const [tool, setTool] = useState<Tool>(initialSettings.tool);
+  const [brush, setBrush] = useState<BrushSettings>(initialSettings.brush);
+  const [textStyle, setTextStyle] = useState<TextStyle>({
+    ...DEFAULT_TEXT_STYLE,
+    ...initialSettings.textStyle,
   });
-  const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE);
   const [shapeStyle, setShapeStyle] = useState<ShapeStyle>(DEFAULT_SHAPE_STYLE);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [maskPoints, setMaskPoints] = useState<number[][]>([]);
@@ -320,14 +315,27 @@ export default function App() {
     const saved = Number(localStorage.getItem("zps-ui-scale"));
     return Number.isFinite(saved) && saved >= 0.75 && saved <= 1.5 ? saved : 1;
   });
-  const [showGrid, setShowGrid] = useState(false);
-  const [gridSize, setGridSize] = useState(100);
+  const [showGrid, setShowGrid] = useState(initialSettings.grid.enabled);
+  const [gridSize, setGridSize] = useState(initialSettings.grid.size);
   const [showPageBounds, setShowPageBounds] = useState(true);
   const [showOcr, setShowOcr] = useState(true);
   const [guides, setGuides] = useState<{ horizontal: number[]; vertical: number[] }>({
     horizontal: [],
     vertical: [],
   });
+
+  useEffect(() => {
+    saveSettings({
+      version: 2,
+      tool,
+      brush,
+      fillTolerance: brush.fillTolerance,
+      textStyle,
+      grid: { enabled: showGrid, size: gridSize, snap: false },
+      panels: { rightTab, showPageStrip: true },
+      theme,
+    });
+  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme]);
   const [provider, setProvider] = useState<ProviderConfig>(DEFAULT_PROVIDER);
   const [aiSettings, setAiSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});

@@ -114,6 +114,7 @@ export default function TextOverlay({
           caretColor: item.color,
           whiteSpace: "pre-wrap",
           overflow: "hidden",
+          writingMode: item.direction === "vertical" ? "vertical-rl" : "horizontal-tb",
           textShadow: "0 0 1px rgba(124,156,255,0.85)",
         }}
       />

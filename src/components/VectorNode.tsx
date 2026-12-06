@@ -4,6 +4,7 @@ import type { KonvaEventObject } from "konva/lib/Node";
 import { Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
 import { effectiveFontSize, textPadding, textVerticalAlign } from "../lib/textMetrics";
+import { layoutVerticalText } from "../lib/verticalText";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -127,33 +128,76 @@ export default function VectorNode({
               listening={false}
             />
           )}
-          <KonvaText
-            x={textPadding(item)}
-            y={textPadding(item)}
-            width={Math.max(1, item.w - textPadding(item) * 2)}
-            height={Math.max(1, item.h - textPadding(item) * 2)}
-            text={item.text}
-            fontFamily={item.fontFamily}
-            fontSize={effectiveFontSize(item) * fontScale}
-            fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
-            textDecoration={item.underline ? "underline" : ""}
-            letterSpacing={item.letterSpacing ?? 0}
-            fill={item.color}
-            stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
-            strokeWidth={item.strokeWidth}
-            fillAfterStrokeEnabled
-            shadowEnabled={item.shadow}
-            shadowColor="#000000"
-            shadowBlur={4}
-            shadowOffsetX={3}
-            shadowOffsetY={3}
-            align={item.align}
-            verticalAlign={textVerticalAlign(item)}
-            lineHeight={item.lineSpacing}
-            wrap="word"
-            opacity={editing ? 0 : 1}
-            listening={false}
-          />
+          {item.direction === "vertical" ? (
+            <Group x={textPadding(item)} y={textPadding(item)} listening={false}>
+              {(() => {
+                const layout = layoutVerticalText(item.text, {
+                  width: Math.max(1, item.w - textPadding(item) * 2),
+                  height: Math.max(1, item.h - textPadding(item) * 2),
+                  fontSize: effectiveFontSize(item) * fontScale,
+                  lineSpacing: item.lineSpacing,
+                  letterSpacing: item.letterSpacing ?? 0,
+                  align: item.align,
+                });
+                return layout.glyphs.map((glyph, index) => (
+                  <KonvaText
+                    key={`v-${index}`}
+                    x={glyph.x + layout.cell / 2}
+                    y={glyph.y + layout.cell / 2}
+                    offsetX={layout.cell / 2}
+                    offsetY={layout.cell / 2}
+                    width={layout.cell}
+                    height={layout.cell}
+                    text={glyph.char}
+                    fontFamily={item.fontFamily}
+                    fontSize={effectiveFontSize(item) * fontScale}
+                    fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
+                    fill={item.color}
+                    stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
+                    strokeWidth={item.strokeWidth}
+                    fillAfterStrokeEnabled
+                    shadowEnabled={item.shadow}
+                    shadowColor="#000000"
+                    shadowBlur={4}
+                    shadowOffsetX={3}
+                    shadowOffsetY={3}
+                    align="center"
+                    verticalAlign="middle"
+                    rotation={glyph.rotate ? 90 : 0}
+                    listening={false}
+                  />
+                ));
+              })()}
+            </Group>
+          ) : (
+            <KonvaText
+              x={textPadding(item)}
+              y={textPadding(item)}
+              width={Math.max(1, item.w - textPadding(item) * 2)}
+              height={Math.max(1, item.h - textPadding(item) * 2)}
+              text={item.text}
+              fontFamily={item.fontFamily}
+              fontSize={effectiveFontSize(item) * fontScale}
+              fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
+              textDecoration={item.underline ? "underline" : ""}
+              letterSpacing={item.letterSpacing ?? 0}
+              fill={item.color}
+              stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
+              strokeWidth={item.strokeWidth}
+              fillAfterStrokeEnabled
+              shadowEnabled={item.shadow}
+              shadowColor="#000000"
+              shadowBlur={4}
+              shadowOffsetX={3}
+              shadowOffsetY={3}
+              align={item.align}
+              verticalAlign={textVerticalAlign(item)}
+              lineHeight={item.lineSpacing}
+              wrap="word"
+              opacity={editing ? 0 : 1}
+              listening={false}
+            />
+          )}
         </>
       ) : item.kind === "ellipse" ? (
         <Ellipse
