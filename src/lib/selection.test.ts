@@ -28,7 +28,6 @@ const text = (id: string, x: number, y: number, w = 100, h = 50): Item => ({
   shadow: false,
   align: "center",
   lineSpacing: 1.1,
-  letterSpacing: 0,
   bgColor: "#fff",
   bgAlpha: 0,
   layer: "text",
