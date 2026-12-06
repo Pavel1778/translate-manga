@@ -532,7 +532,7 @@ pub fn export_pages(
     items: &[Value],
     out_dir: &Path,
     options: &ExportOptions,
-    pages: &[(u32, u32)],
+    pages: &[(u32, u32, u32)],
 ) -> Result<ExportResult, String> {
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
@@ -544,18 +544,19 @@ pub fn export_pages(
         .mobile_width
         .unwrap_or(720)
         .clamp(320, image.width().max(320));
-    let ratio = target_width as f32 / image.width().max(1) as f32;
     let boost = options.text_boost.unwrap_or(1.2).clamp(1.0, 2.5);
     let mut fonts = FontCache::new();
     let mut files: Vec<PathBuf> = Vec::new();
     let mut cuts: Vec<u32> = vec![0];
 
-    for (index, (y, height)) in pages.iter().enumerate() {
+    for (index, (y, height, width)) in pages.iter().enumerate() {
         let top = (*y).min(image.height().saturating_sub(1));
         let height = (*height).min(image.height().saturating_sub(top)).max(1);
+        let page_width = (*width).min(image.width()).max(1);
+        let ratio = target_width as f32 / page_width as f32;
         cuts.push(top + height);
         if mobile {
-            let crop = image::imageops::crop_imm(image, 0, top, image.width(), height).to_image();
+            let crop = image::imageops::crop_imm(image, 0, top, page_width, height).to_image();
             let scaled_image = image::DynamicImage::ImageRgb8(crop).resize_exact(
                 target_width,
                 ((height as f32 * ratio).round() as u32).max(1),
@@ -576,9 +577,9 @@ pub fn export_pages(
             )?;
             files.push(path);
         } else {
-            let mut canvas = RgbaImage::new(image.width(), height);
+            let mut canvas = RgbaImage::new(page_width, height);
             for row in 0..height {
-                for x in 0..image.width() {
+                for x in 0..page_width {
                     let pixel = image.get_pixel(x, top + row);
                     canvas.put_pixel(x, row, Rgba([pixel[0], pixel[1], pixel[2], 255]));
                 }

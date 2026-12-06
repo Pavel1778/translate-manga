@@ -314,6 +314,31 @@ export default function PropertiesPanel({
                   <Icon size={14} />
                 </button>
               ))}
+              <div className="mx-1 h-5 w-px bg-line" />
+              <button
+                className={`icon-btn h-7 px-2 text-[11px] ${
+                  (text.direction ?? "horizontal") === "horizontal" ? "icon-btn-active" : ""
+                }`}
+                title="Горизонтальный текст"
+                onClick={() => {
+                  patch({ direction: "horizontal" }, "Направление текста");
+                  setTextStyle({ ...textStyle, direction: "horizontal" });
+                }}
+              >
+                Г
+              </button>
+              <button
+                className={`icon-btn h-7 px-2 text-[11px] ${
+                  text.direction === "vertical" ? "icon-btn-active" : ""
+                }`}
+                title="Вертикальный текст"
+                onClick={() => {
+                  patch({ direction: "vertical" }, "Направление текста");
+                  setTextStyle({ ...textStyle, direction: "vertical" });
+                }}
+              >
+                В
+              </button>
             </div>
             <Row label="Цвет">
               <ColorField value={text.color} onChange={(value) => patch({ color: value }, "Цвет текста")} />

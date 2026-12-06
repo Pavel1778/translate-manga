@@ -253,6 +253,15 @@ fn measure(font: &FontArc, scale: PxScale, text: &str) -> f32 {
         .sum()
 }
 
+fn measure_spaced(font: &FontArc, scale: PxScale, text: &str, spacing: f32) -> f32 {
+    let scaled = font.as_scaled(scale);
+    let count = text.chars().count() as f32;
+    text.chars()
+        .map(|character| scaled.h_advance(font.glyph_id(character)))
+        .sum::<f32>()
+        + spacing * (count - 1.0).max(0.0)
+}
+
 fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<String> {
     let mut lines = Vec::new();
     for raw in text.split('\n') {
@@ -290,6 +299,7 @@ fn draw_text_run(
     scale: PxScale,
     color: [u8; 4],
     text: &str,
+    spacing: f32,
 ) {
     let scaled = font.as_scaled(scale);
     let mut pen_x = x;
@@ -309,7 +319,162 @@ fn draw_text_run(
                 );
             });
         }
-        pen_x += scaled.h_advance(glyph_id);
+        pen_x += scaled.h_advance(glyph_id) + spacing;
+    }
+}
+
+/// Mirrors src/lib/verticalText.ts so preview and export agree glyph for glyph.
+pub fn vertical_glyphs(
+    text: &str,
+    width: f32,
+    height: f32,
+    font_size: f32,
+    line_spacing: f32,
+    letter_spacing: f32,
+    align: &str,
+) -> (Vec<(String, f32, f32, bool)>, f32) {
+    let cell = font_size.max(4.0);
+    let char_advance = (cell * 0.6).max(cell * line_spacing + letter_spacing);
+    let column_advance = cell.max(cell * line_spacing + letter_spacing);
+    let max_rows = ((height / char_advance).floor() as i32).max(1) as usize;
+
+    let mut columns: Vec<Vec<char>> = Vec::new();
+    for paragraph in text.split('\n') {
+        let chars: Vec<char> = paragraph.chars().collect();
+        if chars.is_empty() {
+            columns.push(Vec::new());
+            continue;
+        }
+        let mut index = 0;
+        while index < chars.len() {
+            let end = (index + max_rows).min(chars.len());
+            columns.push(chars[index..end].to_vec());
+            index = end;
+        }
+    }
+    if columns.is_empty() {
+        columns.push(Vec::new());
+    }
+
+    let mut glyphs = Vec::new();
+    for (column_index, column) in columns.iter().enumerate() {
+        let x = width - cell - column_index as f32 * column_advance;
+        let block = column.len() as f32 * char_advance;
+        let offset = match align {
+            "left" => 0.0,
+            "right" => height - block,
+            _ => (height - block) / 2.0,
+        };
+        for (row_index, character) in column.iter().enumerate() {
+            glyphs.push((
+                character.to_string(),
+                x,
+                offset + row_index as f32 * char_advance,
+                character.is_ascii_alphanumeric(),
+            ));
+        }
+    }
+    (glyphs, cell)
+}
+
+fn draw_vertical_text(
+    layer: &mut RgbaImage,
+    item: &Value,
+    ox: f32,
+    oy: f32,
+    width: f32,
+    height: f32,
+    fonts: &mut FontCache,
+) {
+    let text = value_str(item, "text", "");
+    let family = value_str(item, "fontFamily", "DejaVu Sans");
+    let size = value_f32(item, "fontSize", 24.0).max(4.0);
+    let bold = value_bool(item, "bold", false);
+    let italic = value_bool(item, "italic", false);
+    let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
+    let mut color = parse_color(&value_str(item, "color", "#111111"), 255);
+    let mut stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
+    color[3] = (color[3] as f32 * opacity).round() as u8;
+    stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
+    let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
+    let shadow = value_bool(item, "shadow", false);
+    let align = value_str(item, "align", "center");
+    let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
+    let letter_spacing = value_f32(item, "letterSpacing", 0.0);
+    let (glyphs, cell) = vertical_glyphs(
+        &text,
+        width,
+        height,
+        size,
+        line_spacing,
+        letter_spacing,
+        &align,
+    );
+
+    let Some(font) = fonts.get(&family, bold, italic) else {
+        return;
+    };
+    let scale = PxScale::from(size);
+    let scaled = font.as_scaled(scale);
+    let ascent = scaled.ascent();
+    let descent = scaled.descent();
+
+    for (character, gx, gy, rotate) in glyphs {
+        let cell_size = cell.round().max(4.0) as u32;
+        let mut glyph_layer = RgbaImage::new(cell_size, cell_size);
+        let advance = measure_spaced(&font, scale, &character, 0.0);
+        let baseline = (cell + ascent - descent) / 2.0;
+        let start_x = ((cell - advance) / 2.0).max(0.0);
+        if shadow {
+            draw_text_run(
+                &mut glyph_layer,
+                start_x + 2.0,
+                baseline + 2.0,
+                &font,
+                scale,
+                [0, 0, 0, 150],
+                &character,
+                0.0,
+            );
+        }
+        if stroke_width > 0.2 {
+            for (dx, dy) in [
+                (-stroke_width, 0.0),
+                (stroke_width, 0.0),
+                (0.0, -stroke_width),
+                (0.0, stroke_width),
+            ] {
+                draw_text_run(
+                    &mut glyph_layer,
+                    start_x + dx,
+                    baseline + dy,
+                    &font,
+                    scale,
+                    stroke_color,
+                    &character,
+                    0.0,
+                );
+            }
+        }
+        draw_text_run(
+            &mut glyph_layer,
+            start_x,
+            baseline,
+            &font,
+            scale,
+            color,
+            &character,
+            0.0,
+        );
+        if rotate {
+            glyph_layer = rotate_rgba(&glyph_layer, 90.0);
+        }
+        blend_layer(
+            layer,
+            &glyph_layer,
+            (ox + gx).round() as i32,
+            (oy + gy).round() as i32,
+        );
     }
 }
 
@@ -362,6 +527,11 @@ fn draw_text_item(
         }
     }
 
+    if value_str(item, "direction", "horizontal") == "vertical" {
+        draw_vertical_text(layer, item, ox, oy, width, height, fonts);
+        return;
+    }
+
     let Some(font) = fonts.get(&family, bold, italic) else {
         return;
     };
@@ -391,6 +561,7 @@ fn draw_text_item(
                 scale,
                 [0, 0, 0, 150],
                 line,
+                0.0,
             );
         }
         if stroke_width > 0.2 {
@@ -413,10 +584,11 @@ fn draw_text_item(
                     scale,
                     stroke_color,
                     line,
+                    0.0,
                 );
             }
         }
-        draw_text_run(layer, x, baseline, &font, scale, color, line);
+        draw_text_run(layer, x, baseline, &font, scale, color, line, 0.0);
         baseline += line_height;
     }
 }

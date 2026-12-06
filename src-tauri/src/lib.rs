@@ -1171,10 +1171,10 @@ async fn export_chapter_v2(
         };
         options.archive_name = archive_name;
         let result = if options.page_wise && options.page_index.is_none() {
-            let pages: Vec<(u32, u32)> = doc
+            let pages: Vec<(u32, u32, u32)> = doc
                 .page_infos
                 .iter()
-                .map(|page| (page.y, page.height))
+                .map(|page| (page.y, page.height, page.width))
                 .collect();
             exporter::export_pages(
                 image,
