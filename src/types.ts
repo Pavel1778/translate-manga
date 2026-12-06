@@ -253,6 +253,8 @@ export type HistoryEntry =
       after: Item[];
       beforeGroups?: ItemGroup[];
       afterGroups?: ItemGroup[];
+      beforeLayers?: Layer[];
+      afterLayers?: Layer[];
       label: string;
     }
   | { type: "raster"; label: string };
