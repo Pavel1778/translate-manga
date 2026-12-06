@@ -41,6 +41,13 @@ export function migrateItems(items: Item[], layers: Layer[]): Item[] {
   });
 }
 
+export function pickActiveLayer(layers: Layer[], saved: unknown): string {
+  const fallback = layers[layers.length - 1]?.id ?? "";
+  return typeof saved === "string" && layers.some((layer) => layer.id === saved)
+    ? saved
+    : fallback;
+}
+
 export function nextLayerName(layers: Layer[]): string {
   let index = layers.length + 1;
   const names = new Set(layers.map((layer) => layer.name));

@@ -63,6 +63,8 @@ import {
 import { isTypingTarget, shortcutFor } from "./lib/shortcuts";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
 import { loadSettings, saveSettings, type AppSettings } from "./lib/settings";
+import { pickActiveLayer } from "./lib/layers";
+import { pagesLostByCrop } from "./lib/pageCrop";
 import { useFps } from "./lib/fps";
 import { runQueue } from "./lib/queue";
 import {
@@ -292,7 +294,16 @@ export default function App() {
     | "translate"
     | "ai"
     | "export"
-  >("layers");
+  >(() => {
+    const saved = initialSettings.panels.rightTab;
+    const valid = [
+      "layers", "properties", "history", "pages", "tools",
+      "objects", "ocr", "translate", "ai", "export",
+    ];
+    return (valid.includes(saved) ? saved : "layers") as
+      | "layers" | "properties" | "history" | "pages" | "tools"
+      | "objects" | "ocr" | "translate" | "ai" | "export";
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [mode, setMode] = useState<InteractionMode>("idle");
@@ -1009,12 +1020,24 @@ export default function App() {
     [afterPageOp, notify]
   );
 
+  const confirmCrop = useCallback(
+    (rect: Selection) => {
+      const lost = pagesLostByCrop(pages, rect);
+      if (!lost) return true;
+      return window.confirm(
+        `Обрезка затронет документ целиком: останется ${lost.remaining} из ${lost.total} страниц, остальные будут удалены. Продолжить?`
+      );
+    },
+    [pages]
+  );
+
   const applyCrop = useCallback(() => {
     const rect = cropRect;
     if (!rect || rect.w < 4 || rect.h < 4) {
       notify("Задайте область обрезки на холсте");
       return;
     }
+    if (!confirmCrop(rect)) return;
     void runPageOp("Обрезка области", () =>
       api.cropRegion(
         Math.round(rect.x),
@@ -1023,7 +1046,7 @@ export default function App() {
         Math.round(rect.h)
       )
     );
-  }, [cropRect, notify, runPageOp]);
+  }, [confirmCrop, cropRect, notify, runPageOp]);
 
   const applySelectionCrop = useCallback(() => {
     const rect = selectionRef.current;
@@ -1031,6 +1054,7 @@ export default function App() {
       notify("Сначала выделите область прямоугольником (R)");
       return;
     }
+    if (!confirmCrop(rect)) return;
     void runPageOp("Обрезка выделения", () =>
       api.cropRegion(
         Math.round(rect.x),
@@ -1039,7 +1063,7 @@ export default function App() {
         Math.round(rect.h)
       )
     );
-  }, [notify, runPageOp]);
+  }, [confirmCrop, notify, runPageOp]);
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -1369,7 +1393,7 @@ export default function App() {
       setItems(migratedItems);
       itemsRef.current = migratedItems;
       setLayerList(loadedLayerList);
-      setActiveLayerId(loadedLayerList[loadedLayerList.length - 1].id);
+      setActiveLayerId(pickActiveLayer(loadedLayerList, loadedMetaForLayers.active_layer));
       setPages(info.pages_info ?? []);
       const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
       setLayers({
