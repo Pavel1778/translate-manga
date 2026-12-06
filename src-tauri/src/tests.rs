@@ -1,5 +1,5 @@
 use crate::state::Document;
-use crate::{cleaner, exporter, project, render, stitcher, util};
+use crate::{cleaner, exporter, pages, project, render, stitcher, util};
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use serde_json::json;
 use std::io::Read;
@@ -2002,5 +2002,51 @@ fn export_pages_respects_cropped_page_width() {
         (60, 30),
         "белое поле не обрезано"
     );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn crop_region_keeps_only_intersecting_pages() {
+    let image = RgbImage::from_pixel(100, 300, Rgb([20, 20, 20]));
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let infos = vec![page(0, 0), page(1, 100), page(2, 200)];
+
+    let (cropped, pages) = pages::crop_region(&image, &infos, 0, 50, 100, 100).unwrap();
+    assert_eq!((cropped.width(), cropped.height()), (100, 100));
+    assert_eq!(pages.len(), 2, "crop across two pages keeps both");
+
+    let (_, pages) = pages::crop_region(&image, &infos, 0, 0, 100, 80).unwrap();
+    assert_eq!(
+        pages.len(),
+        1,
+        "document crop drops pages outside the rectangle"
+    );
+    assert_eq!(pages[0].height, 80);
+}
+
+#[test]
+fn corrupted_project_returns_error_instead_of_panicking() {
+    let dir = temp_dir("corrupt-project");
+    let image = RgbImage::from_pixel(20, 20, Rgb([1, 2, 3]));
+    let saved = project::save_project(
+        &dir.join("broken.zpproj"),
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &json!({"title": "broken"}),
+    )
+    .unwrap();
+    std::fs::write(saved.join("project.json"), b"{not valid json").unwrap();
+    assert!(project::load_project(&saved).is_err());
     std::fs::remove_dir_all(&dir).ok();
 }
