@@ -112,6 +112,7 @@ export interface TextItem extends BaseItem {
   autoFit?: boolean;
   underline?: boolean;
   letterSpacing?: number;
+  direction?: "horizontal" | "vertical";
   layer: "text";
 }
 
@@ -236,6 +237,7 @@ export interface TextStyle {
   autoFit?: boolean;
   underline?: boolean;
   letterSpacing?: number;
+  direction?: "horizontal" | "vertical";
 }
 
 export interface ShapeStyle {

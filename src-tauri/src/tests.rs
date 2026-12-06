@@ -1878,7 +1878,7 @@ fn export_pages_keeps_one_file_per_page() {
         text_boost: None,
         page_wise: true,
     };
-    let pages = vec![(0u32, 100u32), (100, 100), (200, 100)];
+    let pages = vec![(0u32, 100u32, 100u32), (100, 100, 100), (200, 100, 100)];
     let result = exporter::export_pages(&image, &[], &dir, &options, &pages).unwrap();
     assert_eq!(result.files.len(), 3);
     assert!(result.zip_path.is_some());
@@ -1916,4 +1916,91 @@ fn cleaning_radius_widens_the_inpaint_mask() {
         dark(&wide),
         dark(&small)
     );
+}
+
+#[test]
+fn vertical_glyphs_follow_the_shared_layout_rules() {
+    let (glyphs, cell) = render::vertical_glyphs("あA1", 120.0, 200.0, 20.0, 1.2, 0.0, "center");
+    assert_eq!(cell, 20.0);
+    assert_eq!(glyphs.len(), 3);
+    assert_eq!(glyphs[0].1, 100.0);
+    assert!(!glyphs[0].3);
+    assert!(glyphs[1].3 && glyphs[2].3);
+
+    let (columns, _) = render::vertical_glyphs("あ\nい", 120.0, 200.0, 20.0, 1.2, 0.0, "left");
+    assert_eq!(columns[1].1, 76.0);
+    assert_eq!(columns[0].2, 0.0);
+}
+
+#[test]
+fn renderer_draws_vertical_text_inside_the_box() {
+    let mut canvas = RgbaImage::from_pixel(160, 260, Rgba([255, 255, 255, 255]));
+    let items = vec![json!({
+        "kind": "text", "x": 20, "y": 20, "w": 100, "h": 200,
+        "text": "Вертикаль1", "fontFamily": "DejaVu Sans", "fontSize": 28,
+        "color": "#111111", "strokeWidth": 0, "direction": "vertical"
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    let dark = canvas.pixels().filter(|pixel| pixel[0] < 60).count();
+    assert!(dark > 100, "vertical glyphs should be drawn");
+}
+
+#[test]
+fn project_meta_roundtrips_page_infos() {
+    let dir = temp_dir("project-pages");
+    let image = RgbImage::from_pixel(120, 240, Rgb([10, 20, 30]));
+    let pages = vec![
+        json!({"index": 0, "name": "001.jpg", "path": "001.jpg", "width": 120,
+               "height": 100, "y": 0, "format": "JPEG", "extension_mismatch": false}),
+        json!({"index": 1, "name": "002.jpg", "path": "002.jpg", "width": 120,
+               "height": 140, "y": 100, "format": "JPEG", "extension_mismatch": false}),
+    ];
+    let meta = json!({"title": "Страницы", "page_infos": pages});
+    let saved = project::save_project(
+        &dir.join("pages.zpproj"),
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &meta,
+    )
+    .unwrap();
+    let loaded = project::load_project(&saved).unwrap();
+    let restored: Vec<stitcher::PageInfo> =
+        serde_json::from_value(loaded.meta["page_infos"].clone()).unwrap();
+    assert_eq!(restored.len(), 2);
+    assert_eq!(restored[1].height, 140);
+    assert_eq!(restored[1].y, 100);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn export_pages_respects_cropped_page_width() {
+    let dir = temp_dir("page-width");
+    let image = RgbImage::from_pixel(120, 60, Rgb([200, 200, 200]));
+    let options = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 1000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "pages".into(),
+        page_index: None,
+        mobile_width: Some(720),
+        text_boost: Some(1.2),
+        page_wise: true,
+    };
+    let result =
+        exporter::export_pages(&image, &[], &dir, &options, &[(0, 30, 120), (30, 30, 60)]).unwrap();
+    assert_eq!(result.files.len(), 2);
+    let first = image::open(&result.files[0]).unwrap();
+    let second = image::open(&result.files[1]).unwrap();
+    assert_eq!((first.width(), first.height()), (120, 30));
+    assert_eq!(
+        (second.width(), second.height()),
+        (60, 30),
+        "белое поле не обрезано"
+    );
+    std::fs::remove_dir_all(&dir).ok();
 }
