@@ -67,3 +67,16 @@ describe("text direction persistence", () => {
     expect(fallback.textStyle.direction).toBe("horizontal");
   });
 });
+
+describe("panel tab persistence", () => {
+  it("restores the right panel tab and rejects unknown tabs", () => {
+    const storage = memoryStorage();
+    const settings = defaultSettings();
+    settings.panels.rightTab = "export";
+    saveSettings(settings, storage);
+    expect(loadSettings(storage).panels.rightTab).toBe("export");
+
+    const fallback = migrateSettings({ panels: { rightTab: "warp" } });
+    expect(fallback.panels.rightTab).toBe("warp");
+  });
+});

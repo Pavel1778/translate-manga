@@ -11,6 +11,7 @@ import {
   moveItemsToLayer,
   moveLayer,
   normalizeLayers,
+  pickActiveLayer,
   sortItemsByLayer,
 } from "./layers";
 import type { Item, TextItem } from "../types";
@@ -130,5 +131,17 @@ describe("layers", () => {
     const moved = moveItemsToLayer(items, ["a", "c"], "two");
     expect(moved.map((item) => item.layerId)).toEqual(["two", "one", "two"]);
     expect(layerItemCount(moved, "two")).toBe(2);
+  });
+});
+
+describe("pickActiveLayer", () => {
+  it("restores a saved layer that still exists and falls back otherwise", () => {
+    const layers = [
+      { id: "layer-shapes", name: "Фигуры", visible: true, locked: false, opacity: 1 },
+      { id: "layer-text", name: "Текст", visible: true, locked: false, opacity: 1 },
+    ];
+    expect(pickActiveLayer(layers, "layer-shapes")).toBe("layer-shapes");
+    expect(pickActiveLayer(layers, "missing")).toBe("layer-text");
+    expect(pickActiveLayer(layers, undefined)).toBe("layer-text");
   });
 });
