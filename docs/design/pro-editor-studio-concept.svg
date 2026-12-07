@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs><style>
+ text{font-family:Inter,Arial,sans-serif;fill:#e5e7ee} .muted{fill:#9299a9} .dim{fill:#707989} .tiny{font-size:12px} .small{font-size:14px} .label{font-size:15px;font-weight:600} .heading{font-size:19px;font-weight:600} .line{stroke:#343b48;stroke-width:1} .icon{stroke:#b5bbc9;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style></defs>
+<rect width="1600" height="1000" fill="#17191f"/>
+<!-- top -->
+<rect width="1600" height="52" fill="#20232b"/><path d="M0 52H1600" class="line"/>
+<rect x="17" y="12" width="28" height="28" rx="6" fill="#8b7cf6"/><text x="24" y="32" font-size="16" font-weight="700">Z</text>
+<text x="57" y="24" class="small" font-weight="700">PRO EDITOR</text><text x="57" y="40" class="tiny muted">Зато Перевели Studio</text>
+<path d="M233 11V41" class="line"/><text x="252" y="31" class="small muted">Файл　 Правка　 Изображение　 Слой　 Текст　 Фильтр　 Вид</text>
+<text x="1080" y="31" class="small muted">↶　 ↷</text><rect x="1154" y="11" width="132" height="30" rx="5" fill="#292e38"/><text x="1171" y="31" class="small">⌕  Поиск команд</text><text x="1293" y="31" class="tiny dim">Ctrl K</text>
+<circle cx="1372" cy="26" r="4" fill="#50c99a"/><text x="1383" y="31" class="small muted">Сохранено</text><rect x="1493" y="10" width="88" height="32" rx="5" fill="#8b7cf6"/><text x="1507" y="31" class="small" font-weight="600">Экспорт</text>
+<!-- workspace bar -->
+<rect y="53" width="1600" height="47" fill="#20232b"/><text x="20" y="82" class="tiny dim" letter-spacing="1">РАБОЧЕЕ ПРОСТРАНСТВО</text>
+<rect x="216" y="60" width="105" height="32" rx="5" fill="#343b48"/><text x="235" y="81" class="small" fill="#fff">Редактор</text><text x="346" y="81" class="small muted">Перевод</text><text x="444" y="81" class="small muted">Ретушь</text><text x="529" y="81" class="small muted">Верстка</text><text x="617" y="81" class="small muted">Глава</text><text x="1457" y="81" class="small muted">⊞  Панели</text><path d="M0 100H1600" class="line"/>
+<!-- tools -->
+<rect x="0" y="101" width="62" height="686" fill="#20232b"/><path d="M62 101V787" class="line"/>
+<rect x="10" y="116" width="42" height="42" rx="6" fill="#343b48"/><path d="M22 126l16 13-8 1-3 7z" class="icon"/><rect x="10" y="116" width="3" height="42" rx="1" fill="#8b7cf6"/>
+<path d="M21 184h20v15H21z M21 184l4-4 M41 184l-4-4 M21 199l4 4 M41 199l-4 4" class="icon"/>
+<path d="M23 239l16-16 4 4-16 16-6 2z" class="icon"/><path d="M22 280h20 M32 280v18 M26 298h12" class="icon"/>
+<rect x="21" y="323" width="21" height="17" rx="5" class="icon"/><path d="M26 340l-3 5 8-5" class="icon"/>
+<path d="M22 380l15-15 6 6-15 15-7 1z" class="icon"/><path d="M23 423l14-14 6 6-14 14h-6z" class="icon"/>
+<circle cx="30" cy="459" r="8" class="icon"/><path d="M36 465l7 7 M21 494h20 M31 484v20" class="icon"/>
+<path d="M15 523H47" class="line"/><circle cx="31" cy="552" r="10" fill="#ececf2"/><circle cx="38" cy="560" r="8" fill="#292e38" stroke="#9299a9"/>
+<!-- central workspace -->
+<rect x="63" y="101" width="1197" height="39" fill="#252932"/><rect x="74" y="108" width="216" height="32" rx="4" fill="#17191f"/><text x="89" y="129" class="small">Глава 01 · Страница 04</text><text x="270" y="129" class="muted small">×</text><text x="1136" y="128" class="small muted">◫　 125%　⌄</text>
+<rect x="63" y="140" width="1197" height="647" fill="#17191f"/>
+<!-- canvas, schematic artwork -->
+<rect x="442" y="163" width="442" height="601" rx="2" fill="#101217" opacity=".65"/><rect x="435" y="157" width="442" height="601" fill="#f1f0ed"/>
+<rect x="453" y="175" width="406" height="224" fill="#c5c8c8" stroke="#383b40" stroke-width="3"/><path d="M455 365L546 277 608 332 702 235 857 375V397H455Z" fill="#8f9696"/><path d="M455 381L560 318 631 371 709 306 857 389" fill="none" stroke="#6b7274" stroke-width="5"/>
+<ellipse cx="565" cy="224" rx="82" ry="32" fill="#fff" stroke="#252932" stroke-width="2"/><path d="M614 246l23 23-6-31" fill="#fff" stroke="#252932" stroke-width="2"/><text x="512" y="229" font-size="13" fill="#272a30" style="fill:#272a30">Мы почти на месте.</text>
+<rect x="453" y="410" width="197" height="330" fill="#b8bcbc" stroke="#383b40" stroke-width="3"/><path d="M475 739q15-132 78-137 68 5 83 137" fill="#5f6669"/><ellipse cx="552" cy="555" rx="45" ry="61" fill="#e1dfd9" stroke="#444" stroke-width="3"/><path d="M507 552q-5-80 49-78 54 5 42 78l-20-41-33 23-28-14z" fill="#4d5156"/>
+<rect x="661" y="410" width="198" height="330" fill="#d4d6d4" stroke="#383b40" stroke-width="3"/><path d="M662 692l196-177M662 722l196-177M685 739l174-159" stroke="#afb4b2" stroke-width="5"/><ellipse cx="760" cy="483" rx="76" ry="43" fill="white" stroke="#35383c" stroke-width="2"/><text x="712" y="479" font-size="13" style="fill:#272a30">Тогда идём</text><text x="733" y="498" font-size="13" style="fill:#272a30">вместе!</text>
+<rect x="682" y="452" width="156" height="65" rx="2" fill="none" stroke="#8b7cf6" stroke-width="2" stroke-dasharray="5 3"/><g fill="#8b7cf6"><rect x="678" y="448" width="8" height="8"/><rect x="834" y="448" width="8" height="8"/><rect x="678" y="513" width="8" height="8"/><rect x="834" y="513" width="8" height="8"/></g>
+<!-- inspector -->
+<rect x="1260" y="101" width="340" height="686" fill="#20232b"/><path d="M1260 101V787" class="line"/><text x="1280" y="128" class="small" font-weight="600">Слои</text><text x="1352" y="128" class="small muted">Свойства</text><text x="1451" y="128" class="small muted">История</text><path d="M1277 139H1324" stroke="#8b7cf6" stroke-width="2"/><path d="M1260 140H1600" class="line"/>
+<text x="1280" y="170" class="tiny dim" letter-spacing="1">СЛОИ СТРАНИЦЫ</text><text x="1532" y="170" class="small muted">＋　⋯</text>
+<rect x="1270" y="183" width="320" height="50" rx="5" fill="#343b48"/><rect x="1281" y="193" width="29" height="29" rx="4" fill="#55526f"/><text x="1290" y="213" class="small">T</text><text x="1322" y="204" class="small">Реплика 04</text><text x="1322" y="220" class="tiny muted">Текст · Normal</text><text x="1540" y="212" class="small muted">◉　⋮</text>
+<rect x="1281" y="245" width="29" height="29" rx="4" fill="#292e38"/><text x="1290" y="265" class="small">T</text><text x="1322" y="264" class="small muted">Реплика 03</text><text x="1540" y="264" class="small muted">◉　⋮</text>
+<rect x="1281" y="292" width="29" height="29" rx="4" fill="#292e38"/><text x="1289" y="312" class="small">◇</text><text x="1322" y="311" class="small muted">Фигуры</text><text x="1540" y="311" class="small muted">◉　⋮</text>
+<rect x="1281" y="339" width="29" height="29" rx="4" fill="#292e38"/><text x="1289" y="359" class="small">▧</text><text x="1322" y="358" class="small muted">Очищенное изображение</text><text x="1540" y="358" class="small muted">◉　⋮</text>
+<path d="M1260 397H1600" class="line"/><text x="1280" y="427" class="label">Свойства текста</text><text x="1557" y="427" class="muted">⌃</text>
+<text x="1280" y="462" class="tiny muted">ШРИФТ</text><rect x="1280" y="473" width="300" height="34" rx="4" fill="#292e38"/><text x="1292" y="495" class="small">Comic Neue</text><text x="1557" y="495" class="muted">⌄</text>
+<text x="1280" y="538" class="tiny muted">РАЗМЕР</text><text x="1438" y="538" class="tiny muted">ИНТЕРВАЛ</text><rect x="1280" y="549" width="140" height="34" rx="4" fill="#292e38"/><rect x="1438" y="549" width="142" height="34" rx="4" fill="#292e38"/><text x="1292" y="571" class="small">24 px</text><text x="1450" y="571" class="small">1.2</text>
+<text x="1280" y="613" class="tiny muted">ВЫРАВНИВАНИЕ</text><rect x="1280" y="624" width="300" height="35" rx="4" fill="#292e38"/><text x="1296" y="647" class="small muted">☰　　 ☷　　 ☰</text><rect x="1336" y="628" width="36" height="27" rx="4" fill="#49455f"/><text x="1348" y="647" class="small">≡</text>
+<text x="1280" y="693" class="tiny muted">ЦВЕТ ТЕКСТА</text><rect x="1280" y="704" width="300" height="34" rx="4" fill="#292e38"/><rect x="1290" y="712" width="18" height="18" rx="3" fill="#1b1d22" stroke="#747a86"/><text x="1320" y="726" class="small">#1B1D22</text>
+<!-- filmstrip -->
+<rect y="787" width="1600" height="184" fill="#20232b"/><path d="M0 787H1600" class="line"/><text x="20" y="817" class="label">Страницы проекта</text><text x="196" y="817" class="small muted">82 страницы</text><text x="1410" y="817" class="small muted">⊞　Свернуть　⌄</text>
+<g transform="translate(20 832)"><rect width="68" height="94" rx="3" fill="#ced0cd"/><path d="M5 31H63 M5 58H63" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">01</text></g>
+<g transform="translate(108 832)"><rect width="68" height="94" rx="3" fill="#b9bcb9"/><path d="M5 45H63 M34 5V45 M5 72H63" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">02</text></g>
+<g transform="translate(196 832)"><rect width="68" height="94" rx="3" fill="#d6d6d0"/><path d="M5 30H63 M5 64H63 M30 64V89" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">03</text></g>
+<g transform="translate(284 832)"><rect x="-3" y="-3" width="74" height="100" rx="5" fill="none" stroke="#8b7cf6" stroke-width="2"/><rect width="68" height="94" rx="3" fill="#eee"/><path d="M5 38H63 M5 89H63 M34 38V89" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny" style="fill:#a99dfb">04</text></g>
+<g transform="translate(372 832)"><rect width="68" height="94" rx="3" fill="#bfc2c0"/><path d="M5 46H63 M5 75H63" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">05</text></g>
+<g transform="translate(460 832)"><rect width="68" height="94" rx="3" fill="#d2d2cf"/><path d="M5 25H63 M5 61H63 M33 25V61" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">06</text></g>
+<g transform="translate(548 832)"><rect width="68" height="94" rx="3" fill="#b9bdba"/><path d="M5 31H63 M5 60H63" stroke="#707676" stroke-width="3"/><text x="25" y="116" class="tiny muted">07</text></g>
+<text x="679" y="885" class="small dim">→　Остальные страницы</text><rect x="1258" y="847" width="298" height="58" rx="5" fill="#292e38"/><text x="1274" y="870" class="small">Страница 04</text><circle cx="1279" cy="889" r="4" fill="#e5b75c"/><text x="1290" y="893" class="tiny muted">Верстка · требуется проверка</text>
+<rect y="971" width="1600" height="29" fill="#191c23"/><text x="20" y="990" class="tiny muted">Выделение　 ·　 Страница 04 / 82</text><text x="1233" y="990" class="tiny muted">800 × 1200 px　 ·　 125%　 ·　 Концепт, не интерфейс приложения</text>
+</svg>
