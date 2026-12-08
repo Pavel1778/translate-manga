@@ -63,10 +63,18 @@ export default function TranslationPanel({
   }, [translations, scope, pageIndex, regionById]);
 
   // Translation ids are not OCR region ids: the translation queue works on regions.
-  const pendingRegionIds = translations
-    .filter((item) => item.status === "pending" || item.status === "error")
-    .map((item) => item.regionId)
-    .filter((value): value is string => !!value);
+  const pendingRegionIds = Array.from(
+    new Set(
+      translations
+        .filter((item) => item.status === "pending" || item.status === "error")
+        .map((item) => item.regionId)
+        .filter((value): value is string => !!value)
+        .filter((id) => {
+          const region = regionById.get(id);
+          return !!region && !region.excluded;
+        })
+    )
+  );
 
   const addGlossary = () => {
     if (!source.trim() || !target.trim()) return;

@@ -277,6 +277,8 @@ export interface ExportOptions {
   mobileWidth?: number;
   textBoost?: number;
   pageWise?: boolean;
+  pageStart?: number | null;
+  pageEnd?: number | null;
 }
 
 export const exportChapterV2 = (

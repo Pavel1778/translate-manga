@@ -1,5 +1,6 @@
-use crate::render::{render_items, FontCache};
-use crate::util::luma;
+use crate::psd::{rgba_from_rgb, write_psd, PsdLayer};
+use crate::render::{render_item_layer, render_items, FontCache};
+use crate::util::{luma, value_str};
 use image::{RgbImage, Rgba, RgbaImage};
 use serde_json::Value;
 use std::fs::File;
@@ -240,6 +241,24 @@ pub struct ExportOptions {
     pub text_boost: Option<f32>,
     #[serde(default)]
     pub page_wise: bool,
+    #[serde(default)]
+    pub page_start: Option<usize>,
+    #[serde(default)]
+    pub page_end: Option<usize>,
+}
+
+/// Validates a half-open page range `[start, end)` and clamps it to the chapter.
+pub fn page_range(
+    len: usize,
+    start: Option<usize>,
+    end: Option<usize>,
+) -> Result<(usize, usize), String> {
+    let start = start.unwrap_or(0).min(len);
+    let end = end.unwrap_or(len).min(len);
+    if start >= end {
+        return Err("Пустой диапазон страниц для экспорта".into());
+    }
+    Ok((start, end))
 }
 
 fn encode_image(
@@ -314,6 +333,9 @@ pub fn export_chapter_v2(
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
     let format = options.format.as_str();
+    if format == "psd" {
+        return export_psd_single(image, items, out_dir, options, item_offset_y);
+    }
     let png = format == "png";
     let quality = options.quality.clamp(30, 100);
 
@@ -527,6 +549,140 @@ fn export_mobile(
 
 /// Exports one file per source page instead of smart strip cuts. This keeps the
 /// chapter's page numbering intact, which upload targets expect.
+fn psd_item_name(item: &Value, index: usize) -> String {
+    if let Some(name) = item.get("name").and_then(|value| value.as_str()) {
+        let ascii: String = name
+            .chars()
+            .filter(|character| character.is_ascii_graphic() || *character == ' ')
+            .take(40)
+            .collect();
+        if !ascii.trim().is_empty() {
+            return ascii.trim().to_string();
+        }
+    }
+    let kind = value_str(item, "kind", "item");
+    if kind == "text" {
+        let text = value_str(item, "text", "");
+        let ascii: String = text
+            .chars()
+            .filter(|character| character.is_ascii_graphic() || *character == ' ')
+            .take(30)
+            .collect();
+        if !ascii.trim().is_empty() {
+            return format!("Text {} {}", index + 1, ascii.trim());
+        }
+        return format!("Text {}", index + 1);
+    }
+    format!("Shape {}", index + 1)
+}
+
+fn write_psd_page(
+    background: RgbaImage,
+    items: &[Value],
+    offset_y: i32,
+    out_dir: &Path,
+    file_name: &str,
+    fonts: &mut FontCache,
+) -> Result<PathBuf, String> {
+    let width = background.width();
+    let height = background.height();
+    let mut composite = background.clone();
+    render_items(&mut composite, items, offset_y, fonts);
+
+    let mut layers = vec![PsdLayer::new("Background", background, 0, 0)];
+    for (index, item) in items.iter().enumerate() {
+        let Some(rendered) = render_item_layer(item, offset_y, fonts) else {
+            continue;
+        };
+        let source_width = rendered.image.width() as i32;
+        let source_height = rendered.image.height() as i32;
+        let x0 = rendered.dx.max(0);
+        let y0 = rendered.dy.max(0);
+        let x1 = (rendered.dx + source_width).min(width as i32);
+        let y1 = (rendered.dy + source_height).min(height as i32);
+        if x1 <= x0 || y1 <= y0 {
+            continue;
+        }
+        let image = image::imageops::crop_imm(
+            &rendered.image,
+            (x0 - rendered.dx) as u32,
+            (y0 - rendered.dy) as u32,
+            (x1 - x0) as u32,
+            (y1 - y0) as u32,
+        )
+        .to_image();
+        layers.push(PsdLayer::new(psd_item_name(item, index), image, x0, y0));
+    }
+
+    let path = out_dir.join(format!("{file_name}.psd"));
+    write_psd(&path, width, height, &layers, &composite)?;
+    Ok(path)
+}
+
+pub fn export_psd_pages(
+    image: &RgbImage,
+    items: &[Value],
+    out_dir: &Path,
+    options: &ExportOptions,
+    pages: &[(u32, u32, u32)],
+) -> Result<ExportResult, String> {
+    std::fs::create_dir_all(out_dir)
+        .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
+    let mut fonts = FontCache::new();
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut cuts: Vec<u32> = vec![0];
+
+    for (index, (y, height, width)) in pages.iter().enumerate() {
+        let top = (*y).min(image.height().saturating_sub(1));
+        let height = (*height).min(image.height().saturating_sub(top)).max(1);
+        let page_width = (*width).min(image.width()).max(1);
+        cuts.push(top + height);
+        let crop = image::imageops::crop_imm(image, 0, top, page_width, height).to_image();
+        let path = write_psd_page(
+            rgba_from_rgb(&crop),
+            items,
+            top as i32,
+            out_dir,
+            &format!("{:03}", options.page_start.unwrap_or(0) + index + 1),
+            &mut fonts,
+        )?;
+        files.push(path);
+    }
+
+    let _ = options;
+    Ok(ExportResult {
+        files,
+        zip_path: None,
+        cuts,
+    })
+}
+
+pub fn export_psd_single(
+    image: &RgbImage,
+    items: &[Value],
+    out_dir: &Path,
+    options: &ExportOptions,
+    offset_y: i32,
+) -> Result<ExportResult, String> {
+    std::fs::create_dir_all(out_dir)
+        .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
+    let mut fonts = FontCache::new();
+    let name = sanitize_archive_name(&options.archive_name);
+    let path = write_psd_page(
+        rgba_from_rgb(image),
+        items,
+        offset_y,
+        out_dir,
+        &name,
+        &mut fonts,
+    )?;
+    Ok(ExportResult {
+        files: vec![path],
+        zip_path: None,
+        cuts: vec![0, image.height()],
+    })
+}
+
 pub fn export_pages(
     image: &RgbImage,
     items: &[Value],
@@ -534,6 +690,9 @@ pub fn export_pages(
     options: &ExportOptions,
     pages: &[(u32, u32, u32)],
 ) -> Result<ExportResult, String> {
+    if options.format == "psd" {
+        return export_psd_pages(image, items, out_dir, options, pages);
+    }
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
     let png = options.format == "png";
@@ -568,7 +727,10 @@ pub fn export_pages(
                 .filter_map(|item| scale_item_for_mobile(item, ratio, boost, top, top + height))
                 .collect();
             render_items(&mut canvas, &adjusted, 0, &mut fonts);
-            let path = out_dir.join(format!("{:03}.{extension}", index + 1));
+            let path = out_dir.join(format!(
+                "{:03}.{extension}",
+                options.page_start.unwrap_or(0) + index + 1
+            ));
             encode_image(
                 &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
                 &path,
@@ -589,7 +751,10 @@ pub fn export_pages(
                 image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
                 options.scale,
             );
-            let path = out_dir.join(format!("{:03}.{extension}", index + 1));
+            let path = out_dir.join(format!(
+                "{:03}.{extension}",
+                options.page_start.unwrap_or(0) + index + 1
+            ));
             encode_image(&dynamic, &path, quality, png)?;
             files.push(path);
         }
@@ -609,4 +774,124 @@ pub fn export_pages(
         zip_path,
         cuts,
     })
+}
+
+#[cfg(test)]
+mod psd_export_tests {
+    use super::*;
+    use image::Rgb;
+
+    fn options() -> ExportOptions {
+        ExportOptions {
+            format: "psd".into(),
+            max_height: 4000,
+            quality: 90,
+            scale: 1.0,
+            zip: false,
+            archive_name: "chapter".into(),
+            page_index: None,
+            mobile_width: None,
+            text_boost: None,
+            page_wise: true,
+            page_start: None,
+            page_end: None,
+        }
+    }
+
+    #[test]
+    fn exports_one_layered_psd_per_page() {
+        let dir = std::env::temp_dir().join(format!("zps-psd-pages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let image = RgbImage::from_pixel(24, 40, Rgb([12, 34, 56]));
+        let items = vec![
+            serde_json::json!({
+                "kind": "text",
+                "x": 2,
+                "y": 4,
+                "w": 12,
+                "h": 8,
+                "text": "Hi",
+                "fontFamily": "DejaVu Sans",
+                "fontSize": 10,
+                "color": "#000000",
+                "lineSpacing": 1.2,
+                "align": "center",
+                "visible": true,
+                "layer": "text"
+            }),
+            serde_json::json!({
+                "kind": "rect",
+                "x": 1,
+                "y": 2,
+                "w": 5,
+                "h": 5,
+                "fill": "#ff0000",
+                "stroke": "#000000",
+                "strokeWidth": 1,
+                "radius": 0,
+                "opacity": 1.0,
+                "visible": true,
+                "layer": "shapes"
+            }),
+        ];
+        let result = export_psd_pages(
+            &image,
+            &items,
+            &dir,
+            &options(),
+            &[(0, 20, 24), (20, 20, 24)],
+        )
+        .expect("psd pages exported");
+        assert_eq!(result.files.len(), 2);
+        for path in &result.files {
+            let bytes = std::fs::read(path).expect("read psd");
+            assert_eq!(&bytes[0..4], b"8BPS");
+            assert!(bytes.len() > 100);
+            // Background + one raster layer per text/shape object.
+            assert_eq!(i16::from_be_bytes([bytes[42], bytes[43]]), 3);
+            assert!(bytes.windows(9).any(|window| window == b"Text 1 Hi"));
+            assert!(bytes.windows(7).any(|window| window == b"Shape 2"));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn validates_page_ranges() {
+        assert_eq!(page_range(10, None, None).unwrap(), (0, 10));
+        assert_eq!(page_range(10, Some(3), Some(7)).unwrap(), (3, 7));
+        assert_eq!(page_range(10, Some(8), Some(99)).unwrap(), (8, 10));
+        assert!(page_range(10, Some(5), Some(5)).is_err());
+        assert!(page_range(0, None, None).is_err());
+    }
+
+    #[test]
+    fn names_range_files_by_original_page_numbers() {
+        let dir = std::env::temp_dir().join(format!("zps-psd-range-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let image = RgbImage::from_pixel(12, 20, Rgb([9, 8, 7]));
+        let mut opts = options();
+        opts.page_start = Some(4);
+        opts.page_end = Some(6);
+        let result = export_psd_pages(&image, &[], &dir, &opts, &[(0, 10, 12), (10, 10, 12)])
+            .expect("range psd");
+        let names: Vec<String> = result
+            .files
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(names, vec!["005.psd", "006.psd"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn exports_single_page_psd() {
+        let dir = std::env::temp_dir().join(format!("zps-psd-single-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let image = RgbImage::from_pixel(16, 16, Rgb([1, 2, 3]));
+        let result = export_psd_single(&image, &[], &dir, &options(), 0).expect("single psd");
+        assert_eq!(result.files.len(), 1);
+        let bytes = std::fs::read(&result.files[0]).expect("read psd");
+        assert_eq!(&bytes[0..4], b"8BPS");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

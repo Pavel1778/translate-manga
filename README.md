@@ -6,21 +6,28 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.2.0
+## Статус релиза 1.2.1
 
-- Pro Editor 1.2.0: новый каркас редактора (меню, панели, inline-редактирование
-  текста, история, операции со страницами) плюс перенесённые из 1.1.0
-  вертикальный текст, сохранение настроек, экспорт по ширине страницы и маска
-  области после Crop.
-- Rust: **102** теста PASS, 4 ignored; frontend: **126** тестов PASS.
-- `cargo fmt --check`, `cargo check --locked`, `npm run build`, `tsc`,
+- Pro Editor 1.2.1: исправления аудита и доведение 1.2.0 до стабильного
+  состояния — ChapterPanel, поиск/замена, пресеты, PSD-экспорт со слоями,
+  вертикальный текст, слои и группы, Undo/Redo, Split View.
+- Frontend: **217** тестов PASS (32 файла); Rust: **121** PASS, 9 ignored.
+- `cargo fmt --check`, `cargo check --locked`, `npm run build`, `tsc --noEmit`,
   `npm audit --audit-level=high` — PASS, 0 уязвимостей.
-- GUI проверен в живом приложении (Xvfb): Crop, текст (включая вертикальный),
-  слои, история, экспорт.
+- GUI проверен в живом приложении (Xvfb) на главе из 82 страниц
+  (800×41240): Split View по `Ctrl+Shift+D`, создание и inline-редактирование
+  текста, Undo/Redo, видимость и дублирование слоёв, поиск по главе,
+  автосохранение.
+- PSD: **экспорт** (фон + растровый слой на каждый текст/фигуру) проверен
+  `psd-tools` и ImageMagick. **Импорт PSD не поддерживается** — импортёр
+  сообщает об этом явно.
 - Формат `.zpproj` совместим с 1.0.0 и 1.1.0; слои мигрируют автоматически.
-- Windows-установщик проверен структурно; запуск на реальной Windows
-  не выполнялся.
+- Linux-пакет **1.2.1** собран и запущен в GUI (Xvfb). Windows-установщик
+  1.2.0 проверен структурно; запуск на реальной Windows не выполнялся.
 - Production updater не настроен: ключи подписи задаёт владелец вне репозитория.
+
+Что нового в 1.2.1 — см. [CHANGELOG.md](CHANGELOG.md) и
+[docs/FINAL_AUDIT_PRO_EDITOR.md](docs/FINAL_AUDIT_PRO_EDITOR.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
@@ -37,12 +44,20 @@
   защита ручных правок.
 - **Split View**: оригинал и OCR слева, клин и перевод справа; независимые
   viewport, синхронный зум/пан, сравнение версий.
+- **Панель «Глава»**: готовность перевода по страницам, поиск и замена по
+  всему тексту и переводам, массовые стили, глоссарий, вставка всех готовых
+  переводов в текст.
+- **Сравнение «до/после»**: перетаскиваемая граница оригинала и результата
+  прямо на холсте (`\`).
+- **Пресеты текста**: встроенные и пользовательские шаблоны реплик,
+  сохраняются между запусками.
 - **Очистка OCR-блоков**: выбранные, страница, глава, исключение отдельных
   регионов, прогресс пакетной очистки, Undo/Redo.
 - **Мультивыбор и группы**, полная панель объектов, выравнивание и распределение.
 - **Autosave Recovery** с проверкой целостности, резервной копией проекта
   (`<проект>.backup`) и восстановлением после аварийного завершения.
-- **Экспорт**: JPEG части, JPEG long image, PNG, ZIP, CBZ, папка; вся глава или
+- **Экспорт**: JPEG части, JPEG long image, PNG, ZIP, CBZ, папка, PSD со
+  слоями (фон + отдельный слой на каждый текст/фигуру); вся глава или
   текущая страница; качество, масштаб, максимальная высота.
 
 ### Импорт главы
@@ -121,6 +136,7 @@
 | `Ctrl+O` | Открыть папку с главой |
 | `Ctrl+S` | Сохранить проект |
 | `Ctrl+E` | Экспортировать главу |
+| `\` | Сравнить оригинал и результат |
 | `Ctrl+Shift+D` | Включить / выключить Split View |
 | `Ctrl+Shift+L` | Переключить светлую / тёмную тему |
 | `Ctrl+G` / `Ctrl+Shift+G` | Сгруппировать / разгруппировать |
@@ -135,13 +151,13 @@
 ### Debian Linux
 
 ```bash
-sudo apt install ./releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb
+sudo apt install ./releases/1.2.1/zato-pereveli-studio_1.2.1_amd64.deb
 ```
 
 или
 
 ```bash
-sudo dpkg -i releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb
+sudo dpkg -i releases/1.2.1/zato-pereveli-studio_1.2.1_amd64.deb
 sudo apt -f install
 ```
 
@@ -194,15 +210,30 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 Готовые файлы складываются в `releases/`:
 
-- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb` — установщик Debian;
-- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.AppImage` — AppImage для Linux updater;
-- `releases/1.2.0/zato-pereveli-studio_1.2.0_x64-setup.exe` — установщик Windows (NSIS).
+- `releases/1.2.1/zato-pereveli-studio_1.2.1_amd64.deb` — актуальный Debian-пакет;
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.deb` — предыдущий Debian-пакет;
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_amd64.AppImage` — AppImage для Linux updater (1.2.0);
+- `releases/1.2.0/zato-pereveli-studio_1.2.0_x64-setup.exe` — установщик Windows (NSIS, 1.2.0).
 
 ## Архитектура
 
 - `src-tauri/src/stitcher.rs` — натуральная сортировка, Lanczos3, склейка.
 - `src-tauri/src/cleaner.rs` — кисть, штамп, умная маска, inpainting-диффузия.
-- `src-tauri/src/exporter.rs` — поиск пробелов по дисперсии строк, JPEG, ZIP.
+- `src-tauri/src/exporter.rs` — поиск пробелов по дисперсии строк, JPEG, ZIP,
+  PSD-экспорт по страницам.
+- `src-tauri/src/psd.rs` — минимальный layered PSD writer (RGB/8-bit, raw
+  channel data), без внешних зависимостей. PSD поддерживается только для
+  экспорта; импорт явно отклоняется.
+- `src/lib/chapterText.ts` — поиск/замена по главе, глоссарий, готовность
+  перевода, контекст батча.
+- `src/lib/textPresets.ts` — встроенные и пользовательские пресеты текста.
+- `src/lib/history.ts` — состояние Undo/Redo, включая смешанные
+  растрово-векторные шаги.
+- `src/lib/contentShift.ts` — перенос объектов и OCR-регионов после
+  вертикальной обрезки и удаления полосы.
+- `src/lib/projectMeta.ts` — единая сборка `meta` проекта (включая
+  `page_infos`, группы, слои, OCR, переводы и версии).
+- `src/components/editor/ChapterPanel.tsx` — панель массовых операций главы.
 - `src-tauri/src/render.rs` — рендер фигур и текста системными шрифтами при экспорте.
 - `src-tauri/src/project.rs` — сохранение и загрузка `.zpproj`.
 - `src-tauri/src/stitcher.rs` — импорт, определение формата по сигнатуре, ошибки страниц.
@@ -218,11 +249,13 @@ npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles ns
 
 | Файл | Платформа | Размер | Статус |
 | --- | --- | --- | --- |
-| `zato-pereveli-studio_1.2.0_amd64.deb` | Debian 13 / amd64 | 3,9 МБ | метаданные, зависимости и SHA256 проверены |
-| `zato-pereveli-studio_1.2.0_x64-setup.exe` | Windows 10/11 / x64 | 3,8 МБ | payload x64 и WebView2 проверены; запуск не выполнялся |
-| `zato-pereveli-studio_1.2.0_amd64.AppImage` | Linux / amd64 | 92 МБ | ELF и запуск в GUI (Xvfb) проверены |
+| `releases/1.2.1/zato-pereveli-studio_1.2.1_amd64.deb` | Debian 13 / amd64 | 5,2 МБ | метаданные, содержимое, SHA256 и запуск в GUI (Xvfb) проверены |
+| `zato-pereveli-studio_1.2.0_amd64.deb` | Debian 13 / amd64 | 3,9 МБ | предыдущий релиз, метаданные и SHA256 проверены |
+| `zato-pereveli-studio_1.2.0_x64-setup.exe` | Windows 10/11 / x64 | 3,8 МБ | предыдущий релиз; payload и WebView2 проверены, запуск не выполнялся |
+| `zato-pereveli-studio_1.2.0_amd64.AppImage` | Linux / amd64 | 92 МБ | предыдущий релиз; ELF и запуск в GUI (Xvfb) проверены |
 
-Контрольные суммы — в `releases/1.2.0/SHA256SUMS.txt`.
+Контрольные суммы — в `releases/1.2.1/SHA256SUMS.txt` и
+`releases/1.2.0/SHA256SUMS.txt`.
 
 Полная пересборка Linux-артефактов:
 
@@ -248,7 +281,13 @@ python3 scripts/verify_release.py
 - [docs/WINDOWS.md](docs/WINDOWS.md) — проверки Windows и smoke-test;
 - [docs/UPDATER.md](docs/UPDATER.md) — ключи, подпись, latest.json;
 - [docs/TESTING.md](docs/TESTING.md) — тесты и результаты;
-- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — как снимать скриншоты.
+- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) — как снимать скриншоты;
+- [docs/PRO_EDITOR_ROADMAP_1.3.md](docs/PRO_EDITOR_ROADMAP_1.3.md) — что
+  сделано и приоритеты для масок, перспективы и настраиваемых хоткеев;
+- [docs/AUDIT_PRO_EDITOR_2026-12-07.md](docs/AUDIT_PRO_EDITOR_2026-12-07.md) —
+  предыдущий независимый аудит;
+- [docs/FINAL_AUDIT_PRO_EDITOR.md](docs/FINAL_AUDIT_PRO_EDITOR.md) — финальный
+  аудит 1.2.1: восстановление, исправления, PSD, проверки и ограничения.
 
 ## Лицензия
 

@@ -51,4 +51,26 @@ describe("HistoryPanel", () => {
     expect((screen.getByTitle("Отменить (Ctrl+Z)") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTitle("Повторить (Ctrl+Shift+Z)") as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it("saves and deletes versions", () => {
+    const onSaveVersion = vi.fn();
+    const onDeleteVersion = vi.fn();
+    render(
+      <HistoryPanel
+        entries={[]}
+        index={0}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onJump={vi.fn()}
+        versions={[{ id: "v1", name: "Версия 1", items: [], createdAt: 1 }]}
+        onSaveVersion={onSaveVersion}
+        onDeleteVersion={onDeleteVersion}
+      />
+    );
+    expect(screen.getByText("Версия 1")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("Сохранить текущее состояние как версию для сравнения"));
+    fireEvent.click(screen.getByTitle("Удалить версию"));
+    expect(onSaveVersion).toHaveBeenCalled();
+    expect(onDeleteVersion).toHaveBeenCalledWith("v1");
+  });
 });

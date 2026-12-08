@@ -161,8 +161,8 @@ impl Document {
                 format: "png".into(),
                 extension_mismatch: false,
             }];
-            self.pages = 1;
         }
+        self.pages = self.page_infos.len();
     }
 
     fn trim_history(&mut self) {
@@ -577,6 +577,40 @@ mod tests {
             decoded.get_pixel(1199, 149_999),
             &Rgb([(1199 % 251) as u8, (149_999 % 253) as u8, 7])
         );
+    }
+
+    #[test]
+    fn ensure_pages_syncs_counter_for_loaded_project() {
+        let mut document = Document::new(
+            image::RgbImage::new(5, 7),
+            "project".into(),
+            None,
+            0,
+            vec![
+                PageInfo {
+                    index: 0,
+                    name: "1".into(),
+                    path: String::new(),
+                    width: 5,
+                    height: 3,
+                    y: 0,
+                    format: "png".into(),
+                    extension_mismatch: false,
+                },
+                PageInfo {
+                    index: 1,
+                    name: "2".into(),
+                    path: String::new(),
+                    width: 5,
+                    height: 4,
+                    y: 3,
+                    format: "png".into(),
+                    extension_mismatch: false,
+                },
+            ],
+        );
+        document.ensure_pages();
+        assert_eq!(document.pages, 2);
     }
 
     #[test]

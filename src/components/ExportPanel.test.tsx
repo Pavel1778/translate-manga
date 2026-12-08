@@ -10,6 +10,8 @@ const settings: ExportSettings = {
   format: "zip",
   scale: 1,
   scope: "chapter",
+  pageFrom: 1,
+  pageTo: 1,
 };
 
 describe("ExportPanel", () => {
@@ -45,6 +47,39 @@ describe("ExportPanel", () => {
       />
     );
     expect(screen.getByText("Экспортировать страницу 8")).toBeTruthy();
+  });
+
+  it("shows a page range and labels the action", () => {
+    render(
+      <ExportPanel
+        settings={{ ...settings, scope: "range", pageFrom: 5, pageTo: 12 }}
+        setSettings={vi.fn()}
+        onChooseDirectory={vi.fn()}
+        onExport={vi.fn()}
+        busy={false}
+        pageCount={82}
+        activePage={7}
+      />
+    );
+    expect(screen.getByDisplayValue("5")).toBeTruthy();
+    expect(screen.getByDisplayValue("12")).toBeTruthy();
+    expect(screen.getByText("Экспортировать страницы 5–12")).toBeTruthy();
+  });
+
+  it("hides the scale control for PSD and explains raster layers", () => {
+    render(
+      <ExportPanel
+        settings={{ ...settings, format: "psd" }}
+        setSettings={vi.fn()}
+        onChooseDirectory={vi.fn()}
+        onExport={vi.fn()}
+        busy={false}
+        pageCount={82}
+        activePage={7}
+      />
+    );
+    expect(screen.queryByText("Масштаб, %")).toBeNull();
+    expect(screen.getByText(/PSD сохраняется по страницам/)).toBeTruthy();
   });
 
   it("disables page scope when the document has no pages", () => {

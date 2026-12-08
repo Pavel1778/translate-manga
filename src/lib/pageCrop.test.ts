@@ -67,10 +67,10 @@ describe("cropTargetForRect", () => {
   });
 
   it("clamps width and height to the page bounds", () => {
-    // A tall rectangle spanning pages 0 and 1 belongs to page 1 (larger overlap);
-    // its height is then clamped to page 1, not to the document.
+    // A tall rectangle spanning pages 0 and 1 stays on the active page 0 and is
+    // clamped to it, not to the document.
     const target = cropTargetForRect(pages, 0, { x: 700, y: 700, w: 900, h: 900 });
-    expect(target).toEqual({ pageIndex: 1, x: 700, y: 0, w: 100, h: 800 });
+    expect(target).toEqual({ pageIndex: 0, x: 700, y: 700, w: 100, h: 100 });
   });
 
   it("clamps a rectangle that overshoots the last page to that page", () => {
@@ -78,9 +78,14 @@ describe("cropTargetForRect", () => {
     expect(target).toEqual({ pageIndex: 0, x: 700, y: 0, w: 100, h: 800 });
   });
 
-  it("prefers the page the rectangle overlaps most", () => {
-    // 100 px of page 0, 700 px of page 1.
-    expect(cropTargetForRect(pages, 0, { x: 0, y: 700, w: 800, h: 800 })?.pageIndex).toBe(1);
+  it("prefers the active page when the rectangle touches it", () => {
+    // Page 0 only gets 100 px of the selection and page 1 gets 700 px, but the
+    // user is on page 0 and that is the page the status bar shows.
+    expect(cropTargetForRect(pages, 0, { x: 0, y: 700, w: 800, h: 800 })?.pageIndex).toBe(0);
+  });
+
+  it("falls back to the page with the largest overlap when the active page is untouched", () => {
+    expect(cropTargetForRect(pages, 2, { x: 0, y: 700, w: 800, h: 800 })?.pageIndex).toBe(1);
   });
 
   it("breaks an exact tie in favour of the active page", () => {
@@ -105,5 +110,37 @@ describe("cropTargetForRect", () => {
 
   it("returns null without pages", () => {
     expect(cropTargetForRect([], 0, { x: 0, y: 0, w: 100, h: 100 })).toBeNull();
+  });
+
+  it("maps document y to the page under the selection", () => {
+    expect(cropTargetForRect(pages, 0, { x: 10, y: 850, w: 100, h: 50 })).toEqual({
+      pageIndex: 1,
+      x: 10,
+      y: 50,
+      w: 100,
+      h: 50,
+    });
+  });
+
+  it("falls back to the active page when the rect is outside the strip", () => {
+    expect(cropTargetForRect(pages, 2, { x: 0, y: 10, w: 5, h: 5 })?.pageIndex).toBe(0);
+  });
+
+  it("prefers the active page when the rect spans several pages", () => {
+    expect(cropTargetForRect(pages, 1, { x: 10, y: 700, w: 100, h: 300 })?.pageIndex).toBe(1);
+  });
+
+  it("clamps the crop to the page bounds", () => {
+    expect(cropTargetForRect(pages, 0, { x: 780, y: 760, w: 100, h: 100 })).toEqual({
+      pageIndex: 0,
+      x: 780,
+      y: 760,
+      w: 20,
+      h: 40,
+    });
+  });
+
+  it("returns null without pages", () => {
+    expect(cropTargetForRect([], 0, { x: 0, y: 0, w: 10, h: 10 })).toBeNull();
   });
 });

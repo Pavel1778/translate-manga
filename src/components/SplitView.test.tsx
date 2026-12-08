@@ -12,6 +12,7 @@ vi.mock("./ViewportPane", () => ({
     regions,
     onSelectRegion,
     fontScale,
+    onMoveItems,
   }: {
     viewport: { x: number; y: number; zoom: number };
     onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
@@ -20,6 +21,7 @@ vi.mock("./ViewportPane", () => ({
     regions?: Array<{ id: string }>;
     onSelectRegion?: (region: { id: string } | null) => void;
     fontScale?: number;
+    onMoveItems?: (...args: unknown[]) => void;
   }) => (
     <div
       data-testid={testId}
@@ -29,6 +31,7 @@ vi.mock("./ViewportPane", () => ({
       data-layers={layers.join(",")}
       data-regions={regions?.length ?? 0}
       data-font-scale={fontScale ?? 1}
+      data-editable={onMoveItems ? "1" : "0"}
     >
       <button
         onClick={() =>
@@ -85,6 +88,12 @@ describe("SplitView", () => {
     renderSplit();
     expect(screen.getByTestId("split-left").getAttribute("data-layers")).toBe("original");
     expect(screen.getByTestId("split-right").getAttribute("data-layers")).toBe("clean");
+  });
+
+  it("keeps the original pane read-only and the current pane editable", () => {
+    renderSplit();
+    expect(screen.getByTestId("split-left").getAttribute("data-editable")).toBe("0");
+    expect(screen.getByTestId("split-right").getAttribute("data-editable")).toBe("1");
   });
 
   it("synchronizes zoom and pan by default", () => {

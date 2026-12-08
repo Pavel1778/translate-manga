@@ -7,7 +7,8 @@ export type ExportFormat =
   | "zip"
   | "cbz"
   | "mobile"
-  | "folder";
+  | "folder"
+  | "psd";
 
 export interface ExportSettings {
   directory: string;
@@ -16,7 +17,9 @@ export interface ExportSettings {
   zip: boolean;
   format: ExportFormat;
   scale: number;
-  scope: "chapter" | "pages" | "page";
+  scope: "chapter" | "pages" | "page" | "range";
+  pageFrom: number;
+  pageTo: number;
 }
 
 export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
@@ -27,6 +30,7 @@ export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
   ["cbz", "CBZ"],
   ["mobile", "Мобильная версия"],
   ["folder", "Только папка"],
+  ["psd", "PSD со слоями"],
 ];
 
 interface Props {
@@ -88,7 +92,11 @@ export default function ExportPanel({
             onChange={(event) =>
               setSettings({
                 ...settings,
-                scope: event.target.value as "chapter" | "pages" | "page",
+                scope: event.target.value as
+                  | "chapter"
+                  | "pages"
+                  | "page"
+                  | "range",
               })
             }
           >
@@ -99,8 +107,52 @@ export default function ExportPanel({
             <option value="page" disabled={pageCount === 0}>
               Текущая страница ({activePage + 1})
             </option>
+            <option value="range" disabled={pageCount === 0}>
+              Диапазон страниц
+            </option>
           </select>
         </label>
+
+        {settings.scope === "range" && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block space-y-1">
+              <span className="label">С страницы</span>
+              <input
+                type="number"
+                min={1}
+                max={Math.max(1, pageCount)}
+                className="field"
+                value={settings.pageFrom}
+                onChange={(event) => {
+                  const pageFrom = Math.max(1, Math.min(pageCount, Number(event.target.value)));
+                  setSettings({
+                    ...settings,
+                    pageFrom,
+                    pageTo: Math.max(pageFrom, settings.pageTo),
+                  });
+                }}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="label">По страницу</span>
+              <input
+                type="number"
+                min={1}
+                max={Math.max(1, pageCount)}
+                className="field"
+                value={settings.pageTo}
+                onChange={(event) => {
+                  const pageTo = Math.max(1, Math.min(pageCount, Number(event.target.value)));
+                  setSettings({
+                    ...settings,
+                    pageTo,
+                    pageFrom: Math.min(settings.pageFrom, pageTo),
+                  });
+                }}
+              />
+            </label>
+          </div>
+        )}
 
         <label className="block space-y-1">
           <span className="label">Формат</span>
@@ -119,7 +171,14 @@ export default function ExportPanel({
           </select>
         </label>
 
-        <div className="grid grid-cols-3 gap-2">
+        {settings.format === "psd" && (
+          <p className="rounded-lg border border-line bg-field p-2 text-[10px] leading-relaxed text-muted">
+            PSD сохраняется по страницам: фон и отдельный растровый слой для каждого
+            текстового блока и фигуры. Текст в PSD не остаётся редактируемым.
+          </p>
+        )}
+
+        <div className={settings.format === "psd" ? "grid grid-cols-2 gap-2" : "grid grid-cols-3 gap-2"}>
           <label className="block space-y-1">
             <span className="label">Макс. высота, px</span>
             <input
@@ -147,38 +206,44 @@ export default function ExportPanel({
               }
             />
           </label>
-          <label className="block space-y-1">
-            <span className="label">Масштаб, %</span>
-            <input
-              type="number"
-              min={10}
-              max={200}
-              step={5}
-              className="field"
-              value={Math.round(settings.scale * 100)}
-              onChange={(event) =>
-                setSettings({ ...settings, scale: Number(event.target.value) / 100 })
-              }
-            />
-          </label>
+          {settings.format !== "psd" && (
+            <label className="block space-y-1">
+              <span className="label">Масштаб, %</span>
+              <input
+                type="number"
+                min={10}
+                max={200}
+                step={5}
+                className="field"
+                value={Math.round(settings.scale * 100)}
+                onChange={(event) =>
+                  setSettings({ ...settings, scale: Number(event.target.value) / 100 })
+                }
+              />
+            </label>
+          )}
         </div>
 
         <button className="btn btn-primary w-full" onClick={onExport} disabled={busy}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
           {settings.scope === "page"
             ? `Экспортировать страницу ${activePage + 1}`
+            : settings.scope === "range"
+            ? `Экспортировать страницы ${settings.pageFrom}–${settings.pageTo}`
             : settings.scope === "pages"
             ? "Экспортировать по страницам"
             : "Экспортировать главу"}
         </button>
 
-        <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">
-          <div className="font-medium text-body">Как работает нарезка</div>
-          <div>
-            Для каждой строки считается дисперсия яркости. Разрез ставится в середину
-            длинного однотонного промежутка, поэтому кадры, лица и реплики остаются целыми.
+        {settings.format !== "psd" && (
+          <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">
+            <div className="font-medium text-body">Как работает нарезка</div>
+            <div>
+              Для каждой строки считается дисперсия яркости. Разрез ставится в середину
+              длинного однотонного промежутка, поэтому кадры, лица и реплики остаются целыми.
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </div>
   );

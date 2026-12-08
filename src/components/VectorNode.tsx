@@ -85,7 +85,7 @@ export default function VectorNode({
       rotation={item.rotation}
       draggable={listening}
       listening={listening}
-      opacity={item.visible === false ? 0 : (item.opacity ?? 1) * opacityScale}
+      opacity={item.visible === false ? 0 : opacityScale}
       onMouseDown={(event) => {
         onSelect(item.id, additive(event));
         event.cancelBubble = true;
@@ -125,11 +125,17 @@ export default function VectorNode({
               height={item.h}
               fill={rgba(item.bgColor, item.bgAlpha)}
               cornerRadius={10}
+              opacity={item.opacity ?? 1}
               listening={false}
             />
           )}
           {item.direction === "vertical" ? (
-            <Group x={textPadding(item)} y={textPadding(item)} listening={false}>
+            <Group
+              x={textPadding(item)}
+              y={textPadding(item)}
+              opacity={item.opacity ?? 1}
+              listening={false}
+            >
               {(() => {
                 const layout = layoutVerticalText(item.text, {
                   width: Math.max(1, item.w - textPadding(item) * 2),
@@ -194,7 +200,7 @@ export default function VectorNode({
               verticalAlign={textVerticalAlign(item)}
               lineHeight={item.lineSpacing}
               wrap="word"
-              opacity={editing ? 0 : 1}
+              opacity={editing ? 0 : item.opacity ?? 1}
               listening={false}
             />
           )}

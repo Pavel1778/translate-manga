@@ -281,13 +281,7 @@ pub fn crop_page(
             )
         })
         .collect();
-    new_infos.push(page_info_like(
-        &info,
-        top,
-        h,
-        strip_width,
-        info.name.clone(),
-    ));
+    new_infos.push(page_info_like(&info, top, h, w, info.name.clone()));
     let offset = top + h;
     for next in &infos[index + 1..] {
         let (n_top, n_bottom) = page_bounds(image, next);
@@ -310,11 +304,12 @@ pub fn crop_page(
     let prefix = top.min(new_height);
     blit_rows(&mut output, 0, image, 0, prefix);
     if prefix < new_height {
-        let left = (strip_width.saturating_sub(w)) / 2;
         let centre_end = (top + h).min(new_height);
+        // Left-aligned, matching `page_region` and the exporter, which both read
+        // a page from x = 0 up to `page.width`.
         blit_region(
             &mut output,
-            left,
+            0,
             prefix,
             image,
             x,
@@ -682,15 +677,16 @@ pub fn transform_page(
             previous.name.clone(),
         ));
     }
-    parts.push(transformed.clone());
+    let transformed_height = transformed.height();
+    parts.push(transformed);
     new_infos.push(page_info_like(
         &info,
         top,
-        transformed.height(),
+        transformed_height,
         width,
         info.name.clone(),
     ));
-    let offset = top + transformed.height();
+    let offset = top + transformed_height;
     if bottom < image.height() {
         parts.push(
             image::imageops::crop_imm(image, 0, bottom, width, image.height() - bottom).to_image(),
@@ -1082,14 +1078,16 @@ mod tests {
     }
 
     #[test]
-    fn crop_page_centres_a_narrow_crop_on_the_strip() {
+    fn crop_page_left_aligns_a_narrow_crop_and_reports_its_width() {
         let (image, infos) = strip();
         let (out, pages) = crop_page(&image, &infos, 0, 5, 0, 10, 10).unwrap();
-        // A 10 px wide crop is centred: 5 px of white on each side.
-        assert_eq!(out.get_pixel(0, 0), &Rgb([255, 255, 255]));
-        assert_eq!(out.get_pixel(5, 0), &Rgb([10, 20, 30]));
-        assert_eq!(out.get_pixel(19, 0), &Rgb([255, 255, 255]));
-        assert_eq!(pages[0].width, 20);
+        // The 10 px crop starts at x = 0 and the rest of the strip stays white;
+        // the exporter and the canvas mask both read a page from x = 0.
+        assert_eq!(out.get_pixel(0, 0), &Rgb([10, 20, 30]));
+        assert_eq!(out.get_pixel(9, 0), &Rgb([10, 20, 30]));
+        assert_eq!(out.get_pixel(10, 0), &Rgb([255, 255, 255]));
+        assert_eq!(pages[0].width, 10);
+        assert_eq!(pages[0].height, 10);
     }
 
     #[test]
@@ -1126,9 +1124,11 @@ mod tests {
         let (out, pages) = crop_page(&image, &infos, 0, 10, 5, 20, 15).unwrap();
         assert_eq!(out.dimensions(), (40, 15));
         assert_eq!(pages[0].height, 15);
-        // Left 10 px of the strip is white padding, the kept pixels start at x=10.
-        assert_eq!(out.get_pixel(10, 0), &Rgb([10, 5, 7]));
-        assert_eq!(out.get_pixel(29, 14), &Rgb([29, 19, 7]));
+        assert_eq!(pages[0].width, 20);
+        // The kept pixels start at x = 0 and the remainder of the strip is white.
+        assert_eq!(out.get_pixel(0, 0), &Rgb([10, 5, 7]));
+        assert_eq!(out.get_pixel(19, 14), &Rgb([29, 19, 7]));
+        assert_eq!(out.get_pixel(20, 0), &Rgb([255, 255, 255]));
     }
 
     #[test]

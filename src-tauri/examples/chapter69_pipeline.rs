@@ -455,6 +455,8 @@ fn main() {
                 mobile_width: Some(720),
                 text_boost: Some(1.2),
                 page_wise: format != "jpg-long",
+                page_start: None,
+                page_end: None,
             };
             let t0 = Instant::now();
             let pages: Vec<(u32, u32, u32)> = stitched
