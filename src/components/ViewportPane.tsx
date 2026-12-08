@@ -29,6 +29,7 @@ interface Props {
   emptyHint?: string;
   testId?: string;
   fontScale?: number;
+  layerOpacity?: Map<string, number>;
 }
 
 const clamp = (value: number, min: number, max: number) =>
@@ -53,6 +54,7 @@ export default function ViewportPane({
   emptyHint,
   testId,
   fontScale = 1,
+  layerOpacity,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -232,7 +234,7 @@ export default function ViewportPane({
         <Layer>
           <Group x={pan.x} y={pan.y} scaleX={zoom} scaleY={zoom}>
             {sortedTiles(tiles).map(([key, canvas]) => {
-              const [layer, xs, ys] = key.split(":");
+              const [, xs, ys] = key.split(":");
               return (
                 <KonvaImage
                   key={key}
@@ -257,6 +259,7 @@ export default function ViewportPane({
                   onTransform={(id, patch) => onTransformItem?.(id, patch)}
                   onEdit={(value) => onEditText?.(value)}
                   fontScale={fontScale}
+                  opacityScale={item.layerId ? layerOpacity?.get(item.layerId) ?? 1 : 1}
                 />
               ))}
 

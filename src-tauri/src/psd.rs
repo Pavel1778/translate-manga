@@ -1,0 +1,387 @@
+//! Minimal layered PSD writer (RGB/8-bit, raw channel data).
+//!
+//! Photoshop-compatible PSD files are simple enough to emit without a crate:
+//! a fixed header, an empty color-mode/resource section, layer records with
+//! raw channel planes, and a flattened composite. This keeps the export free
+//! of extra dependencies and preserves one raster layer per text/shape object.
+
+use image::{Rgba, RgbaImage};
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+pub struct PsdLayer {
+    pub name: String,
+    pub image: RgbaImage,
+    pub left: i32,
+    pub top: i32,
+}
+
+impl PsdLayer {
+    pub fn new(name: impl Into<String>, image: RgbaImage, left: i32, top: i32) -> Self {
+        Self {
+            name: name.into(),
+            image,
+            left,
+            top,
+        }
+    }
+}
+
+fn write_u16(buffer: &mut Vec<u8>, value: u16) {
+    buffer.extend_from_slice(&value.to_be_bytes());
+}
+
+fn write_i16(buffer: &mut Vec<u8>, value: i16) {
+    buffer.extend_from_slice(&value.to_be_bytes());
+}
+
+fn write_u32(buffer: &mut Vec<u8>, value: u32) {
+    buffer.extend_from_slice(&value.to_be_bytes());
+}
+
+fn write_i32(buffer: &mut Vec<u8>, value: i32) {
+    buffer.extend_from_slice(&value.to_be_bytes());
+}
+
+fn pascal_name(name: &str, fallback: &str) -> Vec<u8> {
+    let cleaned: String = name
+        .chars()
+        .filter(|character| character.is_ascii_graphic() || *character == ' ')
+        .take(200)
+        .collect();
+    let chosen = if cleaned.trim().is_empty() {
+        fallback.to_string()
+    } else {
+        cleaned.trim().to_string()
+    };
+    let bytes = chosen.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() + 4);
+    out.push(bytes.len() as u8);
+    out.extend_from_slice(bytes);
+    while out.len() % 4 != 0 {
+        out.push(0);
+    }
+    out
+}
+
+fn clip_layer(layer: PsdLayer, width: u32, height: u32) -> Option<PsdLayer> {
+    let source_width = layer.image.width() as i32;
+    let source_height = layer.image.height() as i32;
+    if source_width <= 0 || source_height <= 0 {
+        return None;
+    }
+    let x0 = layer.left.max(0);
+    let y0 = layer.top.max(0);
+    let x1 = (layer.left + source_width).min(width as i32);
+    let y1 = (layer.top + source_height).min(height as i32);
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let crop_x = (x0 - layer.left) as u32;
+    let crop_y = (y0 - layer.top) as u32;
+    let image = image::imageops::crop_imm(
+        &layer.image,
+        crop_x,
+        crop_y,
+        (x1 - x0) as u32,
+        (y1 - y0) as u32,
+    )
+    .to_image();
+    Some(PsdLayer {
+        name: layer.name,
+        image,
+        left: x0,
+        top: y0,
+    })
+}
+
+/// Writes a layered PSD. Layers are stored bottom-to-top; `composite` is the
+/// flattened preview Photoshop shows when layers are collapsed.
+pub fn write_psd(
+    path: &Path,
+    width: u32,
+    height: u32,
+    layers: &[PsdLayer],
+    composite: &RgbaImage,
+) -> Result<(), String> {
+    if width == 0 || height == 0 {
+        return Err("Нельзя записать PSD нулевого размера".into());
+    }
+    if composite.width() != width || composite.height() != height {
+        return Err("Составное изображение не совпадает с размером PSD".into());
+    }
+    if layers.len() > i16::MAX as usize {
+        return Err("Слишком много слоёв для PSD".into());
+    }
+
+    let clipped: Vec<PsdLayer> = layers
+        .iter()
+        .map(|layer| PsdLayer {
+            name: layer.name.clone(),
+            image: layer.image.clone(),
+            left: layer.left,
+            top: layer.top,
+        })
+        .filter_map(|layer| clip_layer(layer, width, height))
+        .collect();
+
+    let mut records = Vec::new();
+    write_i16(&mut records, clipped.len() as i16);
+    for (index, layer) in clipped.iter().enumerate() {
+        let layer_width = layer.image.width() as i32;
+        let layer_height = layer.image.height() as i32;
+        let top = layer.top;
+        let left = layer.left;
+        write_i32(&mut records, top);
+        write_i32(&mut records, left);
+        write_i32(&mut records, top + layer_height);
+        write_i32(&mut records, left + layer_width);
+        write_u16(&mut records, 4);
+        let plane = 2 + (layer_width as u32) * (layer_height as u32);
+        for channel in [0i16, 1, 2, -1] {
+            write_i16(&mut records, channel);
+            write_u32(&mut records, plane);
+        }
+        records.extend_from_slice(b"8BIM");
+        records.extend_from_slice(b"norm");
+        records.push(255); // opacity
+        records.push(0); // clipping
+        records.push(0); // flags: visible
+        records.push(0); // filler
+
+        let fallback = format!("Layer {}", index + 1);
+        let name = pascal_name(&layer.name, &fallback);
+        let extra_length = 4 + 4 + name.len() as u32;
+        write_u32(&mut records, extra_length);
+        write_u32(&mut records, 0); // layer mask data
+        write_u32(&mut records, 0); // blending ranges
+        records.extend_from_slice(&name);
+    }
+
+    for layer in &clipped {
+        let layer_width = layer.image.width() as u32;
+        let layer_height = layer.image.height() as u32;
+        for channel in 0..4 {
+            write_u16(&mut records, 0); // raw compression
+            for y in 0..layer_height {
+                for x in 0..layer_width {
+                    let pixel = layer.image.get_pixel(x, y);
+                    records.push(match channel {
+                        0 => pixel[0],
+                        1 => pixel[1],
+                        2 => pixel[2],
+                        _ => pixel[3],
+                    });
+                }
+            }
+        }
+    }
+
+    while records.len() % 2 != 0 {
+        records.push(0);
+    }
+
+    let file = File::create(path)
+        .map_err(|error| format!("Не удалось создать {}: {error}", path.display()))?;
+    let mut out = BufWriter::new(file);
+
+    // Header: 8BPS, version 1, 4 channels (RGBA), 8 bits, RGB mode.
+    out.write_all(b"8BPS").map_err(|e| e.to_string())?;
+    out.write_all(&1u16.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&[0u8; 6]).map_err(|e| e.to_string())?;
+    out.write_all(&4u16.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&height.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&width.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&8u16.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&3u16.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+
+    // Color mode data and image resources are empty.
+    out.write_all(&0u32.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&0u32.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+
+    // Layer and mask information section.
+    let section_length = 4 + records.len() as u32 + 4;
+    out.write_all(&section_length.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&(records.len() as u32).to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    out.write_all(&records).map_err(|e| e.to_string())?;
+    out.write_all(&0u32.to_be_bytes())
+        .map_err(|e| e.to_string())?; // global mask
+
+    // Composite image data: raw planar RGBA.
+    out.write_all(&0u16.to_be_bytes())
+        .map_err(|e| e.to_string())?;
+    for channel in 0..4 {
+        for y in 0..height {
+            for x in 0..width {
+                let pixel = composite.get_pixel(x, y);
+                out.write_all(&[match channel {
+                    0 => pixel[0],
+                    1 => pixel[1],
+                    2 => pixel[2],
+                    _ => pixel[3],
+                }])
+                .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    out.flush().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn rgba_from_rgb(image: &image::RgbImage) -> RgbaImage {
+    let mut out = RgbaImage::new(image.width(), image.height());
+    for (x, y, pixel) in image.enumerate_pixels() {
+        out.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("zps-psd-{}-{}.psd", name, std::process::id()))
+    }
+
+    fn layer(color: [u8; 4], width: u32, height: u32) -> RgbaImage {
+        RgbaImage::from_pixel(width, height, Rgba(color))
+    }
+
+    fn padded_name_len(name: &str) -> usize {
+        let mut len = 1 + name.len();
+        while len % 4 != 0 {
+            len += 1;
+        }
+        len
+    }
+
+    fn second_record_offset(first_name: &str) -> usize {
+        // 44 bytes of fixed sections + count, then the full first record.
+        44 + 16 + 2 + 4 * 6 + 8 + 4 + 4 + 4 + 4 + padded_name_len(first_name)
+    }
+
+    fn read_i32(bytes: &[u8], offset: usize) -> i32 {
+        i32::from_be_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ])
+    }
+
+    #[test]
+    fn writes_valid_header_and_layer_count() {
+        let path = temp_path("header");
+        let composite = layer([10, 20, 30, 255], 8, 6);
+        write_psd(
+            &path,
+            8,
+            6,
+            &[
+                PsdLayer::new("Background", composite.clone(), 0, 0),
+                PsdLayer::new("Text 1", layer([255, 0, 0, 128], 4, 2), 2, 3),
+            ],
+            &composite,
+        )
+        .expect("psd written");
+        let bytes = std::fs::read(&path).expect("read psd");
+        assert_eq!(&bytes[0..4], b"8BPS");
+        assert_eq!(u16::from_be_bytes([bytes[4], bytes[5]]), 1);
+        assert_eq!(u16::from_be_bytes([bytes[12], bytes[13]]), 4);
+        assert_eq!(
+            u32::from_be_bytes([bytes[14], bytes[15], bytes[16], bytes[17]]),
+            6
+        );
+        assert_eq!(
+            u32::from_be_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]),
+            8
+        );
+        assert_eq!(u16::from_be_bytes([bytes[22], bytes[23]]), 8);
+        assert_eq!(u16::from_be_bytes([bytes[24], bytes[25]]), 3);
+        // Layer count is the first i16 of the layer info section.
+        assert_eq!(i16::from_be_bytes([bytes[42], bytes[43]]), 2);
+        // Second layer rect: top=3, left=2, bottom=5, right=6.
+        let second_rect = second_record_offset("Background");
+        assert_eq!(read_i32(&bytes, second_rect), 3);
+        assert_eq!(read_i32(&bytes, second_rect + 4), 2);
+        assert_eq!(read_i32(&bytes, second_rect + 8), 5);
+        assert_eq!(read_i32(&bytes, second_rect + 12), 6);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn clips_layers_to_canvas() {
+        let path = temp_path("clip");
+        let composite = layer([0, 0, 0, 255], 10, 10);
+        write_psd(
+            &path,
+            10,
+            10,
+            &[
+                PsdLayer::new("Background", composite.clone(), 0, 0),
+                PsdLayer::new("Offset", layer([1, 2, 3, 255], 10, 10), -5, -5),
+            ],
+            &composite,
+        )
+        .expect("psd written");
+        let bytes = std::fs::read(&path).expect("read psd");
+        let second_rect = second_record_offset("Background");
+        let rect = [
+            read_i32(&bytes, second_rect),
+            read_i32(&bytes, second_rect + 4),
+            read_i32(&bytes, second_rect + 8),
+            read_i32(&bytes, second_rect + 12),
+        ];
+        assert_eq!(rect, [0, 0, 5, 5]);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    #[ignore]
+    fn writes_sample_for_external_validation() {
+        let path = std::path::PathBuf::from("/tmp/zps-psd-sample.psd");
+        let mut composite = RgbaImage::from_pixel(64, 48, Rgba([30, 40, 60, 255]));
+        for y in 8..24 {
+            for x in 8..40 {
+                composite.put_pixel(x, y, Rgba([240, 200, 40, 255]));
+            }
+        }
+        let mut text = RgbaImage::new(30, 12);
+        for y in 0..12 {
+            for x in 0..30 {
+                text.put_pixel(x, y, Rgba([255, 255, 255, 220]));
+            }
+        }
+        write_psd(
+            &path,
+            64,
+            48,
+            &[
+                PsdLayer::new("Background", composite.clone(), 0, 0),
+                PsdLayer::new("Text 1", text, 12, 10),
+            ],
+            &composite,
+        )
+        .expect("sample psd");
+    }
+
+    #[test]
+    fn rejects_mismatched_composite() {
+        let path = temp_path("mismatch");
+        let composite = layer([0, 0, 0, 255], 4, 4);
+        let result = write_psd(&path, 8, 8, &[], &composite);
+        assert!(result.is_err());
+    }
+}

@@ -5,6 +5,7 @@ pub mod exporter;
 pub mod ocr;
 pub mod pages;
 pub mod project;
+pub mod psd;
 mod recovery;
 pub mod render;
 mod secrets;
@@ -1173,9 +1174,13 @@ async fn export_chapter_v2(
         };
         options.archive_name = archive_name;
         let result = if options.page_wise && options.page_index.is_none() {
+            let (start, end) =
+                exporter::page_range(doc.page_infos.len(), options.page_start, options.page_end)?;
             let pages: Vec<(u32, u32, u32)> = doc
                 .page_infos
                 .iter()
+                .skip(start)
+                .take(end - start)
                 .map(|page| (page.y, page.height, page.width))
                 .collect();
             exporter::export_pages(

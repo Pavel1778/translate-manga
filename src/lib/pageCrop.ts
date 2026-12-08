@@ -42,20 +42,28 @@ export function cropTargetForRect(
   // user meant; treat it as "no selection".
   if (!(rect.w >= 1) || !(rect.h >= 1)) return null;
 
-  let bestIndex = -1;
-  let bestOverlap = 0;
-  for (let index = 0; index < pages.length; index += 1) {
+  // The page the user is looking at wins whenever the rectangle touches it: the
+  // status bar and the properties panel both say "this page", so cropping a
+  // different one would be surprising. Otherwise fall back to the page the
+  // rectangle overlaps most.
+  const overlapOf = (index: number) => {
     const page = pages[index];
-    const overlap = Math.max(
+    return Math.max(
       0,
       Math.min(rect.y + rect.h, page.y + page.height) - Math.max(rect.y, page.y)
     );
-    if (overlap <= 0) continue;
-    const better = overlap > bestOverlap;
-    const tie = overlap === bestOverlap && index === activePage;
-    if (better || tie) {
-      bestOverlap = overlap;
-      bestIndex = index;
+  };
+  let bestIndex = -1;
+  if (activePage >= 0 && activePage < pages.length && overlapOf(activePage) > 0) {
+    bestIndex = activePage;
+  } else {
+    let bestOverlap = 0;
+    for (let index = 0; index < pages.length; index += 1) {
+      const overlap = overlapOf(index);
+      if (overlap > bestOverlap) {
+        bestOverlap = overlap;
+        bestIndex = index;
+      }
     }
   }
 

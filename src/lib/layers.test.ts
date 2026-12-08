@@ -5,16 +5,18 @@ import {
   TEXT_LAYER_ID,
   itemIsLocked,
   itemIsVisible,
+  itemsForExport,
   layerItemCount,
   layerMap,
   migrateItems,
   moveItemsToLayer,
   moveLayer,
+  normalizeItemLayers,
   normalizeLayers,
   pickActiveLayer,
   sortItemsByLayer,
 } from "./layers";
-import type { Item, TextItem } from "../types";
+import type { Item, Layer, TextItem } from "../types";
 
 const textItem = (id: string, layerId?: string): TextItem => ({
   id,
@@ -143,5 +145,90 @@ describe("pickActiveLayer", () => {
     expect(pickActiveLayer(layers, "layer-shapes")).toBe("layer-shapes");
     expect(pickActiveLayer(layers, "missing")).toBe("layer-text");
     expect(pickActiveLayer(layers, undefined)).toBe("layer-text");
+  });
+});
+
+describe("itemsForExport", () => {
+  const layers: Layer[] = [
+    { id: "shapes", name: "Фигуры", visible: true, locked: false, opacity: 0.5 },
+    { id: "text", name: "Текст", visible: false, locked: false, opacity: 1 },
+  ];
+  const base: Item = {
+    id: "a",
+    kind: "text",
+    x: 0,
+    y: 0,
+    w: 10,
+    h: 10,
+    rotation: 0,
+    text: "x",
+    fontFamily: "DejaVu Sans",
+    fontSize: 12,
+    bold: false,
+    italic: false,
+    color: "#000",
+    strokeColor: "#fff",
+    strokeWidth: 0,
+    shadow: false,
+    align: "left",
+    lineSpacing: 1,
+    bgColor: "#fff",
+    bgAlpha: 0,
+    layer: "text",
+    layerId: "text",
+  };
+  const shape: Item = {
+    ...base,
+    id: "s",
+    kind: "rect",
+    layer: "shapes",
+    layerId: "shapes",
+    fill: "#f00",
+    stroke: "#000",
+    strokeWidth: 1,
+    radius: 0,
+    opacity: 0.8,
+  } as Item;
+
+  it("drops items on hidden layers", () => {
+    expect(itemsForExport([base, shape], layers).map((item) => item.id)).toEqual(["s"]);
+  });
+
+  it("multiplies item opacity by layer opacity", () => {
+    const exported = itemsForExport([shape], layers);
+    expect(exported[0].opacity).toBeCloseTo(0.4);
+  });
+
+  it("keeps items untouched when layer opacity is 1", () => {
+    const visible = [{ ...layers[0], visible: true, opacity: 1 }, layers[1]];
+    const exported = itemsForExport([shape], visible);
+    expect(exported[0]).toBe(shape);
+  });
+});
+
+describe("normalizeItemLayers", () => {
+  it("keeps items whose layer exists in the resulting list", () => {
+    const duplicated: Layer = {
+      id: "layer-copy",
+      name: "Текст копия",
+      visible: true,
+      locked: false,
+      opacity: 1,
+    };
+    const layers = [...DEFAULT_LAYERS, duplicated];
+    const items = [textItem("t", duplicated.id), shapeItem("s", SHAPE_LAYER_ID)];
+    const normalized = normalizeItemLayers(items, layers);
+    expect(normalized[0].layerId).toBe(duplicated.id);
+    expect(normalized[1].layerId).toBe(SHAPE_LAYER_ID);
+  });
+
+  it("falls back by kind when a layer was removed", () => {
+    const layers = DEFAULT_LAYERS.map((layer) => ({ ...layer }));
+    const normalized = normalizeItemLayers(
+      [textItem("t", "deleted-layer"), shapeItem("s", "deleted-layer")],
+      layers
+    );
+    expect(normalized[0].layerId).toBe(TEXT_LAYER_ID);
+    expect(normalized[1].layerId).toBe(SHAPE_LAYER_ID);
   });
 });
