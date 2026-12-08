@@ -10,6 +10,8 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 - 1.2.0 собрана на каркасе `feat/pro-editor-v2-ui` в ветке
   `feat/pro-editor-1.2.0`; тег `v1.1.0` сохраняется как история.
+- 1.2.1 — исправления аудита поверх `main` (ChapterPanel, PSD, история,
+  вертикальный текст, слои, Split View). Тег `v1.2.0` не переписывается.
 - Резервные refs: `refs/backup/main-v1.1.0`, `refs/backup/feat-pro-editor-v2-ui`.
 - Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
@@ -19,17 +21,27 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 107 тестов
+npm test                 # vitest, 217 тестов (32 файла)
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
 # rust (toolchain ставится в ~/.cargo, PATH)
-export PATH="/workspace/.toolchain/cargo/bin:$PATH"  # toolchain переживает сброс песочницы
+export PATH="/workspace/.toolchain/cargo/bin:$PATH"
+export RUSTUP_HOME=/workspace/.toolchain/rustup
+export CARGO_HOME=/workspace/.toolchain/cargo
 cd src-tauri
 CARGO_TARGET_DIR=/tmp/target cargo fmt --check
 CARGO_TARGET_DIR=/tmp/target cargo check --locked
-CARGO_TARGET_DIR=/tmp/target cargo test --locked
+CARGO_TARGET_DIR=/tmp/target cargo test --locked   # 121 passed, 9 ignored
+
+# системные зависимости Tauri (нужны в чистой песочнице)
+sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
+  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
 ```
+
+`tauri::generate_context!()` требует существующий `dist/`. Если его нет,
+выполните `npm run build` (или создайте `dist/index.html` заглушкой) перед
+`cargo check` в чистой песочнице.
 
 Целевой каталог cargo держите вне `/workspace` (там мало места): `CARGO_TARGET_DIR=/tmp/target`.
 
@@ -67,6 +79,37 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked
   `data-theme` на `<html>`, ключ `zps-theme`.
 - Recovery: `session.json` + `autosave.zpproj` в каталоге данных
   (`ZPS_DATA_DIR` переопределяет каталог для тестов).
+- Панель «Глава» (`components/editor/ChapterPanel.tsx`): поиск/замена по
+  тексту и переводам, готовность по страницам, массовые стили, глоссарий,
+  вставка всех переводов. Чистая логика — `lib/chapterText.ts`.
+- Пресеты текста — `lib/textPresets.ts`; встроенные + пользовательские,
+  хранятся в `AppSettings.textPresets` (localStorage, версия настроек 3).
+- История хранит снимки переводов и OCR (`beforeTranslations`/`afterTranslations`,
+  `beforeOcr`/`afterOcr`). Тип `raster-vector` объединяет растровую операцию с
+  изменением вектора/OCR, поэтому страничные операции и вертикальная обрезка
+  отменяются одним Ctrl+Z.
+- `lib/contentShift.ts` пересчитывает `y/h` объектов и OCR-регионов после
+  обрезки сверху/снизу и удаления полосы; попавшие в срез данные удаляются.
+- Версии проекта: создание/удаление в `HistoryPanel`, просмотр в Split View.
+- Split View редактирует только текущий документ; оригинал и сохранённые
+  версии доступны только для просмотра.
+- Вертикальная автоподгонка (`lib/textMetrics.ts` + `render.rs`) считает
+  колонки, а не горизонтальные строки; формулы должны совпадать.
+- PSD-импорт не реализован: `stitcher.rs` явно предупреждает о `.psd` и
+  пропускает их. Не заявлять импорт PSD как готовый.
+- Сравнение «до/после» — локальное состояние `CanvasStage`: оригинальные тайлы
+  запрашиваются даже при скрытом слое и обрезаются по перетаскиваемой границе.
+- PSD-экспорт — `src-tauri/src/psd.rs` + `export_psd_pages`/`export_psd_single`.
+  Слои растровые (фон + объект), текст не редактируемый в Photoshop.
+- Диапазон экспорта: `page_start`/`page_end` (camelCase в JS), UI «Диапазон
+  страниц»; имена файлов сохраняют исходные номера страниц.
+- `lib/layers.ts::itemsForExport` — единая точка фильтрации скрытых слоёв,
+  глобальных text/shapes и умножения opacity для всех форматов экспорта.
+- `lib/projectMeta.ts::buildProjectMeta` всегда сохраняет `page_infos`;
+  не убирать — иначе глава, сохранённая как проект, открывается одной страницей.
+- `lib/textMetrics.ts::effectiveFontSize` и Rust `effective_font_size` должны
+  меняться вместе: bold-коэффициент, padding, вертикальное выравнивание.
+- Аудит и известные ограничения: `docs/AUDIT_PRO_EDITOR_2026-12-07.md`.
 
 ## Реальные проверки (ignored-тесты)
 
@@ -105,12 +148,16 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 - Advanced AI image editing отсутствует — не изобретать фиктивный endpoint.
 - OCR не идеален: сложные пузыри, текстурный фон, мелкий шрифт.
-- Crop применяется к области всей ленты: страницы вне области удаляются; операция
-  отменяема. Разрезание/объединение/поворот сбрасывают OCR-регионы (координаты
-  перестают быть валидными).
+- Crop теперь постраничный: рамка ограничивается страницей под выделением.
+  Разрезание/объединение/поворот/масштаб/удаление/перемещение страниц сбрасывают
+  OCR-регионы и переводы (отменяется вместе с растром), но **не пересчитывают
+  координаты текстовых блоков** — после такой операции проверьте их положение.
+- PSD-импорт не поддерживается, только экспорт. PSD-текст растровый, не
+  редактируется в Photoshop.
 - Rich-text по отдельным словам не реализован: форматирование применяется к блоку,
   выделение/копирование внутри блока — нативное (textarea).
 - Настройка горячих клавиш пользователем не реализована (есть справочник и централизованная
   карта); произвольный поворот изображения (не 90/180/270) не реализован.
-- Windows EXE — старая сборка v1.0.0, Windows runtime NOT TESTED.
+- Windows EXE — сборка 1.2.0, Windows runtime NOT TESTED; 1.2.1 Windows-пакет
+  не пересобирался.
 - FUSE-запуск AppImage в контейнере недоступен (нет `/dev/fuse`).
