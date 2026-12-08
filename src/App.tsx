@@ -3128,6 +3128,14 @@ export default function App() {
                 onRasterChange={(label) => void afterRaster(label)}
                 onTextEdit={openTextEditor}
                 onCreateText={createTextAt}
+                onShapeCreated={(item) => {
+                  // A new shape is white on a white page until the user styles
+                  // it. Selecting it (and leaving the shape tool) shows the
+                  // transformer outline and the properties panel immediately.
+                  setSelectedIds([item.id]);
+                  setTool("select");
+                  setRightTab("properties");
+                }}
                 onTextDraft={updateTextDraft}
                 onTextCommit={() => finishTextEdit(false)}
                 onTextCancel={() => finishTextEdit(true)}
