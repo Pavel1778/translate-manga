@@ -1,0 +1,205 @@
+//! Timing harness for page operations and IPC payload builders.
+//!
+//!   ZPS_BENCH_CHAPTER=/tmp/mts-data/Глава_69 \
+//!     CARGO_TARGET_DIR=/tmp/target cargo run --release --locked --example page_ops_bench
+//!
+//! Every stage is timed with `Instant`; the output is meant to be copied into
+//! docs/PERFORMANCE_AND_CROP_REWORK.md.
+//!
+//! Memory discipline: the strip is ~3 bytes per pixel (94 MB for chapter 69,
+//! 892 MB for a 200-page 1200-wide chapter). `Document` needs two layers plus a
+//! PNG snapshot pair, so every stage below drops its temporaries before the
+//! next one starts instead of holding several copies at once.
+
+use image::RgbImage;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+use zato_pereveli_studio_lib::pages::{self, PageTransform};
+use zato_pereveli_studio_lib::state::Document;
+use zato_pereveli_studio_lib::stitcher;
+
+fn env_path() -> PathBuf {
+    std::env::var("ZPS_BENCH_CHAPTER")
+        .unwrap_or_else(|_| "/tmp/mts-data/Глава_69".to_string())
+        .into()
+}
+
+fn report(label: &str, elapsed: Duration, note: &str) {
+    println!(
+        "{label:<44} {:>9.2} ms   {note}",
+        elapsed.as_secs_f64() * 1000.0
+    );
+}
+
+fn timed<T>(label: &str, note: &str, task: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let value = task();
+    report(label, start.elapsed(), note);
+    value
+}
+
+fn main() {
+    let folder = env_path();
+    println!("chapter: {}", folder.display());
+
+    let (image, infos) = timed("open chapter (decode + stitch)", "cold", || {
+        let stitched = stitcher::stitch_folder(&folder, false).expect("stitch");
+        println!(
+            "strip: {}x{} px, {} pages, {} MP",
+            stitched.image.width(),
+            stitched.image.height(),
+            stitched.pages,
+            stitched.image.width() as u64 * stitched.image.height() as u64 / 1_000_000
+        );
+        (stitched.image, stitched.page_infos)
+    });
+    let width = image.width();
+    let height = image.height();
+    let page_count = infos.len();
+
+    // Page-local crop: the editor path for "Обрезать по выделению".
+    let page_index = page_count / 2;
+    let page_crop = timed("crop_page (single page)", "1 run", || {
+        pages::crop_page(&image, &infos, page_index, 40, 60, 700, 400).expect("crop_page")
+    });
+    drop(page_crop);
+
+    let rotate = timed("transform_page rotate90", "1 run", || {
+        pages::transform_page(&image, &infos, 0, PageTransform::Rotate90).expect("rotate")
+    });
+    drop(rotate);
+
+    let trim = timed("transform_page trim", "1 run", || {
+        pages::transform_page(&image, &infos, 0, PageTransform::Trim(8)).expect("trim")
+    });
+    drop(trim);
+
+    let split = timed("split_page horizontal", "1 run", || {
+        pages::split_page(
+            &image,
+            &infos,
+            page_index,
+            pages::SplitAxis::Horizontal,
+            infos[page_index].height / 2,
+            0,
+        )
+        .expect("split")
+    });
+    drop(split);
+
+    let region = timed("crop_region (whole strip)", "1 run", || {
+        pages::crop_region(&image, &infos, 0, height / 3, width, height / 3).expect("crop_region")
+    });
+    drop(region);
+
+    // Undo snapshot cost, in a throwaway document that is dropped immediately.
+    {
+        let mut doc = Document::new(
+            image.clone(),
+            "bench".into(),
+            None,
+            page_count,
+            infos.clone(),
+        );
+        let start = Instant::now();
+        doc.apply_page_operation(image.clone(), image.clone(), infos.clone(), "bench");
+        report(
+            "apply_page_operation (identical layers)",
+            start.elapsed(),
+            "2 PNG encodes after dedupe",
+        );
+        let start = Instant::now();
+        let ok = doc.undo();
+        report(
+            "undo page operation (PNG decode)",
+            start.elapsed(),
+            if ok { "ok" } else { "FAILED" },
+        );
+        drop(doc);
+    }
+
+    // End-to-end editor path on a document that owns its own layers.
+    {
+        let mut doc = Document::new(
+            image.clone(),
+            "bench".into(),
+            None,
+            page_count,
+            infos.clone(),
+        );
+        let start = Instant::now();
+        let (clean, original) = std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                pages::crop_page(&doc.clean, &doc.page_infos, page_index, 40, 60, 700, 400)
+            });
+            let original =
+                pages::crop_page(&doc.original, &doc.page_infos, page_index, 40, 60, 700, 400);
+            (worker.join().unwrap(), original)
+        });
+        let (new_clean, new_pages) = clean.expect("clean crop");
+        let (new_original, _) = original.expect("original crop");
+        doc.apply_page_operation(new_clean, new_original, new_pages, "crop_page");
+        report(
+            "END-TO-END crop_page (both layers + undo)",
+            start.elapsed(),
+            "what the UI blocks on",
+        );
+        drop(doc);
+    }
+
+    // IPC payloads.
+    let tiles = timed("6 viewport tiles (RGBA payload)", "", || {
+        let mut bytes = 0usize;
+        for ty in 0..2u32 {
+            for tx in 0..3u32 {
+                let x = tx * 640;
+                let y = ty * 640;
+                if x >= width || y >= height {
+                    continue;
+                }
+                let w = 640.min(width - x);
+                let h = 640.min(height - y);
+                bytes += pages::crop_imm_rgba(&image, x, y, w, h).len();
+            }
+        }
+        bytes
+    });
+    println!("{:44} {} KB", "", tiles / 1024);
+
+    let thumbs = timed("page thumbnails for the whole chapter", "", || {
+        let mut bytes = 0usize;
+        for index in 0..page_count {
+            bytes += pages::page_thumbnail_rgba(&image, &infos, index, 160)
+                .expect("thumb")
+                .len();
+        }
+        bytes
+    });
+    println!("{:44} {} pages, {} KB", "", page_count, thumbs / 1024);
+
+    let peak = peak_rss_mb();
+    if peak > 0 {
+        println!("{:44} {} MB", "peak resident memory", peak);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn peak_rss_mb() -> u64 {
+    // ru_maxrss is in kilobytes on Linux.
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| {
+            status
+                .lines()
+                .find(|line| line.starts_with("VmHWM:"))
+                .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
+        })
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(|kb| kb / 1024)
+        .unwrap_or(0)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn peak_rss_mb() -> u64 {
+    0
+}

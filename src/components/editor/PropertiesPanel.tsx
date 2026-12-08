@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Underline,
 } from "lucide-react";
+import { cursorStore } from "../../lib/readouts";
 import type { Item, ShapeStyle, TextItem, TextStyle } from "../../types";
 
 interface Props {
@@ -23,7 +24,6 @@ interface Props {
   pageCount: number;
   activePage: number;
   zoom: number;
-  cursor: { x: number; y: number };
   selection: { x: number; y: number; w: number; h: number } | null;
 }
 
@@ -160,9 +160,9 @@ export default function PropertiesPanel({
   pageCount,
   activePage,
   zoom,
-  cursor,
   selection,
 }: Props) {
+  const cursor = cursorStore.useValue();
   if (!selectedItem) {
     return (
       <div className="h-full overflow-y-auto text-[11px]">

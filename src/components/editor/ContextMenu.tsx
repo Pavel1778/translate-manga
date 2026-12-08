@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flipPlacement } from "../../lib/contextMenuPlacement";
 import type { MenuItem } from "./MenuBar";
 
 interface Props {
@@ -9,6 +10,26 @@ interface Props {
 }
 
 export default function ContextMenu({ x, y, items, onClose }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [placed, setPlaced] = useState<{ left: number; top: number }>({ left: x, top: y });
+
+  // Measure before paint so the menu never appears off-screen for a frame.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    setPlaced(
+      flipPlacement({
+        x,
+        y,
+        width: rect.width,
+        height: rect.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      })
+    );
+  }, [x, y, items.length]);
+
   useEffect(() => {
     const close = () => onClose();
     const key = (event: KeyboardEvent) => {
@@ -24,8 +45,9 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
 
   return (
     <div
+      ref={ref}
       className="fixed z-[80] min-w-[220px] overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-2xl"
-      style={{ left: x, top: y }}
+      style={{ left: placed.left, top: placed.top }}
       onMouseDown={(event) => event.stopPropagation()}
       role="menu"
     >
