@@ -275,7 +275,58 @@ Scripted `xdotool` pass on the real build with the 82-page chapter:
 | Crop by selection | `1 / 82 · 800×200`, all 82 pages kept |
 | FPS during the pass | 54–62 |
 
-## 7. Remaining limitations
+## 7. Full 1.2.1 audit pass
+
+Every tool and panel was exercised on the real build (Xvfb, chapter 69, 82 pages),
+and the code was checked for dead paths.
+
+### Code audit
+
+| Check | Result |
+| --- | --- |
+| `TODO` / `FIXME` / `HACK` in `src` and `src-tauri/src` | none |
+| Empty `catch` blocks | none — every one has a comment explaining why |
+| No-op menu items (`() => {}`) | none of 102 entries |
+| Shortcut ids without a handler | none (`tool.*` handled by prefix) |
+| `invoke()` commands missing from `generate_handler!` | none (53 invoked, 55 registered) |
+| Unused API wrapper | `historyInfo` (no callers); kept, it mirrors the Rust command |
+
+### GUI audit
+
+| Area | Result |
+| --- | --- |
+| Selection: rect, ellipse, lasso | all commit and show a marquee |
+| Move / transformer | transformer follows selection |
+| Text, vertical text | overlay opens, text renders |
+| Brush, eraser, fill, pipette, stamp, restore, inpainting | all apply, history grows |
+| Shapes: rect, round, ellipse, line | created, selected, white stroke |
+| Layers, groups, guides, grid | panels and toggles work |
+| Undo / redo | restores raster and vector |
+| Page switching, split, crop | `1 / 82` → `2 / 82`, split 82 → 83, crop keeps pages |
+| Split View | opens, original left / result right |
+| Project versions | created and listed |
+| OCR | real Tesseract run: 6 regions found on page 2 |
+| Chapter panel | search, styles, presets, glossary render |
+| Save / open | `project.json` written with all items |
+| Export | page-wise export respects the cropped width (covered by test) |
+
+### Artefacts
+
+`npx tauri build` produces all three bundles now:
+
+- **deb** 5.2 MB — `releases/1.2.1`, attached to the GitHub release.
+- **NSIS installer** 3.7 MB — built with `cargo-xwin` + `lld` + `makensis`.
+  Verified: NSIS stub is i386, payload is x86-64, WebView2 reference present.
+  Not run on real Windows.
+- **AppImage** 106 MB — `npx tauri build --bundles appimage` fails without
+  `/dev/fuse`, so `scripts/package_appimage_container.sh` unpacks the cached
+  linuxdeploy/appimagetool and builds it directly. Smoke-tested: it launches and
+  opens the chapter. Uploaded as a release asset (git limit is 100 MB).
+
+`scripts/verify_release.py`: **29 PASS, 0 FAIL**, 1 BLOCKED (updater signature —
+the production key belongs to the release owner and is never generated here).
+
+## 8. Remaining limitations
 
 - `crop_page` crops to the selection and centres it on a white strip of the
   original width (same convention as rotate/flip/trim). Page-local crop does not
