@@ -2067,6 +2067,65 @@ fn export_pages_respects_cropped_page_width() {
 }
 
 #[test]
+fn crop_page_then_export_has_no_white_margin() {
+    // A page cropped to a narrow rectangle must export at the cropped width, with
+    // the kept pixels at the left edge. Regression for the merge-time defect
+    // where the crop was centred on the strip and the export kept a white band.
+    let dir = temp_dir("crop-export");
+    let mut image = RgbImage::new(100, 100);
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        *pixel = Rgb([10, 20, 30 + (x as u8 % 7) + (y as u8 % 5)]);
+    }
+    let pages = vec![stitcher::PageInfo {
+        index: 0,
+        name: "1.jpg".into(),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y: 0,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    }];
+    let (cropped, infos) = pages::crop_page(&image, &pages, 0, 20, 10, 40, 50).unwrap();
+    assert_eq!(infos[0].width, 40);
+    assert_eq!(infos[0].height, 50);
+
+    let options = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 4000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "crop".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+        page_start: None,
+        page_end: None,
+    };
+    let pages_slice: Vec<(u32, u32, u32)> = infos
+        .iter()
+        .map(|page| (page.y, page.height, page.width))
+        .collect();
+    let result = exporter::export_pages(&cropped, &[], &dir, &options, &pages_slice).unwrap();
+    let exported = image::open(&result.files[0]).unwrap().to_rgb8();
+    assert_eq!(
+        exported.dimensions(),
+        (40, 50),
+        "exported page must be the cropped size"
+    );
+    // Crop starts at (20, 10), so the first kept pixel is source (20, 10):
+    // blue = 30 + (20 % 7) + (10 % 5) = 36.
+    assert_eq!(
+        exported.get_pixel(0, 0),
+        &Rgb([10, 20, 36]),
+        "kept pixels start at the left edge, no white band"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn crop_region_keeps_only_intersecting_pages() {
     let image = RgbImage::from_pixel(100, 300, Rgb([20, 20, 20]));
     let page = |index: usize, y: u32| stitcher::PageInfo {

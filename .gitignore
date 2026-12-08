@@ -23,3 +23,7 @@ __pycache__/
 
 # Legacy uploaded archives (not build inputs)
 /zato_translated_studio.zip
+
+# 1.2.1 AppImage is ~106 MB, over GitHub's 100 MB file limit. It is uploaded as
+# a release asset and rebuilt by scripts/package_appimage_container.sh.
+releases/*/*.AppImage
