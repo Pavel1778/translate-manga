@@ -1,5 +1,6 @@
 import { Circle, Loader2 } from "lucide-react";
 import type { DocInfo, InteractionMode, PageInfo, Selection, Tool } from "../../types";
+import { cursorStore, fpsStore } from "../../lib/readouts";
 import { TOOL_LABELS } from "../../types";
 
 interface Props {
@@ -7,10 +8,8 @@ interface Props {
   pages: PageInfo[];
   activePage: number;
   zoom: number;
-  cursor: { x: number; y: number };
   tool: Tool;
   mode: InteractionMode;
-  fps: number;
   busy: string | null;
   dirty: boolean;
   selection: Selection | null;
@@ -23,10 +22,8 @@ export default function StatusBar({
   pages,
   activePage,
   zoom,
-  cursor,
   tool,
   mode,
-  fps,
   busy,
   dirty,
   selection,
@@ -34,6 +31,8 @@ export default function StatusBar({
   onFit,
 }: Props) {
   const page = pages[activePage];
+  const cursor = cursorStore.useValue();
+  const fps = fpsStore.useValue();
   return (
     <footer className="flex h-7 shrink-0 items-center gap-3 border-t border-line bg-surface px-3 text-[10px] text-muted">
       <span className="font-mono">

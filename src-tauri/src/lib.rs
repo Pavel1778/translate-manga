@@ -8,7 +8,7 @@ pub mod project;
 mod recovery;
 pub mod render;
 mod secrets;
-mod state;
+pub mod state;
 pub mod stitcher;
 pub mod util;
 
@@ -196,13 +196,7 @@ fn get_tile(
     let y0 = y.clamp(0, image.height() as i32) as u32;
     let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
     let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
-    let mut bytes = Vec::with_capacity((width as u64 * height as u64 * 4) as usize);
-    for row in 0..height {
-        for column in 0..width {
-            let pixel = image.get_pixel(x0 + column, y0 + row);
-            bytes.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
-        }
-    }
+    let bytes = pages::crop_imm_rgba(image, x0, y0, width, height);
     Ok(tauri::ipc::Response::new(bytes))
 }
 
@@ -214,26 +208,7 @@ fn page_thumbnail(
 ) -> Result<tauri::ipc::Response, String> {
     let guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_ref().ok_or_else(not_open)?;
-    let page = doc
-        .page_infos
-        .get(index)
-        .ok_or_else(|| "Страница не найдена".to_string())?;
-    let max_width = max_width.clamp(48, 512);
-    let width = page.width.max(1);
-    let height = page.height.max(1);
-    let y = page.y.min(doc.clean.height().saturating_sub(1));
-    let crop_height = height.min(doc.clean.height().saturating_sub(y)).max(1);
-    let crop = image::imageops::crop_imm(&doc.clean, 0, y, width, crop_height).to_image();
-    let thumb_height =
-        ((crop_height as f64 * max_width as f64 / width as f64).round() as u32).max(1);
-    let thumb = image::imageops::thumbnail(&crop, max_width, thumb_height);
-    let capacity = 8 + thumb.width() as u64 * thumb.height() as u64 * 4;
-    let mut bytes = Vec::with_capacity(capacity as usize);
-    bytes.extend_from_slice(&thumb.width().to_le_bytes());
-    bytes.extend_from_slice(&thumb.height().to_le_bytes());
-    for pixel in thumb.pixels() {
-        bytes.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]);
-    }
+    let bytes = pages::page_thumbnail_rgba(&doc.clean, &doc.page_infos, index, max_width)?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 
@@ -385,13 +360,24 @@ fn restore_brush(
 
 fn with_doc<F>(state: State<'_, AppState>, label: &str, operation: F) -> Result<DocInfo, String>
 where
-    F: Fn(&RgbImage, &[stitcher::PageInfo]) -> Result<(RgbImage, Vec<stitcher::PageInfo>), String>,
+    F: Fn(&RgbImage, &[stitcher::PageInfo]) -> Result<(RgbImage, Vec<stitcher::PageInfo>), String>
+        + Sync,
 {
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     doc.ensure_pages();
-    let (new_clean, new_pages) = operation(&doc.clean, &doc.page_infos)?;
-    let (new_original, _) = operation(&doc.original, &doc.page_infos)?;
+    // The clean and original layers are independent images; rebuilding them one
+    // after the other doubled the wall time of every page operation.
+    let (clean_layer, original_layer) = std::thread::scope(|scope| {
+        let worker = scope.spawn(|| operation(&doc.clean, &doc.page_infos));
+        let original = operation(&doc.original, &doc.page_infos);
+        let clean = worker
+            .join()
+            .unwrap_or_else(|_| Err("Операция со слоем прервана".into()));
+        (clean, original)
+    });
+    let (new_clean, new_pages) = clean_layer?;
+    let (new_original, _) = original_layer?;
     doc.apply_page_operation(new_clean, new_original, new_pages, label);
     Ok(doc_info(doc))
 }
@@ -406,6 +392,22 @@ async fn crop_region(
 ) -> Result<DocInfo, String> {
     with_doc(state, "Обрезка области", |image, infos| {
         pages::crop_region(image, infos, x, y, w, h)
+    })
+}
+
+/// Crop a single page to a page-local rectangle. This is what the editor uses
+/// for "Обрезать по выделению": the rest of the chapter is untouched.
+#[tauri::command]
+async fn crop_page(
+    state: State<'_, AppState>,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<DocInfo, String> {
+    with_doc(state, "Обрезка страницы", |image, infos| {
+        pages::crop_page(image, infos, page_index, x, y, w, h)
     })
 }
 
@@ -1265,6 +1267,7 @@ pub fn run() {
             fill_flood,
             restore_brush,
             crop_region,
+            crop_page,
             crop_vertical,
             remove_band,
             split_page,

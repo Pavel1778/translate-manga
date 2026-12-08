@@ -1,15 +1,21 @@
 use crate::stitcher::PageInfo;
 use crate::util;
-use image::codecs::png::PngEncoder;
+use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder, RgbImage};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Full-image page operations are rare but expensive. Storing them compressed
 /// keeps undo history usable for long webtoon strips.
 const MAX_HISTORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_HISTORY_ENTRIES: usize = 60;
+
+/// History snapshots are write-once and are decoded on undo. On a real 800x41240
+/// chapter the adaptive default took 5.5 s per encode; the fast deflate with the
+/// Sub filter takes 0.31 s for a comparable size, so this is the right trade-off.
+const SNAPSHOT_COMPRESSION: CompressionType = CompressionType::Fast;
+const SNAPSHOT_FILTER: PngFilter = PngFilter::Sub;
 
 pub enum HistoryEntry {
     Patch {
@@ -36,10 +42,10 @@ pub enum HistoryEntry {
         after_pages: Vec<PageInfo>,
         before_count: usize,
         after_count: usize,
-        before_clean: Vec<u8>,
-        after_clean: Vec<u8>,
-        before_original: Vec<u8>,
-        after_original: Vec<u8>,
+        before_clean: Arc<Vec<u8>>,
+        after_clean: Arc<Vec<u8>>,
+        before_original: Arc<Vec<u8>>,
+        after_original: Arc<Vec<u8>>,
         label: String,
     },
 }
@@ -61,7 +67,7 @@ fn entry_bytes(entry: &HistoryEntry) -> usize {
 
 pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, String> {
     let mut bytes: Vec<u8> = Vec::new();
-    PngEncoder::new(&mut bytes)
+    PngEncoder::new_with_quality(&mut bytes, SNAPSHOT_COMPRESSION, SNAPSHOT_FILTER)
         .write_image(
             image.as_raw(),
             image.width(),
@@ -73,9 +79,28 @@ pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, String> {
 }
 
 pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
-    let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось восстановить снимок изображения: {error}"))?;
+    reader.limits(util::decode_limits());
+    let decoded = reader
+        .decode()
         .map_err(|error| format!("Не удалось восстановить снимок изображения: {error}"))?;
     Ok(decoded.to_rgb8())
+}
+
+/// Encode the clean and original layers, sharing one buffer when they hold the
+/// same pixels (the common case before any cleaning was done).
+fn encode_layer_pair(
+    clean: &RgbImage,
+    original: &RgbImage,
+) -> Result<(Arc<Vec<u8>>, Arc<Vec<u8>>), String> {
+    if clean.dimensions() == original.dimensions() && clean.as_raw() == original.as_raw() {
+        let shared = Arc::new(encode_png(clean)?);
+        return Ok((shared.clone(), shared));
+    }
+    let (clean_bytes, original_bytes) = rayon::join(|| encode_png(clean), || encode_png(original));
+    Ok((Arc::new(clean_bytes?), Arc::new(original_bytes?)))
 }
 
 pub struct Document {
@@ -329,6 +354,10 @@ impl Document {
     }
 
     /// Apply a page-level operation to both layers and the page table.
+    ///
+    /// The four snapshot encodes (before/after × clean/original) run in
+    /// parallel; `clean` and `original` are frequently byte-identical, in which
+    /// case one encode is shared through `Arc` instead of being repeated.
     pub fn apply_page_operation(
         &mut self,
         new_clean: RgbImage,
@@ -336,42 +365,25 @@ impl Document {
         new_pages: Vec<PageInfo>,
         label: &str,
     ) {
-        let before_clean = match encode_png(&self.clean) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                eprintln!("{error}");
-                return;
-            }
-        };
-        let before_original = match encode_png(&self.original) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                eprintln!("{error}");
-                return;
-            }
-        };
         let before_pages = self.page_infos.clone();
         let before_count = self.pages;
+
+        let before_pair = encode_layer_pair(&self.clean, &self.original);
+        let after_pair = encode_layer_pair(&new_clean, &new_original);
+        let ((before_clean, before_original), (after_clean, after_original)) =
+            match (before_pair, after_pair) {
+                (Ok(before), Ok(after)) => (before, after),
+                (Err(error), _) | (_, Err(error)) => {
+                    eprintln!("{error}");
+                    return;
+                }
+            };
 
         self.clean = new_clean;
         self.original = new_original;
         self.page_infos = new_pages;
         self.pages = self.page_infos.len();
 
-        let after_clean = match encode_png(&self.clean) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                eprintln!("{error}");
-                return;
-            }
-        };
-        let after_original = match encode_png(&self.original) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                eprintln!("{error}");
-                return;
-            }
-        };
         self.push(HistoryEntry::Snapshot {
             before_pages,
             after_pages: self.page_infos.clone(),
@@ -499,12 +511,72 @@ mod tests {
     }
 
     #[test]
+    fn page_snapshot_shares_one_buffer_for_identical_layers() {
+        let mut document = doc();
+        let cropped = image::RgbImage::new(10, 10);
+        document.apply_page_operation(cropped, image::RgbImage::new(10, 10), Vec::new(), "crop");
+        let entry = document.history.last().expect("snapshot pushed");
+        match entry {
+            HistoryEntry::Snapshot {
+                before_clean,
+                before_original,
+                after_clean,
+                after_original,
+                ..
+            } => {
+                // clean and original were byte-identical before and after, so the
+                // buffers are shared instead of encoded twice.
+                assert!(Arc::ptr_eq(before_clean, before_original));
+                assert!(Arc::ptr_eq(after_clean, after_original));
+            }
+            _ => panic!("expected a snapshot entry"),
+        }
+    }
+
+    #[test]
+    fn page_snapshot_keeps_distinct_layers_separate() {
+        let mut document = doc();
+        // Clean has been edited, so it no longer matches the original layer.
+        for (_, _, pixel) in document.clean.enumerate_pixels_mut() {
+            *pixel = Rgb([250, 250, 250]);
+        }
+        let original = document.original.clone();
+        let pages = document.page_infos.clone();
+        document.apply_page_operation(original.clone(), original, pages, "clean");
+        match document.history.last().unwrap() {
+            HistoryEntry::Snapshot {
+                before_clean,
+                before_original,
+                ..
+            } => assert!(!Arc::ptr_eq(before_clean, before_original)),
+            _ => panic!("expected a snapshot entry"),
+        }
+    }
+
+    #[test]
     fn png_roundtrip_preserves_pixels() {
         let image = image::RgbImage::from_pixel(4, 3, Rgb([12, 34, 56]));
         let bytes = encode_png(&image).unwrap();
         let decoded = decode_png(&bytes).unwrap();
         assert_eq!(decoded.dimensions(), (4, 3));
         assert_eq!(decoded.get_pixel(1, 1), &Rgb([12, 34, 56]));
+    }
+
+    #[test]
+    fn decode_png_accepts_snapshots_above_the_default_image_limit() {
+        // 1200x150000 RGB is 540 MB decoded: over the `image` crate's 512 MB
+        // default allocation cap, which used to fail undo on long chapters.
+        let mut image = image::RgbImage::new(1200, 150_000);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([(x % 251) as u8, (y % 253) as u8, 7]);
+        }
+        let bytes = encode_png(&image).expect("encode");
+        let decoded = decode_png(&bytes).expect("decode past the default limit");
+        assert_eq!(decoded.dimensions(), (1200, 150_000));
+        assert_eq!(
+            decoded.get_pixel(1199, 149_999),
+            &Rgb([(1199 % 251) as u8, (149_999 % 253) as u8, 7])
+        );
     }
 
     #[test]

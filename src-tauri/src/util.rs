@@ -178,3 +178,16 @@ pub fn natural_cmp(left: &str, right: &str) -> Ordering {
     }
     left_chunks.len().cmp(&right_chunks.len())
 }
+
+/// The `image` crate caps decoded allocations (512 MB by default), which a
+/// long webtoon chapter can legitimately exceed: a 1200x248000 strip is 297 MP.
+/// Raise the caps to the same ceiling the rest of the pipeline allows.
+pub const MAX_DECODE_PIXELS: u64 = 600_000_000;
+
+pub fn decode_limits() -> image::Limits {
+    let mut limits = image::Limits::no_limits();
+    limits.max_image_width = Some(65_535);
+    limits.max_image_height = Some(1_000_000);
+    limits.max_alloc = Some(MAX_DECODE_PIXELS.saturating_mul(4) + 64 * 1024 * 1024);
+    limits
+}
