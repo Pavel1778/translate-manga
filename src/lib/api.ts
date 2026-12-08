@@ -75,6 +75,14 @@ export const cropVertical = (top: number, bottom: number) =>
 export const cropRegion = (x: number, y: number, w: number, h: number) =>
   invoke<DocInfo>("crop_region", { x, y, w, h });
 
+export const cropPage = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) => invoke<DocInfo>("crop_page", { pageIndex, x, y, w, h });
+
 export const removeBand = (y0: number, y1: number) =>
   invoke<DocInfo>("remove_band", { y0, y1 });
 
@@ -268,6 +276,8 @@ export interface ExportOptions {
   mobileWidth?: number;
   textBoost?: number;
   pageWise?: boolean;
+  pageStart?: number | null;
+  pageEnd?: number | null;
 }
 
 export const exportChapterV2 = (

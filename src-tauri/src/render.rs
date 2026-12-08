@@ -246,13 +246,6 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
     }
 }
 
-fn measure(font: &FontArc, scale: PxScale, text: &str) -> f32 {
-    let scaled = font.as_scaled(scale);
-    text.chars()
-        .map(|character| scaled.h_advance(font.glyph_id(character)))
-        .sum()
-}
-
 fn measure_spaced(font: &FontArc, scale: PxScale, text: &str, spacing: f32) -> f32 {
     let scaled = font.as_scaled(scale);
     let count = text.chars().count() as f32;
@@ -262,7 +255,13 @@ fn measure_spaced(font: &FontArc, scale: PxScale, text: &str, spacing: f32) -> f
         + spacing * (count - 1.0).max(0.0)
 }
 
-fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<String> {
+fn wrap_text(
+    font: &FontArc,
+    scale: PxScale,
+    text: &str,
+    max_width: f32,
+    spacing: f32,
+) -> Vec<String> {
     let mut lines = Vec::new();
     for raw in text.split('\n') {
         if raw.is_empty() {
@@ -276,7 +275,7 @@ fn wrap_text(font: &FontArc, scale: PxScale, text: &str, max_width: f32) -> Vec<
             } else {
                 format!("{current} {word}")
             };
-            if measure(font, scale, &candidate) <= max_width || current.is_empty() {
+            if measure_spaced(font, scale, &candidate, spacing) <= max_width || current.is_empty() {
                 current = candidate;
             } else {
                 lines.push(current);
@@ -377,6 +376,91 @@ pub fn vertical_glyphs(
     (glyphs, cell)
 }
 
+fn estimate_line_count(text: &str, width: f32, font_size: f32, glyph_ratio: f32) -> usize {
+    let per_line = (width / (font_size * glyph_ratio).max(1.0))
+        .floor()
+        .max(1.0) as usize;
+    text.split('\n')
+        .map(|paragraph| {
+            if paragraph.is_empty() {
+                1
+            } else {
+                (paragraph.chars().count() + per_line - 1) / per_line
+            }
+        })
+        .sum()
+}
+
+fn estimate_vertical_columns(
+    text: &str,
+    height: f32,
+    font_size: f32,
+    line_spacing: f32,
+    letter_spacing: f32,
+) -> usize {
+    let cell = font_size.max(4.0);
+    let char_advance = (cell * 0.6).max(cell * line_spacing + letter_spacing);
+    let max_rows = ((height / char_advance).floor() as i32).max(1) as usize;
+    text.split('\n')
+        .map(|paragraph| {
+            let length = paragraph.chars().count();
+            if length == 0 {
+                1
+            } else {
+                (length + max_rows - 1) / max_rows
+            }
+        })
+        .sum::<usize>()
+        .max(1)
+}
+
+/// Mirrors `effectiveFontSize` in `src/lib/textMetrics.ts` so the canvas and
+/// exported images shrink text identically. A missing `autoFit` means enabled.
+fn effective_font_size(item: &Value, width: f32, height: f32) -> f32 {
+    let size = value_f32(item, "fontSize", 24.0).max(4.0);
+    if item.get("autoFit").and_then(|value| value.as_bool()) == Some(false) {
+        return size;
+    }
+    let padding = value_f32(item, "padding", 10.0).max(0.0);
+    let available_width = (width - padding * 2.0).max(1.0);
+    let available_height = (height - padding * 2.0).max(1.0);
+    let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
+    let letter_spacing = value_f32(item, "letterSpacing", 0.0);
+    let text = value_str(item, "text", "");
+    let vertical = value_str(item, "direction", "horizontal") == "vertical";
+    let glyph_ratio = if value_bool(item, "bold", false) {
+        0.64
+    } else {
+        0.56
+    };
+    let mut size = size;
+    while size > 6.0 {
+        let fits = if vertical {
+            let cell = size.max(4.0);
+            let char_advance = (cell * 0.6).max(cell * line_spacing + letter_spacing);
+            let column_advance = cell.max(cell * line_spacing + letter_spacing);
+            let columns = estimate_vertical_columns(
+                &text,
+                available_height,
+                size,
+                line_spacing,
+                letter_spacing,
+            );
+            columns as f32 * column_advance <= available_width && char_advance <= available_height
+        } else {
+            estimate_line_count(&text, available_width, size, glyph_ratio) as f32
+                * size
+                * line_spacing
+                <= available_height
+        };
+        if fits {
+            break;
+        }
+        size -= 1.0;
+    }
+    size
+}
+
 fn draw_vertical_text(
     layer: &mut RgbaImage,
     item: &Value,
@@ -388,7 +472,7 @@ fn draw_vertical_text(
 ) {
     let text = value_str(item, "text", "");
     let family = value_str(item, "fontFamily", "DejaVu Sans");
-    let size = value_f32(item, "fontSize", 24.0).max(4.0);
+    let size = effective_font_size(item, width, height);
     let bold = value_bool(item, "bold", false);
     let italic = value_bool(item, "italic", false);
     let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
@@ -398,13 +482,17 @@ fn draw_vertical_text(
     stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
     let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
     let shadow = value_bool(item, "shadow", false);
+    let shadow_color = [0, 0, 0, (150.0 * opacity).round() as u8];
     let align = value_str(item, "align", "center");
     let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
     let letter_spacing = value_f32(item, "letterSpacing", 0.0);
+    let padding = value_f32(item, "padding", 10.0).max(0.0);
+    let inner_width = (width - padding * 2.0).max(1.0);
+    let inner_height = (height - padding * 2.0).max(1.0);
     let (glyphs, cell) = vertical_glyphs(
         &text,
-        width,
-        height,
+        inner_width,
+        inner_height,
         size,
         line_spacing,
         letter_spacing,
@@ -432,7 +520,7 @@ fn draw_vertical_text(
                 baseline + 2.0,
                 &font,
                 scale,
-                [0, 0, 0, 150],
+                shadow_color,
                 &character,
                 0.0,
             );
@@ -472,8 +560,8 @@ fn draw_vertical_text(
         blend_layer(
             layer,
             &glyph_layer,
-            (ox + gx).round() as i32,
-            (oy + gy).round() as i32,
+            (ox + padding + gx).round() as i32,
+            (oy + padding + gy).round() as i32,
         );
     }
 }
@@ -489,7 +577,7 @@ fn draw_text_item(
 ) {
     let text = value_str(item, "text", "");
     let family = value_str(item, "fontFamily", "DejaVu Sans");
-    let size = value_f32(item, "fontSize", 24.0).max(4.0);
+    let size = effective_font_size(item, width, height);
     let bold = value_bool(item, "bold", false);
     let italic = value_bool(item, "italic", false);
     let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
@@ -499,8 +587,12 @@ fn draw_text_item(
     stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
     let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
     let shadow = value_bool(item, "shadow", false);
+    let shadow_color = [0, 0, 0, (150.0 * opacity).round() as u8];
     let align = value_str(item, "align", "center");
     let line_spacing = value_f32(item, "lineSpacing", 1.15).max(0.6);
+    let padding = value_f32(item, "padding", 10.0).max(0.0);
+    let letter_spacing = value_f32(item, "letterSpacing", 0.0);
+    let underline = value_bool(item, "underline", false);
     let background = parse_color(&value_str(item, "bgColor", "#ffffff"), 255);
     let background_alpha = (value_u32(item, "bgAlpha", 0).min(255) as f32 * opacity).round() as u8;
 
@@ -541,15 +633,28 @@ fn draw_text_item(
     let descent = scaled_font.descent();
     let line_gap = scaled_font.line_gap();
     let line_height = (ascent - descent + line_gap) * line_spacing;
-    let lines = wrap_text(&font, scale, &text, (width - 12.0).max(10.0));
+    let lines = wrap_text(
+        &font,
+        scale,
+        &text,
+        (width - padding * 2.0).max(10.0),
+        letter_spacing,
+    );
     let total_height = line_height * lines.len() as f32;
-    let mut baseline = oy + (height - total_height) / 2.0 + ascent;
+    let available_height = (height - padding * 2.0).max(1.0);
+    let vertical_align = value_str(item, "verticalAlign", "middle");
+    let block_top = match vertical_align.as_str() {
+        "top" => oy + padding,
+        "bottom" => oy + height - padding - total_height,
+        _ => oy + padding + (available_height - total_height) / 2.0,
+    };
+    let mut baseline = block_top + ascent;
 
     for line in &lines {
-        let line_width = measure(&font, scale, line);
+        let line_width = measure_spaced(&font, scale, line, letter_spacing);
         let x = match align.as_str() {
-            "left" => ox + 6.0,
-            "right" => ox + width - 6.0 - line_width,
+            "left" => ox + padding,
+            "right" => ox + width - padding - line_width,
             _ => ox + (width - line_width) / 2.0,
         };
         if shadow {
@@ -559,9 +664,9 @@ fn draw_text_item(
                 baseline + 3.0,
                 &font,
                 scale,
-                [0, 0, 0, 150],
+                shadow_color,
                 line,
-                0.0,
+                letter_spacing,
             );
         }
         if stroke_width > 0.2 {
@@ -584,11 +689,30 @@ fn draw_text_item(
                     scale,
                     stroke_color,
                     line,
-                    0.0,
+                    letter_spacing,
                 );
             }
         }
-        draw_text_run(layer, x, baseline, &font, scale, color, line, 0.0);
+        draw_text_run(
+            layer,
+            x,
+            baseline,
+            &font,
+            scale,
+            color,
+            line,
+            letter_spacing,
+        );
+        if underline {
+            let thickness = (size * 0.07).max(1.0);
+            let start_x = x.round() as i32;
+            let start_y = (baseline + size * 0.12).round() as i32;
+            for dy in 0..thickness.max(1.0) as i32 {
+                for dx in 0..line_width.round().max(1.0) as i32 {
+                    blend_at(layer, start_x + dx, start_y + dy, color, 1.0);
+                }
+            }
+        }
         baseline += line_height;
     }
 }
@@ -659,47 +783,177 @@ fn blend_layer(target: &mut RgbaImage, layer: &RgbaImage, dx: i32, dy: i32) {
     }
 }
 
+pub struct ItemLayer {
+    pub image: RgbaImage,
+    pub dx: i32,
+    pub dy: i32,
+}
+
+/// Renders one item into its own transparent layer positioned in page coordinates.
+/// Returns `None` for hidden or unknown items. The offset matches `render_items`.
+pub fn render_item_layer(item: &Value, offset_y: i32, fonts: &mut FontCache) -> Option<ItemLayer> {
+    let kind = value_str(item, "kind", "");
+    if kind.is_empty() || !value_bool(item, "visible", true) {
+        return None;
+    }
+    let x = value_f32(item, "x", 0.0);
+    let y = value_f32(item, "y", 0.0);
+    let width = value_f32(item, "w", 100.0).max(1.0);
+    let height = value_f32(item, "h", 100.0).max(1.0);
+    let rotation = value_f32(item, "rotation", 0.0);
+    let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
+    let pad = (16.0 + stroke_width * 2.0).ceil();
+
+    let layer_width = (width + pad * 2.0).ceil().max(1.0) as u32;
+    let layer_height = (height + pad * 2.0).ceil().max(1.0) as u32;
+    let mut layer = RgbaImage::new(layer_width, layer_height);
+
+    match kind.as_str() {
+        "text" => draw_text_item(&mut layer, item, pad, pad, width, height, fonts),
+        "line" => draw_shape(&mut layer, item, pad, pad, width, height),
+        _ => draw_shape(&mut layer, item, pad, pad, width, height),
+    }
+
+    let (image, dx, dy) = if rotation.abs() > 0.01 {
+        let rotated = rotate_rgba(&layer, rotation);
+        let center_x = x + width / 2.0;
+        let center_y = y + height / 2.0;
+        (
+            rotated.clone(),
+            (center_x - rotated.width() as f32 / 2.0).round() as i32,
+            (center_y - offset_y as f32 - rotated.height() as f32 / 2.0).round() as i32,
+        )
+    } else {
+        (
+            layer.clone(),
+            (x - pad).round() as i32,
+            (y - offset_y as f32 - pad).round() as i32,
+        )
+    };
+
+    Some(ItemLayer { image, dx, dy })
+}
+
 pub fn render_items(target: &mut RgbaImage, items: &[Value], offset_y: i32, fonts: &mut FontCache) {
     for item in items {
-        let kind = value_str(item, "kind", "");
-        if kind.is_empty() || !value_bool(item, "visible", true) {
-            continue;
+        if let Some(layer) = render_item_layer(item, offset_y, fonts) {
+            blend_layer(target, &layer.image, layer.dx, layer.dy);
         }
-        let x = value_f32(item, "x", 0.0);
-        let y = value_f32(item, "y", 0.0);
-        let width = value_f32(item, "w", 100.0).max(1.0);
-        let height = value_f32(item, "h", 100.0).max(1.0);
-        let rotation = value_f32(item, "rotation", 0.0);
-        let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
-        let pad = (16.0 + stroke_width * 2.0).ceil();
+    }
+}
 
-        let layer_width = (width + pad * 2.0).ceil().max(1.0) as u32;
-        let layer_height = (height + pad * 2.0).ceil().max(1.0) as u32;
-        let mut layer = RgbaImage::new(layer_width, layer_height);
+#[cfg(test)]
+mod auto_fit_tests {
+    use super::*;
+    use serde_json::json;
 
-        match kind.as_str() {
-            "text" => draw_text_item(&mut layer, item, pad, pad, width, height, fonts),
-            "line" => draw_shape(&mut layer, item, pad, pad, width, height),
-            _ => draw_shape(&mut layer, item, pad, pad, width, height),
+    #[test]
+    fn shrinks_text_like_the_canvas() {
+        let item = json!({
+            "kind": "text",
+            "text": "Слово ".repeat(60),
+            "fontSize": 24,
+            "lineSpacing": 1.2,
+            "padding": 10,
+            "autoFit": true
+        });
+        assert!(effective_font_size(&item, 200.0, 100.0) < 24.0);
+    }
+
+    #[test]
+    fn keeps_fixed_size_when_auto_fit_is_disabled() {
+        let item = json!({
+            "kind": "text",
+            "text": "Слово ".repeat(60),
+            "fontSize": 24,
+            "lineSpacing": 1.2,
+            "padding": 10,
+            "autoFit": false
+        });
+        assert_eq!(effective_font_size(&item, 200.0, 100.0), 24.0);
+    }
+
+    #[test]
+    fn shrinks_bold_text_more_than_regular() {
+        let base = json!({
+            "kind": "text",
+            "text": "Саске ушёл",
+            "fontSize": 38,
+            "lineSpacing": 1.05,
+            "padding": 10,
+            "autoFit": true
+        });
+        let regular = effective_font_size(&base, 220.0, 90.0);
+        let mut bold_item = base.clone();
+        bold_item["bold"] = json!(true);
+        let bold = effective_font_size(&bold_item, 220.0, 90.0);
+        assert!(bold <= regular);
+        assert!(bold < 38.0);
+    }
+
+    fn opaque_count(image: &image::RgbaImage) -> usize {
+        image.pixels().filter(|pixel| pixel[3] > 0).count()
+    }
+
+    fn max_opaque_x(image: &image::RgbaImage) -> u32 {
+        let mut max_x = 0;
+        for (x, _, pixel) in image.enumerate_pixels() {
+            if pixel[3] > 0 && x > max_x {
+                max_x = x;
+            }
         }
+        max_x
+    }
 
-        let (final_layer, dx, dy) = if rotation.abs() > 0.01 {
-            let rotated = rotate_rgba(&layer, rotation);
-            let center_x = x + width / 2.0;
-            let center_y = y + height / 2.0;
-            (
-                rotated.clone(),
-                (center_x - rotated.width() as f32 / 2.0).round() as i32,
-                (center_y - offset_y as f32 - rotated.height() as f32 / 2.0).round() as i32,
-            )
-        } else {
-            (
-                layer.clone(),
-                (x - pad).round() as i32,
-                (y - offset_y as f32 - pad).round() as i32,
-            )
-        };
+    #[test]
+    fn renders_underline_and_letter_spacing() {
+        let base = json!({
+            "kind": "text",
+            "text": "TEST",
+            "fontFamily": "DejaVu Sans",
+            "fontSize": 20,
+            "lineSpacing": 1.2,
+            "padding": 4,
+            "autoFit": false,
+            "color": "#ff0000",
+            "visible": true
+        });
+        let mut fonts = FontCache::new();
+        let plain = render_item_layer(&base, 0, &mut fonts).expect("plain");
+        let mut underlined_item = base.clone();
+        underlined_item["underline"] = json!(true);
+        let underlined = render_item_layer(&underlined_item, 0, &mut fonts).expect("underlined");
+        assert!(opaque_count(&underlined.image) > opaque_count(&plain.image));
 
-        blend_layer(target, &final_layer, dx, dy);
+        let mut spaced_item = base.clone();
+        spaced_item["letterSpacing"] = json!(10);
+        let spaced = render_item_layer(&spaced_item, 0, &mut fonts).expect("spaced");
+        assert!(max_opaque_x(&spaced.image) > max_opaque_x(&plain.image));
+    }
+
+    #[test]
+    fn fits_vertical_text_by_column_width() {
+        let item = json!({
+            "kind": "text",
+            "text": "あ".repeat(80),
+            "direction": "vertical",
+            "fontSize": 30,
+            "lineSpacing": 1.15,
+            "padding": 10,
+            "autoFit": true
+        });
+        assert!(effective_font_size(&item, 120.0, 200.0) < 30.0);
+    }
+
+    #[test]
+    fn treats_missing_auto_fit_as_enabled() {
+        let item = json!({
+            "kind": "text",
+            "text": "Слово ".repeat(60),
+            "fontSize": 24,
+            "lineSpacing": 1.2,
+            "padding": 10
+        });
+        assert!(effective_font_size(&item, 200.0, 100.0) < 24.0);
     }
 }

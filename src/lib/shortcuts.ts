@@ -27,6 +27,7 @@ export type ShortcutId =
   | "view.zoomIn"
   | "view.zoomOut"
   | "view.grid"
+  | "view.compare"
   | "help.shortcuts"
   | `tool.${Tool}`;
 
@@ -88,13 +89,13 @@ export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
   if (ctrl && key === "c") return "edit.copy";
   if (ctrl && key === "v") return "edit.paste";
   if (ctrl && key === "a") return "edit.selectAll";
-  if (ctrl && key === "d") return "edit.duplicate";
+  if (ctrl && event.shiftKey && key === "d") return "view.split";
+  if (ctrl && !event.shiftKey && key === "d") return "edit.duplicate";
   if (ctrl && key === "b") return "edit.bold";
   if (ctrl && key === "i") return "edit.italic";
   if (ctrl && key === "u") return "edit.underline";
   if (ctrl && event.shiftKey && key === "g") return "edit.ungroup";
-  if (ctrl && key === "g") return "edit.group";
-  if (ctrl && event.shiftKey && key === "d") return "view.split";
+  if (ctrl && !event.shiftKey && key === "g") return "edit.group";
   if (ctrl && event.shiftKey && key === "l") return "view.theme";
   if (ctrl && event.shiftKey && key === "h") return "help.shortcuts";
   if (ctrl && (key === "=" || key === "+")) return "view.zoomIn";
@@ -107,6 +108,7 @@ export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
   if (event.key === "F1") return "help.shortcuts";
 
   if (!ctrl && !event.altKey && !event.metaKey) {
+    if (!event.shiftKey && event.key === "\\") return "view.compare";
     if (event.shiftKey && key === "e") return "tool.inpaint";
     if (event.shiftKey && key === "r") return "tool.ellipse-select";
     const tool = TOOL_KEYS[key];
@@ -132,6 +134,7 @@ export const SHORTCUT_REFERENCE: ShortcutDescription[] = [
   { keys: "Ctrl+N", label: "Новый проект" },
   { keys: "Ctrl+E", label: "Экспорт" },
   { keys: "Ctrl+0 / Ctrl+1", label: "Вписать по ширине / 100%" },
+  { keys: "\\", label: "Сравнить оригинал и результат" },
   { keys: "Ctrl+= / Ctrl+-", label: "Приблизить / отдалить" },
   { keys: "Space + мышь", label: "Панорамирование холста" },
   { keys: "Ctrl + колесо", label: "Масштаб под курсором" },

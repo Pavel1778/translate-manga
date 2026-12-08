@@ -5,7 +5,6 @@ import {
   Crop,
   FlipHorizontal2,
   FlipVertical2,
-  Maximize,
   Merge,
   RotateCcw,
   RotateCw,
@@ -27,10 +26,13 @@ interface Props {
   onMove: (from: number, to: number) => void;
   onSplit: (index: number) => void;
   onMerge: (indices: number[]) => void;
-  onResizeDocument: () => void;
   selectedIndices: number[];
   onSelectedChange: (indices: number[]) => void;
   version?: number;
+  recursive?: boolean;
+  onRecursiveChange?: (value: boolean) => void;
+  errors?: string[];
+  warnings?: string[];
 }
 
 export default function PagesPanel({
@@ -45,10 +47,13 @@ export default function PagesPanel({
   onMove,
   onSplit,
   onMerge,
-  onResizeDocument,
   selectedIndices,
   onSelectedChange,
   version,
+  recursive = false,
+  onRecursiveChange,
+  errors = [],
+  warnings = [],
 }: Props) {
   const active = pages[activeIndex];
   const orderedChecked = useMemo(
@@ -155,18 +160,34 @@ export default function PagesPanel({
           >
             <ArrowDown size={12} />
           </button>
-          <button
-            className="btn h-7 px-1.5"
-            disabled={busy}
-            onClick={onResizeDocument}
-            title="Изменить размер всего изображения"
-          >
-            <Maximize size={12} />
-          </button>
         </div>
         <div className="text-[10px] text-muted">
           Отметьте 2+ страницы галочками, чтобы объединить их.
         </div>
+        <label className="flex items-center gap-1 text-[10px] text-muted">
+          <input
+            type="checkbox"
+            checked={recursive}
+            onChange={(event) => onRecursiveChange?.(event.target.checked)}
+            disabled={!onRecursiveChange}
+            className="accent-[#7c9cff]"
+          />
+          Импортировать подпапки
+        </label>
+        {(errors.length > 0 || warnings.length > 0) && (
+          <div className="max-h-24 space-y-0.5 overflow-y-auto rounded border border-line/60 bg-panel2/40 p-1 text-[10px]">
+            {errors.map((message, index) => (
+              <div key={`error-${index}`} className="text-rose-400" title={message}>
+                {message}
+              </div>
+            ))}
+            {warnings.map((message, index) => (
+              <div key={`warning-${index}`} className="text-amber-400" title={message}>
+                {message}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
