@@ -1,4 +1,4 @@
-use image::RgbImage;
+use image::{ImageEncoder, RgbImage};
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::Write;
@@ -80,13 +80,21 @@ pub fn save_project(
 
     let clean_path = directory.join("clean.png");
     let clean_temporary = directory.join("clean.tmp.png");
+    // Lossless, but with the fast deflate level: the adaptive default spent
+    // ~5 s compressing a full chapter while the fast level is ~10x quicker.
     let mut clean_png: Vec<u8> = Vec::new();
-    image::DynamicImage::ImageRgb8(clean.clone())
-        .write_to(
-            &mut std::io::Cursor::new(&mut clean_png),
-            image::ImageFormat::Png,
-        )
-        .map_err(|error| format!("Не удалось закодировать clean.png: {error}"))?;
+    image::codecs::png::PngEncoder::new_with_quality(
+        &mut clean_png,
+        image::codecs::png::CompressionType::Fast,
+        image::codecs::png::FilterType::Sub,
+    )
+    .write_image(
+        clean.as_raw(),
+        clean.width(),
+        clean.height(),
+        image::ExtendedColorType::Rgb8,
+    )
+    .map_err(|error| format!("Не удалось закодировать clean.png: {error}"))?;
     let mut clean_file = File::create(&clean_temporary)
         .map_err(|error| format!("Не удалось создать clean.png: {error}"))?;
     clean_file

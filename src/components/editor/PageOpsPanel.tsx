@@ -21,6 +21,7 @@ interface Props {
   setCropAspect: (value: number) => void;
   onApplyCrop: () => void;
   onApplySelectionCrop: () => void;
+  onClearSelection?: () => void;
   onSplit: (orientation: "horizontal" | "vertical", position: number, gap: number) => void;
   onSplitLine: (x1: number, y1: number, x2: number, y2: number, gap: number) => void;
   onPreviewSplit: (preview: { orientation: "horizontal" | "vertical"; position: number } | null) => void;
@@ -114,6 +115,7 @@ export default function PageOpsPanel({
   setCropAspect,
   onApplyCrop,
   onApplySelectionCrop,
+  onClearSelection,
   onSplit,
   onSplitLine,
   onPreviewSplit,
@@ -208,14 +210,20 @@ export default function PageOpsPanel({
           </button>
           <button
             className="btn h-7 px-2 text-[10px]"
-            disabled={busy}
+            disabled={busy || !cropRect || cropRect.w < 4 || cropRect.h < 4}
             onClick={onApplySelectionCrop}
-            title="Обрезать по прямоугольному выделению (R)"
+            title="Обрезать активную страницу по прямоугольному выделению (R)"
           >
             По выделению
           </button>
         </div>
-        <button className="btn h-6 w-full text-[10px]" onClick={() => setCropRect(null)}>
+        <button
+          className="btn h-6 w-full text-[10px]"
+          onClick={() => {
+            setCropRect(null);
+            onClearSelection?.();
+          }}
+        >
           Сбросить рамку
         </button>
       </Block>
