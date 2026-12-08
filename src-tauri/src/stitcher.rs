@@ -155,9 +155,10 @@ fn load_page(path: &Path) -> Result<LoadedPage, String> {
     }
     let reader = image::ImageReader::open(path)
         .map_err(|error| format!("не удалось открыть файл: {error}"))?;
-    let reader = reader
+    let mut reader = reader
         .with_guessed_format()
         .map_err(|error| format!("не удалось определить формат: {error}"))?;
+    reader.limits(crate::util::decode_limits());
     let guessed = reader.format();
     let decoded = reader.decode().map_err(|error| {
         let hint = match sniff_format(path) {

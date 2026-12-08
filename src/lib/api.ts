@@ -75,6 +75,15 @@ export const cropVertical = (top: number, bottom: number) =>
 export const cropRegion = (x: number, y: number, w: number, h: number) =>
   invoke<DocInfo>("crop_region", { x, y, w, h });
 
+/** Crop one page to a page-local rectangle; the rest of the chapter is kept. */
+export const cropPage = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) => invoke<DocInfo>("crop_page", { pageIndex, x, y, w, h });
+
 export const removeBand = (y0: number, y1: number) =>
   invoke<DocInfo>("remove_band", { y0, y1 });
 

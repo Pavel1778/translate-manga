@@ -26,6 +26,7 @@ import {
 import { applyBrush, applyStamp, fillFlood, getPixel, getTile, inpaintMask, restoreBrush } from "../lib/api";
 import { toHex } from "../lib/color";
 import { selectInRect, toggleSelection } from "../lib/selection";
+import { startFpsSampling } from "../lib/readouts";
 import { expandSelectionWithGroups } from "../lib/grouping";
 import {
   CROP_CURSORS,
@@ -110,6 +111,8 @@ interface Props {
   onRasterChange: (label: string) => void;
   onTextEdit: (item: TextItem) => void;
   onCreateText?: (x: number, y: number) => void;
+  /** Called after a shape is committed so the editor can select and reveal it. */
+  onShapeCreated?: (item: Item) => void;
   onTextDraft?: (id: string, text: string) => void;
   onTextCommit?: () => void;
   onTextCancel?: () => void;
@@ -123,7 +126,13 @@ interface Props {
   onModeChange?: (mode: InteractionMode) => void;
   onSplitPoint?: (position: number, orientation: "horizontal" | "vertical") => void;
   onEmptyClick?: (y: number) => void;
-  onContextMenu?: (payload: { x: number; y: number; itemId?: string }) => void;
+  onContextMenu?: (payload: {
+    x: number;
+    y: number;
+    screenX: number;
+    screenY: number;
+    itemId?: string;
+  }) => void;
   selectedIds: string[];
   setSelectedIds: (ids: string[]) => void;
 }
@@ -166,6 +175,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     onRasterChange,
     onTextEdit,
     onCreateText,
+    onShapeCreated,
     onTextDraft,
     onTextCommit,
     onTextCancel,
@@ -268,6 +278,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (node) nodesRef.current.set(id, node);
     else nodesRef.current.delete(id);
   }, []);
+
+  useEffect(() => startFpsSampling(), []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -882,6 +894,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         layer: "shapes",
       };
       onItemsChange([...items, item], "Добавлена фигура");
+      onShapeCreated?.(item);
     }
   };
 
@@ -955,9 +968,20 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
           const scene = pointerScene();
           if (!scene) return;
           const stage = stageRef.current;
-          const target = stage?.getIntersection(stage.getPointerPosition() ?? { x: 0, y: 0 });
+          const pointer = stage?.getPointerPosition() ?? { x: 0, y: 0 };
+          const target = stage?.getIntersection(pointer);
           const nodeId = target?.findAncestor?.("Group")?.id?.() ?? undefined;
-          onContextMenu?.({ x: scene.x, y: scene.y, itemId: nodeId });
+          // The menu is rendered in screen space: pass the client position too,
+          // otherwise it drifts away from the cursor at any zoom or pan.
+          const clientX = event.evt.clientX;
+          const clientY = event.evt.clientY;
+          onContextMenu?.({
+            x: scene.x,
+            y: scene.y,
+            screenX: clientX,
+            screenY: clientY,
+            itemId: nodeId,
+          });
         }}
       >
         <Layer>
@@ -1116,7 +1140,13 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                     const scene = pointerScene();
                     if (!scene) return;
                     event.cancelBubble = true;
-                    onContextMenu?.({ x: scene.x, y: scene.y, itemId: target.id });
+                    onContextMenu?.({
+                      x: scene.x,
+                      y: scene.y,
+                      screenX: event.evt.clientX,
+                      screenY: event.evt.clientY,
+                      itemId: target.id,
+                    });
                   }}
                 />
               ))}
