@@ -199,6 +199,59 @@ pub fn crop_region(
     Ok((cropped, result))
 }
 
+/// Crop a single page; other pages keep their pixels and reading order.
+pub fn crop_page(
+    image: &RgbImage,
+    infos: &[PageInfo],
+    index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<(RgbImage, Vec<PageInfo>), String> {
+    let info = infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?
+        .clone();
+    let (top, bottom) = page_bounds(image, &info);
+    let page = page_region(image, &info);
+    let x = x.min(page.width().saturating_sub(1));
+    let y = y.min(page.height().saturating_sub(1));
+    let w = w.min(page.width() - x).max(1);
+    let h = h.min(page.height() - y).max(1);
+    check_size(w, h)?;
+    let cropped = image::imageops::crop_imm(&page, x, y, w, h).to_image();
+
+    let mut parts: Vec<RgbImage> = Vec::new();
+    if top > 0 {
+        parts.push(image::imageops::crop_imm(image, 0, 0, image.width(), top).to_image());
+    }
+    parts.push(cropped.clone());
+    if bottom < image.height() {
+        parts.push(
+            image::imageops::crop_imm(image, 0, bottom, image.width(), image.height() - bottom)
+                .to_image(),
+        );
+    }
+    let output = stack_vertical(&parts, 0, image.width());
+
+    let mut new_infos: Vec<PageInfo> = infos[..index].to_vec();
+    new_infos.push(page_info_like(&info, top, h, w, info.name.clone()));
+    let offset = top + h;
+    for next in &infos[index + 1..] {
+        let (n_top, n_bottom) = page_bounds(image, next);
+        new_infos.push(page_info_like(
+            next,
+            offset + (n_top - bottom),
+            n_bottom - n_top,
+            next.width,
+            next.name.clone(),
+        ));
+    }
+    reindex(&mut new_infos);
+    Ok((output, new_infos))
+}
+
 /// Split one page into two. `position` is relative to the page top (horizontal
 /// cut) or left edge (vertical cut).
 pub fn split_page(
@@ -549,15 +602,16 @@ pub fn transform_page(
             previous.name.clone(),
         ));
     }
-    parts.push(transformed.clone());
+    let transformed_height = transformed.height();
+    parts.push(transformed);
     new_infos.push(page_info_like(
         &info,
         top,
-        transformed.height(),
+        transformed_height,
         width,
         info.name.clone(),
     ));
-    let offset = top + transformed.height();
+    let offset = top + transformed_height;
     if bottom < image.height() {
         parts.push(
             image::imageops::crop_imm(image, 0, bottom, width, image.height() - bottom).to_image(),

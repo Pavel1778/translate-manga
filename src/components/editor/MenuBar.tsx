@@ -111,7 +111,7 @@ export default function MenuBar({ menus, title, subtitle, dirty }: Props) {
       </nav>
 
       <div className="ml-auto flex items-center gap-1 pr-3 text-[10px] text-muted">
-        <span className="rounded border border-line bg-panel2 px-1.5 py-0.5">v1.2.0</span>
+        <span className="rounded border border-line bg-panel2 px-1.5 py-0.5">v1.2.1</span>
       </div>
 
     </div>

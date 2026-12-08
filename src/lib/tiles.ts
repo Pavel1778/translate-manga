@@ -26,6 +26,7 @@ export function useTiles(options: {
   const layersKey = options.layers.join(",");
   const cache = useRef(new Map<string, HTMLCanvasElement>());
   const loading = useRef(new Set<string>());
+  const visibleTilesRef = useRef<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const revRef = useRef(rev);
@@ -53,6 +54,7 @@ export function useTiles(options: {
       Math.ceil((size.height - pan.y) / zoom / TILE) + 1
     );
     const visible = new Set<string>();
+    visibleTilesRef.current = visible;
     const tasks: Array<() => Promise<void>> = [];
     const layers = layersKey.split(",").filter(Boolean);
 
@@ -73,7 +75,8 @@ export function useTiles(options: {
               const data = await getTile(x, y, w, h, layer);
               if (
                 revRef.current !== requestRev ||
-                docKeyRef.current !== requestDocKey
+                docKeyRef.current !== requestDocKey ||
+                !visibleTilesRef.current.has(key)
               ) {
                 return;
               }

@@ -5,6 +5,7 @@ pub mod exporter;
 pub mod ocr;
 pub mod pages;
 pub mod project;
+pub mod psd;
 mod recovery;
 pub mod render;
 mod secrets;
@@ -407,6 +408,22 @@ async fn crop_region(
     with_doc(state, "Обрезка области", |image, infos| {
         pages::crop_region(image, infos, x, y, w, h)
     })
+}
+
+#[tauri::command]
+async fn crop_page(
+    state: State<'_, AppState>,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<DocInfo, String> {
+    with_doc(
+        state,
+        "Обрезка страницы",
+        move |image, infos| pages::crop_page(image, infos, page_index, x, y, w, h),
+    )
 }
 
 #[tauri::command]
@@ -1171,9 +1188,13 @@ async fn export_chapter_v2(
         };
         options.archive_name = archive_name;
         let result = if options.page_wise && options.page_index.is_none() {
+            let (start, end) =
+                exporter::page_range(doc.page_infos.len(), options.page_start, options.page_end)?;
             let pages: Vec<(u32, u32, u32)> = doc
                 .page_infos
                 .iter()
+                .skip(start)
+                .take(end - start)
                 .map(|page| (page.y, page.height, page.width))
                 .collect();
             exporter::export_pages(
@@ -1265,6 +1286,7 @@ pub fn run() {
             fill_flood,
             restore_brush,
             crop_region,
+            crop_page,
             crop_vertical,
             remove_band,
             split_page,

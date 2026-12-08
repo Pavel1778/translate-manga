@@ -463,6 +463,27 @@ fn unknown_extension_with_png_signature_is_imported() {
 }
 
 #[test]
+fn psd_files_are_reported_as_unsupported() {
+    let dir = temp_dir("psd-warning");
+    let image = RgbImage::from_pixel(40, 40, Rgb([9, 9, 9]));
+    save_as(&dir.join("1.png"), &image, image::ImageFormat::Png);
+    std::fs::write(dir.join("art.psd"), b"8BPS").unwrap();
+    let result = stitcher::stitch_folder(&dir, false).unwrap();
+    assert_eq!(result.pages, 1);
+    assert!(result
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("импорт PSD не поддерживается")));
+    std::fs::remove_dir_all(&dir).ok();
+
+    let only = temp_dir("psd-only");
+    std::fs::write(only.join("art.psd"), b"8BPS").unwrap();
+    let error = stitcher::stitch_folder(&only, false).unwrap_err();
+    assert!(error.contains("PSD"));
+    std::fs::remove_dir_all(&only).ok();
+}
+
+#[test]
 fn sniff_format_detects_webp_container() {
     let dir = temp_dir("sniff-webp");
     let path = dir.join("page.bin");
@@ -957,6 +978,10 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         0,
     )
@@ -986,6 +1011,10 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         0,
     )
@@ -1013,6 +1042,10 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         0,
     )
@@ -1041,6 +1074,10 @@ fn export_v2_supports_parts_long_png_and_cbz() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         0,
     )
@@ -1072,6 +1109,10 @@ fn export_format_controls_archive_packaging() {
         text_boost: None,
 
         page_wise: false,
+
+        page_start: None,
+
+        page_end: None,
     };
 
     let parts = dir.join("parts");
@@ -1141,6 +1182,10 @@ fn export_page_uses_offset_for_item_rendering() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         400,
     )
@@ -1529,6 +1574,10 @@ fn real_chapter_export_all_formats() {
                 text_boost: None,
 
                 page_wise: false,
+
+                page_start: None,
+
+                page_end: None,
             },
             0,
         )
@@ -1684,6 +1733,10 @@ fn export_skips_hidden_and_transparent_text() {
             text_boost: None,
 
             page_wise: false,
+
+            page_start: None,
+
+            page_end: None,
         },
         0,
     )
@@ -1791,6 +1844,10 @@ fn mobile_export_scales_width_and_text() {
         text_boost: Some(1.2),
 
         page_wise: false,
+
+        page_start: None,
+
+        page_end: None,
     };
     let result = exporter::export_chapter_v2(&image, &items, &dir, &options, 0).unwrap();
     assert!(
@@ -1877,6 +1934,8 @@ fn export_pages_keeps_one_file_per_page() {
         mobile_width: None,
         text_boost: None,
         page_wise: true,
+        page_start: None,
+        page_end: None,
     };
     let pages = vec![(0u32, 100u32, 100u32), (100, 100, 100), (200, 100, 100)];
     let result = exporter::export_pages(&image, &[], &dir, &options, &pages).unwrap();
@@ -1990,6 +2049,8 @@ fn export_pages_respects_cropped_page_width() {
         mobile_width: Some(720),
         text_boost: Some(1.2),
         page_wise: true,
+        page_start: None,
+        page_end: None,
     };
     let result =
         exporter::export_pages(&image, &[], &dir, &options, &[(0, 30, 120), (30, 30, 60)]).unwrap();
@@ -2049,4 +2110,182 @@ fn corrupted_project_returns_error_instead_of_panicking() {
     std::fs::write(saved.join("project.json"), b"{not valid json").unwrap();
     assert!(project::load_project(&saved).is_err());
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn crop_page_keeps_other_pages() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let image = RgbImage::from_pixel(100, 200, Rgb([10, 20, 30]));
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (cropped, infos) = pages::crop_page(&image, &pages, 0, 10, 10, 50, 60).unwrap();
+    assert_eq!(cropped.height(), 160);
+    assert_eq!(infos.len(), 2);
+    assert_eq!((infos[0].width, infos[0].height), (50, 60));
+    assert_eq!(infos[1].y, 60);
+    assert_eq!(infos[1].height, 100);
+}
+
+#[test]
+#[ignore]
+fn bench_page_transform() {
+    use std::time::Instant;
+    let page_h = 500u32;
+    let pages_count = 80usize;
+    let image = RgbImage::from_pixel(800, page_h * pages_count as u32, Rgb([90, 80, 70]));
+    let infos: Vec<stitcher::PageInfo> = (0..pages_count)
+        .map(|index| stitcher::PageInfo {
+            index,
+            name: format!("{:03}.jpg", index + 1),
+            path: String::new(),
+            width: 800,
+            height: page_h,
+            y: index as u32 * page_h,
+            format: "JPEG".into(),
+            extension_mismatch: false,
+        })
+        .collect();
+
+    let started = Instant::now();
+    let (transformed, _) =
+        pages::transform_page(&image, &infos, 5, pages::PageTransform::Rotate90).unwrap();
+    println!("transform_ms={}", started.elapsed().as_millis());
+
+    let started = Instant::now();
+    let encoded = crate::state::encode_png(&image).unwrap();
+    println!(
+        "encode_before_ms={} bytes={}",
+        started.elapsed().as_millis(),
+        encoded.len()
+    );
+
+    let started = Instant::now();
+    let encoded_after = crate::state::encode_png(&transformed).unwrap();
+    println!(
+        "encode_after_ms={} bytes={}",
+        started.elapsed().as_millis(),
+        encoded_after.len()
+    );
+}
+
+#[test]
+#[ignore]
+fn bench_real_transform() {
+    use std::time::Instant;
+    let path = std::env::var("ZPS_BENCH_CHAPTER").expect("ZPS_BENCH_CHAPTER");
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    let started = Instant::now();
+    let (transformed, _) = pages::transform_page(
+        &stitched.image,
+        &stitched.page_infos,
+        0,
+        pages::PageTransform::Rotate90,
+    )
+    .unwrap();
+    println!("real_transform_ms={}", started.elapsed().as_millis());
+    let started = Instant::now();
+    let encoded = crate::state::encode_png(&stitched.image).unwrap();
+    println!(
+        "real_encode_before_ms={} bytes={}",
+        started.elapsed().as_millis(),
+        encoded.len()
+    );
+    let started = Instant::now();
+    let encoded_after = crate::state::encode_png(&transformed).unwrap();
+    println!(
+        "real_encode_after_ms={} bytes={}",
+        started.elapsed().as_millis(),
+        encoded_after.len()
+    );
+}
+
+#[test]
+#[ignore]
+fn bench_png_modes() {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    use image::{ExtendedColorType, ImageEncoder};
+    use std::time::Instant;
+    let path = std::env::var("ZPS_BENCH_CHAPTER").expect("ZPS_BENCH_CHAPTER");
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    let modes = [
+        (
+            "default-adaptive",
+            CompressionType::Default,
+            FilterType::Adaptive,
+        ),
+        ("fast-adaptive", CompressionType::Fast, FilterType::Adaptive),
+        ("fast-sub", CompressionType::Fast, FilterType::Sub),
+        ("fast-up", CompressionType::Fast, FilterType::Up),
+        ("fast-paeth", CompressionType::Fast, FilterType::Paeth),
+    ];
+    for (name, compression, filter) in modes {
+        let mut bytes: Vec<u8> = Vec::new();
+        let started = Instant::now();
+        PngEncoder::new_with_quality(&mut bytes, compression, filter)
+            .write_image(
+                stitched.image.as_raw(),
+                stitched.image.width(),
+                stitched.image.height(),
+                ExtendedColorType::Rgb8,
+            )
+            .unwrap();
+        println!(
+            "mode={name} ms={} bytes={}",
+            started.elapsed().as_millis(),
+            bytes.len()
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn bench_page_operation() {
+    use crate::state::Document;
+    use std::time::Instant;
+    let path = std::env::var("ZPS_BENCH_CHAPTER").expect("ZPS_BENCH_CHAPTER");
+    let stitched = stitcher::stitch_folder(std::path::Path::new(&path), false).unwrap();
+    let infos = stitched.page_infos.clone();
+    let (new_clean, new_pages) =
+        pages::transform_page(&stitched.image, &infos, 0, pages::PageTransform::Rotate90).unwrap();
+    let (new_original, _) =
+        pages::transform_page(&stitched.image, &infos, 0, pages::PageTransform::Rotate90).unwrap();
+    let mut doc = Document::new(
+        stitched.image.clone(),
+        "bench".into(),
+        None,
+        infos.len(),
+        infos,
+    );
+    let started = Instant::now();
+    doc.apply_page_operation(new_clean, new_original, new_pages, "bench");
+    println!("page_operation_ms={}", started.elapsed().as_millis());
+}
+
+#[test]
+fn split_page_line_cuts_inside_page() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let image = RgbImage::from_pixel(100, 200, Rgb([40, 50, 60]));
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (split, infos) = pages::split_page_line(&image, &pages, 0, 0, 50, 100, 50, 0).unwrap();
+    assert_eq!(infos.len(), 3);
+    assert!(split.height() >= 200);
+    assert!(infos[0].height >= 50 && infos[1].height >= 50);
+    assert!(pages::split_page_line(&image, &pages, 0, 0, 0, 0, 0, 0).is_err());
 }

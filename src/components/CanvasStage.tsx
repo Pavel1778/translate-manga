@@ -101,6 +101,8 @@ interface Props {
   showGrid?: boolean;
   gridSize?: number;
   showPageBounds?: boolean;
+  compare?: boolean;
+  onToggleCompare?: () => void;
   cropRect?: Selection | null;
   setCropRect?: (rect: Selection | null) => void;
   cropAspect?: number;
@@ -157,6 +159,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     showGrid = false,
     gridSize = 100,
     showPageBounds = true,
+    compare = false,
+    onToggleCompare,
     cropRect = null,
     setCropRect,
     cropAspect = 0,
@@ -190,6 +194,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const nodesRef = useRef<Map<string, Konva.Group>>(new Map());
   const tilesRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const loadingRef = useRef<Set<string>>(new Set());
+  const visibleTilesRef = useRef<Set<string>>(new Set());
   const [tileTick, setTileTick] = useState(0);
   const [canvasColor, setCanvasColor] = useState("#0b0d11");
 
@@ -223,10 +228,30 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [stampSource, setStampSource] = useState<[number, number] | null>(null);
   const [hoverHandle, setHoverHandle] = useState<string | null>(null);
   const [tileError, setTileError] = useState<string | null>(null);
+  const [compareRatio, setCompareRatio] = useState(0.5);
+  const [compareDragging, setCompareDragging] = useState(false);
   const revRef = useRef(rev);
   const docKeyRef = useRef(`${doc.width}x${doc.height}`);
   revRef.current = rev;
   docKeyRef.current = `${doc.width}x${doc.height}`;
+
+  useEffect(() => {
+    if (!compareDragging) return;
+    const move = (event: PointerEvent) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      setCompareRatio(
+        Math.min(0.98, Math.max(0.02, (event.clientX - rect.left) / rect.width))
+      );
+    };
+    const up = () => setCompareDragging(false);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, [compareDragging]);
 
   const strokeRef = useRef<number[][]>([]);
   const maskStrokeRef = useRef<number[][]>([]);
@@ -390,11 +415,16 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       Math.ceil((size.height - pan.y) / zoom / TILE) + 1
     );
     const visible = new Set<string>();
+    visibleTilesRef.current = visible;
     const tasks: Array<() => Promise<void>> = [];
 
     const requestLayers: string[] = [];
-    if (layers.original) requestLayers.push("original");
-    if (layers.clean) requestLayers.push("clean");
+    if (compare) {
+      requestLayers.push("original", "clean");
+    } else {
+      if (layers.original) requestLayers.push("original");
+      if (layers.clean) requestLayers.push("clean");
+    }
 
     for (const layer of requestLayers) {
       for (let ty = top; ty < bottom; ty += 1) {
@@ -413,7 +443,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               const data = await getTile(x, y, w, h, layer);
               if (
                 revRef.current !== requestRev ||
-                docKeyRef.current !== requestDocKey
+                docKeyRef.current !== requestDocKey ||
+                !visibleTilesRef.current.has(key)
               ) {
                 return;
               }
@@ -462,6 +493,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     size.height,
     layers.original,
     layers.clean,
+    compare,
   ]);
 
   useEffect(() => {
@@ -901,7 +933,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
   const worldTransform = { x: pan.x, y: pan.y, scaleX: zoom, scaleY: zoom };
   const strokeFlat = strokePoints.flat();
-  const maskFlat = maskDraft.flat();
+  const maskFlat = [...maskPoints, ...maskDraft].flat();
   const visibleWorld = {
     x0: -pan.x / zoom,
     y0: -pan.y / zoom,
@@ -970,8 +1002,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               )
               .map(([key, canvas]) => {
                 const [layer, xs, ys] = key.split(":");
-                if (layer === "clean" && !layers.clean) return null;
-                if (layer === "original" && !layers.original) return null;
+                if (compare) {
+                  if (layer === "original") return null;
+                } else {
+                  if (layer === "clean" && !layers.clean) return null;
+                  if (layer === "original" && !layers.original) return null;
+                }
                 return (
                   <KonvaImage
                     key={key}
@@ -1339,6 +1375,31 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
               </Group>
             )}
 
+            {compare && (
+              <Group
+                clipX={0}
+                clipY={0}
+                clipWidth={Math.max(0, (size.width * compareRatio - pan.x) / zoom)}
+                clipHeight={doc.height}
+                listening={false}
+              >
+                {Array.from(tilesRef.current.entries())
+                  .filter(([key]) => key.startsWith("original:"))
+                  .map(([key, canvas]) => {
+                    const [, xs, ys] = key.split(":");
+                    return (
+                      <KonvaImage
+                        key={`compare-${key}`}
+                        image={canvas}
+                        x={Number(xs)}
+                        y={Number(ys)}
+                        listening={false}
+                      />
+                    );
+                  })}
+              </Group>
+            )}
+
             <Transformer
               ref={transformerRef}
               rotateEnabled
@@ -1362,6 +1423,45 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
           </Group>
         </Layer>
       </Stage>
+
+      {compare && (
+        <div className="pointer-events-none absolute inset-0 z-20">
+          <span className="absolute bottom-2 left-2 rounded bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white">
+            До
+          </span>
+          <span className="absolute bottom-2 right-2 rounded bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white">
+            После
+          </span>
+          <div
+            className="pointer-events-auto absolute bottom-0 top-0 w-3 cursor-ew-resize"
+            style={{ left: size.width * compareRatio - 6 }}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              setCompareDragging(true);
+            }}
+            title="Перетащите, чтобы сравнить оригинал и результат"
+          >
+            <div className="absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 bg-accent shadow-[0_0_8px_rgba(124,156,255,0.9)]" />
+            <div className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-accent bg-panel/95 text-[10px] text-body shadow-xl">
+              ⇔
+            </div>
+          </div>
+        </div>
+      )}
+
+      {onToggleCompare && (
+        <button
+          className={`absolute right-2 top-2 z-30 rounded-md border px-2 py-1 text-[10px] shadow ${
+            compare
+              ? "border-accent bg-accent/20 text-body"
+              : "border-line bg-panel/90 text-muted hover:text-body"
+          }`}
+          onClick={onToggleCompare}
+          title="Сравнить оригинал и результат (\\)"
+        >
+          До / После
+        </button>
+      )}
 
       {editingItem && onTextDraft && onTextCommit && onTextCancel && onToggleTextFormat && (
         <TextOverlay

@@ -80,3 +80,46 @@ describe("panel tab persistence", () => {
     expect(fallback.panels.rightTab).toBe("warp");
   });
 });
+
+describe("text presets", () => {
+  it("restores built-in presets and keeps valid custom ones", () => {
+    const migrated = migrateSettings({
+      textPresets: [
+        {
+          id: "custom:my-style",
+          name: "Мой стиль",
+          style: { fontSize: 33, bold: true, color: "#ff0000" },
+        },
+        { id: "broken" },
+        { id: "custom:my-style", name: "Дубль", style: { fontSize: 12 } },
+      ],
+    });
+    const ids = migrated.textPresets.map((preset) => preset.id);
+    expect(ids).toContain("builtin:dialog");
+    expect(ids).toContain("custom:my-style");
+    expect(ids.filter((id) => id === "custom:my-style")).toHaveLength(1);
+    const custom = migrated.textPresets.find((preset) => preset.id === "custom:my-style");
+    expect(custom?.name).toBe("Мой стиль");
+    expect(custom?.style.fontSize).toBe(33);
+    expect(custom?.style.align).toBe("center");
+  });
+
+  it("adds built-ins to legacy settings without presets", () => {
+    const migrated = migrateSettings({ version: 2, tool: "text" });
+    expect(migrated.textPresets.length).toBeGreaterThanOrEqual(5);
+    expect(migrated.textPresets.every((preset) => preset.builtin)).toBe(true);
+  });
+
+  it("round-trips custom presets through storage", () => {
+    const storage = memoryStorage();
+    const settings = defaultSettings();
+    settings.textPresets.push({
+      id: "custom:round",
+      name: "Круг",
+      style: { ...settings.textStyle, bold: true },
+    });
+    saveSettings(settings, storage);
+    const loaded = loadSettings(storage);
+    expect(loaded.textPresets.find((preset) => preset.id === "custom:round")?.style.bold).toBe(true);
+  });
+});

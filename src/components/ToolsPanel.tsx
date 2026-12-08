@@ -11,7 +11,6 @@ import type {
 } from "../types";
 
 interface Props {
-  tool: Tool;
   setTool: (tool: Tool) => void;
   brush: BrushSettings;
   setBrush: (brush: BrushSettings) => void;
@@ -95,7 +94,6 @@ function ColorInput({
 }
 
 export default function ToolsPanel({
-  tool,
   setTool,
   brush,
   setBrush,

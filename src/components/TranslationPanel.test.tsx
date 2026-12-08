@@ -67,6 +67,19 @@ describe("TranslationPanel", () => {
     expect(props.onTranslate).toHaveBeenCalledWith(["r2"]);
   });
 
+  it("skips excluded regions in the translate queue", () => {
+    const excluded: OcrRegion = { ...region, id: "r3", excluded: true };
+    setup({
+      regions: [region, excluded],
+      translations: [
+        translation,
+        { ...translation, id: "t3", regionId: "r3", status: "pending", target: "" },
+      ],
+    });
+    const button = screen.getByText(/Перевести ожидающие/).closest("button");
+    expect(button?.disabled).toBe(true);
+  });
+
   it("adds glossary entries", () => {
     const props = setup();
     fireEvent.change(screen.getByPlaceholderText("Оригинал"), { target: { value: "你好" } });

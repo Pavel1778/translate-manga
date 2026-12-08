@@ -1,6 +1,6 @@
 use crate::stitcher::PageInfo;
 use crate::util;
-use image::codecs::png::PngEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder, RgbImage};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -61,7 +61,7 @@ fn entry_bytes(entry: &HistoryEntry) -> usize {
 
 pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, String> {
     let mut bytes: Vec<u8> = Vec::new();
-    PngEncoder::new(&mut bytes)
+    PngEncoder::new_with_quality(&mut bytes, CompressionType::Fast, FilterType::Up)
         .write_image(
             image.as_raw(),
             image.width(),
@@ -136,8 +136,8 @@ impl Document {
                 format: "png".into(),
                 extension_mismatch: false,
             }];
-            self.pages = 1;
         }
+        self.pages = self.page_infos.len();
     }
 
     fn trim_history(&mut self) {
@@ -505,6 +505,40 @@ mod tests {
         let decoded = decode_png(&bytes).unwrap();
         assert_eq!(decoded.dimensions(), (4, 3));
         assert_eq!(decoded.get_pixel(1, 1), &Rgb([12, 34, 56]));
+    }
+
+    #[test]
+    fn ensure_pages_syncs_counter_for_loaded_project() {
+        let mut document = Document::new(
+            image::RgbImage::new(5, 7),
+            "project".into(),
+            None,
+            0,
+            vec![
+                PageInfo {
+                    index: 0,
+                    name: "1".into(),
+                    path: String::new(),
+                    width: 5,
+                    height: 3,
+                    y: 0,
+                    format: "png".into(),
+                    extension_mismatch: false,
+                },
+                PageInfo {
+                    index: 1,
+                    name: "2".into(),
+                    path: String::new(),
+                    width: 5,
+                    height: 4,
+                    y: 3,
+                    format: "png".into(),
+                    extension_mismatch: false,
+                },
+            ],
+        );
+        document.ensure_pages();
+        assert_eq!(document.pages, 2);
     }
 
     #[test]
