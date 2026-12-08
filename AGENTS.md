@@ -40,9 +40,19 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked
 - `Document.clean` — слой клина. Undo/redo: растр в Rust (`state::HistoryEntry`), вектор —
   снимки `items` в `App.tsx`. Полные страничные операции хранятся в истории как PNG-снимки
   с бюджетом памяти (`MAX_HISTORY_BYTES`).
-- Страничные операции — `src-tauri/src/pages.rs`: crop region, split (axis/line), merge,
-  rotate/flip, resize, trim, delete, move. Все применяются и к `clean`, и к `original`,
-  пересчитывают `page_infos` и сохраняют их в `meta.page_infos`.
+- Страничные операции — `src-tauri/src/pages.rs`: crop page (редактор), crop region
+  (вся лента, только по подтверждению), split (axis/line), merge, rotate/flip, resize,
+  trim, delete, move. Все применяются и к `clean`, и к `original`, пересчитывают
+  `page_infos` и сохраняют их в `meta.page_infos`. Оба слоя собираются параллельно
+  (`with_doc`), снимки истории — `CompressionType::Fast` + `FilterType::Sub` и общий
+  `Arc`-буфер при идентичных слоях.
+- Прямоугольник обрезки живёт в двух местах: `cropRect` (инструмент `crop`) и
+  `selection` (инструмент `rect`). Обе команды обрезки читают `activeCropRect()`
+  (`cropRect ?? selection`), поэтому не проверяйте только одно из полей.
+- Контекстное меню позиционируется по экранным координатам (`screenX/screenY`), а
+  `x/y` в том же payload остаются координатами холста для вставки текста.
+- Позиция курсора и FPS — `lib/readouts.ts` (`useSyncExternalStore`), не состояние
+  `App`: иначе каждое движение мыши перерисовывает Konva.
 - UI v2: `components/editor/*` — MenuBar, LayersPanel, PropertiesPanel, HistoryPanel,
   PagesPanel, PageOpsPanel, StatusBar, TextFormatBar, TextOverlay, ContextMenu,
   PanelResizer. `App.tsx` остаётся оркестратором состояния.
@@ -55,6 +65,8 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked
 - Горячие клавиши централизованы в `lib/shortcuts.ts`; текстовые поля определяются через
   `isTypingTarget` и не получают команды редактора.
 - Геометрия выделений/кропа — `lib/geometry.ts`; автоподгонка текста — `lib/textMetrics.ts`.
+- Стиль новых фигур — `lib/shapeDefaults.ts` (`DEFAULT_SHAPE_STYLE`), обводка белая.
+  Сохранённые фигуры хранят собственный `stroke` и не перезаписываются.
 - `items` (текст/фигуры) бэкенд хранит как непрозрачный JSON. Дополнительные поля
   (`name`, `visible`, `locked`, `groupId`) не требуют изменений Rust.
 - Всё «редакторское» состояние проекта лежит в `meta` (`groups`, `ocr_regions`,
@@ -67,6 +79,17 @@ CARGO_TARGET_DIR=/tmp/target cargo test --locked
   `data-theme` на `<html>`, ключ `zps-theme`.
 - Recovery: `session.json` + `autosave.zpproj` в каталоге данных
   (`ZPS_DATA_DIR` переопределяет каталог для тестов).
+
+## Замеры производительности
+
+```bash
+ZPS_BENCH_CHAPTER=/tmp/mts-data/Глава_69 \
+  CARGO_TARGET_DIR=/tmp/target cargo run --release --locked --example page_ops_bench
+```
+
+Пример выводит тайминги открытия главы, `crop_page`, `crop_region`, rotate/trim/split,
+записи снимка истории, undo, тайлов и миниатюр. Цифры для отчёта — в
+`docs/PERFORMANCE_AND_CROP_REWORK.md`.
 
 ## Реальные проверки (ignored-тесты)
 
