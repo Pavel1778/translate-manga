@@ -79,7 +79,12 @@ pub fn encode_png(image: &RgbImage) -> Result<Vec<u8>, String> {
 }
 
 pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
-    let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| format!("Не удалось восстановить снимок изображения: {error}"))?;
+    reader.limits(util::decode_limits());
+    let decoded = reader
+        .decode()
         .map_err(|error| format!("Не удалось восстановить снимок изображения: {error}"))?;
     Ok(decoded.to_rgb8())
 }
@@ -555,6 +560,23 @@ mod tests {
         let decoded = decode_png(&bytes).unwrap();
         assert_eq!(decoded.dimensions(), (4, 3));
         assert_eq!(decoded.get_pixel(1, 1), &Rgb([12, 34, 56]));
+    }
+
+    #[test]
+    fn decode_png_accepts_snapshots_above_the_default_image_limit() {
+        // 1200x150000 RGB is 540 MB decoded: over the `image` crate's 512 MB
+        // default allocation cap, which used to fail undo on long chapters.
+        let mut image = image::RgbImage::new(1200, 150_000);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([(x % 251) as u8, (y % 253) as u8, 7]);
+        }
+        let bytes = encode_png(&image).expect("encode");
+        let decoded = decode_png(&bytes).expect("decode past the default limit");
+        assert_eq!(decoded.dimensions(), (1200, 150_000));
+        assert_eq!(
+            decoded.get_pixel(1199, 149_999),
+            &Rgb([(1199 % 251) as u8, (149_999 % 253) as u8, 7])
+        );
     }
 
     #[test]

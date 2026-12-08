@@ -111,6 +111,8 @@ interface Props {
   onRasterChange: (label: string) => void;
   onTextEdit: (item: TextItem) => void;
   onCreateText?: (x: number, y: number) => void;
+  /** Called after a shape is committed so the editor can select and reveal it. */
+  onShapeCreated?: (item: Item) => void;
   onTextDraft?: (id: string, text: string) => void;
   onTextCommit?: () => void;
   onTextCancel?: () => void;
@@ -173,6 +175,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     onRasterChange,
     onTextEdit,
     onCreateText,
+    onShapeCreated,
     onTextDraft,
     onTextCommit,
     onTextCancel,
@@ -891,6 +894,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
         layer: "shapes",
       };
       onItemsChange([...items, item], "Добавлена фигура");
+      onShapeCreated?.(item);
     }
   };
 

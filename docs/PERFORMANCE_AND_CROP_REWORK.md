@@ -208,7 +208,74 @@ New coverage:
 - `src-tauri/src/state.rs` — snapshot buffer sharing for identical layers,
   separation for distinct layers.
 
-## 6. Remaining limitations
+## 6. Follow-up audit pass
+
+Four items from the review were addressed on the same branch.
+
+### 6.1 New shapes were invisible
+
+The default stroke is white (as requested) and the default fill is white too, so
+a shape drawn on a white page looked like nothing happened. The shape was in
+fact created and stored, but nothing told the user.
+
+`CanvasStage` now reports the committed shape through `onShapeCreated`; the
+editor selects it, leaves the shape tool for Select and opens the Properties
+tab. The transformer outline and the style fields appear immediately, and the
+same shape is still fully editable. Verified in the GUI: 360 transformer-blue
+pixels around the new shape, status bar `Выбор и перемещение`, Properties panel
+showing `rect`, size, fill and stroke.
+
+### 6.2 Context menu near screen edges
+
+`lib/contextMenuPlacement.ts` measures the menu and flips it to the other side
+of the cursor when it would overflow, clamping as a last resort. Six unit tests
+cover room, right edge, bottom edge, bottom-right corner, oversized menu and
+negative coordinates. GUI check: a right-click at `y = 950` in a 980 px window
+opens the menu at `y = 865…935` (above the cursor) instead of running off-screen.
+
+### 6.3 Large chapters
+
+A synthetic 200-page chapter (1200 × 248000, **297 MP**, 892 MB raw) exposed a
+real defect: undo failed with `Memory limit exceeded`. The `image` crate caps a
+single decoded allocation at 512 MB by default, which a long webtoon strip
+legitimately exceeds.
+
+`util::decode_limits()` raises the caps to the same 600 MP ceiling the rest of
+the pipeline already uses, and is applied to snapshot decoding, project loading
+and page decoding. A regression test encodes and decodes a 1200 × 150000
+snapshot (540 MB decoded) — above the old limit — and checks the pixels.
+
+| Chapter | Open | `crop_page` | End-to-end crop | 100/200 thumbnails | Undo |
+| --- | --- | --- | --- | --- | --- |
+| 82 pages, 32 MP (real) | 582 ms | 73 ms | 642 ms | 48 ms | 533 ms |
+| 100 pages, 148 MP | 1050 ms | 305 ms | 1231 ms | 164 ms | 1477 ms |
+| 200 pages, 297 MP | 2175 ms | 606 ms | 2271 ms | 325 ms | 3317 ms |
+
+Undo is `ok` in all three rows; before the fix the 297 MP row failed outright.
+Peak RSS of the benchmark harness: 702 MB (chapter 69) and 5.8 GB (297 MP — the
+harness deliberately holds a document plus a copy of the strip; the app itself
+holds two layers).
+
+### 6.4 GUI regression
+
+Scripted `xdotool` pass on the real build with the 82-page chapter:
+
+| Tool / action | Result |
+| --- | --- |
+| Rect selection, move, transformer | selection commits, transformer follows |
+| Text tool | overlay opens, text renders (2 746 dark px) |
+| Brush, eraser, fill, pipette | strokes applied, raster undo works |
+| Rectangle, rounded, ellipse, line | created, selected, white stroke |
+| Layers panel | lists items, shows style fields |
+| Group / ungroup (`Ctrl+G` / `Ctrl+Shift+G`) | no errors, history entries |
+| Grid toggle | 31 k grid pixels appear |
+| Guides menu | entries present, guide added |
+| Undo ×3 / redo ×2 | document returns and reapplies |
+| Save project | `project.json` written, shapes stored with `stroke=#ffffff` |
+| Crop by selection | `1 / 82 · 800×200`, all 82 pages kept |
+| FPS during the pass | 54–62 |
+
+## 7. Remaining limitations
 
 - `crop_page` crops to the selection and centres it on a white strip of the
   original width (same convention as rotate/flip/trim). Page-local crop does not
@@ -219,6 +286,8 @@ New coverage:
 - The document-level `crop_region` command is still available and still deletes
   pages outside the rectangle; it is no longer wired to the editor's crop
   actions.
-- The context menu does not flip when opened near the right/bottom edge.
-- Shape default stroke is white; the fill is also white, so a new shape is
-  invisible on a white page until the user changes the fill or the stroke.
+- A newly created shape is selected and framed, but its white fill still has to
+  be changed (or the stroke coloured) before it reads as a bubble cover.
+- Peak memory grows with chapter size: a 297 MP strip needs a few GB for two
+  layers plus the undo snapshot. Very long chapters are still bounded by
+  `MAX_HISTORY_BYTES` and the 600 MP import ceiling.
