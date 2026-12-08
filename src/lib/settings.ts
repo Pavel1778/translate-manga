@@ -1,8 +1,15 @@
 import type { BrushSettings, TextStyle, ThemeMode, Tool } from "../types";
 import { DEFAULT_GRID, type GridSettings } from "./positioning";
+import {
+  BASE_TEXT_STYLE,
+  BUILTIN_TEXT_PRESETS,
+  clonePreset,
+  mergeTextPresets,
+  type TextPreset,
+} from "./textPresets";
 
 export const SETTINGS_KEY = "zps-app-settings";
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 export interface PanelSettings {
   rightTab: string;
@@ -18,6 +25,7 @@ export interface AppSettings {
   grid: GridSettings;
   panels: PanelSettings;
   theme: ThemeMode;
+  textPresets: TextPreset[];
 }
 
 export const DEFAULT_BRUSH: BrushSettings = {
@@ -32,22 +40,7 @@ export const DEFAULT_BRUSH: BrushSettings = {
   fillTolerance: 24,
 };
 
-export const DEFAULT_TEXT_STYLE: TextStyle = {
-  fontFamily: "DejaVu Sans",
-  fontSize: 24,
-  bold: false,
-  italic: false,
-  color: "#111111",
-  strokeColor: "#ffffff",
-  strokeWidth: 0,
-  shadow: false,
-  align: "center",
-  lineSpacing: 1.15,
-  letterSpacing: 0,
-  direction: "horizontal",
-  bgColor: "#ffffff",
-  bgAlpha: 0,
-};
+export const DEFAULT_TEXT_STYLE: TextStyle = { ...BASE_TEXT_STYLE };
 
 export const defaultSettings = (): AppSettings => ({
   version: SETTINGS_VERSION,
@@ -58,6 +51,7 @@ export const defaultSettings = (): AppSettings => ({
   grid: { ...DEFAULT_GRID },
   panels: { rightTab: "tools", showPageStrip: true },
   theme: "dark",
+  textPresets: BUILTIN_TEXT_PRESETS.map(clonePreset),
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -125,6 +119,13 @@ export function migrateSettings(raw: unknown): AppSettings {
       direction: text.direction === "vertical" ? "vertical" : "horizontal",
       bgColor: stringOr(text.bgColor, base.textStyle.bgColor),
       bgAlpha: numberOr(text.bgAlpha, base.textStyle.bgAlpha, 0, 255),
+      padding: numberOr(text.padding, base.textStyle.padding ?? 10, 0, 80),
+      verticalAlign:
+        text.verticalAlign === "top" || text.verticalAlign === "bottom"
+          ? text.verticalAlign
+          : "middle",
+      autoFit: boolOr(text.autoFit, true),
+      underline: boolOr(text.underline, false),
     },
     grid: {
       enabled: boolOr(grid.enabled, base.grid.enabled),
@@ -136,6 +137,7 @@ export function migrateSettings(raw: unknown): AppSettings {
       showPageStrip: boolOr(panels.showPageStrip, base.panels.showPageStrip),
     },
     theme,
+    textPresets: mergeTextPresets(raw.textPresets),
   };
 }
 

@@ -85,6 +85,31 @@ export function itemIsLocked(item: Item, layers: Map<string, Layer>): boolean {
   return layer ? layer.locked : false;
 }
 
+/**
+ * Items that should be rendered/exported: hidden item layers are dropped and
+ * each item opacity is multiplied by its layer opacity, matching the canvas.
+ */
+export function itemsForExport(
+  items: Item[],
+  layers: Layer[],
+  globalVisibility?: { shapes: boolean; text: boolean }
+): Item[] {
+  const map = layerMap(layers);
+  return sortItemsByLayer(
+    items.filter((item) => {
+      if (!itemIsVisible(item, map)) return false;
+      if (!globalVisibility) return true;
+      return item.kind === "text" ? globalVisibility.text : globalVisibility.shapes;
+    }),
+    layers
+  ).map((item) => {
+    const layerOpacity = item.layerId ? map.get(item.layerId)?.opacity ?? 1 : 1;
+    const base = item.opacity ?? 1;
+    const opacity = Math.min(1, Math.max(0, base * layerOpacity));
+    return opacity === base ? item : { ...item, opacity };
+  });
+}
+
 /** Bottom layer first, then the original item order inside each layer. */
 export function sortItemsByLayer(items: Item[], layers: Layer[]): Item[] {
   const order = new Map(layers.map((layer, index) => [layer.id, index]));
@@ -98,6 +123,21 @@ export function sortItemsByLayer(items: Item[], layers: Layer[]): Item[] {
 export function moveItemsToLayer(items: Item[], ids: string[], layerId: string): Item[] {
   const selected = new Set(ids);
   return items.map((item) => (selected.has(item.id) ? { ...item, layerId } : item));
+}
+
+/**
+ * Ensures every item points at a layer that exists in `layers`. Callers must
+ * pass the resulting layer list (including a layer created in the same action),
+ * otherwise items copied into a new layer would fall back to the default one.
+ */
+export function normalizeItemLayers(items: Item[], layers: Layer[]): Item[] {
+  const known = new Set(layers.map((layer) => layer.id));
+  return items.map((item) => {
+    if (item.layerId && known.has(item.layerId)) return item;
+    const preferred = item.kind === "text" ? TEXT_LAYER_ID : SHAPE_LAYER_ID;
+    const fallback = known.has(preferred) ? preferred : layers[0]?.id;
+    return fallback ? { ...item, layerId: fallback } : item;
+  });
 }
 
 export function layerItemCount(items: Item[], layerId: string): number {

@@ -257,9 +257,25 @@ export type HistoryEntry =
       afterGroups?: ItemGroup[];
       beforeLayers?: Layer[];
       afterLayers?: Layer[];
+      beforeTranslations?: TranslationItem[];
+      afterTranslations?: TranslationItem[];
+      beforeOcr?: OcrRegion[];
+      afterOcr?: OcrRegion[];
       label: string;
     }
-  | { type: "raster"; label: string };
+  | { type: "raster"; label: string }
+  | {
+      type: "raster-vector";
+      label: string;
+      before: Item[];
+      after: Item[];
+      beforeGroups?: ItemGroup[];
+      afterGroups?: ItemGroup[];
+      beforeOcr?: OcrRegion[];
+      afterOcr?: OcrRegion[];
+      beforeTranslations?: TranslationItem[];
+      afterTranslations?: TranslationItem[];
+    };
 
 export interface HistoryState {
   entries: HistoryEntry[];
