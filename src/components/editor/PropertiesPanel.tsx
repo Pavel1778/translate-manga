@@ -9,6 +9,7 @@ import {
   Underline,
 } from "lucide-react";
 import { cursorStore } from "../../lib/readouts";
+import { DEFAULT_GRADIENT, sanitizeGradient } from "../../lib/gradient";
 import type { Item, ShapeStyle, TextItem, TextStyle } from "../../types";
 
 interface Props {
@@ -163,6 +164,15 @@ export default function PropertiesPanel({
   selection,
 }: Props) {
   const cursor = cursorStore.useValue();
+  // Gradient controls only make sense for shapes; both are derived from the
+  // current item so switching selection never shows stale values.
+  const currentGradient =
+    selectedItem && selectedItem.kind !== "text"
+      ? sanitizeGradient(selectedItem.gradient)
+      : null;
+  const gradientEnabled = currentGradient !== null;
+  const gradientAngle = currentGradient?.angle ?? DEFAULT_GRADIENT.angle;
+
   if (!selectedItem) {
     return (
       <div className="h-full overflow-y-auto text-[11px]">
@@ -433,6 +443,85 @@ export default function PropertiesPanel({
           <Row label="Заливка">
             <ColorField value={shapeStyle.fill} onChange={(value) => setShapeStyle({ ...shapeStyle, fill: value })} />
           </Row>
+          <Row label="Градиент">
+            <div className="flex items-center gap-1">
+              <button
+                className={`btn h-6 px-2 text-[10px] ${gradientEnabled ? "btn-primary" : ""}`}
+                onClick={() =>
+                  onPatch(
+                    selectedItem.id,
+                    { gradient: gradientEnabled ? null : DEFAULT_GRADIENT },
+                    "Градиент фигуры"
+                  )
+                }
+              >
+                {gradientEnabled ? "Выключить" : "Включить"}
+              </button>
+              <input
+                type="number"
+                className="field h-6 w-14 px-1 text-right text-[10px]"
+                disabled={!gradientEnabled}
+                value={Math.round(gradientAngle)}
+                onChange={(event) =>
+                  onPatch(
+                    selectedItem.id,
+                    {
+                      gradient: {
+                        ...(gradientEnabled ? currentGradient! : DEFAULT_GRADIENT),
+                        angle: Number(event.target.value) || 0,
+                      },
+                    },
+                    "Угол градиента"
+                  )
+                }
+              />
+              <span className="text-[10px] text-muted">°</span>
+            </div>
+          </Row>
+          {gradientEnabled && currentGradient && (
+            <>
+              <Row label="От">
+                <ColorField
+                  value={currentGradient.stops[0]?.color ?? "#ffffff"}
+                  onChange={(color) =>
+                    onPatch(
+                      selectedItem.id,
+                      {
+                        gradient: {
+                          ...currentGradient,
+                          stops: currentGradient.stops.map((stop, index) =>
+                            index === 0 ? { ...stop, color } : stop
+                          ),
+                        },
+                      },
+                      "Цвет градиента"
+                    )
+                  }
+                />
+              </Row>
+              <Row label="До">
+                <ColorField
+                  value={currentGradient.stops[currentGradient.stops.length - 1]?.color ?? "#000000"}
+                  onChange={(color) =>
+                    onPatch(
+                      selectedItem.id,
+                      {
+                        gradient: {
+                          ...currentGradient,
+                          stops: currentGradient.stops.map((stop, index) =>
+                            index === currentGradient.stops.length - 1
+                              ? { ...stop, color }
+                              : stop
+                          ),
+                        },
+                      },
+                      "Цвет градиента"
+                    )
+                  }
+                />
+              </Row>
+            </>
+          )}
           <Row label="Обводка">
             <ColorField
               value={shapeStyle.stroke}

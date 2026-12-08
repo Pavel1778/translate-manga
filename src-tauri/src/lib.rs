@@ -2,6 +2,7 @@ pub mod ai;
 pub mod ai_settings;
 pub mod cleaner;
 pub mod exporter;
+pub mod mt;
 pub mod ocr;
 pub mod pages;
 pub mod project;
@@ -584,6 +585,17 @@ async fn redo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
     } else {
         Ok(None)
     }
+}
+
+/// Rectangle of the history entry at `index` when it is a local patch.
+#[tauri::command]
+fn history_rect(
+    state: State<'_, AppState>,
+    index: usize,
+) -> Result<Option<(u32, u32, u32, u32)>, String> {
+    let guard = state.doc.lock().map_err(|_| lock_error())?;
+    let doc = guard.as_ref().ok_or_else(not_open)?;
+    Ok(doc.history_rect(index))
 }
 
 #[tauri::command]
@@ -1217,6 +1229,12 @@ async fn export_chapter_v2(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+/// Machine translation through a non-LLM provider (LibreTranslate, DeepL).
+#[tauri::command]
+async fn mt_translate(request: mt::MtRequest) -> Result<String, String> {
+    mt::translate(request).await
+}
+
 #[tauri::command]
 async fn ai_translate_batch(
     provider: ProviderConfig,
@@ -1284,6 +1302,7 @@ pub fn run() {
             delete_page,
             move_page,
             history_info,
+            history_rect,
             undo,
             redo,
             reset_clean,
@@ -1311,7 +1330,8 @@ pub fn run() {
             ocr_cancel,
             clean_regions,
             export_chapter_v2,
-            ai_translate_batch
+            ai_translate_batch,
+            mt_translate
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");
