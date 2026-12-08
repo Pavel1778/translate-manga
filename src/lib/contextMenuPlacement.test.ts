@@ -1,44 +1,60 @@
 import { describe, expect, it } from "vitest";
+import { flipPlacement } from "./contextMenuPlacement";
 
-/**
- * The context menu is an HTML element positioned in screen pixels, while the
- * canvas reports pointer positions in scene coordinates. Passing scene
- * coordinates to `left`/`top` put the menu far from the cursor as soon as the
- * view was zoomed or panned — which is why "Обрезать по выделению" was hard to
- * click at non-default zoom levels.
- *
- * `sceneToScreen` mirrors the inverse of `CanvasStage.pointerScene()`.
- */
-export function sceneToScreen(
-  scene: { x: number; y: number },
-  pan: { x: number; y: number },
-  zoom: number
-) {
-  return { x: scene.x * zoom + pan.x, y: scene.y * zoom + pan.y };
-}
+const viewport = { viewportWidth: 1000, viewportHeight: 700 };
+const menu = { width: 220, height: 180 };
 
-describe("context menu placement", () => {
-  it("maps scene coordinates through pan and zoom", () => {
-    expect(sceneToScreen({ x: 100, y: 200 }, { x: 40, y: 24 }, 1)).toEqual({ x: 140, y: 224 });
-    expect(sceneToScreen({ x: 100, y: 200 }, { x: 40, y: 24 }, 2)).toEqual({ x: 240, y: 424 });
+describe("flipPlacement", () => {
+  it("opens down-right from the cursor when there is room", () => {
+    expect(flipPlacement({ x: 100, y: 100, ...menu, ...viewport })).toEqual({
+      left: 100,
+      top: 100,
+    });
   });
 
-  it("matches pointerScene for any pan/zoom pair", () => {
-    const pan = { x: 28, y: 24 };
-    const zoom = 0.35;
-    const pointer = { x: 300, y: 250 };
-    const scene = { x: (pointer.x - pan.x) / zoom, y: (pointer.y - pan.y) / zoom };
-    const back = sceneToScreen(scene, pan, zoom);
-    expect(back.x).toBeCloseTo(pointer.x);
-    expect(back.y).toBeCloseTo(pointer.y);
+  it("flips to the left of the cursor near the right edge", () => {
+    expect(flipPlacement({ x: 900, y: 100, ...menu, ...viewport })).toEqual({
+      left: 680,
+      top: 100,
+    });
   });
 
-  it("would misplace the menu if scene coordinates were used directly", () => {
-    const scene = { x: 700, y: 400 };
-    const pan = { x: 28, y: 24 };
-    const zoom = 0.35;
-    const screen = sceneToScreen(scene, pan, zoom);
-    // The bug: using scene.x as a CSS left value.
-    expect(screen.x).not.toBeCloseTo(scene.x);
+  it("flips above the cursor near the bottom edge", () => {
+    expect(flipPlacement({ x: 100, y: 650, ...menu, ...viewport })).toEqual({
+      left: 100,
+      top: 470,
+    });
+  });
+
+  it("flips both axes in the bottom-right corner", () => {
+    expect(flipPlacement({ x: 950, y: 690, ...menu, ...viewport })).toEqual({
+      left: 730,
+      top: 510,
+    });
+  });
+
+  it("clamps when the menu is larger than the viewport", () => {
+    expect(
+      flipPlacement({
+        x: 30,
+        y: 30,
+        width: 220,
+        height: 180,
+        viewportWidth: 200,
+        viewportHeight: 150,
+      })
+    ).toEqual({ left: 4, top: 4 });
+  });
+
+  it("never returns negative coordinates", () => {
+    const placed = flipPlacement({
+      x: 0,
+      y: 0,
+      ...menu,
+      viewportWidth: 120,
+      viewportHeight: 120,
+    });
+    expect(placed.left).toBeGreaterThanOrEqual(0);
+    expect(placed.top).toBeGreaterThanOrEqual(0);
   });
 });

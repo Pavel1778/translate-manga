@@ -167,10 +167,12 @@ fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
             width, height
         ));
     }
-    image::ImageReader::open(path)
+    let mut reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?
         .with_guessed_format()
-        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?
+        .map_err(|error| format!("Не удалось определить формат {label}: {error}"))?;
+    reader.limits(crate::util::decode_limits());
+    reader
         .decode()
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))
         .map(|image| image.to_rgb8())
