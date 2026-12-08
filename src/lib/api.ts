@@ -129,6 +129,23 @@ export const movePage = (from: number, to: number) =>
 export const historyInfo = () =>
   invoke<Array<[string, boolean]>>("history_info");
 
+/** Rectangle of a local patch history entry, null for whole-image operations. */
+export interface MtRequestPayload {
+  provider: "libretranslate" | "deepl";
+  endpoint: string;
+  apiKey?: string | null;
+  source: string;
+  target: string;
+  text: string;
+}
+
+/** Translate plain text through a non-LLM provider (LibreTranslate, DeepL). */
+export const mtTranslate = (request: MtRequestPayload) =>
+  invoke<string>("mt_translate", { request });
+
+export const historyRect = (index: number) =>
+  invoke<[number, number, number, number] | null>("history_rect", { index });
+
 export const undoRaster = () => invoke<DocInfo | null>("undo");
 export const redoRaster = () => invoke<DocInfo | null>("redo");
 export const resetClean = () => invoke<DocInfo>("reset_clean");
