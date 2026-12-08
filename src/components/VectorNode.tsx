@@ -5,6 +5,7 @@ import { Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
 import { effectiveFontSize, textPadding, textVerticalAlign } from "../lib/textMetrics";
 import { layoutVerticalText } from "../lib/verticalText";
+import { gradientColorStops, gradientPoints, sanitizeGradient } from "../lib/gradient";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -22,6 +23,24 @@ export interface VectorNodeProps {
   editing?: boolean;
   opacityScale?: number;
   onContextMenu?: (item: Item, event: KonvaEventObject<MouseEvent>) => void;
+}
+
+/**
+ * Fill properties for a shape. A gradient (when present and valid) replaces the
+ * flat fill; otherwise the shape uses `fill` exactly as before, so projects
+ * saved before gradients existed render unchanged.
+ */
+function fillProps(item: Extract<Item, { kind: "rect" | "round" | "ellipse" | "line" }>) {
+  const gradient = sanitizeGradient(item.gradient);
+  if (!gradient || item.kind === "line") {
+    return { fill: item.kind === "line" ? undefined : rgba(item.fill) };
+  }
+  const { start, end } = gradientPoints(gradient.angle, item.w, item.h);
+  return {
+    fillLinearGradientStartPoint: start,
+    fillLinearGradientEndPoint: end,
+    fillLinearGradientColorStops: gradientColorStops(gradient),
+  };
 }
 
 export default function VectorNode({
@@ -211,7 +230,7 @@ export default function VectorNode({
           y={item.h / 2}
           radiusX={item.w / 2}
           radiusY={item.h / 2}
-          fill={rgba(item.fill)}
+          {...fillProps(item)}
           stroke={item.stroke}
           strokeWidth={item.strokeWidth}
           opacity={item.opacity}
@@ -232,7 +251,7 @@ export default function VectorNode({
           y={0}
           width={item.w}
           height={item.h}
-          fill={item.fill}
+          {...fillProps(item)}
           stroke={item.stroke}
           strokeWidth={item.strokeWidth}
           cornerRadius={item.kind === "round" ? item.radius : 0}

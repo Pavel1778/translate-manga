@@ -314,6 +314,18 @@ impl Document {
         ok
     }
 
+    /// Record a local pixel patch. Exposed for benchmarks and tests; the tool
+    /// commands go through `apply_patch`.
+    pub fn apply_local_patch(&mut self, x: u32, y: u32, before: RgbImage, after: RgbImage) {
+        util::blit(&mut self.clean, &after, x as i32, y as i32);
+        self.push(HistoryEntry::Patch {
+            x,
+            y,
+            before,
+            after,
+        });
+    }
+
     pub fn apply_patch(&mut self, patch: crate::cleaner::Patch) {
         util::blit(
             &mut self.clean,
@@ -411,6 +423,18 @@ impl Document {
             after_count: self.pages,
             label: label.to_string(),
         });
+    }
+
+    /// Rectangle touched by the entry at `index`, when it is a local patch.
+    /// The frontend uses it to invalidate only the affected canvas tiles after
+    /// an undo/redo instead of refetching the whole chapter.
+    pub fn history_rect(&self, index: usize) -> Option<(u32, u32, u32, u32)> {
+        match self.history.get(index)? {
+            HistoryEntry::Patch { x, y, before, .. } => {
+                Some((*x, *y, before.width(), before.height()))
+            }
+            _ => None,
+        }
     }
 
     pub fn history_labels(&self) -> Vec<(String, bool)> {

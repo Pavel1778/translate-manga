@@ -15,6 +15,7 @@ import {
   Scan,
   SlidersHorizontal,
   Sparkles,
+  Languages,
   Wrench,
 } from "lucide-react";
 import CanvasStage, {
@@ -45,6 +46,9 @@ import StatusBar from "./components/editor/StatusBar";
 import TextFormatBar from "./components/editor/TextFormatBar";
 import ContextMenu from "./components/editor/ContextMenu";
 import PanelResizer from "./components/editor/PanelResizer";
+import PageScrollbar from "./components/editor/PageScrollbar";
+import ToolOptionsBar from "./components/editor/ToolOptionsBar";
+import TranslatorPanel from "./components/editor/TranslatorPanel";
 import ChapterPanel from "./components/editor/ChapterPanel";
 import * as api from "./lib/api";
 import {
@@ -328,6 +332,7 @@ export default function App() {
     | "ai"
     | "chapter"
     | "export"
+    | "mt"
   >(() => {
     const saved = initialSettings.panels.rightTab;
     const valid = [
@@ -344,6 +349,11 @@ export default function App() {
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [layerList, setLayerList] = useState<Layer[]>(() => DEFAULT_LAYERS.map((layer) => ({ ...layer })));
   const [activeLayerId, setActiveLayerId] = useState<string>(TEXT_LAYER_ID);
+  const [scrollMetrics, setScrollMetrics] = useState({
+    offset: 0,
+    total: 0,
+    viewport: 0,
+  });
   const [cropRect, setCropRect] = useState<Selection | null>(null);
   const [cropAspect, setCropAspect] = useState(0);
   const [splitPreview, setSplitPreview] = useState<SplitPreview | null>(null);
@@ -576,6 +586,13 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
+  /**
+   * Rapid edits of the same property (dragging a font-size slider) must produce
+   * one undo step, not fifty. A new history entry is coalesced into the previous
+   * one when it touches the same item with the same label within a short window.
+   */
+  const coalesceRef = useRef<{ key: string; at: number } | null>(null);
+
   const pushHistory = useCallback((entry: HistoryEntry) => {
     setHistory((previous) => {
       const next = pushHistoryState(previous, entry);
@@ -724,7 +741,16 @@ export default function App() {
     [notify, pushHistory, refreshDocument]
   );
 
-  const applyDocInfo = useCallback((info: DocInfo) => {
+  /**
+   * `full` is a page operation: the strip geometry changed, so the selection and
+   * the crop rectangle no longer make sense and must be dropped.
+   *
+   * `partial` is a local pixel edit (undo/redo of a brush stroke): the document
+   * layout is untouched, so the user's selection, crop rectangle and active tool
+   * survive. Resetting them on every undo is what made the editor feel like it
+   * "loses state".
+   */
+  const applyDocInfo = useCallback((info: DocInfo, mode: "full" | "partial" = "full") => {
     docRef.current = info;
     setDoc(info);
     setRev(info.rev);
@@ -734,10 +760,12 @@ export default function App() {
         Math.min(previous, Math.max(0, (info.pages_info?.length ?? 1) - 1))
       );
     }
-    setSelection(null);
-    setCropRect(null);
-    setSplitPreview(null);
-    setSelectedPageIndices([]);
+    if (mode === "full") {
+      setSelection(null);
+      setCropRect(null);
+      setSplitPreview(null);
+      setSelectedPageIndices([]);
+    }
   }, []);
 
   const undo = useCallback(async () => {
@@ -769,10 +797,23 @@ export default function App() {
           translationsRef.current = entry.beforeTranslations;
           setTranslations(entry.beforeTranslations);
         }
-        setSelectedIds([]);
       } else {
+        // A raster entry may be a local patch or a whole-page operation. Only
+        // the patch case can be undone without refetching every tile, so ask
+        // the backend for the rectangle first.
+        const rect = await api.historyRect(historyRef.current.index - 1).catch(() => null);
         const info = await api.undoRaster();
-        if (info) applyDocInfo(info);
+        if (info) {
+          applyDocInfo(info, rect ? "partial" : "full");
+          if (rect) {
+            canvasRef.current?.invalidateTiles({
+              x: rect[0],
+              y: rect[1],
+              w: rect[2],
+              h: rect[3],
+            });
+          }
+        }
       }
       historyRef.current = result.state;
       setHistory(result.state);
@@ -811,10 +852,20 @@ export default function App() {
           translationsRef.current = entry.afterTranslations;
           setTranslations(entry.afterTranslations);
         }
-        setSelectedIds([]);
       } else {
+        const rect = await api.historyRect(historyRef.current.index).catch(() => null);
         const info = await api.redoRaster();
-        if (info) applyDocInfo(info);
+        if (info) {
+          applyDocInfo(info, rect ? "partial" : "full");
+          if (rect) {
+            canvasRef.current?.invalidateTiles({
+              x: rect[0],
+              y: rect[1],
+              w: rect[2],
+              h: rect[3],
+            });
+          }
+        }
       }
       historyRef.current = result.state;
       setHistory(result.state);
@@ -877,10 +928,29 @@ export default function App() {
 
   const clipboardRef = useRef<Item[]>([]);
 
+  /**
+   * Copy shares the objects three ways:
+   * - an internal list, so paste works inside the app even without clipboard
+   *   permission (Tauri webviews can deny `navigator.clipboard`);
+   * - the system clipboard as text, so the user can paste a text block into
+   *   another app (and paste text from another app into a text block);
+   * - a JSON marker, so a copy here can be pasted back after a reload.
+   */
   const copySelected = useCallback(() => {
     const ids = selectedIdsRef.current;
     clipboardRef.current = itemsRef.current.filter((item) => ids.includes(item.id));
-    if (clipboardRef.current.length) notify(`Скопировано объектов: ${clipboardRef.current.length}`);
+    if (!clipboardRef.current.length) return;
+    const text = clipboardRef.current
+      .map((item) => (item.kind === "text" ? (item as TextItem).text : ""))
+      .filter(Boolean)
+      .join("\n");
+    const payload = JSON.stringify({ kind: "zps-items", items: clipboardRef.current });
+    navigator.clipboard?.writeText(text || payload).catch(() => undefined);
+    notify(
+      clipboardRef.current.length === 1
+        ? "Объект скопирован"
+        : `Скопировано объектов: ${clipboardRef.current.length}`
+    );
   }, [notify]);
 
   const cutSelected = useCallback(() => {
@@ -892,18 +962,73 @@ export default function App() {
     deleteSelected();
   }, [copySelected, deleteSelected, notify]);
 
-  const pasteClipboard = useCallback(() => {
-    if (!clipboardRef.current.length) return;
-    const copies = clipboardRef.current.map((item) => ({
-      ...item,
-      id: newId(),
-      groupId: null,
-      x: item.x + 32,
-      y: item.y + 32,
-    }));
-    updateItems([...itemsRef.current, ...copies], "Вставка объектов");
-    setSelectedIds(copies.map((item) => item.id));
-  }, [updateItems]);
+  /** Create a text block with the given text on the current page. */
+  const pasteTextBlock = useCallback(
+    (text: string) => {
+      const page = pagesRef.current[activePageRef.current];
+      const x = 40;
+      const y = (page?.y ?? 0) + 40;
+      const item: TextItem = {
+        id: newId(),
+        kind: "text",
+        x,
+        y,
+        w: 340,
+        h: 160,
+        rotation: 0,
+        text,
+        ...textStyleRef.current,
+        layer: "text",
+      };
+      updateItems([...itemsRef.current, item], "Вставка текста");
+      setSelectedIds([item.id]);
+      notify("Текст вставлен из буфера обмена");
+    },
+    [notify, updateItems]
+  );
+
+  /**
+   * Paste prefers objects copied inside the app; otherwise it takes plain text
+   * from the system clipboard and creates a text block, which is the common
+   * workflow (copy a translation from the browser, paste it on the page).
+   */
+  const pasteClipboard = useCallback(async () => {
+    if (clipboardRef.current.length) {
+      const copies = clipboardRef.current.map((item) => ({
+        ...item,
+        id: newId(),
+        groupId: null,
+        x: item.x + 32,
+        y: item.y + 32,
+      }));
+      updateItems([...itemsRef.current, ...copies], "Вставка объектов");
+      setSelectedIds(copies.map((item) => item.id));
+      return;
+    }
+    let text = "";
+    try {
+      text = (await navigator.clipboard.readText()) || "";
+    } catch {
+      notify("Буфер обмена недоступен: скопируйте объект в редакторе");
+      return;
+    }
+    if (!text.trim()) {
+      notify("Буфер обмена пуст");
+      return;
+    }
+    try {
+      const parsed = JSON.parse(text) as { kind?: string; items?: Item[] };
+      if (parsed.kind === "zps-items" && Array.isArray(parsed.items) && parsed.items.length) {
+        const copies = parsed.items.map((item) => ({ ...item, id: newId(), groupId: null }));
+        updateItems([...itemsRef.current, ...copies], "Вставка объектов");
+        setSelectedIds(copies.map((item) => item.id));
+        return;
+      }
+    } catch {
+      // Not our JSON marker: treat it as plain text.
+    }
+    pasteTextBlock(text);
+  }, [pasteTextBlock, updateItems]);
 
   const groupSelected = useCallback(() => {
     const result = groupSelection(itemsRef.current, selectedIdsRef.current, groupsRef.current);
@@ -927,6 +1052,35 @@ export default function App() {
 
   const patchItem = useCallback(
     (id: string, patch: Record<string, unknown>, label: string) => {
+      const key = `${id}:${Object.keys(patch).sort().join(",")}:${label}`;
+      const now = Date.now();
+      const previous = coalesceRef.current;
+      const coalescing = !!previous && previous.key === key && now - previous.at < 800;
+      coalesceRef.current = { key, at: now };
+
+      if (coalescing) {
+        // Replace the in-place state without pushing a new history entry: the
+        // previous entry's `before` already holds the pre-drag state.
+        const next = itemsRef.current.map((item) =>
+          item.id === id ? ({ ...item, ...patch } as Item) : item
+        );
+        itemsRef.current = next;
+        setItems(next);
+        const state = historyRef.current;
+        if (state.index > 0) {
+          const entries = state.entries.slice();
+          const entry = entries[state.index - 1];
+          if (entry && entry.type === "vector") {
+            entries[state.index - 1] = { ...entry, after: next };
+            const updated = { entries, index: state.index };
+            historyRef.current = updated;
+            setHistory(updated);
+          }
+        }
+        setDirty(true);
+        return;
+      }
+
       updateItems(
         itemsRef.current.map((item) => (item.id === id ? ({ ...item, ...patch } as Item) : item)),
         label
@@ -2486,16 +2640,48 @@ export default function App() {
           setMode("idle");
           return;
         }
-        if (selection) {
+        if (selection || maskPoints.length > 0) {
           event.preventDefault();
           setSelection(null);
           setMaskPoints([]);
+          return;
+        }
+        // Nothing modal is active: Escape is the universal "deselect" gesture.
+        if (selectedIds.length > 0) {
+          event.preventDefault();
+          setSelectedIds([]);
           return;
         }
         return;
       }
 
       if (mode === "text-edit") return;
+
+      // Page navigation. One press scrolls most of a viewport, PageUp/PageDown
+      // a full one, Home/End jump to the strip edges.
+      const navKeys: Record<string, number> = {
+        ArrowDown: 0.85,
+        ArrowUp: -0.85,
+        PageDown: 0.95,
+        PageUp: -0.95,
+      };
+      const step = navKeys[event.key];
+      if (step !== undefined && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        canvasRef.current?.scrollByViewport(step);
+        return;
+      }
+      if (event.key === "Home" && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        canvasRef.current?.goToPage(0);
+        return;
+      }
+      if (event.key === "End" && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        const last = pagesRef.current[pagesRef.current.length - 1];
+        if (last) canvasRef.current?.goToPage(last.y);
+        return;
+      }
 
       const id = shortcutFor(event);
       if (!id) return;
@@ -2538,7 +2724,7 @@ export default function App() {
           copySelected();
           break;
         case "edit.paste":
-          pasteClipboard();
+          void pasteClipboard();
           break;
         case "edit.selectAll":
           actionsRef.current.selectAll();
@@ -3539,6 +3725,7 @@ export default function App() {
     ["translate", "Перевод", Sparkles],
     ["ai", "ИИ", Sparkles],
     ["chapter", "Глава", BookOpenCheck],
+    ["mt", "Переводчик", Languages],
     ["export", "Экспорт", Download],
   ] as const;
 
@@ -3576,7 +3763,28 @@ export default function App() {
             />
           )}
 
+          <ToolOptionsBar
+            tool={tool}
+            brush={brush}
+            setBrush={setBrush}
+            shapeStyle={shapeStyle}
+            setShapeStyle={setShapeStyle}
+            textStyle={textStyle}
+            setTextStyle={setTextStyle}
+            onApplyInpaint={() => void applyInpaint()}
+            canApplyInpaint={maskPoints.length > 0}
+            onClearMask={() => setMaskPoints([])}
+          />
+
           <div className="relative min-h-0 flex-1">
+            {doc && !splitView && (
+              <PageScrollbar
+                offset={scrollMetrics.offset}
+                total={scrollMetrics.total}
+                viewport={scrollMetrics.viewport}
+                onScroll={(offset) => canvasRef.current?.scrollTo(offset)}
+              />
+            )}
             {doc && splitView ? (
               <SplitView
                 doc={doc}
@@ -3668,6 +3876,7 @@ export default function App() {
                 }}
                 onZoomChange={setZoom}
                 onCursorChange={(x, y) => cursorStore.set({ x, y })}
+                onScrollChange={setScrollMetrics}
                 onSelectionChange={(rect) => {
                   setSelection(rect);
                   // Keep the crop rectangle in sync with a fresh marquee so the
@@ -3679,7 +3888,14 @@ export default function App() {
                 onModeChange={setMode}
                 onSplitPoint={(position, orientation) => {
                   setSplitPreview({ orientation, position });
-                  setRightTab("pages");
+                }}
+                onSplitLine={({ x1, y1, x2, y2 }) => {
+                  // The backend cuts one page, so the strip-space line is moved
+                  // into the page that contains it. A line spanning several
+                  // pages is rejected by the backend with a clear message.
+                  const page = pagesRef.current[activePageRef.current];
+                  if (!page) return;
+                  splitActivePageLine(x1, y1 - page.y, x2, y2 - page.y, 0);
                 }}
                 onEmptyClick={(y) => {
                   const index = pages.findIndex(
@@ -4080,6 +4296,13 @@ export default function App() {
                       setActivePage(index);
                       if (pages[index]) canvasRef.current?.goToPage(pages[index].y);
                     }}
+                  />
+                )}
+
+                {rightTab === "mt" && (
+                  <TranslatorPanel
+                    onMessage={notify}
+                    onInsert={(text) => pasteTextBlock(text)}
                   />
                 )}
 

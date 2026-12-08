@@ -70,6 +70,18 @@ export interface CanvasHandle {
   getViewport: () => { pan: { x: number; y: number }; zoom: number };
   setZoom: (zoom: number, anchor?: Point) => void;
   setPan: (pan: { x: number; y: number }) => void;
+  /**
+   * Drop cached tiles for one strip rectangle, or all of them when `rect` is
+   * omitted. Local edits pass their patch rect so an undo does not refetch the
+   * whole chapter.
+   */
+  invalidateTiles: (rect?: Selection | null) => void;
+  /** Scroll by a fraction of the visible height (negative scrolls up). */
+  scrollByViewport: (fraction: number) => void;
+  /** Total scrollable height in screen pixels at the current zoom. */
+  getScrollMetrics: () => { offset: number; total: number; viewport: number };
+  /** Scroll to an absolute screen pixel offset. */
+  scrollTo: (offset: number) => void;
 }
 
 export interface SplitPreview {
@@ -123,10 +135,17 @@ interface Props {
   onColorPicked: (color: string) => void;
   onZoomChange: (zoom: number) => void;
   onCursorChange: (x: number, y: number) => void;
+  /** Reports the scroll position so the page scrollbar can mirror it. */
+  onScrollChange?: (metrics: { offset: number; total: number; viewport: number }) => void;
   onSelectionChange: (selection: Selection | null) => void;
   onMessage: (text: string) => void;
   onModeChange?: (mode: InteractionMode) => void;
   onSplitPoint?: (position: number, orientation: "horizontal" | "vertical") => void;
+  /**
+   * Cut the page under the drag along the drawn line. Coordinates are
+   * page-local, because the backend splits a single page.
+   */
+  onSplitLine?: (line: { x1: number; y1: number; x2: number; y2: number }) => void;
   onEmptyClick?: (y: number) => void;
   onContextMenu?: (payload: {
     x: number;
@@ -187,10 +206,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     onColorPicked,
     onZoomChange,
     onCursorChange,
+    onScrollChange,
     onSelectionChange,
     onMessage,
     onModeChange,
     onSplitPoint,
+    onSplitLine,
     onEmptyClick,
     onContextMenu,
     selectedIds,
@@ -273,6 +294,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const strokeSourceRef = useRef<[number, number] | null>(null);
   const drawingRef = useRef(false);
   const lassoRef = useRef<Point[]>([]);
+  const splitDragRef = useRef<{ start: Point; end: Point } | null>(null);
+  const [splitLine, setSplitLine] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(
+    null
+  );
   const cropDragRef = useRef<
     | { mode: "new"; start: Point }
     | { mode: "move"; start: Point; origin: Selection }
@@ -374,6 +399,33 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     [onZoomChange, pan.x, pan.y, zoom]
   );
 
+  // A page operation changes the strip geometry, so every cached tile is stale.
+  // A local edit (brush, undo of a stroke) only touches one rectangle and must
+  // not throw the whole cache away: refetching a long chapter's tiles is the
+  // single most expensive part of an undo.
+  const invalidateTiles = useCallback((rect?: Selection | null) => {
+    if (!rect) {
+      tilesRef.current.clear();
+      loadingRef.current.clear();
+      setTileTick((value) => value + 1);
+      return;
+    }
+    const x0 = Math.max(0, Math.floor(rect.x / TILE));
+    const y0 = Math.max(0, Math.floor(rect.y / TILE));
+    const x1 = Math.floor((rect.x + rect.w) / TILE);
+    const y1 = Math.floor((rect.y + rect.h) / TILE);
+    for (let ty = y0; ty <= y1; ty += 1) {
+      for (let tx = x0; tx <= x1; tx += 1) {
+        for (const layer of ["clean", "original"]) {
+          const key = `${layer}:${tx * TILE}:${ty * TILE}`;
+          tilesRef.current.delete(key);
+          loadingRef.current.delete(key);
+        }
+      }
+    }
+    setTileTick((value) => value + 1);
+  }, []);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -403,15 +455,39 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       setZoom: (next: number, anchor?: Point) =>
         applyZoom(next, anchor ?? { x: size.width / 2, y: size.height / 2 }),
       setPan: (next: { x: number; y: number }) => setPan(next),
+      invalidateTiles,
+      scrollByViewport: (fraction: number) => {
+        setPan((previous) => ({
+          ...previous,
+          y: clamp(
+            previous.y - fraction * size.height,
+            Math.min(0, size.height - doc.height * zoom - 24),
+            24
+          ),
+        }));
+      },
+      getScrollMetrics: () => ({
+        offset: Math.max(0, -pan.y),
+        total: Math.max(0, doc.height * zoom),
+        viewport: size.height,
+      }),
+      scrollTo: (offset: number) => {
+        setPan((previous) => ({
+          ...previous,
+          y: clamp(
+            -offset,
+            Math.min(0, size.height - doc.height * zoom - 24),
+            24
+          ),
+        }));
+      },
     }),
-    [applyZoom, doc.width, onZoomChange, pan, size.height, size.width, zoom]
+    [applyZoom, doc.height, doc.width, invalidateTiles, onZoomChange, pan, size.height, size.width, zoom]
   );
 
   useEffect(() => {
-    tilesRef.current.clear();
-    loadingRef.current.clear();
-    setTileTick((value) => value + 1);
-  }, [doc.width, doc.height, rev]);
+    invalidateTiles(null);
+  }, [doc.width, doc.height, rev, invalidateTiles]);
 
   useEffect(() => {
     const requestRev = rev;
@@ -590,8 +666,16 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     }
 
     if (tool === "split") {
-      const orientation = event.evt.shiftKey ? "vertical" : "horizontal";
-      onSplitPoint?.(orientation === "horizontal" ? scene.y : scene.x, orientation);
+      // Shift keeps the old click-to-preview behaviour (axis-aligned cut);
+      // a plain drag draws the cut line and performs it on release.
+      if (event.evt.shiftKey) {
+        const orientation = "vertical" as const;
+        onSplitPoint?.(scene.y, orientation);
+        setMode("split");
+        return;
+      }
+      splitDragRef.current = { start: scene, end: scene };
+      setSplitLine({ x1: scene.x, y1: scene.y, x2: scene.x, y2: scene.y });
       setMode("split");
       return;
     }
@@ -720,6 +804,17 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (!scene) return;
     onCursorChange(Math.round(scene.x), Math.round(scene.y));
 
+    if (splitDragRef.current) {
+      splitDragRef.current.end = scene;
+      setSplitLine({
+        x1: splitDragRef.current.start.x,
+        y1: splitDragRef.current.start.y,
+        x2: scene.x,
+        y2: scene.y,
+      });
+      return;
+    }
+
     if (tool === "crop") {
       const drag = cropDragRef.current;
       if (drag && setCropRect) {
@@ -815,6 +910,23 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (panningRef.current) {
       panningRef.current = null;
       setMode("idle");
+      return;
+    }
+
+    if (splitDragRef.current) {
+      const line = splitDragRef.current;
+      splitDragRef.current = null;
+      setSplitLine(null);
+      setMode("idle");
+      // Ignore accidental clicks: a cut needs a real line.
+      if (Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y) >= 8) {
+        onSplitLine?.({
+          x1: line.start.x,
+          y1: line.start.y,
+          x2: line.end.x,
+          y2: line.end.y,
+        });
+      }
       return;
     }
 
@@ -943,6 +1055,14 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       setPan((previous) => ({ ...previous, y: previous.y - event.evt.deltaY }));
     }
   };
+
+  useEffect(() => {
+    onScrollChange?.({
+      offset: Math.max(0, -pan.y),
+      total: Math.max(0, doc.height * zoom),
+      viewport: size.height,
+    });
+  }, [doc.height, onScrollChange, pan.y, size.height, zoom]);
 
   const worldTransform = { x: pan.x, y: pan.y, scaleX: zoom, scaleY: zoom };
   const strokeFlat = strokePoints.flat();
@@ -1288,6 +1408,17 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 listening={false}
               />
             )}
+
+            {splitLine &&
+              Math.hypot(splitLine.x2 - splitLine.x1, splitLine.y2 - splitLine.y1) > 2 && (
+                <Line
+                  points={[splitLine.x1, splitLine.y1, splitLine.x2, splitLine.y2]}
+                  stroke="#ffb84d"
+                  strokeWidth={2 / zoom}
+                  dash={[10 / zoom, 6 / zoom]}
+                  listening={false}
+                />
+              )}
 
             {splitPreview && (
               <Line

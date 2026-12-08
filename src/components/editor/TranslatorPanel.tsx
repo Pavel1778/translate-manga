@@ -1,0 +1,272 @@
+import { useEffect, useState } from "react";
+import { ArrowRightLeft, Clipboard, Copy, Loader2, Trash2 } from "lucide-react";
+import * as api from "../../lib/api";
+import { DEFAULT_ENDPOINTS, languageLabel, languagesFor, type MtProviderId } from "../../lib/mt";
+
+interface Props {
+  onInsert?: (text: string) => void;
+  onMessage?: (text: string) => void;
+}
+
+const STORAGE_KEY = "zps-translator";
+
+interface Persisted {
+  provider: MtProviderId;
+  endpoint: string;
+  source: string;
+  target: string;
+  sourceText: string;
+}
+
+function loadPersisted(): Persisted {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) throw new Error("empty");
+    const parsed = JSON.parse(raw) as Partial<Persisted>;
+    return {
+      provider: parsed.provider === "deepl" ? "deepl" : "libretranslate",
+      endpoint: parsed.endpoint ?? "",
+      source: parsed.source ?? "zh",
+      target: parsed.target ?? "ru",
+      sourceText: parsed.sourceText ?? "",
+    };
+  } catch {
+    return {
+      provider: "libretranslate",
+      endpoint: "",
+      source: "zh",
+      target: "ru",
+      sourceText: "",
+    };
+  }
+}
+
+/**
+ * Standalone translator: paste text from any OCR app, translate it, copy the
+ * result or drop it straight onto the page as a new text block.
+ *
+ * This is deliberately independent of the OCR pipeline — the usual workflow is
+ * "scan or OCR elsewhere, then paste the text here".
+ */
+export default function TranslatorPanel({ onInsert, onMessage }: Props) {
+  const [state, setState] = useState<Persisted>(loadPersisted);
+  const [target, setTarget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Settings are a convenience; storage may be full or blocked.
+    }
+  }, [state]);
+
+  const languages = languagesFor(state.provider);
+  const endpoint =
+    state.endpoint.trim() || DEFAULT_ENDPOINTS[state.provider];
+
+  const run = async () => {
+    const text = state.sourceText.trim();
+    if (!text) {
+      setError("Вставьте исходный текст");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.mtTranslate({
+        provider: state.provider,
+        endpoint,
+        apiKey: localStorage.getItem(`zps-mt-key-${state.provider}`),
+        source: state.source,
+        target: state.target,
+        text,
+      });
+      setTarget(result);
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!target) return;
+    try {
+      await navigator.clipboard.writeText(target);
+      onMessage?.("Перевод скопирован");
+    } catch {
+      onMessage?.("Буфер обмена недоступен");
+    }
+  };
+
+  const paste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text) {
+        setError("Буфер обмена пуст");
+        return;
+      }
+      setState((previous) => ({ ...previous, sourceText: text }));
+    } catch {
+      setError("Нет доступа к буферу обмена — вставьте текст через Ctrl+V в поле");
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-2 overflow-y-auto p-2 text-[11px]">
+      <div className="flex items-center gap-1.5">
+        <select
+          className="field h-7 flex-1 px-1 text-[11px]"
+          value={state.provider}
+          onChange={(event) => {
+            const provider = event.target.value as MtProviderId;
+            const allowed = languagesFor(provider).map((l) => l.code);
+            setState((previous) => ({
+              ...previous,
+              provider,
+              endpoint: "",
+              source: allowed.includes(previous.source) ? previous.source : "zh",
+              target: allowed.includes(previous.target) ? previous.target : "ru",
+            }));
+          }}
+        >
+          <option value="libretranslate">LibreTranslate (бесплатно, свой сервер)</option>
+          <option value="deepl">DeepL (ключ, качество)</option>
+        </select>
+      </div>
+
+      <input
+        className="field h-7 px-2 text-[11px]"
+        placeholder={`Endpoint: ${DEFAULT_ENDPOINTS[state.provider]}`}
+        value={state.endpoint}
+        onChange={(event) => setState((previous) => ({ ...previous, endpoint: event.target.value }))}
+      />
+
+      <input
+        className="field h-7 px-2 text-[11px]"
+        type="password"
+        placeholder={state.provider === "deepl" ? "API-ключ DeepL (хранится локально)" : "API-ключ (если нужен)"}
+        defaultValue={localStorage.getItem(`zps-mt-key-${state.provider}`) ?? ""}
+        onBlur={(event) => {
+          const key = event.target.value.trim();
+          const storageKey = `zps-mt-key-${state.provider}`;
+          if (key) localStorage.setItem(storageKey, key);
+          else localStorage.removeItem(storageKey);
+        }}
+      />
+
+      <div className="flex items-center gap-1">
+        <select
+          className="field h-7 flex-1 px-1 text-[11px]"
+          value={state.source}
+          onChange={(event) => setState((previous) => ({ ...previous, source: event.target.value }))}
+        >
+          {languages.map((language) => (
+            <option key={language.code} value={language.code}>
+              {language.label}
+            </option>
+          ))}
+        </select>
+        <button
+          className="icon-btn h-7 w-7"
+          title="Поменять языки местами"
+          onClick={() =>
+            setState((previous) => ({
+              ...previous,
+              source: previous.target,
+              target: previous.source === "auto" ? "en" : previous.source,
+            }))
+          }
+        >
+          <ArrowRightLeft size={13} />
+        </button>
+        <select
+          className="field h-7 flex-1 px-1 text-[11px]"
+          value={state.target}
+          onChange={(event) => setState((previous) => ({ ...previous, target: event.target.value }))}
+        >
+          {languages
+            .filter((language) => language.code !== "auto")
+            .map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.label}
+              </option>
+            ))}
+        </select>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wide text-muted">Исходный текст</span>
+        <div className="flex gap-1">
+          <button className="icon-btn h-6 w-6" title="Вставить из буфера" onClick={() => void paste()}>
+            <Clipboard size={12} />
+          </button>
+          <button
+            className="icon-btn h-6 w-6"
+            title="Очистить"
+            onClick={() => {
+              setState((previous) => ({ ...previous, sourceText: "" }));
+              setTarget("");
+              setError(null);
+            }}
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
+      </div>
+      <textarea
+        className="field min-h-[110px] resize-y px-2 py-1 font-mono text-[11px]"
+        value={state.sourceText}
+        placeholder="Вставьте текст из OCR-приложения или браузера"
+        onChange={(event) =>
+          setState((previous) => ({ ...previous, sourceText: event.target.value }))
+        }
+      />
+
+      <button
+        className="btn btn-primary h-8"
+        disabled={busy || !state.sourceText.trim()}
+        onClick={() => void run()}
+      >
+        {busy ? (
+          <>
+            <Loader2 size={13} className="animate-spin" /> Перевожу…
+          </>
+        ) : (
+          <>Перевести {languageLabel(state.source)} → {languageLabel(state.target)}</>
+        )}
+      </button>
+
+      {error && (
+        <div className="rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10px] text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wide text-muted">Перевод</span>
+        <div className="flex gap-1">
+          <button className="icon-btn h-6 w-6" title="Копировать перевод" onClick={() => void copy()}>
+            <Copy size={12} />
+          </button>
+        </div>
+      </div>
+      <textarea
+        className="field min-h-[110px] resize-y px-2 py-1 font-mono text-[11px]"
+        value={target}
+        readOnly
+        placeholder="Здесь появится перевод"
+      />
+      <button
+        className="btn h-8"
+        disabled={!target.trim()}
+        onClick={() => onInsert?.(target)}
+        title="Создать текстовый блок на странице с этим переводом"
+      >
+        Вставить на страницу
+      </button>
+    </div>
+  );
+}

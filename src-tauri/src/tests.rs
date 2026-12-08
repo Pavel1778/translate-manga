@@ -351,6 +351,91 @@ fn save_as(path: &std::path::Path, image: &RgbImage, format: image::ImageFormat)
     .unwrap();
 }
 
+/// A WebP page must survive crop and export; the pixel data comes from WebP
+/// decoding, not from the extension.
+#[test]
+fn webp_page_crops_and_exports() {
+    let dir = temp_dir("webp-crop");
+    let image = RgbImage::from_fn(80, 60, |x, y| Rgb([x as u8, y as u8, 150]));
+    save_as(&dir.join("079.jpg"), &image, image::ImageFormat::WebP);
+
+    let stitched = stitcher::stitch_folder(&dir, false).unwrap();
+    assert_eq!(stitched.page_infos[0].format, "WebP");
+
+    let (cropped, infos) =
+        pages::crop_page(&stitched.image, &stitched.page_infos, 0, 10, 5, 40, 30).unwrap();
+    assert_eq!(infos[0].width, 40);
+    assert_eq!(infos[0].height, 30);
+    // WebP is lossy, so the first pixel only needs to be close to the source
+    // (10, 5, 150); a byte-exact check would test the encoder, not our code.
+    let near = |pixel: &Rgb<u8>, expected: [u8; 3], tolerance: i16| {
+        pixel
+            .0
+            .iter()
+            .zip(expected.iter())
+            .all(|(actual, want)| (*actual as i16 - *want as i16).abs() <= tolerance)
+    };
+    assert!(
+        near(cropped.get_pixel(0, 0), [10, 5, 150], 4),
+        "crop must keep the top-left of the WebP source, got {:?}",
+        cropped.get_pixel(0, 0)
+    );
+
+    let out = dir.join("out");
+    let result = exporter::export_chapter(&cropped, &[], &out, 4000, 92, false, "webp").unwrap();
+    let exported = image::open(&result.files[0]).unwrap().to_rgb8();
+    assert_eq!(exported.width(), 80);
+    assert!(
+        near(exported.get_pixel(0, 0), [10, 5, 150], 4),
+        "export must keep the cropped WebP pixels, got {:?}",
+        exported.get_pixel(0, 0)
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// WebP content saved with a `.jpg` name must import by sniffing the bytes, not
+/// the extension, and the report must flag the mismatch. Collected chapter
+/// 69 ships exactly this: 079-081.jpg are WebP files.
+#[test]
+fn webp_with_wrong_extension_imports_and_is_reported() {
+    let dir = temp_dir("webp-mismatch");
+    let image = RgbImage::from_pixel(32, 24, Rgb([30, 200, 90]));
+    // Real WebP bytes under a .jpg name.
+    save_as(&dir.join("001.jpg"), &image, image::ImageFormat::WebP);
+    // A correct WebP and a plain JPEG next to it.
+    save_as(&dir.join("002.webp"), &image, image::ImageFormat::WebP);
+    save_as(&dir.join("003.jpg"), &image, image::ImageFormat::Jpeg);
+
+    let result = stitcher::stitch_folder(&dir, false).unwrap();
+    assert_eq!(result.pages, 3, "all three pages must import");
+    assert_eq!(result.image.width(), 32);
+
+    let first = &result.page_infos[0];
+    assert_eq!(first.format, "WebP", "format is sniffed from content");
+    assert!(first.extension_mismatch, "wrong extension must be reported");
+
+    let second = &result.page_infos[1];
+    assert_eq!(second.format, "WebP");
+    assert!(
+        !second.extension_mismatch,
+        "correct extension is not a mismatch"
+    );
+
+    let third = &result.page_infos[2];
+    assert_eq!(third.format, "Jpeg");
+    assert!(!third.extension_mismatch);
+
+    assert!(
+        result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("079") || warning.contains("001")),
+        "the mismatched file must produce a warning: {:?}",
+        result.warnings
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn mixed_formats_and_natural_order() {
     let dir = temp_dir("mixed-formats");
