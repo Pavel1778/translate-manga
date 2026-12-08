@@ -194,13 +194,41 @@ fn load_page(path: &Path) -> Result<LoadedPage, String> {
     })
 }
 
+fn collect_psd_files(folder: &Path, recursive: bool) -> Vec<String> {
+    let depth = if recursive { usize::MAX } else { 1 };
+    WalkDir::new(folder)
+        .max_depth(depth)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().is_file())
+        .filter(|entry| {
+            entry
+                .path()
+                .extension()
+                .and_then(|value| value.to_str())
+                .map(|extension| extension.eq_ignore_ascii_case("psd"))
+                .unwrap_or(false)
+        })
+        .map(|entry| relative_key(folder, entry.path()))
+        .collect()
+}
+
 pub fn stitch_folder(folder: &Path, recursive: bool) -> Result<StitchResult, String> {
     let files = collect_images(folder, recursive)?;
+    let psd_files = collect_psd_files(folder, recursive);
     if files.is_empty() {
-        return Err(
-            "В выбранной папке нет изображений. Поддерживаются JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF."
-                .into(),
-        );
+        let psd_hint = if psd_files.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " Найдены PSD-файлы ({}), но импорт PSD не поддерживается — только экспорт. Конвертируйте их в PNG/JPEG.",
+                psd_files.join(", ")
+            )
+        };
+        return Err(format!(
+            "В выбранной папке нет изображений. Поддерживаются JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF.{psd_hint}"
+        ));
     }
 
     let loaded: Vec<(PathBuf, Result<LoadedPage, String>)> = files
@@ -212,7 +240,10 @@ pub fn stitch_folder(folder: &Path, recursive: bool) -> Result<StitchResult, Str
         .collect();
 
     let mut errors = Vec::new();
-    let mut warnings = Vec::new();
+    let mut warnings: Vec<String> = psd_files
+        .iter()
+        .map(|name| format!("{name}: импорт PSD не поддерживается (только экспорт), файл пропущен"))
+        .collect();
     let mut pages_data = Vec::new();
     for (path, result) in loaded {
         let name = path

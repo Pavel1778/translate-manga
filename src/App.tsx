@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import {
+  BookOpenCheck,
   Download,
   FileImage,
   FolderOpen,
@@ -44,28 +45,64 @@ import StatusBar from "./components/editor/StatusBar";
 import TextFormatBar from "./components/editor/TextFormatBar";
 import ContextMenu from "./components/editor/ContextMenu";
 import PanelResizer from "./components/editor/PanelResizer";
+import ChapterPanel from "./components/editor/ChapterPanel";
 import * as api from "./lib/api";
 import {
   DEFAULT_LAYERS,
-  SHAPE_LAYER_ID,
   TEXT_LAYER_ID,
   createLayer,
   itemIsLocked,
   itemIsVisible,
-  layerItemCount,
+  itemsForExport,
   layerMap,
   migrateItems,
   moveItemsToLayer,
   moveLayer,
+  normalizeItemLayers,
   normalizeLayers,
+  pickActiveLayer,
   sortItemsByLayer,
 } from "./lib/layers";
 import { isTypingTarget, shortcutFor } from "./lib/shortcuts";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
-import { loadSettings, saveSettings, type AppSettings } from "./lib/settings";
-import { pickActiveLayer } from "./lib/layers";
-import { cropTargetForRect } from "./lib/pageCrop";
+import {
+  SETTINGS_VERSION,
+  loadSettings,
+  saveSettings,
+  type AppSettings,
+} from "./lib/settings";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
+import {
+  applyGlossary,
+  applyTextStyleToItems,
+  detachTranslationsForDeletedItems,
+  itemPageIndex,
+  planTranslationInsert,
+  replaceInTextItems,
+  replaceInTranslations,
+  textItemIdsForScope,
+  translationContext,
+  type StyleScope,
+  type TextSearchOptions,
+  type TextSearchScope,
+} from "./lib/chapterText";
+import {
+  clonePreset,
+  createTextPreset,
+  textStyleFromItem,
+  type TextPreset,
+} from "./lib/textPresets";
+import { buildProjectMeta } from "./lib/projectMeta";
+import {
+  remapContentAfterVerticalCrop,
+  type VerticalCropSpec,
+} from "./lib/contentShift";
+import {
+  pushHistoryState,
+  redoHistoryState,
+  undoHistoryState,
+} from "./lib/history";
+import { cropTargetForRect } from "./lib/pageCrop";
 import { cursorStore, fpsStore } from "./lib/readouts";
 import { runQueue } from "./lib/queue";
 import {
@@ -237,6 +274,10 @@ export default function App() {
   const [items, setItems] = useState<Item[]>([]);
   const [tool, setTool] = useState<Tool>(initialSettings.tool);
   const [brush, setBrush] = useState<BrushSettings>(initialSettings.brush);
+  const [textPresets, setTextPresets] = useState<TextPreset[]>(() =>
+    initialSettings.textPresets.map(clonePreset)
+  );
+  const [compareMode, setCompareMode] = useState(false);
   const [textStyle, setTextStyle] = useState<TextStyle>({
     ...DEFAULT_TEXT_STYLE,
     ...initialSettings.textStyle,
@@ -285,16 +326,17 @@ export default function App() {
     | "ocr"
     | "translate"
     | "ai"
+    | "chapter"
     | "export"
   >(() => {
     const saved = initialSettings.panels.rightTab;
     const valid = [
       "layers", "properties", "history", "pages", "tools",
-      "objects", "ocr", "translate", "ai", "export",
+      "objects", "ocr", "translate", "ai", "chapter", "export",
     ];
     return (valid.includes(saved) ? saved : "layers") as
       | "layers" | "properties" | "history" | "pages" | "tools"
-      | "objects" | "ocr" | "translate" | "ai" | "export";
+      | "objects" | "ocr" | "translate" | "ai" | "chapter" | "export";
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
@@ -335,7 +377,7 @@ export default function App() {
 
   useEffect(() => {
     saveSettings({
-      version: 2,
+      version: SETTINGS_VERSION,
       tool,
       brush,
       fillTolerance: brush.fillTolerance,
@@ -343,8 +385,9 @@ export default function App() {
       grid: { enabled: showGrid, size: gridSize, snap: false },
       panels: { rightTab, showPageStrip: true },
       theme,
+      textPresets,
     });
-  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme]);
+  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme, textPresets]);
   const [provider, setProvider] = useState<ProviderConfig>(DEFAULT_PROVIDER);
   const [aiSettings, setAiSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
@@ -364,6 +407,8 @@ export default function App() {
     format: "zip",
     scale: 1,
     scope: "chapter",
+    pageFrom: 1,
+    pageTo: 1,
   });
   const [lastTranslation, setLastTranslation] = useState("");
   const [lastTranslationRect, setLastTranslationRect] = useState<Selection | null>(null);
@@ -392,6 +437,7 @@ export default function App() {
   const layersRef = useRef(layers);
   const metaRef = useRef(meta);
   const activePageRef = useRef(activePage);
+  const pagesRef = useRef(pages);
   const layerListRef = useRef(layerList);
   const activeLayerIdRef = useRef(activeLayerId);
   const editingTextIdRef = useRef(editingTextId);
@@ -422,6 +468,7 @@ export default function App() {
   layersRef.current = layers;
   metaRef.current = meta;
   activePageRef.current = activePage;
+  pagesRef.current = pages;
   layerListRef.current = layerList;
   activeLayerIdRef.current = activeLayerId;
   editingTextIdRef.current = editingTextId;
@@ -443,13 +490,6 @@ export default function App() {
   const layerOpacity = useMemo(
     () => new Map(layerList.map((layer) => [layer.id, layer.opacity])),
     [layerList]
-  );
-  const editingTextItem = useMemo(
-    () =>
-      editingTextId
-        ? (items.find((item) => item.id === editingTextId) as TextItem | undefined) ?? null
-        : null,
-    [editingTextId, items]
   );
   const selectedPage = pages[activePage];
   const selectedPageIndicesForOps = useMemo(
@@ -538,8 +578,7 @@ export default function App() {
 
   const pushHistory = useCallback((entry: HistoryEntry) => {
     setHistory((previous) => {
-      const entries = [...previous.entries.slice(0, previous.index), entry].slice(-60);
-      const next = { entries, index: entries.length };
+      const next = pushHistoryState(previous, entry);
       historyRef.current = next;
       return next;
     });
@@ -552,16 +591,12 @@ export default function App() {
       const afterGroups = nextGroups ?? beforeGroups;
       const beforeLayers = layerListRef.current;
       const afterLayers = nextLayers ?? beforeLayers;
-      const normalized = next.map((item) => {
-        if (item.layerId && layerListRef.current.some((layer) => layer.id === item.layerId)) {
-          return item;
-        }
-        const preferred = item.kind === "text" ? TEXT_LAYER_ID : SHAPE_LAYER_ID;
-        const fallback = layerListRef.current.some((layer) => layer.id === preferred)
-          ? preferred
-          : layerListRef.current[0]?.id;
-        return fallback ? { ...item, layerId: fallback } : item;
-      });
+      const normalized = normalizeItemLayers(next, afterLayers);
+      const unchanged =
+        JSON.stringify(before) === JSON.stringify(normalized) &&
+        JSON.stringify(beforeGroups) === JSON.stringify(afterGroups) &&
+        JSON.stringify(beforeLayers) === JSON.stringify(afterLayers);
+      if (unchanged) return;
       pushHistory({
         type: "vector",
         before,
@@ -590,6 +625,7 @@ export default function App() {
   const updateLayers = useCallback(
     (next: Layer[], label: string) => {
       const beforeLayers = layerListRef.current;
+      if (JSON.stringify(beforeLayers) === JSON.stringify(next)) return;
       pushHistory({
         type: "vector",
         before: itemsRef.current,
@@ -603,6 +639,64 @@ export default function App() {
       layerListRef.current = next;
       setLayerList(next);
       setDirty(true);
+    },
+    [pushHistory]
+  );
+
+  /**
+   * Applies a mixed editor change (objects, groups, OCR, translations) as one
+   * undoable step. Layers are kept as-is; item layer ids are normalized against
+   * the current layer list.
+   */
+  const commitContent = useCallback(
+    (
+      next: {
+        items?: Item[];
+        groups?: ItemGroup[];
+        ocr?: OcrRegion[];
+        translations?: TranslationItem[];
+      },
+      label: string
+    ) => {
+      const beforeItems = itemsRef.current;
+      const beforeGroups = groupsRef.current;
+      const beforeOcr = ocrRegionsRef.current;
+      const beforeTranslations = translationsRef.current;
+      const afterItems = normalizeItemLayers(
+        next.items ?? beforeItems,
+        layerListRef.current
+      );
+      const afterGroups = next.groups ?? pruneGroups(beforeGroups, afterItems);
+      const afterOcr = next.ocr ?? beforeOcr;
+      const afterTranslations = next.translations ?? beforeTranslations;
+      const unchanged =
+        JSON.stringify(beforeItems) === JSON.stringify(afterItems) &&
+        JSON.stringify(beforeGroups) === JSON.stringify(afterGroups) &&
+        JSON.stringify(beforeOcr) === JSON.stringify(afterOcr) &&
+        JSON.stringify(beforeTranslations) === JSON.stringify(afterTranslations);
+      if (unchanged) return false;
+      pushHistory({
+        type: "vector",
+        before: beforeItems,
+        after: afterItems,
+        beforeGroups,
+        afterGroups,
+        beforeOcr,
+        afterOcr,
+        beforeTranslations,
+        afterTranslations,
+        label,
+      });
+      itemsRef.current = afterItems;
+      setItems(afterItems);
+      groupsRef.current = afterGroups;
+      setGroups(afterGroups);
+      ocrRegionsRef.current = afterOcr;
+      setOcrRegions(afterOcr);
+      translationsRef.current = afterTranslations;
+      setTranslations(afterTranslations);
+      setDirty(true);
+      return true;
     },
     [pushHistory]
   );
@@ -647,29 +741,41 @@ export default function App() {
   }, []);
 
   const undo = useCallback(async () => {
-    const current = historyRef.current;
-    if (current.index === 0) return;
-    const entry = current.entries[current.index - 1];
+    const result = undoHistoryState(historyRef.current);
+    if (!result) return;
+    const entry = result.entry;
     try {
-      if (entry.type === "vector") {
+      if (entry.type === "vector" || entry.type === "raster-vector") {
+        if (entry.type === "raster-vector") {
+          const info = await api.undoRaster();
+          if (!info) throw new Error("Не удалось отменить растровое изменение");
+          applyDocInfo(info);
+        }
         itemsRef.current = entry.before;
         setItems(entry.before);
         if (entry.beforeGroups) {
           groupsRef.current = entry.beforeGroups;
           setGroups(entry.beforeGroups);
         }
-        if (entry.beforeLayers) {
+        if (entry.type === "vector" && entry.beforeLayers) {
           layerListRef.current = entry.beforeLayers;
           setLayerList(entry.beforeLayers);
+        }
+        if (entry.beforeOcr) {
+          ocrRegionsRef.current = entry.beforeOcr;
+          setOcrRegions(entry.beforeOcr);
+        }
+        if (entry.beforeTranslations) {
+          translationsRef.current = entry.beforeTranslations;
+          setTranslations(entry.beforeTranslations);
         }
         setSelectedIds([]);
       } else {
         const info = await api.undoRaster();
         if (info) applyDocInfo(info);
       }
-      const next = { entries: current.entries, index: current.index - 1 };
-      historyRef.current = next;
-      setHistory(next);
+      historyRef.current = result.state;
+      setHistory(result.state);
       setDirty(true);
     } catch (error) {
       notify(`Не удалось отменить действие: ${String(error)}`);
@@ -677,37 +783,46 @@ export default function App() {
   }, [applyDocInfo, notify, refreshDocument]);
 
   const redo = useCallback(async () => {
-    const current = historyRef.current;
-    if (current.index >= current.entries.length) return;
-    const entry = current.entries[current.index];
+    const result = redoHistoryState(historyRef.current);
+    if (!result) return;
+    const entry = result.entry;
     try {
-      if (entry.type === "vector") {
+      if (entry.type === "vector" || entry.type === "raster-vector") {
+        if (entry.type === "raster-vector") {
+          const info = await api.redoRaster();
+          if (!info) throw new Error("Не удалось повторить растровое изменение");
+          applyDocInfo(info);
+        }
         itemsRef.current = entry.after;
         setItems(entry.after);
         if (entry.afterGroups) {
           groupsRef.current = entry.afterGroups;
           setGroups(entry.afterGroups);
         }
-        if (entry.afterLayers) {
+        if (entry.type === "vector" && entry.afterLayers) {
           layerListRef.current = entry.afterLayers;
           setLayerList(entry.afterLayers);
+        }
+        if (entry.afterOcr) {
+          ocrRegionsRef.current = entry.afterOcr;
+          setOcrRegions(entry.afterOcr);
+        }
+        if (entry.afterTranslations) {
+          translationsRef.current = entry.afterTranslations;
+          setTranslations(entry.afterTranslations);
         }
         setSelectedIds([]);
       } else {
         const info = await api.redoRaster();
         if (info) applyDocInfo(info);
       }
-      const next = { entries: current.entries, index: current.index + 1 };
-      historyRef.current = next;
-      setHistory(next);
+      historyRef.current = result.state;
+      setHistory(result.state);
       setDirty(true);
     } catch (error) {
       notify(`Не удалось повторить действие: ${String(error)}`);
     }
   }, [applyDocInfo, notify, refreshDocument]);
-
-  const primarySelectedId = () =>
-    selectedIdsRef.current[selectedIdsRef.current.length - 1] ?? null;
 
   const deleteSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -716,9 +831,36 @@ export default function App() {
       return;
     }
     const next = itemsRef.current.filter((item) => !ids.includes(item.id));
-    updateItems(next, "Удаление объектов", pruneGroups(groupsRef.current, next));
+    const nextGroups = pruneGroups(groupsRef.current, next);
+    const nextTranslations = detachTranslationsForDeletedItems(
+      translationsRef.current,
+      ids
+    );
+    if (nextTranslations === translationsRef.current) {
+      updateItems(next, "Удаление объектов", nextGroups);
+    } else {
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: next,
+        beforeGroups: groupsRef.current,
+        afterGroups: nextGroups,
+        beforeLayers: layerListRef.current,
+        afterLayers: layerListRef.current,
+        beforeTranslations: translationsRef.current,
+        afterTranslations: nextTranslations,
+        label: "Удаление объектов",
+      });
+      itemsRef.current = next;
+      setItems(next);
+      groupsRef.current = nextGroups;
+      setGroups(nextGroups);
+      translationsRef.current = nextTranslations;
+      setTranslations(nextTranslations);
+      setDirty(true);
+    }
     setSelectedIds([]);
-  }, [notify, updateItems]);
+  }, [notify, pushHistory, updateItems]);
 
   const duplicateSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -894,19 +1036,34 @@ export default function App() {
         setItems(before);
       } else {
         const final = empty ? after.filter((entry) => entry.id !== id) : after;
-        const changed = JSON.stringify(before) !== JSON.stringify(final);
+        const nextGroups = pruneGroups(groupsRef.current, final);
+        const nextTranslations = empty
+          ? detachTranslationsForDeletedItems(translationsRef.current, [id])
+          : translationsRef.current;
+        const changed =
+          JSON.stringify(before) !== JSON.stringify(final) ||
+          nextTranslations !== translationsRef.current ||
+          nextGroups !== groupsRef.current;
         if (changed) {
           pushHistory({
             type: "vector",
             before,
             after: final,
             beforeGroups: groupsRef.current,
-            afterGroups: groupsRef.current,
+            afterGroups: nextGroups,
+            beforeTranslations: translationsRef.current,
+            afterTranslations: nextTranslations,
             label: textEditIsNewRef.current ? "Добавлен текст" : "Изменение текста",
           });
         }
         itemsRef.current = final;
         setItems(final);
+        groupsRef.current = nextGroups;
+        setGroups(nextGroups);
+        if (nextTranslations !== translationsRef.current) {
+          translationsRef.current = nextTranslations;
+          setTranslations(nextTranslations);
+        }
         setDirty(true);
       }
       editingTextIdRef.current = null;
@@ -984,19 +1141,35 @@ export default function App() {
 
   const afterPageOp = useCallback(
     (info: DocInfo, label: string) => {
+      const beforeOcr = ocrRegionsRef.current;
+      const beforeTranslations = translationsRef.current;
+      const hadRegions = beforeOcr.length > 0;
       applyDocInfo(info);
-      pushHistory({ type: "raster", label });
+      pushHistory({
+        type: "raster-vector",
+        label,
+        before: itemsRef.current,
+        after: itemsRef.current,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeOcr,
+        afterOcr: hadRegions ? [] : beforeOcr,
+        beforeTranslations,
+        afterTranslations: hadRegions ? [] : beforeTranslations,
+      });
       setDirty(true);
-      const hadRegions = ocrRegionsRef.current.length > 0;
       if (hadRegions) {
         setOcrRegions([]);
+        ocrRegionsRef.current = [];
         setTranslations([]);
+        translationsRef.current = [];
         setSelectedRegionId(null);
       }
+      const checkBlocks = itemsRef.current.length > 0 ? " Проверьте положение текстовых блоков." : "";
       notify(
         hadRegions
-          ? `${label}: готово. OCR-регионы сброшены, так как изменилась геометрия страниц`
-          : `${label}: готово`
+          ? `${label}: готово. OCR-регионы сброшены, так как изменилась геометрия страниц.${checkBlocks}`
+          : `${label}: готово.${checkBlocks}`
       );
     },
     [applyDocInfo, notify, pushHistory]
@@ -1283,17 +1456,19 @@ export default function App() {
   }, []);
 
   const collectMeta = useCallback(
-    () => ({
-      ...metaRef.current,
-      title: docRef.current?.title ?? metaRef.current.title,
-      groups: groupsRef.current,
-      layers: layerListRef.current,
-      active_layer: activeLayerIdRef.current,
-      ocr_regions: ocrRegionsRef.current,
-      translations: translationsRef.current,
-      glossary: glossaryRef.current,
-      versions: versionsRef.current,
-    }),
+    () =>
+      buildProjectMeta({
+        base: metaRef.current,
+        title: (docRef.current?.title ?? metaRef.current.title) as string,
+        pages: pagesRef.current,
+        groups: groupsRef.current,
+        layers: layerListRef.current,
+        activeLayer: activeLayerIdRef.current,
+        ocrRegions: ocrRegionsRef.current,
+        translations: translationsRef.current,
+        glossary: glossaryRef.current,
+        versions: versionsRef.current,
+      }),
     []
   );
 
@@ -1324,7 +1499,11 @@ export default function App() {
         setHistory({ entries: [], index: 0 });
         historyRef.current = { entries: [], index: 0 };
         setProjectPath(null);
-        setMeta({ title: info.title, chapter_dir: path });
+        setMeta({
+          title: info.title,
+          chapter_dir: path,
+          page_infos: info.pages_info ?? [],
+        });
         setGroups([]);
         setOcrRegions([]);
         setTranslations([]);
@@ -1336,6 +1515,7 @@ export default function App() {
         setMaskPoints([]);
         setRev(0);
         setSelectedIds([]);
+        setCompareMode(false);
         const failed = info.errors?.length ?? 0;
         const warned = info.warnings?.length ?? 0;
         notify(
@@ -1431,6 +1611,7 @@ export default function App() {
       setSelection(null);
       setMaskPoints([]);
       setSelectedIds([]);
+      setCompareMode(false);
       notify(`Проект открыт: ${info.title}`);
     } catch (error) {
       notify(`Не удалось открыть проект: ${String(error)}`);
@@ -1502,10 +1683,21 @@ export default function App() {
       const zip = overrides?.zip ?? exportRef.current.zip;
       const settings = exportRef.current;
       const pageIndex = settings.scope === "page" ? activePageRef.current : null;
+      const pageCount = Math.max(docRef.current.pages ?? 0, pages.length);
+      const rangeStart =
+        settings.scope === "range"
+          ? Math.max(0, Math.min(settings.pageFrom - 1, Math.max(0, pageCount - 1)))
+          : null;
+      const rangeEnd =
+        settings.scope === "range"
+          ? Math.min(pageCount, Math.max((rangeStart ?? 0) + 1, settings.pageTo))
+          : null;
       setBusy(
-        pageIndex === null
-          ? "Рендерю и нарезаю главу…"
-          : `Рендерю страницу ${pageIndex + 1}…`
+        pageIndex !== null
+          ? `Рендерю страницу ${pageIndex + 1}…`
+          : settings.scope === "range"
+          ? `Рендерю страницы ${(rangeStart ?? 0) + 1}–${rangeEnd ?? 0}…`
+          : "Рендерю и нарезаю главу…"
       );
       try {
         const result = await api.exportChapterV2(
@@ -1520,9 +1712,15 @@ export default function App() {
             pageIndex,
             mobileWidth: 720,
             textBoost: 1.2,
-            pageWise: settings.scope === "pages",
+            pageStart: rangeStart,
+            pageEnd: rangeEnd,
+            pageWise:
+              settings.scope === "pages" ||
+              settings.scope === "range" ||
+              ((overrides?.format ?? settings.format) === "psd" &&
+                settings.scope === "chapter"),
           },
-          itemsRef.current
+          itemsForExport(itemsRef.current, layerListRef.current, layersRef.current)
         );
         setExportResult(result);
         notify(
@@ -1536,78 +1734,101 @@ export default function App() {
         setBusy(null);
       }
     },
-    [notify]
+    [notify, pages.length]
+  );
+
+  const applyVerticalCrop = useCallback(
+    async (
+      label: string,
+      spec: Omit<VerticalCropSpec, "oldHeight">,
+      operation: () => Promise<DocInfo>
+    ) => {
+      if (!docRef.current) return;
+      const oldHeight = docRef.current.height;
+      const beforeItems = itemsRef.current;
+      const beforeGroups = groupsRef.current;
+      const beforeRegions = ocrRegionsRef.current;
+      const beforeTranslations = translationsRef.current;
+      setBusy(`${label}…`);
+      try {
+        const info = await operation();
+        const remapped = remapContentAfterVerticalCrop(
+          beforeItems,
+          beforeRegions,
+          beforeTranslations,
+          { ...spec, oldHeight }
+        );
+        applyDocInfo(info);
+        const nextGroups = pruneGroups(beforeGroups, remapped.items);
+        pushHistory({
+          type: "raster-vector",
+          label,
+          before: beforeItems,
+          after: remapped.items,
+          beforeGroups,
+          afterGroups: nextGroups,
+          beforeOcr: beforeRegions,
+          afterOcr: remapped.regions,
+          beforeTranslations,
+          afterTranslations: remapped.translations,
+        });
+        itemsRef.current = remapped.items;
+        setItems(remapped.items);
+        groupsRef.current = nextGroups;
+        setGroups(nextGroups);
+        ocrRegionsRef.current = remapped.regions;
+        setOcrRegions(remapped.regions);
+        translationsRef.current = remapped.translations;
+        setTranslations(remapped.translations);
+        setDirty(true);
+        const removed =
+          remapped.removedItemIds.length || remapped.removedRegionIds.length
+            ? ` Удалено блоков: ${remapped.removedItemIds.length}, OCR-регионов: ${remapped.removedRegionIds.length}.`
+            : "";
+        notify(`${label}: готово. Высота: ${info.height} px.${removed}`);
+      } catch (error) {
+        notify(`${label}: ${String(error)}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [applyDocInfo, notify, pushHistory]
   );
 
   const cropTop = useCallback(
-    async (pixels: number) => {
-      if (!docRef.current || pixels <= 0) return;
-      setBusy("Обрезаю ленту…");
-      try {
-        const info = await api.cropVertical(Math.round(pixels), 0);
-        setDoc(info);
-        docRef.current = info;
-        setRev(info.rev);
-        pushHistory({ type: "raster", label: "Обрезка сверху" });
-        setDirty(true);
-        setSelection(null);
-        notify(`Срезано сверху: ${pixels} px. Высота: ${info.height} px`);
-      } catch (error) {
-        notify(`Не удалось обрезать: ${String(error)}`);
-      } finally {
-        setBusy(null);
-      }
+    (pixels: number) => {
+      const top = Math.round(pixels);
+      if (!docRef.current || top <= 0) return;
+      void applyVerticalCrop("Обрезка сверху", { top, bottom: 0 }, () =>
+        api.cropVertical(top, 0)
+      );
     },
-    [notify, pushHistory]
+    [applyVerticalCrop]
   );
 
   const cropBottom = useCallback(
-    async (pixels: number) => {
-      if (!docRef.current || pixels <= 0) return;
-      setBusy("Обрезаю ленту…");
-      try {
-        const info = await api.cropVertical(0, Math.round(pixels));
-        setDoc(info);
-        docRef.current = info;
-        setRev(info.rev);
-        pushHistory({ type: "raster", label: "Обрезка снизу" });
-        setDirty(true);
-        setSelection(null);
-        notify(`Срезано снизу: ${pixels} px. Высота: ${info.height} px`);
-      } catch (error) {
-        notify(`Не удалось обрезать: ${String(error)}`);
-      } finally {
-        setBusy(null);
-      }
+    (pixels: number) => {
+      const bottom = Math.round(pixels);
+      if (!docRef.current || bottom <= 0) return;
+      void applyVerticalCrop("Обрезка снизу", { top: 0, bottom }, () =>
+        api.cropVertical(0, bottom)
+      );
     },
-    [notify, pushHistory]
+    [applyVerticalCrop]
   );
 
-  const removeBand = useCallback(async () => {
+  const removeBand = useCallback(() => {
     const current = selectionRef.current;
     if (!current) {
       notify("Сначала выделите полосу рамкой (R)");
       return;
     }
-    setBusy("Удаляю полосу…");
-    try {
-      const info = await api.removeBand(
-        Math.round(current.y),
-        Math.round(current.y + current.h)
-      );
-      setDoc(info);
-      docRef.current = info;
-      setRev(info.rev);
-      pushHistory({ type: "raster", label: "Удаление полосы" });
-      setDirty(true);
-      setSelection(null);
-      notify(`Полоса удалена. Высота: ${info.height} px`);
-    } catch (error) {
-      notify(`Не удалось удалить полосу: ${String(error)}`);
-    } finally {
-      setBusy(null);
-    }
-  }, [notify, pushHistory]);
+    const y0 = Math.round(current.y);
+    const y1 = Math.round(current.y + current.h);
+    void applyVerticalCrop("Удаление полосы", { top: 0, bottom: 0, band: { y0, y1 } }, () =>
+      api.removeBand(y0, y1)
+    );
+  }, [applyVerticalCrop, notify]);
 
   const fillSelection = useCallback(async () => {
     const current = selectionRef.current;
@@ -1701,17 +1922,23 @@ export default function App() {
   }, [notify, shapeStyle, updateItems]);
 
   const applyTextStyle = useCallback(() => {
-    const item = itemsRef.current.find((entry) => entry.id === selectedIdsRef.current[selectedIdsRef.current.length - 1]);
-    if (!item || item.kind !== "text") {
+    const selected = new Set(selectedIdsRef.current);
+    const targets = itemsRef.current.filter(
+      (entry) => entry.kind === "text" && selected.has(entry.id)
+    );
+    if (!targets.length) {
       notify("Выделите текстовый блок на холсте");
       return;
     }
     updateItems(
       itemsRef.current.map((entry) =>
-        entry.id === item.id ? { ...(item as TextItem), ...textStyleRef.current } : entry
+        entry.kind === "text" && selected.has(entry.id)
+          ? { ...(entry as TextItem), ...textStyleRef.current }
+          : entry
       ),
       "Стиль текста"
     );
+    notify(`Стиль применён к блокам: ${targets.length}`);
   }, [notify, updateItems]);
 
   const applyPreset = useCallback(
@@ -1757,11 +1984,16 @@ export default function App() {
       const merged = { ...textStyleRef.current, ...presets[preset] };
       textStyleRef.current = merged;
       setTextStyle(merged);
-      const item = itemsRef.current.find((entry) => entry.id === selectedIdsRef.current[selectedIdsRef.current.length - 1]);
-      if (item && item.kind === "text") {
+      const selected = new Set(selectedIdsRef.current);
+      const targets = itemsRef.current.filter(
+        (entry) => entry.kind === "text" && selected.has(entry.id)
+      );
+      if (targets.length) {
         updateItems(
           itemsRef.current.map((entry) =>
-            entry.id === item.id ? { ...(item as TextItem), ...presets[preset] } : entry
+            entry.kind === "text" && selected.has(entry.id)
+              ? { ...(entry as TextItem), ...presets[preset] }
+              : entry
           ),
           "Пресет текста"
         );
@@ -1770,6 +2002,235 @@ export default function App() {
     },
     [notify, updateItems]
   );
+
+  const updateTranslations = useCallback(
+    (next: TranslationItem[], label: string) => {
+      const before = translationsRef.current;
+      if (JSON.stringify(before) === JSON.stringify(next)) return false;
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: itemsRef.current,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeLayers: layerListRef.current,
+        afterLayers: layerListRef.current,
+        beforeTranslations: before,
+        afterTranslations: next,
+        label,
+      });
+      translationsRef.current = next;
+      setTranslations(next);
+      setDirty(true);
+      return true;
+    },
+    [pushHistory]
+  );
+
+  const focusTextItem = useCallback(
+    (itemId: string) => {
+      const item = itemsRef.current.find((entry) => entry.id === itemId);
+      if (!item) return;
+      setTool("select");
+      setSelectedIds([item.id]);
+      const pageIndex = itemPageIndex(item, pages);
+      setActivePage(pageIndex);
+      canvasRef.current?.goToPage(item.y + item.h / 2);
+    },
+    [pages]
+  );
+
+  const focusTranslation = useCallback(
+    (translationId: string) => {
+      const translation = translationsRef.current.find((entry) => entry.id === translationId);
+      const region = translation?.regionId
+        ? ocrRegionsRef.current.find((entry) => entry.id === translation.regionId)
+        : undefined;
+      setRightTab("translate");
+      if (!region) return;
+      setSelectedRegionId(region.id);
+      setActivePage(region.pageIndex);
+      canvasRef.current?.goToPage(region.y + region.h / 2);
+    },
+    []
+  );
+
+  const replaceChapterText = useCallback(
+    (
+      query: string,
+      replacement: string,
+      scope: TextSearchScope,
+      options: TextSearchOptions,
+      includeSource = false
+    ) => {
+      const itemResult =
+        scope === "translations"
+          ? { items: itemsRef.current, count: 0 }
+          : replaceInTextItems(itemsRef.current, query, replacement, options);
+      const translationResult =
+        scope === "text"
+          ? { translations: translationsRef.current, count: 0 }
+          : replaceInTranslations(
+              translationsRef.current,
+              query,
+              replacement,
+              options,
+              includeSource ? ["source", "target"] : ["target"]
+            );
+      const total = itemResult.count + translationResult.count;
+      if (total === 0) {
+        notify("Совпадений не найдено");
+        return 0;
+      }
+      pushHistory({
+        type: "vector",
+        before: itemsRef.current,
+        after: itemResult.items,
+        beforeGroups: groupsRef.current,
+        afterGroups: groupsRef.current,
+        beforeLayers: layerListRef.current,
+        afterLayers: layerListRef.current,
+        beforeTranslations: translationsRef.current,
+        afterTranslations: translationResult.translations,
+        label: "Замена по главе",
+      });
+      itemsRef.current = itemResult.items;
+      setItems(itemResult.items);
+      translationsRef.current = translationResult.translations;
+      setTranslations(translationResult.translations);
+      setDirty(true);
+      notify(
+        `Заменено вхождений: ${total} (текст: ${itemResult.count}, перевод: ${translationResult.count})`
+      );
+      return total;
+    },
+    [notify, pushHistory]
+  );
+
+  const applyTextStyleToScope = useCallback(
+    (style: Partial<TextStyle>, scope: StyleScope, label = "Стиль текста по главе") => {
+      const ids = textItemIdsForScope(
+        itemsRef.current,
+        pages,
+        scope,
+        activePageRef.current,
+        selectedIdsRef.current
+      );
+      if (!ids.length) {
+        notify(
+          scope === "selected"
+            ? "Выделите текстовые блоки"
+            : "На выбранной области нет текстовых блоков"
+        );
+        return 0;
+      }
+      const result = applyTextStyleToItems(itemsRef.current, style, ids);
+      updateItems(result.items, label);
+      notify(`Стиль применён к блокам: ${result.count}`);
+      return result.count;
+    },
+    [notify, pages, updateItems]
+  );
+
+  const saveTextPreset = useCallback(
+    (name: string, style: TextStyle) => {
+      const preset = createTextPreset(name, style);
+      setTextPresets((previous) => [...previous, preset]);
+      notify(`Пресет сохранён: ${preset.name}`);
+      return preset;
+    },
+    [notify]
+  );
+
+  const deleteTextPreset = useCallback(
+    (id: string) => {
+      setTextPresets((previous) => previous.filter((preset) => preset.id !== id || preset.builtin));
+    },
+    []
+  );
+
+  const applyPresetToScope = useCallback(
+    (preset: TextPreset, scope: StyleScope) => {
+      textStyleRef.current = { ...preset.style };
+      setTextStyle({ ...preset.style });
+      return applyTextStyleToScope(preset.style, scope, `Пресет «${preset.name}»`);
+    },
+    [applyTextStyleToScope]
+  );
+
+  const applyGlossaryToAll = useCallback(() => {
+    const result = applyGlossary(translationsRef.current, glossaryRef.current);
+    if (result.count === 0) {
+      notify("Глоссарий не дал совпадений в переводах");
+      return 0;
+    }
+    updateTranslations(result.translations, "Применение глоссария");
+    notify(`Глоссарий заменён: ${result.count} вхождений`);
+    return result.count;
+  }, [notify, updateTranslations]);
+
+  const insertAllTranslations = useCallback(() => {
+    const plan = planTranslationInsert(
+      translationsRef.current,
+      ocrRegionsRef.current
+    );
+    if (!plan.length) {
+      notify("Нет готовых переводов, ещё не вставленных в текст");
+      return 0;
+    }
+    const fallbackLayer =
+      layerListRef.current.find((layer) => layer.id === TEXT_LAYER_ID)?.id ??
+      layerListRef.current[0]?.id;
+    const additions: TextItem[] = [];
+    const itemByTranslation = new Map<string, string>();
+    for (const { translation, region } of plan) {
+      const item: TextItem = {
+        id: newId(),
+        kind: "text",
+        x: region.x,
+        y: region.y,
+        w: Math.max(120, region.w),
+        h: Math.max(60, region.h),
+        rotation: 0,
+        text: translation.target.trim(),
+        ...textStyleRef.current,
+        layer: "text",
+        ...(fallbackLayer ? { layerId: fallbackLayer } : {}),
+      };
+      additions.push(item);
+      itemByTranslation.set(translation.id, item.id);
+    }
+    const nextTranslations = translationsRef.current.map((translation) =>
+      itemByTranslation.has(translation.id)
+        ? {
+            ...translation,
+            itemId: itemByTranslation.get(translation.id) as string,
+            updatedAt: Date.now(),
+          }
+        : translation
+    );
+    const nextItems = [...itemsRef.current, ...additions];
+    pushHistory({
+      type: "vector",
+      before: itemsRef.current,
+      after: nextItems,
+      beforeGroups: groupsRef.current,
+      afterGroups: groupsRef.current,
+      beforeLayers: layerListRef.current,
+      afterLayers: layerListRef.current,
+      beforeTranslations: translationsRef.current,
+      afterTranslations: nextTranslations,
+      label: "Вставка всех переводов",
+    });
+    itemsRef.current = nextItems;
+    setItems(nextItems);
+    translationsRef.current = nextTranslations;
+    setTranslations(nextTranslations);
+    setSelectedIds(additions.map((item) => item.id));
+    setDirty(true);
+    notify(`Вставлено переводов: ${additions.length}`);
+    return additions.length;
+  }, [notify, pushHistory]);
 
   const insertText = useCallback(
     (text: string, rect: Selection, style?: string) => {
@@ -2112,6 +2573,9 @@ export default function App() {
         case "view.grid":
           setShowGrid((value) => !value);
           break;
+        case "view.compare":
+          if (!splitView) setCompareMode((value) => !value);
+          break;
         case "view.fit":
           canvasRef.current?.fitWidth();
           break;
@@ -2152,6 +2616,7 @@ export default function App() {
     saveProject,
     selection,
     splitPreview,
+    splitView,
     toggleSelectedTextFormat,
     undo,
     ungroupSelected,
@@ -2195,17 +2660,18 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
 
-  const mergeRegions = useCallback((incoming: OcrRegion[]) => {
-    setOcrRegions((previous) => {
-      const map = new Map(previous.map((region) => [region.id, region]));
+  const mergeRegions = useCallback(
+    (incoming: OcrRegion[], label = "OCR") => {
+      const map = new Map(ocrRegionsRef.current.map((region) => [region.id, region]));
       incoming.forEach((region) => map.set(region.id, region));
-      return Array.from(map.values()).sort(
+      const next = Array.from(map.values()).sort(
         (left, right) =>
           left.pageIndex - right.pageIndex || left.order - right.order
       );
-    });
-    setDirty(true);
-  }, []);
+      commitContent({ ocr: next }, label);
+    },
+    [commitContent]
+  );
 
   const runOcrPage = useCallback(
     async (language: string) => {
@@ -2213,7 +2679,7 @@ export default function App() {
       setOcrBusy(true);
       try {
         const result = await api.ocrPage(activePage, language);
-        mergeRegions(result.regions);
+        mergeRegions(result.regions, `OCR страницы ${activePage + 1}`);
         notify(
           `OCR страницы ${activePage + 1}: ${result.regions.length} блоков за ${(result.elapsedMs / 1000).toFixed(1)} с`
         );
@@ -2241,7 +2707,7 @@ export default function App() {
           setOcrProgress(event.payload)
         );
         const result = await api.ocrChapter(language, donePages);
-        mergeRegions(result.pages.flatMap((page) => page.regions));
+        mergeRegions(result.pages.flatMap((page) => page.regions), "OCR главы");
         notify(
           `OCR главы: ${result.processedPages} стр., ${result.totalRegions} блоков, пустых ${result.emptyPages}, пропущено ${result.skippedPages}, низкая точность ${result.lowConfidence}, ${(result.elapsedMs / 1000).toFixed(1)} с${result.cancelled ? " (отменено)" : ""}`
         );
@@ -2264,9 +2730,11 @@ export default function App() {
   }, []);
 
   const updateRegion = useCallback((id: string, text: string) => {
-    setOcrRegions((previous) =>
-      previous.map((region) => (region.id === id ? { ...region, text } : region))
+    const next = ocrRegionsRef.current.map((region) =>
+      region.id === id ? { ...region, text } : region
     );
+    ocrRegionsRef.current = next;
+    setOcrRegions(next);
     setDirty(true);
   }, []);
 
@@ -2297,18 +2765,19 @@ export default function App() {
         ...textStyleRef.current,
         layer: "text",
       };
-      updateItems([...itemsRef.current, item], "Текст из OCR");
-      setSelectedIds([item.id]);
-      setTranslations((previous) =>
-        previous.map((translation) =>
-          translation.regionId === region.id
-            ? { ...translation, itemId: item.id, updatedAt: Date.now() }
-            : translation
-        )
+      const nextTranslations = translationsRef.current.map((translation) =>
+        translation.regionId === region.id
+          ? { ...translation, itemId: item.id, updatedAt: Date.now() }
+          : translation
       );
+      commitContent(
+        { items: [...itemsRef.current, item], translations: nextTranslations },
+        "Текст из OCR"
+      );
+      setSelectedIds([item.id]);
       notify("Текстовый объект создан");
     },
-    [notify, updateItems]
+    [commitContent, notify]
   );
 
   const ensureTranslations = useCallback((ids: string[]) => {
@@ -2333,11 +2802,13 @@ export default function App() {
       }
     }
     if (additions.length) {
-      setTranslations((previous) => [...previous, ...additions]);
-      setDirty(true);
+      commitContent(
+        { translations: [...translationsRef.current, ...additions] },
+        "Добавление переводов"
+      );
     }
     return { regions, translations: Array.from(existing.values()) };
-  }, []);
+  }, [commitContent]);
 
   const translateRegions = useCallback(
     async (ids: string[]) => {
@@ -2381,7 +2852,11 @@ export default function App() {
                 })),
                 "русский",
                 glossaryRef.current,
-                `Глава: ${docRef.current?.title ?? ""}`,
+                translationContext(
+                  batch,
+                  ocrRegionsRef.current,
+                  docRef.current?.title ?? ""
+                ),
                 undefined
               );
               const byId = new Map(response.map((entry) => [entry.id, entry.text]));
@@ -2404,31 +2879,29 @@ export default function App() {
           if (result.value) byId.set(id, result.value);
           else if (result.error) errors.set(id, result.error);
         });
-        setTranslations((previous) =>
-          previous.map((translation) => {
-            if (byId.has(translation.id)) {
-              return {
-                ...translation,
-                target: byId.get(translation.id) as string,
-                status: "translated",
-                provider: providerRef.current.name,
-                model: providerRef.current.model,
-                error: undefined,
-                updatedAt: Date.now(),
-              };
-            }
-            if (errors.has(translation.id)) {
-              return {
-                ...translation,
-                status: "error",
-                error: errors.get(translation.id),
-                updatedAt: Date.now(),
-              };
-            }
-            return translation;
-          })
-        );
-        setDirty(true);
+        const nextTranslations = translationsRef.current.map((translation) => {
+          if (byId.has(translation.id)) {
+            return {
+              ...translation,
+              target: byId.get(translation.id) as string,
+              status: "translated" as const,
+              provider: providerRef.current.name,
+              model: providerRef.current.model,
+              error: undefined,
+              updatedAt: Date.now(),
+            };
+          }
+          if (errors.has(translation.id)) {
+            return {
+              ...translation,
+              status: "error" as const,
+              error: errors.get(translation.id),
+              updatedAt: Date.now(),
+            };
+          }
+          return translation;
+        });
+        commitContent({ translations: nextTranslations }, "Перевод");
         notify(
           `Переведено: ${byId.size} из ${pending.length}${errors.size ? `, ошибок: ${errors.size}` : ""}`
         );
@@ -2438,7 +2911,7 @@ export default function App() {
         setTranslateProgress(null);
       }
     },
-    [ensureTranslations, notify]
+    [commitContent, ensureTranslations, notify]
   );
 
   const cancelTranslation = useCallback(() => {
@@ -2446,19 +2919,19 @@ export default function App() {
   }, []);
 
   const updateTranslationTarget = useCallback((id: string, target: string) => {
-    setTranslations((previous) =>
-      previous.map((translation) =>
-        translation.id === id
-          ? {
-              ...translation,
-              target,
-              status: "edited",
-              error: undefined,
-              updatedAt: Date.now(),
-            }
-          : translation
-      )
+    const next = translationsRef.current.map((translation) =>
+      translation.id === id
+        ? {
+            ...translation,
+            target,
+            status: "edited" as const,
+            error: undefined,
+            updatedAt: Date.now(),
+          }
+        : translation
     );
+    translationsRef.current = next;
+    setTranslations(next);
     setDirty(true);
   }, []);
 
@@ -2482,17 +2955,18 @@ export default function App() {
         ...textStyleRef.current,
         layer: "text",
       };
-      updateItems([...itemsRef.current, item], "Текст из перевода");
-      setTranslations((previous) =>
-        previous.map((value) =>
-          value.id === translation.id
-            ? { ...value, itemId: item.id, updatedAt: Date.now() }
-            : value
-        )
+      const nextTranslations = translationsRef.current.map((value) =>
+        value.id === translation.id
+          ? { ...value, itemId: item.id, updatedAt: Date.now() }
+          : value
+      );
+      commitContent(
+        { items: [...itemsRef.current, item], translations: nextTranslations },
+        "Текст из перевода"
       );
       setSelectedIds([item.id]);
     },
-    [updateItems]
+    [commitContent]
   );
 
   const cleanRegionIds = useCallback(
@@ -2536,23 +3010,22 @@ export default function App() {
     [afterRaster, notify]
   );
 
-  const toggleRegionExcluded = useCallback((id: string) => {
-    setOcrRegions((previous) =>
-      previous.map((region) =>
+  const toggleRegionExcluded = useCallback(
+    (id: string) => {
+      const next = ocrRegionsRef.current.map((region) =>
         region.id === id ? { ...region, excluded: !region.excluded } : region
-      )
-    );
-    setDirty(true);
-  }, []);
+      );
+      commitContent({ ocr: next }, "Исключение OCR-региона");
+    },
+    [commitContent]
+  );
 
   const clearOcr = useCallback(() => {
     if (!ocrRegionsRef.current.length) return;
-    setOcrRegions([]);
-    setTranslations([]);
+    commitContent({ ocr: [], translations: [] }, "Удаление OCR-данных");
     setSelectedRegionId(null);
-    setDirty(true);
     notify("OCR-данные удалены");
-  }, [notify]);
+  }, [commitContent, notify]);
 
   const restoreRecovery = useCallback(async () => {
     setBusy("Восстанавливаю автосохранение…");
@@ -2575,7 +3048,14 @@ export default function App() {
       setItems(recoveredItems);
       itemsRef.current = recoveredItems;
       setLayerList(recoveredLayerList);
-      setActiveLayerId(recoveredLayerList[recoveredLayerList.length - 1].id);
+      setActiveLayerId(pickActiveLayer(recoveredLayerList, loadedMeta.active_layer));
+      const recoveredLayers = info.layers ?? ({} as Partial<LayersState>);
+      setLayers({
+        original: recoveredLayers.original ?? true,
+        clean: recoveredLayers.clean ?? true,
+        shapes: recoveredLayers.shapes ?? true,
+        text: recoveredLayers.text ?? true,
+      });
       setMeta(loadedMeta);
       setGroups(Array.isArray(loadedMeta.groups) ? (loadedMeta.groups as ItemGroup[]) : []);
       setOcrRegions(
@@ -2600,6 +3080,11 @@ export default function App() {
       setDirty(true);
       setSelectedIds([]);
       setSelectedRegionId(null);
+      setSelection(null);
+      setCropRect(null);
+      setSplitPreview(null);
+      setMaskPoints([]);
+      setCompareMode(false);
       setRecovery(null);
       notify(`Восстановлено: ${info.title}`);
     } catch (error) {
@@ -2720,6 +3205,14 @@ export default function App() {
           checked: showGrid,
           shortcut: "Ctrl+'",
         }),
+        menuEntry("Размер сетки…", () => {
+          const raw = window.prompt("Шаг сетки, px (4–512)", String(gridSize));
+          if (raw === null) return;
+          const parsed = Number(raw.replace(",", "."));
+          if (Number.isFinite(parsed)) {
+            setGridSize(Math.min(512, Math.max(4, Math.round(parsed))));
+          }
+        }, { disabled: !showGrid }),
         menuEntry("Границы страниц", () => setShowPageBounds((value) => !value), {
           checked: showPageBounds,
         }),
@@ -2990,6 +3483,30 @@ export default function App() {
       ],
     },
     {
+      id: "chapter",
+      label: "Глава",
+      items: [
+        menuEntry("Поиск и замена по главе…", () => setRightTab("chapter"), {
+          disabled: !hasDoc,
+        }),
+        separator,
+        menuEntry("Применить стиль к странице", () =>
+          applyTextStyleToScope(textStyleRef.current, "page"), { disabled: !hasDoc }),
+        menuEntry("Применить стиль ко всей главе", () =>
+          applyTextStyleToScope(textStyleRef.current, "chapter"), { disabled: !hasDoc }),
+        menuEntry("Применить глоссарий ко всем переводам", () => applyGlossaryToAll(), {
+          disabled: !hasDoc || glossary.length === 0,
+        }),
+        separator,
+        menuEntry(compareMode ? "Скрыть сравнение до/после" : "Сравнить до/после", () =>
+          setCompareMode((value) => !value), {
+          checked: compareMode,
+          shortcut: "\\",
+          disabled: !hasDoc || splitView,
+        }),
+      ],
+    },
+    {
       id: "tools",
       label: "Инструменты",
       items: toolMenuItems,
@@ -3021,6 +3538,7 @@ export default function App() {
     ["ocr", "OCR", Scan],
     ["translate", "Перевод", Sparkles],
     ["ai", "ИИ", Sparkles],
+    ["chapter", "Глава", BookOpenCheck],
     ["export", "Экспорт", Download],
   ] as const;
 
@@ -3063,7 +3581,8 @@ export default function App() {
               <SplitView
                 doc={doc}
                 rev={rev}
-                items={items}
+                items={renderItems}
+                layerOpacity={layerOpacity}
                 regions={ocrRegions}
                 versions={versions}
                 selectedIds={selectedIds}
@@ -3119,6 +3638,8 @@ export default function App() {
                 showGrid={showGrid}
                 gridSize={gridSize}
                 showPageBounds={showPageBounds}
+                compare={compareMode}
+                onToggleCompare={() => setCompareMode((value) => !value)}
                 cropRect={cropRect}
                 setCropRect={setCropRect}
                 cropAspect={cropAspect}
@@ -3249,7 +3770,7 @@ export default function App() {
               className="flex shrink-0 flex-col border-l border-line bg-surface"
               style={{ width: rightWidth }}
             >
-              <div className="grid grid-cols-5 gap-0.5 border-b border-line p-1">
+              <div className="grid grid-cols-6 gap-0.5 border-b border-line p-1">
                 {tabDefs.map(([key, label, Icon]) => (
                   <button
                     key={key}
@@ -3348,6 +3869,9 @@ export default function App() {
                     onUndo={() => void undo()}
                     onRedo={() => void redo()}
                     onJump={(index) => void jumpHistory(index)}
+                    versions={versions}
+                    onSaveVersion={doc ? saveVersion : undefined}
+                    onDeleteVersion={deleteVersion}
                   />
                 )}
 
@@ -3401,10 +3925,13 @@ export default function App() {
                           setRightTab("pages");
                         }}
                         onMerge={(indices) => mergePagesAt(indices, 0, "vertical")}
-                        onResizeDocument={() => undefined}
                         selectedIndices={selectedPageIndicesForOps}
                         onSelectedChange={setSelectedPageIndices}
                         version={rev}
+                        recursive={recursiveImport}
+                        onRecursiveChange={setRecursiveImport}
+                        errors={importErrors}
+                        warnings={importWarnings}
                       />
                     </div>
                   </div>
@@ -3413,7 +3940,6 @@ export default function App() {
                 {rightTab === "tools" && (
                   <div className="h-full overflow-y-auto">
                     <ToolsPanel
-                      tool={tool}
                       setTool={changeTool}
                       brush={brush}
                       setBrush={setBrush}
@@ -3522,6 +4048,38 @@ export default function App() {
                       messagesRef.current = [];
                     }}
                     status={chatStatus}
+                  />
+                )}
+
+                {rightTab === "chapter" && (
+                  <ChapterPanel
+                    items={items}
+                    pages={pages}
+                    activePage={activePage}
+                    selectedIds={selectedIds}
+                    translations={translations}
+                    regions={ocrRegions}
+                    glossary={glossary}
+                    textStyle={
+                      selectedItem?.kind === "text"
+                        ? textStyleFromItem(selectedItem as TextItem)
+                        : textStyle
+                    }
+                    presets={textPresets}
+                    busy={!!busy}
+                    onFocusItem={focusTextItem}
+                    onFocusTranslation={focusTranslation}
+                    onReplace={replaceChapterText}
+                    onApplyStyle={applyTextStyleToScope}
+                    onApplyPreset={applyPresetToScope}
+                    onSavePreset={saveTextPreset}
+                    onDeletePreset={deleteTextPreset}
+                    onApplyGlossary={applyGlossaryToAll}
+                    onInsertAllTranslations={insertAllTranslations}
+                    onGoToPage={(index) => {
+                      setActivePage(index);
+                      if (pages[index]) canvasRef.current?.goToPage(pages[index].y);
+                    }}
                   />
                 )}
 

@@ -24,6 +24,10 @@ describe("shortcuts", () => {
     expect(shortcutFor(key("b", { ctrlKey: true }))).toBe("edit.bold");
     expect(shortcutFor(key("i", { ctrlKey: true }))).toBe("edit.italic");
     expect(shortcutFor(key("u", { ctrlKey: true }))).toBe("edit.underline");
+    expect(shortcutFor(key("d", { ctrlKey: true }))).toBe("edit.duplicate");
+    expect(shortcutFor(key("d", { ctrlKey: true, shiftKey: true }))).toBe("view.split");
+    expect(shortcutFor(key("g", { ctrlKey: true }))).toBe("edit.group");
+    expect(shortcutFor(key("g", { ctrlKey: true, shiftKey: true }))).toBe("edit.ungroup");
     expect(shortcutFor(key("Delete"))).toBe("edit.delete");
     expect(shortcutFor(key("Backspace"))).toBe("edit.delete");
   });

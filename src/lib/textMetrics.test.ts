@@ -47,6 +47,37 @@ describe("text metrics", () => {
     expect(fixed).toBe(base.fontSize);
   });
 
+  it("treats a missing autoFit flag as enabled, matching the UI checkbox", () => {
+    const longText = "Слово ".repeat(60);
+    const legacy = effectiveFontSize({ ...base, text: longText, autoFit: undefined });
+    const auto = effectiveFontSize({ ...base, text: longText, autoFit: true });
+    expect(legacy).toBe(auto);
+    expect(legacy).toBeLessThan(base.fontSize);
+  });
+
+  it("fits vertical text by column width instead of horizontal lines", () => {
+    const vertical = effectiveFontSize({
+      ...base,
+      text: "あ".repeat(80),
+      direction: "vertical",
+      w: 120,
+      h: 200,
+      fontSize: 30,
+      autoFit: true,
+    });
+    expect(vertical).toBeLessThan(30);
+    const fixed = effectiveFontSize({
+      ...base,
+      text: "あ".repeat(80),
+      direction: "vertical",
+      w: 120,
+      h: 200,
+      fontSize: 30,
+      autoFit: false,
+    });
+    expect(fixed).toBe(30);
+  });
+
   it("never shrinks below the minimum", () => {
     const tiny = effectiveFontSize({
       ...base,

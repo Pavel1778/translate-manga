@@ -39,6 +39,7 @@ interface Props {
   onEditText: (item: TextItem) => void;
   onCreateTextFromRegion?: (region: OcrRegion) => void;
   pageY?: number | null;
+  layerOpacity?: Map<string, number>;
   onClose: () => void;
 }
 
@@ -99,6 +100,7 @@ export default function SplitView({
   onEditText,
   onCreateTextFromRegion,
   pageY,
+  layerOpacity,
   onClose,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -241,6 +243,10 @@ export default function SplitView({
 
   const leftLayers = leftSource === "original" ? ["original"] : ["clean"];
   const rightLayers = ["clean"];
+  // Snapshots and the untouched original are read-only: editing them would
+  // silently move objects in the current document.
+  const leftEditable = leftSource === "current";
+  const rightEditable = rightSource === "current";
 
   return (
     <div className="flex h-full flex-col bg-ink" ref={containerRef}>
@@ -342,22 +348,23 @@ export default function SplitView({
               onViewportChange={applyLeft}
               layers={leftLayers}
               items={leftItems}
-              selectedIds={leftSource === "original" ? [] : selectedIds}
-              onSelectItem={leftSource === "original" ? undefined : (id, additive) => {
-                if (!id) return onSelectIds([]);
-                onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
-              }}
-              onSelectItems={
-                leftSource === "original"
-                  ? undefined
-                  : (ids) => onSelectIds(ids)
+              selectedIds={leftEditable ? selectedIds : []}
+              onSelectItem={
+                leftEditable
+                  ? (id, additive) => {
+                      if (!id) return onSelectIds([]);
+                      onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
+                    }
+                  : undefined
               }
-              onMoveItems={leftSource === "original" ? undefined : onMoveItems}
-              onTransformItem={leftSource === "original" ? undefined : onTransformItem}
-              onEditText={onEditText}
+              onSelectItems={leftEditable ? (ids) => onSelectIds(ids) : undefined}
+              onMoveItems={leftEditable ? onMoveItems : undefined}
+              onTransformItem={leftEditable ? onTransformItem : undefined}
+              onEditText={leftEditable ? onEditText : undefined}
               regions={regions}
               selectedRegionId={selectedRegionId}
               onSelectRegion={(region) => setSelectedRegionId(region?.id ?? null)}
+              layerOpacity={leftSource === "current" ? layerOpacity : undefined}
             />
           </div>
         </section>
@@ -410,15 +417,20 @@ export default function SplitView({
               onViewportChange={applyRight}
               layers={rightLayers}
               items={rightItems}
-              selectedIds={selectedIds}
-              onSelectItem={(id, additive) => {
-                if (!id) return onSelectIds([]);
-                onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
-              }}
-              onSelectItems={(ids) => onSelectIds(ids)}
-              onMoveItems={onMoveItems}
-              onTransformItem={onTransformItem}
-              onEditText={onEditText}
+              selectedIds={rightEditable ? selectedIds : []}
+              onSelectItem={
+                rightEditable
+                  ? (id, additive) => {
+                      if (!id) return onSelectIds([]);
+                      onSelectIds(additive ? [...new Set([...selectedIds, id])] : [id]);
+                    }
+                  : undefined
+              }
+              onSelectItems={rightEditable ? (ids) => onSelectIds(ids) : undefined}
+              onMoveItems={rightEditable ? onMoveItems : undefined}
+              onTransformItem={rightEditable ? onTransformItem : undefined}
+              onEditText={rightEditable ? onEditText : undefined}
+              layerOpacity={rightEditable ? layerOpacity : undefined}
             />
           </div>
         </section>
@@ -449,6 +461,7 @@ export default function SplitView({
                   layers={rightLayers}
                   items={items}
                   fontScale={1.25}
+                  layerOpacity={layerOpacity}
                 />
               </div>
             </div>
