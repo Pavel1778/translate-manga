@@ -193,6 +193,12 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   выделение/копирование внутри блока — нативное (textarea).
 - Настройка горячих клавиш пользователем не реализована (есть справочник и централизованная
   карта); произвольный поворот изображения (не 90/180/270) не реализован.
-- Windows EXE — сборка 1.2.0, Windows runtime NOT TESTED; 1.2.1 Windows-пакет
-  не пересобирался.
-- FUSE-запуск AppImage в контейнере недоступен (нет `/dev/fuse`).
+- Windows-установщик 1.2.1 собирается в контейнере:
+  `npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`
+  (нужны `cargo-xwin`, `clang`, `lld`, `makensis`). Runtime на реальной Windows
+  NOT TESTED. Подпись не настроена.
+- FUSE-запуск AppImage в контейнере недоступен (нет `/dev/fuse`), поэтому
+  `tauri build --bundles appimage` падает на linuxdeploy. Обход —
+  `scripts/package_appimage_container.sh` (распаковывает linuxdeploy/appimagetool
+  и запускает их напрямую с `APPIMAGE_EXTRACT_AND_RUN=1`). Готовый AppImage
+  ~106 МБ: в git не кладётся (лимит 100 МБ), заливается как release asset.
