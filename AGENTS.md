@@ -10,9 +10,17 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 
 - 1.2.0 собрана на каркасе `feat/pro-editor-v2-ui` в ветке
   `feat/pro-editor-1.2.0`; тег `v1.1.0` сохраняется как история.
-- 1.2.1 — исправления аудита поверх `main` (ChapterPanel, PSD, история,
-  вертикальный текст, слои, Split View). Тег `v1.2.0` не переписывается.
-- Резервные refs: `refs/backup/main-v1.1.0`, `refs/backup/feat-pro-editor-v2-ui`.
+- 1.2.1 — исправления аудита и слияние двух линий работы (ChapterPanel, PSD,
+  история, вертикальный текст, слои, Split View + постраничная обрезка и
+  ускорение страничных операций). Теги `v1.2.0` и старше не переписываются.
+- В репозитории осталась одна ветка `main`; остальные влиты и удалены
+  (30-дневное окно восстановления на GitHub). Локальные страховочные refs:
+  `refs/backup/main-1.2.0`, `refs/backup/crop-perf-1.2.1`,
+  `refs/backup/fix-pro-editor-1.2.1`, `refs/backup/arena-design`.
+- GitHub отклоняет файлы больше 100 МБ. AppImage 1.2.1 весит 105,7 МБ, поэтому
+  в git его нет: собранный deb лежит в `releases/1.2.1`, AppImage собирается
+  локально (`npx tauri build --bundles appimage`). Не коммитить AppImage
+  крупнее 100 МБ — push будет отклонён.
 - Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
@@ -21,7 +29,7 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 217 тестов (32 файла)
+npm test                 # vitest, 238 тестов (33 файла)
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
@@ -32,7 +40,7 @@ export CARGO_HOME=/workspace/.toolchain/cargo
 cd src-tauri
 CARGO_TARGET_DIR=/tmp/target cargo fmt --check
 CARGO_TARGET_DIR=/tmp/target cargo check --locked
-CARGO_TARGET_DIR=/tmp/target cargo test --locked   # 121 passed, 9 ignored
+CARGO_TARGET_DIR=/tmp/target cargo test --locked   # 133 passed, 9 ignored
 
 # системные зависимости Tauri (нужны в чистой песочнице)
 sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
