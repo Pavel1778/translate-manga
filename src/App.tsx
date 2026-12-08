@@ -64,8 +64,9 @@ import { isTypingTarget, shortcutFor } from "./lib/shortcuts";
 import { applyTheme, loadTheme, saveTheme } from "./lib/theme";
 import { loadSettings, saveSettings, type AppSettings } from "./lib/settings";
 import { pickActiveLayer } from "./lib/layers";
-import { pagesLostByCrop } from "./lib/pageCrop";
-import { useFps } from "./lib/fps";
+import { cropTargetForRect } from "./lib/pageCrop";
+import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
+import { cursorStore, fpsStore } from "./lib/readouts";
 import { runQueue } from "./lib/queue";
 import {
   expandSelectionWithGroups,
@@ -155,14 +156,6 @@ const DEFAULT_TEXT_STYLE: TextStyle = {
   autoFit: true,
   underline: false,
   letterSpacing: 0,
-};
-
-const DEFAULT_SHAPE_STYLE: ShapeStyle = {
-  fill: "#ffffff",
-  stroke: "#111111",
-  strokeWidth: 3,
-  radius: 18,
-  opacity: 1,
 };
 
 const TOOL_DEFS = [
@@ -259,7 +252,6 @@ export default function App() {
   });
   const [rev, setRev] = useState(0);
   const [zoom, setZoom] = useState(1);
-  const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [history, setHistory] = useState<HistoryState>({ entries: [], index: 0 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [groups, setGroups] = useState<ItemGroup[]>([]);
@@ -313,7 +305,13 @@ export default function App() {
   const [cropRect, setCropRect] = useState<Selection | null>(null);
   const [cropAspect, setCropAspect] = useState(0);
   const [splitPreview, setSplitPreview] = useState<SplitPreview | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; itemId?: string } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    screenX: number;
+    screenY: number;
+    itemId?: string;
+  } | null>(null);
   const [selectedPageIndices, setSelectedPageIndices] = useState<number[]>([]);
   const [rightWidth, setRightWidth] = useState<number>(() => {
     const saved = Number(localStorage.getItem("zps-right-width"));
@@ -460,7 +458,6 @@ export default function App() {
   );
 
   const notify = useCallback((text: string) => setToast(text), []);
-  const fps = useFps();
 
   useEffect(() => {
     if (!toast) return;
@@ -1020,50 +1017,56 @@ export default function App() {
     [afterPageOp, notify]
   );
 
-  const confirmCrop = useCallback(
-    (rect: Selection) => {
-      const lost = pagesLostByCrop(pages, rect);
-      if (!lost) return true;
-      return window.confirm(
-        `Обрезка затронет документ целиком: останется ${lost.remaining} из ${lost.total} страниц, остальные будут удалены. Продолжить?`
+  /**
+   * The rectangle the user wants to crop.
+   *
+   * The Crop tool keeps its own live `cropRect` (draggable, resizable), while the
+   * Rect tool stores the finished marquee in `selection`. Both are valid crop
+   * sources; reading only one of them is what made "Обрезать по выделению" claim
+   * there was no rectangle even though one was clearly drawn on the canvas.
+   */
+  const activeCropRect = useCallback((): Selection | null => {
+    const live = cropRect ?? selectionRef.current;
+    if (!live || !(live.w >= 4) || !(live.h >= 4)) return null;
+    return live;
+  }, [cropRect]);
+
+  /**
+   * Crop the page the rectangle sits on. The rectangle is a document-space
+   * selection, so it is mapped to page-local coordinates first; cropping the
+   * whole strip (the old behaviour) deleted every other page of the chapter.
+   */
+  const applyCropRect = useCallback(
+    (rect: Selection, label: string) => {
+      const target = cropTargetForRect(pages, activePageRef.current, rect);
+      if (!target) {
+        notify("Не удалось определить страницу для обрезки");
+        return;
+      }
+      void runPageOp(label, () =>
+        api.cropPage(target.pageIndex, target.x, target.y, target.w, target.h)
       );
     },
-    [pages]
+    [notify, pages, runPageOp]
   );
 
   const applyCrop = useCallback(() => {
-    const rect = cropRect;
-    if (!rect || rect.w < 4 || rect.h < 4) {
+    const rect = activeCropRect();
+    if (!rect) {
       notify("Задайте область обрезки на холсте");
       return;
     }
-    if (!confirmCrop(rect)) return;
-    void runPageOp("Обрезка области", () =>
-      api.cropRegion(
-        Math.round(rect.x),
-        Math.round(rect.y),
-        Math.round(rect.w),
-        Math.round(rect.h)
-      )
-    );
-  }, [confirmCrop, cropRect, notify, runPageOp]);
+    applyCropRect(rect, "Обрезка области");
+  }, [activeCropRect, applyCropRect, notify]);
 
   const applySelectionCrop = useCallback(() => {
-    const rect = selectionRef.current;
-    if (!rect || rect.w < 4 || rect.h < 4) {
+    const rect = activeCropRect();
+    if (!rect) {
       notify("Сначала выделите область прямоугольником (R)");
       return;
     }
-    if (!confirmCrop(rect)) return;
-    void runPageOp("Обрезка выделения", () =>
-      api.cropRegion(
-        Math.round(rect.x),
-        Math.round(rect.y),
-        Math.round(rect.w),
-        Math.round(rect.h)
-      )
-    );
-  }, [confirmCrop, notify, runPageOp]);
+    applyCropRect(rect, "Обрезка выделения");
+  }, [activeCropRect, applyCropRect, notify]);
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -2727,13 +2730,13 @@ export default function App() {
         menuEntry("Горизонтальная направляющая", () =>
           setGuides((previous) => ({
             ...previous,
-            horizontal: [...previous.horizontal, cursor.y],
+            horizontal: [...previous.horizontal, cursorStore.get().y],
           }))
         ),
         menuEntry("Вертикальная направляющая", () =>
           setGuides((previous) => ({
             ...previous,
-            vertical: [...previous.vertical, cursor.x],
+            vertical: [...previous.vertical, cursorStore.get().x],
           }))
         ),
         menuEntry("Очистить направляющие", () => setGuides({ horizontal: [], vertical: [] })),
@@ -3135,8 +3138,14 @@ export default function App() {
                   notify(`Цвет: ${color.toUpperCase()}`);
                 }}
                 onZoomChange={setZoom}
-                onCursorChange={(x, y) => setCursor({ x, y })}
-                onSelectionChange={setSelection}
+                onCursorChange={(x, y) => cursorStore.set({ x, y })}
+                onSelectionChange={(rect) => {
+                  setSelection(rect);
+                  // Keep the crop rectangle in sync with a fresh marquee so the
+                  // Crop tool and the page-ops panel show the same region the
+                  // user just drew with the Rect tool.
+                  if (rect && tool === "rect") setCropRect(rect);
+                }}
                 onMessage={notify}
                 onModeChange={setMode}
                 onSplitPoint={(position, orientation) => {
@@ -3203,10 +3212,8 @@ export default function App() {
             pages={pages}
             activePage={activePage}
             zoom={zoom}
-            cursor={cursor}
             tool={tool}
             mode={mode}
-            fps={fps}
             busy={busy}
             dirty={dirty}
             selection={selection}
@@ -3322,7 +3329,6 @@ export default function App() {
                     pageCount={pages.length}
                     activePage={activePage}
                     zoom={zoom}
-                    cursor={cursor}
                     selection={selection}
                   />
                 )}
@@ -3344,12 +3350,16 @@ export default function App() {
                         docSize={doc ? { width: doc.width, height: doc.height } : null}
                         page={selectedPage}
                         activeIndex={activePage}
-                        cropRect={cropRect}
+                        cropRect={activeCropRect()}
                         setCropRect={setCropRect}
                         cropAspect={cropAspect}
                         setCropAspect={setCropAspect}
                         onApplyCrop={applyCrop}
                         onApplySelectionCrop={applySelectionCrop}
+                        onClearSelection={() => {
+                          setCropRect(null);
+                          setSelection(null);
+                        }}
                         onSplit={splitActivePage}
                         onSplitLine={splitActivePageLine}
                         onPreviewSplit={setSplitPreview}
@@ -3528,8 +3538,8 @@ export default function App() {
 
       {contextMenu && (
         <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
+          x={contextMenu.screenX}
+          y={contextMenu.screenY}
           onClose={() => setContextMenu(null)}
           items={[
             ...(contextMenu.itemId

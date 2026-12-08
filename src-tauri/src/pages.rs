@@ -199,6 +199,139 @@ pub fn crop_region(
     Ok((cropped, result))
 }
 
+/// Copy `len` full-width rows from `src[src_y..]` into `dst[dst_y..]`.
+fn blit_rows(dst: &mut RgbImage, dst_y: u32, src: &RgbImage, src_y: u32, len: u32) {
+    if len == 0 {
+        return;
+    }
+    let width = dst.width().min(src.width());
+    blit_region(dst, 0, dst_y, src, 0, src_y, width, len);
+}
+
+/// Copy a rectangle of `src` into `dst` at (`dst_x`, `dst_y`), clipping to both.
+fn blit_region(
+    dst: &mut RgbImage,
+    dst_x: u32,
+    dst_y: u32,
+    src: &RgbImage,
+    src_x: u32,
+    src_y: u32,
+    w: u32,
+    h: u32,
+) {
+    let width = w
+        .min(dst.width().saturating_sub(dst_x))
+        .min(src.width().saturating_sub(src_x));
+    let height = h
+        .min(dst.height().saturating_sub(dst_y))
+        .min(src.height().saturating_sub(src_y));
+    if width == 0 || height == 0 {
+        return;
+    }
+    let src_stride = src.width() as usize * 3;
+    let dst_stride = dst.width() as usize * 3;
+    let src_raw = src.as_raw();
+    let dst_raw = dst.as_mut();
+    let row_bytes = width as usize * 3;
+    for row in 0..height as usize {
+        let from = (src_y as usize + row) * src_stride + src_x as usize * 3;
+        let to = (dst_y as usize + row) * dst_stride + dst_x as usize * 3;
+        dst_raw[to..to + row_bytes].copy_from_slice(&src_raw[from..from + row_bytes]);
+    }
+}
+
+/// Crop one page to a page-local rectangle. Other pages keep their pixels and
+/// order; a page narrower than the strip is centred on white like every other
+/// page operation. Document-level `crop_region` is intentionally *not* used by
+/// the editor: selecting a bubble must never delete the rest of the chapter.
+pub fn crop_page(
+    image: &RgbImage,
+    infos: &[PageInfo],
+    index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<(RgbImage, Vec<PageInfo>), String> {
+    let info = infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?
+        .clone();
+    let (top, bottom) = page_bounds(image, &info);
+    let strip_width = image.width();
+    let page_width = info.width.min(strip_width).max(1);
+    let page_height = bottom.saturating_sub(top).max(1);
+
+    let x = x.min(page_width.saturating_sub(1));
+    let y = y.min(page_height.saturating_sub(1));
+    let w = w.min(page_width - x).max(1);
+    let h = h.min(page_height - y).max(1);
+    check_size(w, h)?;
+
+    let mut new_infos: Vec<PageInfo> = infos[..index]
+        .iter()
+        .map(|previous| {
+            let (p_top, p_bottom) = page_bounds(image, previous);
+            page_info_like(
+                previous,
+                p_top,
+                p_bottom - p_top,
+                strip_width,
+                previous.name.clone(),
+            )
+        })
+        .collect();
+    new_infos.push(page_info_like(
+        &info,
+        top,
+        h,
+        strip_width,
+        info.name.clone(),
+    ));
+    let offset = top + h;
+    for next in &infos[index + 1..] {
+        let (n_top, n_bottom) = page_bounds(image, next);
+        new_infos.push(page_info_like(
+            next,
+            offset + (n_top - bottom),
+            n_bottom - n_top,
+            strip_width,
+            next.name.clone(),
+        ));
+    }
+    reindex(&mut new_infos);
+
+    // One output allocation; the untouched prefix and suffix are blitted straight
+    // from the source instead of being copied into temporary images first.
+    let removed = bottom.saturating_sub(top).saturating_sub(h);
+    let new_height = image.height().saturating_sub(removed).max(1);
+    // Pages narrower than the strip sit on white, matching every other page op.
+    let mut output = RgbImage::from_pixel(strip_width, new_height, WHITE);
+    let prefix = top.min(new_height);
+    blit_rows(&mut output, 0, image, 0, prefix);
+    if prefix < new_height {
+        let left = (strip_width.saturating_sub(w)) / 2;
+        let centre_end = (top + h).min(new_height);
+        blit_region(
+            &mut output,
+            left,
+            prefix,
+            image,
+            x,
+            top + y,
+            w,
+            centre_end - prefix,
+        );
+        let suffix_src = bottom;
+        let suffix_dst = top + h;
+        let suffix_len = new_height.saturating_sub(suffix_dst);
+        if suffix_len > 0 && suffix_src < image.height() {
+            blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
+        }
+    }
+    Ok((output, new_infos))
+}
+
 /// Split one page into two. `position` is relative to the page top (horizontal
 /// cut) or left edge (vertical cut).
 pub fn split_page(
@@ -797,6 +930,90 @@ fn trim_white(image: &RgbImage, threshold: u8) -> Option<RgbImage> {
     Some(image::imageops::crop_imm(image, x, y, w, h).to_image())
 }
 
+/// RGBA bytes for one viewport tile, ready to be wrapped into `ImageData` on
+/// the frontend. Built straight from the raw RGB buffer so no intermediate
+/// `RgbImage` copy is made per pixel.
+pub fn crop_imm_rgba(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Vec<u8> {
+    let x0 = x.min(image.width().saturating_sub(1));
+    let y0 = y.min(image.height().saturating_sub(1));
+    let width = w.min(image.width() - x0).max(1);
+    let height = h.min(image.height() - y0).max(1);
+    let stride = image.width() as usize * 3;
+    let raw = image.as_raw();
+    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
+    for row in 0..height as usize {
+        let offset = (y0 as usize + row) * stride + x0 as usize * 3;
+        let line = &raw[offset..offset + width as usize * 3];
+        for chunk in line.chunks_exact(3) {
+            out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+        }
+    }
+    out
+}
+
+/// Thumbnail of one page as `[width_le, height_le, RGBA…]`, matching the payload
+/// the frontend already parses.
+///
+/// Box-samples the strip in place. The old path copied the whole page into a
+/// new `RgbImage` and then ran `imageops::thumbnail`, which made listing a long
+/// chapter several times slower than it needed to be.
+pub fn page_thumbnail_rgba(
+    image: &RgbImage,
+    infos: &[PageInfo],
+    index: usize,
+    max_width: u32,
+) -> Result<Vec<u8>, String> {
+    let page = infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?;
+    let max_width = max_width.clamp(48, 512);
+    let width = page.width.min(image.width()).max(1);
+    let top = page.y.min(image.height().saturating_sub(1));
+    let source_height = page.height.min(image.height() - top).max(1);
+    let thumb_w = max_width.min(width).max(1);
+    let thumb_h =
+        ((source_height as u64 * thumb_w as u64 + width as u64 / 2) / width as u64).max(1) as u32;
+
+    let stride = image.width() as usize * 3;
+    let raw = image.as_raw();
+    let mut bytes = Vec::with_capacity(8 + thumb_w as usize * thumb_h as usize * 4);
+    bytes.extend_from_slice(&thumb_w.to_le_bytes());
+    bytes.extend_from_slice(&thumb_h.to_le_bytes());
+    for out_y in 0..thumb_h {
+        let row_start =
+            (out_y as u64 * source_height as u64 / thumb_h as u64) as usize + top as usize;
+        let row_end = (((out_y as u64 + 1) * source_height as u64 + thumb_h as u64 - 1)
+            / thumb_h as u64) as usize
+            + top as usize;
+        let row_end = row_end.max(row_start + 1).min(image.height() as usize);
+        for out_x in 0..thumb_w {
+            let col_start = (out_x as u64 * width as u64 / thumb_w as u64) as usize;
+            let col_end = (((out_x as u64 + 1) * width as u64 + thumb_w as u64 - 1)
+                / thumb_w as u64) as usize;
+            let col_end = col_end.max(col_start + 1).min(width as usize);
+            let mut sum = [0u32; 3];
+            let mut count = 0u32;
+            for row in row_start..row_end {
+                let offset = row * stride + col_start * 3;
+                for chunk in raw[offset..offset + (col_end - col_start) * 3].chunks_exact(3) {
+                    sum[0] += chunk[0] as u32;
+                    sum[1] += chunk[1] as u32;
+                    sum[2] += chunk[2] as u32;
+                    count += 1;
+                }
+            }
+            let count = count.max(1);
+            bytes.extend_from_slice(&[
+                (sum[0] / count) as u8,
+                (sum[1] / count) as u8,
+                (sum[2] / count) as u8,
+                255,
+            ]);
+        }
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -838,6 +1055,137 @@ mod tests {
             },
         ];
         (image, infos)
+    }
+
+    #[test]
+    fn crop_page_keeps_other_pages_and_shrinks_only_the_target() {
+        let (image, infos) = strip();
+        let (out, pages) = crop_page(&image, &infos, 0, 2, 4, 10, 8).unwrap();
+        assert_eq!(out.dimensions(), (20, 38), "strip shrinks by 30-8 px");
+        assert_eq!(pages.len(), 2, "the second page must survive");
+        assert_eq!(pages[0].height, 8);
+        assert_eq!(pages[0].y, 0);
+        assert_eq!(pages[1].height, 30);
+        assert_eq!(pages[1].y, 8);
+        assert_eq!(pages[1].index, 1);
+    }
+
+    #[test]
+    fn crop_page_keeps_the_pixels_outside_the_rectangle_on_the_target_page() {
+        let (image, infos) = strip();
+        let (out, _) = crop_page(&image, &infos, 0, 0, 0, 20, 10).unwrap();
+        // The cropped part of page 0 keeps its colour...
+        assert_eq!(out.get_pixel(0, 0), &Rgb([10, 20, 30]));
+        // ...and page 1 is untouched, now at y = 10.
+        assert_eq!(out.get_pixel(0, 10), &Rgb([200, 210, 220]));
+        assert_eq!(out.get_pixel(0, 39), &Rgb([200, 210, 220]));
+    }
+
+    #[test]
+    fn crop_page_centres_a_narrow_crop_on_the_strip() {
+        let (image, infos) = strip();
+        let (out, pages) = crop_page(&image, &infos, 0, 5, 0, 10, 10).unwrap();
+        // A 10 px wide crop is centred: 5 px of white on each side.
+        assert_eq!(out.get_pixel(0, 0), &Rgb([255, 255, 255]));
+        assert_eq!(out.get_pixel(5, 0), &Rgb([10, 20, 30]));
+        assert_eq!(out.get_pixel(19, 0), &Rgb([255, 255, 255]));
+        assert_eq!(pages[0].width, 20);
+    }
+
+    #[test]
+    fn crop_page_clamps_out_of_bounds_rectangles() {
+        let (image, infos) = strip();
+        let (out, pages) = crop_page(&image, &infos, 1, 15, 25, 900, 900).unwrap();
+        assert_eq!(out.dimensions(), (20, 35), "5 px kept from page 1");
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[1].height, 5);
+    }
+
+    #[test]
+    fn crop_page_rejects_an_unknown_page() {
+        let (image, infos) = strip();
+        assert!(crop_page(&image, &infos, 9, 0, 0, 10, 10).is_err());
+    }
+
+    #[test]
+    fn crop_page_on_a_single_page_matches_the_selection() {
+        let mut image = RgbImage::new(40, 40);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([x as u8, y as u8, 7]);
+        }
+        let infos = vec![PageInfo {
+            index: 0,
+            name: "solo.png".into(),
+            path: String::new(),
+            width: 40,
+            height: 40,
+            y: 0,
+            format: "png".into(),
+            extension_mismatch: false,
+        }];
+        let (out, pages) = crop_page(&image, &infos, 0, 10, 5, 20, 15).unwrap();
+        assert_eq!(out.dimensions(), (40, 15));
+        assert_eq!(pages[0].height, 15);
+        // Left 10 px of the strip is white padding, the kept pixels start at x=10.
+        assert_eq!(out.get_pixel(10, 0), &Rgb([10, 5, 7]));
+        assert_eq!(out.get_pixel(29, 14), &Rgb([29, 19, 7]));
+    }
+
+    #[test]
+    fn crop_imm_rgba_copies_rows_with_alpha() {
+        let (image, _) = strip();
+        let bytes = crop_imm_rgba(&image, 2, 3, 4, 2);
+        assert_eq!(bytes.len(), 4 * 2 * 4);
+        assert_eq!(&bytes[0..4], &[10, 20, 30, 255]);
+        assert_eq!(&bytes[28..32], &[10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn page_thumbnail_rgba_reports_dimensions_and_pixels() {
+        // 100x200 strip of two 100x100 pages.
+        let mut image = RgbImage::new(100, 200);
+        for (_, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = if y < 100 {
+                Rgb([10, 20, 30])
+            } else {
+                Rgb([200, 210, 220])
+            };
+        }
+        let infos = vec![
+            PageInfo {
+                index: 0,
+                name: "a.png".into(),
+                path: String::new(),
+                width: 100,
+                height: 100,
+                y: 0,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+            PageInfo {
+                index: 1,
+                name: "b.png".into(),
+                path: String::new(),
+                width: 100,
+                height: 100,
+                y: 100,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+        ];
+        let bytes = page_thumbnail_rgba(&image, &infos, 1, 48).unwrap();
+        let width = u32::from_le_bytes(bytes[0..4].try_into().unwrap());
+        let height = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        assert_eq!(width, 48);
+        assert_eq!(height, 48, "square page stays square");
+        assert_eq!(&bytes[8..12], &[200, 210, 220, 255], "samples page 1 only");
+        assert_eq!(bytes.len(), 8 + width as usize * height as usize * 4);
+    }
+
+    #[test]
+    fn page_thumbnail_rgba_rejects_an_unknown_page() {
+        let (image, infos) = strip();
+        assert!(page_thumbnail_rgba(&image, &infos, 5, 10).is_err());
     }
 
     #[test]
