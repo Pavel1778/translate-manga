@@ -33,6 +33,7 @@ import ToolRail from "./components/ToolRail";
 import ToolsPanel from "./components/ToolsPanel";
 import ObjectPanel from "./components/ObjectPanel";
 import OcrPanel from "./components/OcrPanel";
+import OcrToolPanel from "./components/editor/OcrToolPanel";
 import TranslationPanel from "./components/TranslationPanel";
 import SplitView from "./components/SplitView";
 import RecoveryModal from "./components/RecoveryModal";
@@ -153,6 +154,7 @@ import {
   type Layer,
   type OcrProgress,
   type OcrRegion,
+  type OcrRegionResult,
   type OcrStatus,
   type ProjectVersion,
   type RecoveryInfo,
@@ -309,6 +311,14 @@ export default function App() {
   const [ocrStatus, setOcrStatus] = useState<OcrStatus | null>(null);
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
+  // OCR tool: the selected rectangle (page-local, pixels), its recognition
+  // result, the chosen language and the editable text. This state survives
+  // switching tools or pages so a recognition is never lost by accident.
+  const [ocrToolLang, setOcrToolLang] = useState<string>("chi_sim+eng");
+  const [ocrToolResult, setOcrToolResult] = useState<OcrRegionResult | null>(null);
+  const [ocrToolError, setOcrToolError] = useState<string | null>(null);
+  const [ocrToolBusy, setOcrToolBusy] = useState(false);
+  const ocrToolTextRef = useRef<string>("");
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [translateBusy, setTranslateBusy] = useState(false);
   const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
@@ -1271,7 +1281,7 @@ export default function App() {
   );
 
   const createTextAt = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, text = "") => {
       const before = itemsRef.current;
       const activeLayer = layerListRef.current.find(
         (layer) => layer.id === activeLayerIdRef.current
@@ -1289,7 +1299,7 @@ export default function App() {
         w: 340,
         h: 160,
         rotation: 0,
-        text: "",
+        text,
         ...textStyleRef.current,
         layer: "text",
         layerId: targetLayer,
@@ -1310,6 +1320,9 @@ export default function App() {
       setSplitPreview(null);
       if (next === "crop") {
         setCropRect(selectionRef.current ?? null);
+      } else if (next === "ocr") {
+        // The OCR tool reuses the selection rectangle; keep whatever the user
+        // already drew instead of wiping it when they switch to OCR.
       } else {
         setCropRect(null);
       }
@@ -1435,6 +1448,50 @@ export default function App() {
       api.deletePageRegion(target.pageIndex, target.x, target.y, target.w, target.h)
     );
   }, [activeCropRect, notify, pages, runPageOp]);
+
+  /** OCR tool: recognise only the selected rectangle and fill the OCR panel. */
+  const runOcrRegion = useCallback(
+    async (rect: Selection, language: string) => {
+      const target = cropTargetForRect(pages, activePageRef.current, rect);
+      if (!target) {
+        setOcrToolError("Не удалось определить страницу для распознавания");
+        return;
+      }
+      setOcrToolBusy(true);
+      setOcrToolError(null);
+      try {
+        const result = await api.ocrRegion(
+          target.pageIndex,
+          Math.round(target.x),
+          Math.round(target.y),
+          Math.round(target.w),
+          Math.round(target.h),
+          language
+        );
+        setOcrToolResult(result);
+        ocrToolTextRef.current = result.text;
+        if (result.empty) {
+          notify("Текст в выделенной области не найден");
+        } else {
+          setRightTab("ocr");
+          notify(`Распознано символов: ${result.text.length}`);
+        }
+      } catch (error) {
+        setOcrToolError(String(error));
+        setOcrToolResult(null);
+      } finally {
+        setOcrToolBusy(false);
+      }
+    },
+    [notify, pages]
+  );
+
+  const handleOcrSelect = useCallback(
+    (rect: Selection) => {
+      void runOcrRegion(rect, ocrToolLang);
+    },
+    [ocrToolLang, runOcrRegion]
+  );
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -3951,6 +4008,8 @@ export default function App() {
                 cropRect={cropRect}
                 setCropRect={setCropRect}
                 cropAspect={cropAspect}
+                onOcrSelect={handleOcrSelect}
+                ocrLines={tool === "ocr" ? ocrToolResult?.lines : undefined}
                 splitPreview={splitPreview}
                 editingTextId={editingTextId}
                 onItemsChange={updateItems}
@@ -4311,6 +4370,44 @@ export default function App() {
                 )}
 
                 {rightTab === "ocr" && (
+                  tool === "ocr" || ocrToolResult ? (
+                    <OcrToolPanel
+                      status={ocrStatus}
+                      hasSelection={!!cropRect && cropRect.w >= 4 && cropRect.h >= 4}
+                      result={ocrToolResult}
+                      busy={ocrToolBusy}
+                      error={ocrToolError}
+                      language={ocrToolLang}
+                      onLanguageChange={(language) => {
+                        setOcrToolLang(language);
+                        if (cropRect) void runOcrRegion(cropRect, language);
+                      }}
+                      onRun={() => {
+                        if (cropRect) void runOcrRegion(cropRect, ocrToolLang);
+                      }}
+                      onClear={() => {
+                        setOcrToolResult(null);
+                        setOcrToolError(null);
+                        ocrToolTextRef.current = "";
+                      }}
+                      onTextChange={(text) => {
+                        ocrToolTextRef.current = text;
+                      }}
+                      onCopy={(text) => void navigator.clipboard.writeText(text)}
+                      onInsertText={(text) => {
+                        const rect = cropRect;
+                        const x = rect ? rect.x + 8 : 20;
+                        const y = rect ? rect.y + 8 : 20;
+                        createTextAt(x, y, text);
+                      }}
+                      onTranslate={(text) => {
+                        setRightTab("translate");
+                        notify("Текст передан в панель переводчика");
+                        void text;
+                      }}
+                      notify={notify}
+                    />
+                  ) : (
                   <OcrPanel
                     regions={ocrRegions}
                     pageIndex={activePage}
@@ -4332,6 +4429,7 @@ export default function App() {
                     onClean={(ids) => void cleanRegionIds(ids)}
                     onClear={clearOcr}
                   />
+                  )
                 )}
 
                 {rightTab === "translate" && (

@@ -43,6 +43,7 @@ describe("shortcuts", () => {
     expect(shortcutFor(key("c"))).toBe("tool.crop");
     expect(shortcutFor(key("k"))).toBe("tool.split");
     expect(shortcutFor(key("t"))).toBe("tool.text");
+    expect(shortcutFor(key("o"))).toBe("tool.ocr");
   });
 
   it("does not treat Ctrl+1 as a tool shortcut", () => {
@@ -129,6 +130,7 @@ describe("Russian (and other) keyboard layouts", () => {
     expect(shortcutFor(ru("KeyK", "л"))).toBe("tool.split");
     expect(shortcutFor(ru("KeyV", "м"))).toBe("tool.select");
     expect(shortcutFor(ru("KeyT", "е"))).toBe("tool.text");
+    expect(shortcutFor(ru("KeyO", "щ"))).toBe("tool.ocr");
     expect(shortcutFor(ru("KeyE", "у", { shiftKey: true }))).toBe("tool.inpaint");
     expect(shortcutFor(ru("KeyR", "к", { shiftKey: true }))).toBe("tool.ellipse-select");
   });

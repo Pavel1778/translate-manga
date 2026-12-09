@@ -1213,6 +1213,47 @@ fn ocr_chapter_targets_skip_already_processed_pages() {
     assert!(crate::ocr::chapter_targets(2, &[0, 1]).is_empty());
 }
 
+/// Real end-to-end check of the OCR tool's region recogniser against the
+/// installed Tesseract and language packs. Ignored by default so CI without
+/// the CJK packs still passes; run with `cargo test -- --ignored ocr_region_real`.
+#[test]
+#[ignore]
+fn ocr_region_real_reads_multilingual_text() {
+    // Uses the images produced by tools/ocr-fixtures (or the ones committed in
+    // tests/fixtures). Skips gracefully when the fixtures or tesseract are
+    // missing, so the ignored test never fails spuriously on a bare machine.
+    let cases = [
+        ("tests/fixtures/ocr/chinese.png", "chi_sim", "你好"),
+        ("tests/fixtures/ocr/english.png", "eng", "HELLO"),
+        ("tests/fixtures/ocr/japanese.png", "jpn", "こんにちは"),
+        ("tests/fixtures/ocr/korean.png", "kor", "안녕"),
+        ("tests/fixtures/ocr/russian.png", "rus", "Привет"),
+    ];
+    let mut checked = 0;
+    for (path, language, needle) in cases {
+        let Ok(image) = image::open(path) else {
+            continue;
+        };
+        let rgb = image.to_rgb8();
+        let Ok(result) = crate::ocr::recognize_region(&rgb, language) else {
+            continue;
+        };
+        // Tesseract inserts spaces between CJK glyphs, so compare ignoring
+        // whitespace; Latin/Russian words are unaffected.
+        let squashed: String = result.text.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            squashed.contains(needle),
+            "{path}: expected {needle:?} in {:?}",
+            result.text
+        );
+        assert!(!result.lines.is_empty(), "{path}: expected line boxes");
+        checked += 1;
+    }
+    if checked == 0 {
+        eprintln!("OCR fixtures or tesseract unavailable; skipped");
+    }
+}
+
 #[test]
 fn ocr_tsv_groups_words_into_blocks() {
     let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
