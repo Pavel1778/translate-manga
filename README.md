@@ -6,28 +6,27 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.2.1
+## Статус релиза 1.3.0 (release candidate)
 
-- Pro Editor 1.2.1: исправления аудита и доведение 1.2.0 до стабильного
-  состояния — ChapterPanel, поиск/замена, пресеты, PSD-экспорт со слоями,
-  вертикальный текст, слои и группы, Undo/Redo, Split View.
-- Frontend: **217** тестов PASS (32 файла); Rust: **121** PASS, 9 ignored.
-- `cargo fmt --check`, `cargo check --locked`, `npm run build`, `tsc --noEmit`,
-  `npm audit --audit-level=high` — PASS, 0 уязвимостей.
-- GUI проверен в живом приложении (Xvfb) на главе из 82 страниц
-  (800×41240): Split View по `Ctrl+Shift+D`, создание и inline-редактирование
-  текста, Undo/Redo, видимость и дублирование слоёв, поиск по главе,
-  автосохранение.
-- PSD: **экспорт** (фон + растровый слой на каждый текст/фигуру) проверен
-  `psd-tools` и ImageMagick. **Импорт PSD не поддерживается** — импортёр
-  сообщает об этом явно.
-- Формат `.zpproj` совместим с 1.0.0 и 1.1.0; слои мигрируют автоматически.
-- Linux-пакет **1.2.1** собран и запущен в GUI (Xvfb). Windows-установщик
-  1.2.0 проверен структурно; запуск на реальной Windows не выполнялся.
-- Production updater не настроен: ключи подписи задаёт владелец вне репозитория.
+- Аудит 1.2.1: закрыты **23** пункта (реестр —
+  [docs/KNOWN_ISSUES_AND_FIXES.md](docs/KNOWN_ISSUES_AND_FIXES.md)) —
+  Undo без перезагрузки страницы, сохранение выделения при локальной отмене,
+  Crop/экспорт без белой полосы, ножницы протяжкой, строка параметров
+  инструмента, скроллбар страницы, вкладка «Переводчик», градиент, системный
+  буфер копирования/вставки.
+- Frontend: **264** теста PASS (37 файлов); Rust: **150** PASS, 9 ignored.
+- `cargo fmt --check`, `tsc --noEmit`, `npm run build`,
+  `verify_release.py --config-only` (15/15) — PASS.
+- GUI проверен в живом приложении (Xvfb, глава 69) на отдельном экземпляре:
+  Crop keep-selection, `Ctrl+Z`, `Ctrl+Y`, Escape. Undo восстанавливает
+  изображение пиксель-в-пиксель, Redo — результат обрезки, все страницы
+  сохраняются.
+- Формат `.zpproj` совместим с 1.0.0–1.2.1; слои мигрируют автоматически.
+- Не проверено: реальные сетевые вызовы переводчика, запуск на Windows, подпись
+  updater — см. [releases/1.3.0/KNOWN_LIMITATIONS.md](releases/1.3.0/KNOWN_LIMITATIONS.md).
 
-Что нового в 1.2.1 — см. [CHANGELOG.md](CHANGELOG.md) и
-[docs/FINAL_AUDIT_PRO_EDITOR.md](docs/FINAL_AUDIT_PRO_EDITOR.md).
+Что нового в 1.3.0 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.3.0/RELEASE_NOTES.md](releases/1.3.0/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
