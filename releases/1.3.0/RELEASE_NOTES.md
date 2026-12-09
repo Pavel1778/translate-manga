@@ -65,7 +65,19 @@
 | `tsc --noEmit` | PASS |
 | `cargo fmt --check` | PASS |
 | `npm run build` | PASS |
-| `verify_release.py --config-only` | 15/15 PASS, secret scan clean |
+| `verify_release.py --releases-dir` | 31 PASS, 0 FAIL, 1 BLOCKED (подпись updater) |
+
+## Артефакты
+
+| Файл | Размер |
+| --- | --- |
+| `zato-pereveli-studio_1.3.0_amd64.deb` | 5,3 МБ |
+| `zato-pereveli-studio_1.3.0_amd64.AppImage` | 5,6 МБ |
+| `zato-pereveli-studio_1.3.0_x64-setup.exe` | 3,6 МБ |
+
+Контрольные суммы — [SHA256SUMS.txt](SHA256SUMS.txt). Deb и AppImage запущены
+в GUI (окно открывается, глава загружается); Windows-установщик проверен
+структурно (payload x64), запуск на реальной Windows не выполнялся.
 
 ## Что не проверено
 
