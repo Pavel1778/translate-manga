@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, Clipboard, Copy, Loader2, Trash2 } from "lucide-react";
 import * as api from "../../lib/api";
 import { DEFAULT_ENDPOINTS, languageLabel, languagesFor, type MtProviderId } from "../../lib/mt";
+import OfflineModels from "./OfflineModels";
 
 interface Props {
   onInsert?: (text: string) => void;
   onMessage?: (text: string) => void;
+  /** Text handed over from another panel (e.g. OCR); replaces the source field. */
+  seedText?: string;
+  /** Bumped each time a new seed arrives, even with identical text. */
+  seedNonce?: number;
 }
 
 const STORAGE_KEY = "zps-translator";
@@ -24,7 +29,12 @@ function loadPersisted(): Persisted {
     if (!raw) throw new Error("empty");
     const parsed = JSON.parse(raw) as Partial<Persisted>;
     return {
-      provider: parsed.provider === "deepl" ? "deepl" : "libretranslate",
+      provider:
+        parsed.provider === "deepl"
+          ? "deepl"
+          : parsed.provider === "libretranslate"
+          ? "libretranslate"
+          : "offline",
       endpoint: parsed.endpoint ?? "",
       source: parsed.source ?? "zh",
       target: parsed.target ?? "ru",
@@ -32,7 +42,7 @@ function loadPersisted(): Persisted {
     };
   } catch {
     return {
-      provider: "libretranslate",
+      provider: "offline",
       endpoint: "",
       source: "zh",
       target: "ru",
@@ -48,11 +58,23 @@ function loadPersisted(): Persisted {
  * This is deliberately independent of the OCR pipeline — the usual workflow is
  * "scan or OCR elsewhere, then paste the text here".
  */
-export default function TranslatorPanel({ onInsert, onMessage }: Props) {
+export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNonce }: Props) {
   const [state, setState] = useState<Persisted>(loadPersisted);
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastSeedRef = useRef<number>(-1);
+
+  // When the OCR panel hands over recognised text, load it into the source
+  // field once per nonce so the user can translate it right here.
+  useEffect(() => {
+    if (seedText === undefined || seedNonce === undefined) return;
+    if (lastSeedRef.current === seedNonce) return;
+    lastSeedRef.current = seedNonce;
+    setState((previous) => ({ ...previous, sourceText: seedText }));
+    setTarget("");
+    setError(null);
+  }, [seedText, seedNonce]);
   // Bumped on every request and on Cancel: a response that arrives after the
   // user cancelled (or started a new one) is dropped instead of overwriting the
   // panel. Tauri commands cannot be aborted mid-flight, so this is how the UI
@@ -82,14 +104,17 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const result = await api.mtTranslate({
-        provider: state.provider,
-        endpoint,
-        apiKey: localStorage.getItem(`zps-mt-key-${state.provider}`),
-        source: state.source,
-        target: state.target,
-        text,
-      });
+      const result =
+        state.provider === "offline"
+          ? await api.offlineMtTranslate(state.source, state.target, text)
+          : await api.mtTranslate({
+              provider: state.provider,
+              endpoint,
+              apiKey: localStorage.getItem(`zps-mt-key-${state.provider}`),
+              source: state.source,
+              target: state.target,
+              text,
+            });
       if (requestRef.current !== generation) return; // cancelled or superseded
       setTarget(result);
     } catch (cause) {
@@ -147,30 +172,43 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
             }));
           }}
         >
+          <option value="offline">Офлайн (локальные модели, без ключа)</option>
           <option value="libretranslate">LibreTranslate (бесплатно, свой сервер)</option>
           <option value="deepl">DeepL (ключ, качество)</option>
         </select>
       </div>
 
-      <input
-        className="field h-7 px-2 text-[11px]"
-        placeholder={`Endpoint: ${DEFAULT_ENDPOINTS[state.provider]}`}
-        value={state.endpoint}
-        onChange={(event) => setState((previous) => ({ ...previous, endpoint: event.target.value }))}
-      />
+      {state.provider === "offline" ? (
+        <OfflineModels onChanged={() => setError(null)} onMessage={onMessage} />
+      ) : (
+        <>
+          <input
+            className="field h-7 px-2 text-[11px]"
+            placeholder={`Endpoint: ${DEFAULT_ENDPOINTS[state.provider]}`}
+            value={state.endpoint}
+            onChange={(event) =>
+              setState((previous) => ({ ...previous, endpoint: event.target.value }))
+            }
+          />
 
-      <input
-        className="field h-7 px-2 text-[11px]"
-        type="password"
-        placeholder={state.provider === "deepl" ? "API-ключ DeepL (хранится локально)" : "API-ключ (если нужен)"}
-        defaultValue={localStorage.getItem(`zps-mt-key-${state.provider}`) ?? ""}
-        onBlur={(event) => {
-          const key = event.target.value.trim();
-          const storageKey = `zps-mt-key-${state.provider}`;
-          if (key) localStorage.setItem(storageKey, key);
-          else localStorage.removeItem(storageKey);
-        }}
-      />
+          <input
+            className="field h-7 px-2 text-[11px]"
+            type="password"
+            placeholder={
+              state.provider === "deepl"
+                ? "API-ключ DeepL (хранится локально)"
+                : "API-ключ (если нужен)"
+            }
+            defaultValue={localStorage.getItem(`zps-mt-key-${state.provider}`) ?? ""}
+            onBlur={(event) => {
+              const key = event.target.value.trim();
+              const storageKey = `zps-mt-key-${state.provider}`;
+              if (key) localStorage.setItem(storageKey, key);
+              else localStorage.removeItem(storageKey);
+            }}
+          />
+        </>
+      )}
 
       <div className="flex items-center gap-1">
         <select

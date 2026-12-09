@@ -4,6 +4,7 @@ pub mod cleaner;
 pub mod exporter;
 pub mod mt;
 pub mod ocr;
+pub mod offline_mt;
 pub mod pages;
 pub mod project;
 pub mod psd;
@@ -424,9 +425,11 @@ async fn delete_page_region(
     w: u32,
     h: u32,
 ) -> Result<DocInfo, String> {
-    with_doc(state, "Удаление выделенной области", |image, infos| {
-        pages::delete_page_region(image, infos, page_index, x, y, w, h)
-    })
+    with_doc(
+        state,
+        "Удаление выделенной области",
+        |image, infos| pages::delete_page_region(image, infos, page_index, x, y, w, h),
+    )
 }
 
 #[tauri::command]
@@ -1290,6 +1293,51 @@ async fn mt_translate(request: mt::MtRequest) -> Result<String, String> {
     mt::translate(request).await
 }
 
+/// Offline translation status: which models are installed and usable.
+#[tauri::command]
+fn offline_mt_status() -> offline_mt::OfflineStatus {
+    offline_mt::status()
+}
+
+/// Every published Argos model, with an `installed` flag.
+#[tauri::command]
+async fn offline_mt_available() -> Result<Vec<offline_mt::ModelInfo>, String> {
+    offline_mt::available_models().await
+}
+
+/// Download and install a model, streaming progress events to the UI.
+#[tauri::command]
+async fn offline_mt_install(
+    app: tauri::AppHandle,
+    from_code: String,
+    to_code: String,
+    download_url: String,
+) -> Result<(), String> {
+    offline_mt::install_model(&from_code, &to_code, &download_url, |progress| {
+        let _ = app.emit("offline-mt-progress", progress);
+    })
+    .await
+}
+
+#[tauri::command]
+fn offline_mt_remove(from_code: String, to_code: String) -> Result<(), String> {
+    offline_mt::remove_model(&from_code, &to_code)
+}
+
+/// Translate text fully offline using installed CTranslate2 models.
+#[tauri::command]
+async fn offline_mt_translate(
+    from_code: String,
+    to_code: String,
+    text: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        offline_mt::translate(offline_mt::cache(), &from_code, &to_code, &text)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
 #[tauri::command]
 async fn ai_translate_batch(
     provider: ProviderConfig,
@@ -1388,7 +1436,12 @@ pub fn run() {
             clean_regions,
             export_chapter_v2,
             ai_translate_batch,
-            mt_translate
+            mt_translate,
+            offline_mt_status,
+            offline_mt_available,
+            offline_mt_install,
+            offline_mt_remove,
+            offline_mt_translate
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");

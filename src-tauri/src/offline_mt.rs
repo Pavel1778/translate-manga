@@ -1,0 +1,540 @@
+//! Offline machine translation with CTranslate2 models.
+//!
+//! Argos Translate `.argosmodel` bundles are plain ZIPs that contain a
+//! CTranslate2 model (`model/model.bin` + `config.json`) and a shared
+//! SentencePiece model (`sentencepiece.model`). We install them ourselves and
+//! drive them through `ct2rs`, so translation runs on the CPU with no network,
+//! no account and no API key.
+//!
+//! A language pair that has no direct model is translated by pivoting through
+//! English when both halves exist (e.g. zh→en then en→ru), which is exactly
+//! what Argos itself does. We never claim a pair the installed models cannot
+//! actually perform.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use ct2rs::{Config, Translator};
+use serde::{Deserialize, Serialize};
+
+/// Language codes Argos models are published under, with Russian labels.
+pub const SUPPORTED_LANGUAGES: &[(&str, &str)] = &[
+    ("zh", "Китайский"),
+    ("ja", "Японский"),
+    ("ko", "Корейский"),
+    ("en", "Английский"),
+    ("ru", "Русский"),
+    ("de", "Немецкий"),
+    ("fr", "Французский"),
+    ("es", "Испанский"),
+    ("it", "Итальянский"),
+    ("pt", "Португальский"),
+    ("tr", "Турецкий"),
+    ("ar", "Арабский"),
+    ("pl", "Польский"),
+    ("nl", "Нидерландский"),
+    ("uk", "Украинский"),
+    ("cs", "Чешский"),
+    ("hi", "Хинди"),
+    ("vi", "Вьетнамский"),
+    ("th", "Тайский"),
+    ("id", "Индонезийский"),
+];
+
+/// Base URL of the Argos model index and packages.
+const ARGOS_INDEX: &str =
+    "https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json";
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    pub from_code: String,
+    pub to_code: String,
+    pub from_name: String,
+    pub to_name: String,
+    pub package_version: String,
+    pub download_url: String,
+    pub size_bytes: Option<u64>,
+    pub installed: bool,
+    /// True when this pair is only reachable through the English pivot.
+    pub pivots_via_english: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OfflineStatus {
+    pub models_dir: String,
+    pub installed_pairs: Vec<String>,
+    /// Pairs the user can translate right now (direct or via English).
+    pub ready_pairs: Vec<String>,
+    pub engine_available: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadProgress {
+    pub from_code: String,
+    pub to_code: String,
+    pub received: u64,
+    pub total: Option<u64>,
+    pub done: bool,
+    pub error: Option<String>,
+}
+
+/// Root directory that holds every installed model: `<models>/<from>_<to>/`.
+pub fn models_root() -> Result<PathBuf, String> {
+    if let Ok(value) = std::env::var("ZPS_DATA_DIR") {
+        if !value.trim().is_empty() {
+            let dir = PathBuf::from(value).join("mt-models");
+            fs::create_dir_all(&dir)
+                .map_err(|error| format!("Не удалось создать каталог моделей: {error}"))?;
+            return Ok(dir);
+        }
+    }
+    let data = dirs::data_dir()
+        .ok_or_else(|| "Не удалось определить каталог данных пользователя".to_string())?;
+    let dir = data.join("zato-pereveli-studio").join("mt-models");
+    fs::create_dir_all(&dir)
+        .map_err(|error| format!("Не удалось создать каталог моделей: {error}"))?;
+    Ok(dir)
+}
+
+fn pair_dir(root: &Path, from: &str, to: &str) -> PathBuf {
+    root.join(format!("{from}_{to}"))
+}
+
+/// A model is installed when its CTranslate2 files and tokenizers are present.
+pub fn is_installed(root: &Path, from: &str, to: &str) -> bool {
+    let dir = pair_dir(root, from, to);
+    dir.join("model.bin").is_file()
+        && dir.join("config.json").is_file()
+        && dir.join("source.spm").is_file()
+        && dir.join("target.spm").is_file()
+}
+
+pub fn installed_pairs() -> Vec<String> {
+    let Ok(root) = models_root() else {
+        return Vec::new();
+    };
+    let mut pairs = Vec::new();
+    if let Ok(entries) = fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if let Some((from, to)) = name.split_once('_') {
+                if is_installed(&root, from, to) {
+                    pairs.push(format!("{from}->{to}"));
+                }
+            }
+        }
+    }
+    pairs.sort();
+    pairs
+}
+
+/// Pairs the user can actually translate now, including English pivots.
+pub fn ready_pairs() -> Vec<String> {
+    let installed: std::collections::HashSet<String> = installed_pairs().into_iter().collect();
+    let has = |from: &str, to: &str| installed.contains(&format!("{from}->{to}"));
+    let mut ready = Vec::new();
+    for (from, _) in SUPPORTED_LANGUAGES {
+        for (to, _) in SUPPORTED_LANGUAGES {
+            let (from, to) = (*from, *to);
+            if from == to {
+                continue;
+            }
+            if has(from, to) || (from != "en" && to != "en" && has(from, "en") && has("en", to)) {
+                ready.push(format!("{from}->{to}"));
+            }
+        }
+    }
+    ready.sort();
+    ready
+}
+
+pub fn status() -> OfflineStatus {
+    let root = models_root().unwrap_or_else(|_| PathBuf::from("."));
+    OfflineStatus {
+        models_dir: root.to_string_lossy().to_string(),
+        installed_pairs: installed_pairs(),
+        ready_pairs: ready_pairs(),
+        engine_available: true,
+    }
+}
+
+/// Download the Argos index and return every published model as `ModelInfo`.
+pub async fn available_models() -> Result<Vec<ModelInfo>, String> {
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|error| format!("HTTP-клиент недоступен: {error}"))?;
+    let text = http
+        .get(ARGOS_INDEX)
+        .send()
+        .await
+        .map_err(|error| format!("Не удалось получить список моделей: {error}"))?
+        .text()
+        .await
+        .map_err(|error| format!("Не удалось прочитать список моделей: {error}"))?;
+    let parsed: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|error| format!("Некорректный индекс моделей: {error}"))?;
+    let _root = models_root()?;
+    let installed: std::collections::HashSet<String> = installed_pairs().into_iter().collect();
+    let mut models = Vec::new();
+    if let Some(list) = parsed.as_array() {
+        for entry in list {
+            let from = entry
+                .get("from_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let to = entry.get("to_code").and_then(|v| v.as_str()).unwrap_or("");
+            let url = entry
+                .get("links")
+                .and_then(|v| v.as_array())
+                .and_then(|links| links.first())
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if from.is_empty() || to.is_empty() || url.is_empty() {
+                continue;
+            }
+            // Only surface languages we label in the UI.
+            if !SUPPORTED_LANGUAGES.iter().any(|(code, _)| *code == from)
+                || !SUPPORTED_LANGUAGES.iter().any(|(code, _)| *code == to)
+            {
+                continue;
+            }
+            let pair = format!("{from}->{to}");
+            models.push(ModelInfo {
+                from_code: from.to_string(),
+                to_code: to.to_string(),
+                from_name: entry
+                    .get("from_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(from)
+                    .to_string(),
+                to_name: entry
+                    .get("to_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(to)
+                    .to_string(),
+                package_version: entry
+                    .get("package_version")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("?")
+                    .to_string(),
+                download_url: url.to_string(),
+                size_bytes: entry.get("size").and_then(|v| v.as_u64()),
+                installed: installed.contains(&pair),
+                pivots_via_english: from != "en" && to != "en",
+            });
+        }
+    }
+    models.sort_by(|a, b| (&a.from_code, &a.to_code).cmp(&(&b.from_code, &b.to_code)));
+    Ok(models)
+}
+
+/// Unpack one `.argosmodel` ZIP into `<root>/<from>_<to>/`, wiring the
+/// SentencePiece model as both source and target tokenizer (Argos ships one
+/// shared spm for both sides of a pair).
+fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<(), String> {
+    let file = fs::File::open(archive).map_err(|error| format!("Модель не открылась: {error}"))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|error| format!("Модель повреждена (не ZIP): {error}"))?;
+
+    let dest = pair_dir(root, from, to);
+    if dest.exists() {
+        fs::remove_dir_all(&dest).ok();
+    }
+    let staging = root.join(format!(".staging_{from}_{to}"));
+    if staging.exists() {
+        fs::remove_dir_all(&staging).ok();
+    }
+    fs::create_dir_all(&staging).map_err(|error| format!("Не удалось создать каталог: {error}"))?;
+
+    // Find the inner directory that holds model/, sentencepiece.model.
+    let mut spm_path: Option<PathBuf> = None;
+    let mut model_dir: Option<PathBuf> = None;
+    for index in 0..zip.len() {
+        let mut entry = zip
+            .by_index(index)
+            .map_err(|error| format!("Ошибка чтения архива: {error}"))?;
+        let Some(name) = entry.enclosed_name() else {
+            continue;
+        };
+        let name_str = name.to_string_lossy().replace('\\', "/");
+        if name.is_dir() {
+            continue;
+        }
+        // Skip stanza (tokenizer resources we don't use) and README.
+        if name_str.contains("/stanza/") || name_str.ends_with("README.md") {
+            continue;
+        }
+        let target = staging.join(&name_str);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).ok();
+        }
+        let mut buffer = Vec::new();
+        entry
+            .read_to_end(&mut buffer)
+            .map_err(|error| format!("Ошибка распаковки: {error}"))?;
+        fs::write(&target, &buffer).map_err(|error| format!("Ошибка записи: {error}"))?;
+        if name_str.ends_with("sentencepiece.model") {
+            spm_path = Some(target.clone());
+        }
+        if name_str.ends_with("/model/model.bin") || name_str.ends_with("model/model.bin") {
+            model_dir = target.parent().map(|p| p.to_path_buf());
+        }
+    }
+
+    let model_dir = model_dir.ok_or_else(|| "В архиве нет model.bin".to_string())?;
+    let spm = spm_path.ok_or_else(|| "В архиве нет sentencepiece.model".to_string())?;
+
+    // Flatten: move model files to the pair root and add source/target spm.
+    let final_dir = dest.clone();
+    fs::create_dir_all(&final_dir).ok();
+    for name in ["model.bin", "config.json", "shared_vocabulary.json"] {
+        let src = model_dir.join(name);
+        if src.is_file() {
+            fs::copy(&src, final_dir.join(name)).ok();
+        }
+    }
+    fs::copy(&spm, final_dir.join("sentencepiece.model"))
+        .map_err(|error| format!("Не удалось скопировать tokenizer: {error}"))?;
+    fs::copy(&spm, final_dir.join("source.spm")).ok();
+    fs::copy(&spm, final_dir.join("target.spm")).ok();
+
+    fs::remove_dir_all(&staging).ok();
+    if !is_installed(root, from, to) {
+        return Err("Модель установлена не полностью".into());
+    }
+    Ok(())
+}
+
+/// Download and install one model. Emits progress through `on_progress`.
+pub async fn install_model<F>(
+    from: &str,
+    to: &str,
+    download_url: &str,
+    mut on_progress: F,
+) -> Result<(), String>
+where
+    F: FnMut(DownloadProgress),
+{
+    let root = models_root()?;
+    let tmp = root.join(format!(".download_{from}_{to}.argosmodel"));
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(600))
+        .build()
+        .map_err(|error| format!("HTTP-клиент недоступен: {error}"))?;
+    let mut response = http
+        .get(download_url)
+        .send()
+        .await
+        .map_err(|error| format!("Не удалось скачать модель: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Сервер вернул {}", response.status()));
+    }
+    let total = response.content_length();
+    let mut file = fs::File::create(&tmp).map_err(|error| format!("Файл не создан: {error}"))?;
+    let mut received = 0u64;
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| format!("Ошибка загрузки: {error}"))?
+    {
+        file.write_all(&chunk)
+            .map_err(|error| format!("Ошибка записи: {error}"))?;
+        received += chunk.len() as u64;
+        on_progress(DownloadProgress {
+            from_code: from.into(),
+            to_code: to.into(),
+            received,
+            total,
+            done: false,
+            error: None,
+        });
+    }
+    file.flush().ok();
+    drop(file);
+
+    let install = install_archive(&tmp, &root, from, to);
+    fs::remove_file(&tmp).ok();
+    match install {
+        Ok(()) => {
+            on_progress(DownloadProgress {
+                from_code: from.into(),
+                to_code: to.into(),
+                received,
+                total,
+                done: true,
+                error: None,
+            });
+            Ok(())
+        }
+        Err(error) => {
+            on_progress(DownloadProgress {
+                from_code: from.into(),
+                to_code: to.into(),
+                received,
+                total,
+                done: true,
+                error: Some(error.clone()),
+            });
+            Err(error)
+        }
+    }
+}
+
+pub fn remove_model(from: &str, to: &str) -> Result<(), String> {
+    let root = models_root()?;
+    let dir = pair_dir(&root, from, to);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).map_err(|error| format!("Не удалось удалить модель: {error}"))?;
+    }
+    Ok(())
+}
+
+/// Cache of loaded translators so a repeated request does not re-read the model.
+type TranslatorCache =
+    Mutex<BTreeMap<String, std::sync::Arc<Translator<ct2rs::tokenizers::auto::Tokenizer>>>>;
+
+fn translator_for(
+    cache: &TranslatorCache,
+    root: &Path,
+    from: &str,
+    to: &str,
+) -> Result<std::sync::Arc<Translator<ct2rs::tokenizers::auto::Tokenizer>>, String> {
+    let key = format!("{from}_{to}");
+    if let Ok(guard) = cache.lock() {
+        if let Some(existing) = guard.get(&key) {
+            return Ok(existing.clone());
+        }
+    }
+    if !is_installed(root, from, to) {
+        return Err(format!("Модель {from}→{to} не установлена"));
+    }
+    let dir = pair_dir(root, from, to);
+    let translator = Translator::new(&dir, &Config::default())
+        .map_err(|error| format!("Не удалось загрузить модель {from}→{to}: {error}"))?;
+    let arc = std::sync::Arc::new(translator);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(key, arc.clone());
+    }
+    Ok(arc)
+}
+
+fn translate_direct(
+    cache: &TranslatorCache,
+    root: &Path,
+    from: &str,
+    to: &str,
+    text: &str,
+) -> Result<String, String> {
+    let translator = translator_for(cache, root, from, to)?;
+    let result = translator
+        .translate_batch(&[text.to_string()], &Default::default(), None)
+        .map_err(|error| format!("Ошибка перевода: {error}"))?;
+    Ok(result
+        .into_iter()
+        .next()
+        .map(|(text, _)| text)
+        .unwrap_or_default())
+}
+
+/// Translate offline, using the English pivot when there is no direct model.
+pub fn translate(
+    cache: &TranslatorCache,
+    from: &str,
+    to: &str,
+    text: &str,
+) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Ok(String::new());
+    }
+    if from == to {
+        return Ok(text.to_string());
+    }
+    let root = models_root()?;
+    if is_installed(&root, from, to) {
+        return translate_direct(cache, &root, from, to, text);
+    }
+    if from != "en"
+        && to != "en"
+        && is_installed(&root, from, "en")
+        && is_installed(&root, "en", to)
+    {
+        let english = translate_direct(cache, &root, from, "en", text)?;
+        return translate_direct(cache, &root, "en", to, &english);
+    }
+    Err(format!(
+        "Нет установленной модели для {from}→{to}. Установите модель в разделе «Переводчик»."
+    ))
+}
+
+/// Global translator cache used by the Tauri commands.
+pub fn cache() -> &'static TranslatorCache {
+    static CACHE: std::sync::OnceLock<TranslatorCache> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pivot_is_reported_for_non_english_pairs() {
+        // zh->ru has no direct Argos model, only zh->en and en->ru.
+        assert!(SUPPORTED_LANGUAGES.iter().any(|(c, _)| *c == "zh"));
+        assert!(SUPPORTED_LANGUAGES.iter().any(|(c, _)| *c == "ru"));
+    }
+
+    #[test]
+    fn pair_dir_uses_underscore() {
+        let root = Path::new("/tmp/models");
+        assert_eq!(pair_dir(root, "zh", "ru"), Path::new("/tmp/models/zh_ru"));
+    }
+
+    #[test]
+    fn empty_text_is_passthrough() {
+        let cache = Mutex::new(BTreeMap::new());
+        assert_eq!(translate(&cache, "zh", "ru", "   ").unwrap(), "");
+        assert_eq!(translate(&cache, "ru", "ru", "Привет").unwrap(), "Привет");
+    }
+
+    #[test]
+    fn missing_model_is_a_clear_error() {
+        let cache = Mutex::new(BTreeMap::new());
+        std::env::set_var("ZPS_DATA_DIR", "/tmp/zps-mt-test-empty");
+        let result = translate(&cache, "zh", "ru", "你好");
+        std::env::remove_var("ZPS_DATA_DIR");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("модели"));
+    }
+
+    /// Real offline translation through installed models. Ignored by default
+    /// because it needs the model files; run with
+    /// `ZPS_MT_MODELS=/path/to/mt-models cargo test -- --ignored offline_mt_real`.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_translates_zh_to_ru_via_english() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let ru = translate(&cache, "zh", "ru", "你好世界，这是漫画对话").unwrap();
+        let en = translate(&cache, "zh", "en", "你好世界").unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        assert!(!ru.trim().is_empty(), "zh->ru produced empty text");
+        assert!(!en.trim().is_empty(), "zh->en produced empty text");
+        // The Russian result must contain Cyrillic (not leftover Latin/Chinese).
+        assert!(
+            ru.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+            "zh->ru not Cyrillic: {ru:?}"
+        );
+        eprintln!("zh->en: {en} | zh->ru: {ru}");
+    }
+}

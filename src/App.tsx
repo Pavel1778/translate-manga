@@ -380,6 +380,9 @@ export default function App() {
   // pointer. Kept separate from the canvas context menu so the two never
   // fight over the same state.
   const [toolMenu, setToolMenu] = useState<{ x: number; y: number; tool: Tool } | null>(null);
+  // Text handed from the OCR panel to the text translator; the nonce forces a
+  // reload even when the same text is sent twice.
+  const [translatorSeed, setTranslatorSeed] = useState<{ text: string; nonce: number } | null>(null);
   const [selectedPageIndices, setSelectedPageIndices] = useState<number[]>([]);
   const [rightWidth, setRightWidth] = useState<number>(() => {
     const saved = Number(localStorage.getItem("zps-right-width"));
@@ -4401,9 +4404,9 @@ export default function App() {
                         createTextAt(x, y, text);
                       }}
                       onTranslate={(text) => {
-                        setRightTab("translate");
+                        setTranslatorSeed({ text, nonce: Date.now() });
+                        setRightTab("mt");
                         notify("Текст передан в панель переводчика");
-                        void text;
                       }}
                       notify={notify}
                     />
@@ -4505,6 +4508,8 @@ export default function App() {
                   <TranslatorPanel
                     onMessage={notify}
                     onInsert={(text) => pasteTextBlock(text)}
+                    seedText={translatorSeed?.text}
+                    seedNonce={translatorSeed?.nonce}
                   />
                 )}
 

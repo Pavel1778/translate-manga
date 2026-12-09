@@ -2562,8 +2562,7 @@ fn delete_page_region_removes_the_selection_and_keeps_the_rest() {
         }
     }
     let pages = vec![page(0, 0), page(1, 100)];
-    let (out, infos) =
-        pages::delete_page_region(&image, &pages, 0, 0, 20, 100, 40).unwrap();
+    let (out, infos) = pages::delete_page_region(&image, &pages, 0, 0, 20, 100, 40).unwrap();
 
     // Document shrinks by exactly the deleted height.
     assert_eq!(out.height(), 160);
@@ -2580,7 +2579,9 @@ fn delete_page_region_removes_the_selection_and_keeps_the_rest() {
     assert_eq!(out.get_pixel(50, 60).0, [0, 0, 200]);
     assert_eq!(out.get_pixel(50, 159).0, [0, 0, 200]);
     // No blue pixel was deleted and no red pixel leaked into page 1.
-    let blue = (0..160).filter(|&y| out.get_pixel(50, y).0 == [0, 0, 200]).count();
+    let blue = (0..160)
+        .filter(|&y| out.get_pixel(50, y).0 == [0, 0, 200])
+        .count();
     assert_eq!(blue, 100);
 }
 
@@ -2601,7 +2602,6 @@ fn delete_page_region_rejects_deleting_the_whole_page() {
     let result = pages::delete_page_region(&image, &pages, 0, 0, 0, 100, 100);
     assert!(result.is_err());
 }
-
 
 #[test]
 #[ignore]
