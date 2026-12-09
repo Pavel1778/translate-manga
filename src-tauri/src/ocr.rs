@@ -469,10 +469,7 @@ pub struct OcrRegionResult {
 /// already-cropped region image so the backend never re-reads the whole strip.
 /// Tries several page-segmentation modes and keeps the pass that produced the
 /// most text, which handles both single bubbles (sparse) and dense lines.
-pub fn recognize_region(
-    region: &RgbImage,
-    language: &str,
-) -> Result<OcrRegionResult, String> {
+pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionResult, String> {
     let started = Instant::now();
     let width = region.width().max(1);
     let height = region.height().max(1);
@@ -541,7 +538,11 @@ pub fn recognize_region(
             .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
     });
     let text = parts.join("\n");
-    let confidence = if weight > 0.0 { confidence / weight } else { 0.0 };
+    let confidence = if weight > 0.0 {
+        confidence / weight
+    } else {
+        0.0
+    };
     Ok(OcrRegionResult {
         empty: text.trim().is_empty(),
         text,
@@ -553,7 +554,6 @@ pub fn recognize_region(
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
 }
-
 
 pub fn chapter_targets(total: usize, skip: &[usize]) -> Vec<usize> {
     let skip: std::collections::HashSet<usize> = skip

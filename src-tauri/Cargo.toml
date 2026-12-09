@@ -31,6 +31,11 @@ tokio = { version = "1", features = ["time"] }
 dirs = "6"
 walkdir = "2"
 keyring = "4"
+# Offline machine translation: CTranslate2 models (Argos .argosmodel bundles are
+# CTranslate2 + SentencePiece, so this runs entirely on the CPU with no network).
+# `ruy` provides the CPU GEMM backend; without it inference fails with
+# "No SGEMM backend on CPU".
+ct2rs = { version = "0.11", default-features = false, features = ["sentencepiece", "ruy"] }
 
 [dev-dependencies]
 tiny_http = "0.12"

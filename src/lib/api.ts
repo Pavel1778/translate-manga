@@ -148,9 +148,53 @@ export interface MtRequestPayload {
   text: string;
 }
 
+/** One published offline model and whether it is installed locally. */
+export interface OfflineModelInfo {
+  fromCode: string;
+  toCode: string;
+  fromName: string;
+  toName: string;
+  packageVersion: string;
+  downloadUrl: string;
+  sizeBytes: number | null;
+  installed: boolean;
+  pivotsViaEnglish: boolean;
+}
+
+export interface OfflineMtStatus {
+  modelsDir: string;
+  installedPairs: string[];
+  readyPairs: string[];
+  engineAvailable: boolean;
+}
+
+export interface OfflineDownloadProgress {
+  fromCode: string;
+  toCode: string;
+  received: number;
+  total: number | null;
+  done: boolean;
+  error: string | null;
+}
+
 /** Translate plain text through a non-LLM provider (LibreTranslate, DeepL). */
 export const mtTranslate = (request: MtRequestPayload) =>
   invoke<string>("mt_translate", { request });
+
+// --- Offline machine translation (CTranslate2 / Argos models) ---
+
+export const offlineMtStatus = () => invoke<OfflineMtStatus>("offline_mt_status");
+
+export const offlineMtAvailable = () => invoke<OfflineModelInfo[]>("offline_mt_available");
+
+export const offlineMtInstall = (fromCode: string, toCode: string, downloadUrl: string) =>
+  invoke<void>("offline_mt_install", { fromCode, toCode, downloadUrl });
+
+export const offlineMtRemove = (fromCode: string, toCode: string) =>
+  invoke<void>("offline_mt_remove", { fromCode, toCode });
+
+export const offlineMtTranslate = (fromCode: string, toCode: string, text: string) =>
+  invoke<string>("offline_mt_translate", { fromCode, toCode, text });
 
 export const historyRect = (index: number) =>
   invoke<[number, number, number, number] | null>("history_rect", { index });
