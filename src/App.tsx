@@ -183,7 +183,7 @@ const DEFAULT_SETTINGS: AiSettings = {
 
 const DEFAULT_TEXT_STYLE: TextStyle = {
   fontFamily: "DejaVu Sans",
-  fontSize: 24,
+  fontSize: 40,
   bold: false,
   italic: false,
   color: "#111111",
@@ -366,6 +366,10 @@ export default function App() {
     screenY: number;
     itemId?: string;
   } | null>(null);
+  // Right-click on a tool rail button opens that tool's parameters at the
+  // pointer. Kept separate from the canvas context menu so the two never
+  // fight over the same state.
+  const [toolMenu, setToolMenu] = useState<{ x: number; y: number; tool: Tool } | null>(null);
   const [selectedPageIndices, setSelectedPageIndices] = useState<number[]>([]);
   const [rightWidth, setRightWidth] = useState<number>(() => {
     const saved = Number(localStorage.getItem("zps-right-width"));
@@ -1414,6 +1418,23 @@ export default function App() {
     }
     applyCropRect(rect, "Обрезка выделения");
   }, [activeCropRect, applyCropRect, notify]);
+
+  /** Crop mode B: delete the selected rectangle, keep everything around it. */
+  const applyDeleteSelection = useCallback(() => {
+    const rect = activeCropRect();
+    if (!rect) {
+      notify("Сначала выделите область прямоугольником (R)");
+      return;
+    }
+    const target = cropTargetForRect(pages, activePageRef.current, rect);
+    if (!target) {
+      notify("Не удалось определить страницу для удаления области");
+      return;
+    }
+    void runPageOp("Удаление выделенной области", () =>
+      api.deletePageRegion(target.pageIndex, target.x, target.y, target.w, target.h)
+    );
+  }, [activeCropRect, notify, pages, runPageOp]);
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -3339,6 +3360,60 @@ export default function App() {
     })
   );
 
+  // Right-click parameters for a single tool. Each entry opens the exact panel
+  // that owns the setting (tool options bar / properties / pages) instead of a
+  // duplicate copy, so a value lives in one place only.
+  const toolParamItems = (target: Tool): MenuItem[] => {
+    const openToolOptions = () => changeTool(target);
+    const brushSize = (delta: number) => () =>
+      setBrush({ ...brush, size: Math.max(1, Math.min(400, brush.size + delta)) });
+    switch (target) {
+      case "crop":
+        return [
+          menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, {
+            disabled: !hasDoc,
+          }),
+          menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, {
+            disabled: !hasDoc,
+          }),
+          separator,
+          menuEntry("Настройки инструмента обрезки", openToolOptions),
+        ];
+      case "brush":
+      case "eraser":
+      case "restore":
+      case "stamp":
+      case "fill":
+      case "inpaint":
+        return [
+          menuEntry(`Размер кисти: ${brush.size} px`, openToolOptions),
+          menuEntry("− 5 px", brushSize(-5)),
+          menuEntry("+ 5 px", brushSize(5)),
+          separator,
+          menuEntry("Настройки инструмента", openToolOptions),
+        ];
+      case "shape-rect":
+      case "shape-round":
+      case "shape-ellipse":
+      case "line":
+        return [
+          menuEntry("Цвет заливки/обводки…", openToolOptions),
+          menuEntry("Открыть свойства фигуры", () => {
+            changeTool(target);
+            setRightTab("properties");
+          }),
+        ];
+      case "text":
+        return [
+          menuEntry(`Размер шрифта: ${textStyle.fontSize} pt`, openToolOptions),
+          menuEntry("Шрифт и стиль…", openToolOptions),
+          menuEntry("Открыть свойства текста", () => setRightTab("properties")),
+        ];
+      default:
+        return [menuEntry("Настройки инструмента", openToolOptions)];
+    }
+  };
+
   const menus: MenuDefinition[] = [
     {
       id: "file",
@@ -3467,6 +3542,7 @@ export default function App() {
           disabled: !hasDoc,
         }),
         menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, { disabled: !hasDoc }),
         separator,
         menuEntry("Удалить пустые поля страницы", () => transformActivePage("trim"), {
           disabled: !hasDoc,
@@ -3764,6 +3840,10 @@ export default function App() {
           setTool={changeTool}
           color={brush.color}
           setColor={(color) => setBrush({ ...brush, color })}
+          onToolContextMenu={(id, event) => {
+            changeTool(id);
+            setToolMenu({ x: event.clientX, y: event.clientY, tool: id });
+          }}
         />
 
         <main className="relative flex min-w-0 flex-1 flex-col">
@@ -3878,11 +3958,11 @@ export default function App() {
                 onTextEdit={openTextEditor}
                 onCreateText={createTextAt}
                 onShapeCreated={(item) => {
-                  // A new shape is white on a white page until the user styles
-                  // it. Selecting it (and leaving the shape tool) shows the
-                  // transformer outline and the properties panel immediately.
+                  // Select the new shape so its transformer and properties are
+                  // visible, but KEEP the active shape tool so the user can
+                  // draw several shapes in a row (drawing a square must not
+                  // silently drop back to "select").
                   setSelectedIds([item.id]);
-                  setTool("select");
                   setRightTab("properties");
                 }}
                 onTextDraft={updateTextDraft}
@@ -4349,6 +4429,19 @@ export default function App() {
         )}
       </div>
 
+      {toolMenu && (
+        <ContextMenu
+          x={toolMenu.x}
+          y={toolMenu.y}
+          onClose={() => setToolMenu(null)}
+          items={[
+            menuEntry(TOOL_LABELS[toolMenu.tool], () => undefined, { checked: true }),
+            separator,
+            ...toolParamItems(toolMenu.tool),
+          ]}
+        />
+      )}
+
       {contextMenu && (
         <ContextMenu
           x={contextMenu.screenX}
@@ -4370,6 +4463,7 @@ export default function App() {
               : []),
             menuEntry("Создать текст здесь", () => createTextAt(contextMenu.x, contextMenu.y)),
             menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop),
+            menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection),
             menuEntry("Вписать по ширине", () => canvasRef.current?.fitWidth()),
           ]}
         />

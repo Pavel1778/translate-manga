@@ -413,6 +413,22 @@ async fn crop_page(
     })
 }
 
+/// Crop mode B: delete the selected rectangle and close the gap. Everything
+/// outside the selection survives; other pages are untouched.
+#[tauri::command]
+async fn delete_page_region(
+    state: State<'_, AppState>,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<DocInfo, String> {
+    with_doc(state, "Удаление выделенной области", |image, infos| {
+        pages::delete_page_region(image, infos, page_index, x, y, w, h)
+    })
+}
+
 #[tauri::command]
 async fn crop_vertical(
     state: State<'_, AppState>,
@@ -1291,6 +1307,7 @@ pub fn run() {
             restore_brush,
             crop_region,
             crop_page,
+            delete_page_region,
             crop_vertical,
             remove_band,
             split_page,
