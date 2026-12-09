@@ -53,6 +53,33 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
 
 Целевой каталог cargo держите вне `/workspace` (там мало места): `CARGO_TARGET_DIR=/tmp/target`.
 
+## Песочница OpenHands: локальные сервисы
+
+- `.openhands/setup.sh` OpenHands выполняет при старте каждой беседы с репозиторием.
+  Скрипт идемпотентно ставит и запускает Redis для `redis-mcp-server`
+  (`redis://localhost:6379`) и создаёт `/mnt/data`.
+- Redis: bind `127.0.0.1` (IPv6 в песочнице нет, `::1` даёт errno 99), AOF
+  `everysec`, каталог `$HOME/.local/share/zps-redis` (`ZPS_REDIS_DIR` переопределяет).
+  Переживает перезапуск процесса Redis, но **не** пересоздание песочницы; для
+  настоящей персистентности нужен внешний Redis и правка `--url` в MCP.
+- `/mnt/data` — третий корень filesystem MCP, но в песочнице он не смонтирован.
+  Скрипт его создаёт; свежий сервер (2.4.2) включает все три корня, а уже
+  запущенный корни не перечитывает — до перезапуска MCP доступны только
+  `/workspace` и `/tmp`.
+- Проверка: `scripts/dev-env/mcp-healthcheck.sh` (только чтение; Firecrawl
+  проверяется анонимным keyless-запросом, кредиты не тратятся).
+- Browser MCP требует расширение Chrome и в headless-песочнице не подключается;
+  для браузера использовать Playwright (`/usr/bin/chromium`).
+- VNC отключён платформой (`OH_ENABLE_VNC=0`), Xvfb/x11vnc в образе нет.
+- Firecrawl: анонимный `POST https://api.firecrawl.dev/v2/scrape` работает без
+  ключа; баланс смотреть через `firecrawl_credit_usage` (чтение бесплатно).
+- Memory MCP 2.2.3 пишет `memory.jsonl` в каталог npx-кэша, поэтому данные
+  теряются при пересоздании песочницы. `MEMORY_FILE_PATH` поддерживается
+  (абсолютный путь или `~/…`); предлагаемое место —
+  `/workspace/.openhands-memory/memory.jsonl` (каталог создаёт `setup.sh`,
+  вне репозитория). Сохранность при пересоздании песочницы не подтверждена.
+- Не печатать API-ключи и токены в отчётах и логах; при утечке — ротация.
+
 ## Архитектура в двух словах
 
 - Импорт склеивает страницы в одну вертикальную ленту (`Document.original`), страницы
