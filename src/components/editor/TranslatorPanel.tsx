@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, Clipboard, Copy, Loader2, Trash2 } from "lucide-react";
 import * as api from "../../lib/api";
 import { DEFAULT_ENDPOINTS, languageLabel, languagesFor, type MtProviderId } from "../../lib/mt";
@@ -53,6 +53,11 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bumped on every request and on Cancel: a response that arrives after the
+  // user cancelled (or started a new one) is dropped instead of overwriting the
+  // panel. Tauri commands cannot be aborted mid-flight, so this is how the UI
+  // "cancels": the result is simply ignored.
+  const requestRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -72,6 +77,8 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
       setError("Вставьте исходный текст");
       return;
     }
+    const generation = requestRef.current + 1;
+    requestRef.current = generation;
     setBusy(true);
     setError(null);
     try {
@@ -83,12 +90,20 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
         target: state.target,
         text,
       });
+      if (requestRef.current !== generation) return; // cancelled or superseded
       setTarget(result);
     } catch (cause) {
+      if (requestRef.current !== generation) return;
       setError(String(cause));
     } finally {
-      setBusy(false);
+      if (requestRef.current === generation) setBusy(false);
     }
+  };
+
+  const cancel = () => {
+    requestRef.current += 1;
+    setBusy(false);
+    setError("Перевод отменён");
   };
 
   const copy = async () => {
@@ -238,6 +253,12 @@ export default function TranslatorPanel({ onInsert, onMessage }: Props) {
           <>Перевести {languageLabel(state.source)} → {languageLabel(state.target)}</>
         )}
       </button>
+
+      {busy && (
+        <button className="btn h-7 text-[10px]" onClick={cancel}>
+          Отменить
+        </button>
+      )}
 
       {error && (
         <div className="rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10px] text-red-300">
