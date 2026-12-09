@@ -13,6 +13,7 @@ import {
   Pipette,
   RectangleHorizontal,
   Scissors,
+  ScanText,
   Square,
   SquareDashed,
   Stamp,
@@ -38,6 +39,7 @@ const GROUPS: Array<Array<{ id: Tool; icon: typeof MousePointer2 }>> = [
   [
     { id: "crop", icon: Crop },
     { id: "split", icon: Scissors },
+    { id: "ocr", icon: ScanText },
   ],
   [
     { id: "rect", icon: SquareDashed },
