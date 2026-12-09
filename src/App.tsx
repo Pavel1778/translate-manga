@@ -318,7 +318,7 @@ export default function App() {
   const [ocrToolResult, setOcrToolResult] = useState<OcrRegionResult | null>(null);
   const [ocrToolError, setOcrToolError] = useState<string | null>(null);
   const [ocrToolBusy, setOcrToolBusy] = useState(false);
-  const ocrToolTextRef = useRef<string>("");
+  const [ocrToolText, setOcrToolText] = useState<string>("");
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [translateBusy, setTranslateBusy] = useState(false);
   const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
@@ -1472,7 +1472,7 @@ export default function App() {
           language
         );
         setOcrToolResult(result);
-        ocrToolTextRef.current = result.text;
+        setOcrToolText(result.text);
         if (result.empty) {
           notify("Текст в выделенной области не найден");
         } else {
@@ -4381,6 +4381,7 @@ export default function App() {
                       busy={ocrToolBusy}
                       error={ocrToolError}
                       language={ocrToolLang}
+                      text={ocrToolText}
                       onLanguageChange={(language) => {
                         setOcrToolLang(language);
                         if (cropRect) void runOcrRegion(cropRect, language);
@@ -4391,11 +4392,9 @@ export default function App() {
                       onClear={() => {
                         setOcrToolResult(null);
                         setOcrToolError(null);
-                        ocrToolTextRef.current = "";
+                        setOcrToolText("");
                       }}
-                      onTextChange={(text) => {
-                        ocrToolTextRef.current = text;
-                      }}
+                      onTextChange={setOcrToolText}
                       onCopy={(text) => void navigator.clipboard.writeText(text)}
                       onInsertText={(text) => {
                         const rect = cropRect;

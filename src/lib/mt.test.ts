@@ -32,4 +32,9 @@ describe("machine translation panel helpers", () => {
     expect(languagesFor("offline").length).toBeGreaterThan(20);
     expect(DEFAULT_ENDPOINTS.offline).toBe("");
   });
+
+  it("hides auto-detect for the offline provider (no auto model)", () => {
+    expect(languagesFor("offline").some((l) => l.code === "auto")).toBe(false);
+    expect(languagesFor("libretranslate").some((l) => l.code === "auto")).toBe(true);
+  });
 });

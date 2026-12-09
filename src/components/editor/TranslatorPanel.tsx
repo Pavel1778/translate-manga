@@ -28,15 +28,20 @@ function loadPersisted(): Persisted {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) throw new Error("empty");
     const parsed = JSON.parse(raw) as Partial<Persisted>;
+    const provider: MtProviderId =
+      parsed.provider === "deepl"
+        ? "deepl"
+        : parsed.provider === "libretranslate"
+        ? "libretranslate"
+        : "offline";
+    const allowed = languagesFor(provider).map((l) => l.code);
+    // A stored "auto" source from an older session is invalid for the offline
+    // provider (no auto model); fall back to a real source language.
+    const source = allowed.includes(parsed.source ?? "") ? (parsed.source as string) : "zh";
     return {
-      provider:
-        parsed.provider === "deepl"
-          ? "deepl"
-          : parsed.provider === "libretranslate"
-          ? "libretranslate"
-          : "offline",
+      provider,
       endpoint: parsed.endpoint ?? "",
-      source: parsed.source ?? "zh",
+      source,
       target: parsed.target ?? "ru",
       sourceText: parsed.sourceText ?? "",
     };
