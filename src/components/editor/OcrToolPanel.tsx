@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ClipboardCopy,
   Languages,
@@ -29,6 +29,8 @@ interface Props {
   /** Ask the translator panel to translate this text. */
   onTranslate: (text: string) => void;
   notify: (message: string) => void;
+  /** Editable recognised text, owned by the editor so it survives tab switches. */
+  text: string;
 }
 
 // Languages the OCR tool offers, in the order they are most useful for manga.
@@ -53,6 +55,7 @@ export default function OcrToolPanel({
   busy,
   error,
   language,
+  text,
   onLanguageChange,
   onRun,
   onClear,
@@ -62,14 +65,7 @@ export default function OcrToolPanel({
   onTranslate,
   notify,
 }: Props) {
-  const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
-
-  // Keep the editable text in sync with a fresh recognition, but never wipe a
-  // user's edit while they are typing: only overwrite when the result changes.
-  useEffect(() => {
-    if (result) setText(result.text);
-  }, [result]);
 
   const languages = useMemo(() => {
     const available = new Set(status?.languages ?? []);
@@ -152,7 +148,6 @@ export default function OcrToolPanel({
           value={text}
           placeholder="Здесь появится распознанный текст"
           onChange={(event) => {
-            setText(event.target.value);
             onTextChange(event.target.value);
           }}
         />
