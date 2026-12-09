@@ -53,6 +53,11 @@ export function languagesFor(provider: MtProviderId): MtLanguage[] {
   if (provider === "deepl") {
     return MT_LANGUAGES.filter((language) => DEEPL_CODES.has(language.code));
   }
+  if (provider === "offline") {
+    // Offline models are per source language: there is no auto-detect model,
+    // so offering "auto" would only produce a "no model" error.
+    return MT_LANGUAGES.filter((language) => language.code !== "auto");
+  }
   return MT_LANGUAGES;
 }
 
