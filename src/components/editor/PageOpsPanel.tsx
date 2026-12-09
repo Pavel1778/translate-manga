@@ -212,9 +212,9 @@ export default function PageOpsPanel({
             className="btn h-7 px-2 text-[10px]"
             disabled={busy || !cropRect || cropRect.w < 4 || cropRect.h < 4}
             onClick={onApplySelectionCrop}
-            title="Обрезать активную страницу по прямоугольному выделению (R)"
+            title="Оставить только выделенную область активной страницы (R)"
           >
-            По выделению
+            Оставить выделенное
           </button>
         </div>
         <button
