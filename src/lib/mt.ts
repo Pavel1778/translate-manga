@@ -1,4 +1,4 @@
-export type MtProviderId = "libretranslate" | "deepl";
+export type MtProviderId = "offline" | "libretranslate" | "deepl";
 
 export interface MtLanguage {
   code: string;
@@ -61,6 +61,7 @@ export function languageLabel(code: string): string {
 }
 
 export const DEFAULT_ENDPOINTS: Record<MtProviderId, string> = {
+  offline: "",
   libretranslate: "https://libretranslate.com",
   deepl: "https://api-free.deepl.com",
 };
