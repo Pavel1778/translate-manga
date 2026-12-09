@@ -52,6 +52,19 @@ ensure_mnt_data() {
   fi
 }
 
+# Memory MCP writes MEMORY_FILE_PATH here. Keep it outside the repository and
+# outside the npx cache so the graph survives a server restart.
+ensure_memory_dir() {
+  local dir="/workspace/.openhands-memory"
+  [ -d "$dir" ] && return 0
+  if mkdir -p "$dir" 2>/dev/null; then
+    log "created $dir"
+  else
+    log "could not create $dir"
+  fi
+}
+
 ensure_redis
 ensure_mnt_data
+ensure_memory_dir
 exit 0
