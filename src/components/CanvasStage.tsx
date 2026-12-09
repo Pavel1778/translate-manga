@@ -559,6 +559,11 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       }
     };
 
+    if (tasks.length === 0) {
+      // Nothing to fetch: a tick-driven re-run (after a partial invalidation)
+      // must not schedule another one, or the effect would loop forever.
+      return () => undefined;
+    }
     Promise.all(Array.from({ length: 6 }, () => worker())).then(() => {
       if (revRef.current === requestRev && docKeyRef.current === requestDocKey) {
         setTileTick((value) => value + 1);
@@ -582,6 +587,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     layers.original,
     layers.clean,
     compare,
+    // `invalidateTiles` bumps this after dropping specific tiles; without it the
+    // effect would not re-run and the dropped tiles would stay blank.
+    tileTick,
   ]);
 
   useEffect(() => {

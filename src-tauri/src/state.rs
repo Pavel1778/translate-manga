@@ -11,11 +11,19 @@ use std::sync::{Arc, Mutex};
 const MAX_HISTORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_HISTORY_ENTRIES: usize = 60;
 
-/// History snapshots are write-once and are decoded on undo. On a real 800x41240
-/// chapter the adaptive default took 5.5 s per encode; the fast deflate with the
-/// Sub filter takes 0.31 s for a comparable size, so this is the right trade-off.
+/// History snapshots are write-once and are decoded on undo. Measured on the
+/// real 800x41240 chapter (per encode / file size):
+///
+/// | setting        | time   | size   |
+/// | -------------- | ------ | ------ |
+/// | Fast + Sub     | 286 ms | 34 MB  |
+/// | Fast + Up      | 245 ms | 30 MB  |
+/// | Fast + none    | 389 ms | 97 MB  |
+/// | Level(1) + Sub | 625 ms | 33 MB  |
+///
+/// `Up` wins on both axes, so it is used for snapshots.
 const SNAPSHOT_COMPRESSION: CompressionType = CompressionType::Fast;
-const SNAPSHOT_FILTER: PngFilter = PngFilter::Sub;
+const SNAPSHOT_FILTER: PngFilter = PngFilter::Up;
 
 pub enum HistoryEntry {
     Patch {

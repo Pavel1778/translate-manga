@@ -107,6 +107,7 @@ import {
   undoHistoryState,
 } from "./lib/history";
 import { cropTargetForRect } from "./lib/pageCrop";
+import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
 import { runQueue } from "./lib/queue";
 import {
@@ -718,11 +719,19 @@ export default function App() {
     [pushHistory]
   );
 
+  /**
+   * Re-read the document after a local raster edit.
+   *
+   * `rev` is deliberately *not* bumped here. It is the cache key for the whole
+   * tile grid, so bumping it made every brush stroke drop and refetch the entire
+   * viewport — including on undo, which then could not restore a stroke at all
+   * because the tiles it had just refetched were already post-undo. The canvas
+   * invalidates only the touched rectangle instead (see `invalidateTiles`).
+   */
   const refreshDocument = useCallback(async () => {
     const info = await api.documentInfo();
     docRef.current = info;
     setDoc(info);
-    setRev(info.rev);
     return info;
   }, []);
 
@@ -753,7 +762,10 @@ export default function App() {
   const applyDocInfo = useCallback((info: DocInfo, mode: "full" | "partial" = "full") => {
     docRef.current = info;
     setDoc(info);
-    setRev(info.rev);
+    // `rev` keys the whole tile grid. A partial update (local patch undo/redo)
+    // must not bump it, or the canvas refetches every tile and the patch refresh
+    // becomes pointless; the caller invalidates the touched rectangle instead.
+    if (mode === "full") setRev(info.rev);
     if (info.pages_info) {
       setPages(info.pages_info);
       setActivePage((previous) =>
@@ -769,6 +781,8 @@ export default function App() {
   }, []);
 
   const undo = useCallback(async () => {
+    // A new undo step must never be merged into the entry we just undid.
+    coalesceRef.current = null;
     const result = undoHistoryState(historyRef.current);
     if (!result) return;
     const entry = result.entry;
@@ -824,6 +838,7 @@ export default function App() {
   }, [applyDocInfo, notify, refreshDocument]);
 
   const redo = useCallback(async () => {
+    coalesceRef.current = null;
     const result = redoHistoryState(historyRef.current);
     if (!result) return;
     const entry = result.entry;
@@ -1054,11 +1069,12 @@ export default function App() {
     (id: string, patch: Record<string, unknown>, label: string) => {
       const key = `${id}:${Object.keys(patch).sort().join(",")}:${label}`;
       const now = Date.now();
-      const previous = coalesceRef.current;
-      const coalescing = !!previous && previous.key === key && now - previous.at < 800;
+      const state = historyRef.current;
+      const previousEntry = state.index > 0 ? state.entries[state.index - 1] : undefined;
+      const coalescing = shouldCoalesce(coalesceRef.current, key, now, previousEntry);
       coalesceRef.current = { key, at: now };
 
-      if (coalescing) {
+      if (coalescing && previousEntry && previousEntry.type === "vector") {
         // Replace the in-place state without pushing a new history entry: the
         // previous entry's `before` already holds the pre-drag state.
         const next = itemsRef.current.map((item) =>
@@ -1066,20 +1082,17 @@ export default function App() {
         );
         itemsRef.current = next;
         setItems(next);
-        const state = historyRef.current;
-        if (state.index > 0) {
-          const entries = state.entries.slice();
-          const entry = entries[state.index - 1];
-          if (entry && entry.type === "vector") {
-            entries[state.index - 1] = { ...entry, after: next };
-            const updated = { entries, index: state.index };
-            historyRef.current = updated;
-            setHistory(updated);
-          }
-        }
+        const entries = state.entries.slice();
+        entries[state.index - 1] = { ...previousEntry, after: next };
+        const updated = { entries, index: state.index };
+        historyRef.current = updated;
+        setHistory(updated);
         setDirty(true);
         return;
       }
+      // Coalescing into a non-vector entry (a raster page operation, for
+      // example) would drop this change from the history entirely, so a fresh
+      // entry is pushed instead.
 
       updateItems(
         itemsRef.current.map((item) => (item.id === id ? ({ ...item, ...patch } as Item) : item)),
@@ -3446,7 +3459,7 @@ export default function App() {
           shortcut: "C",
           disabled: !hasDoc,
         }),
-        menuEntry("Обрезать по выделению", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, { disabled: !hasDoc }),
         separator,
         menuEntry("Удалить пустые поля страницы", () => transformActivePage("trim"), {
           disabled: !hasDoc,
@@ -4345,7 +4358,7 @@ export default function App() {
                 ]
               : []),
             menuEntry("Создать текст здесь", () => createTextAt(contextMenu.x, contextMenu.y)),
-            menuEntry("Обрезать по выделению", applySelectionCrop),
+            menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop),
             menuEntry("Вписать по ширине", () => canvasRef.current?.fitWidth()),
           ]}
         />
