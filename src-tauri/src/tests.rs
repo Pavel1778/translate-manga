@@ -396,6 +396,48 @@ fn webp_page_crops_and_exports() {
 /// WebP content saved with a `.jpg` name must import by sniffing the bytes, not
 /// the extension, and the report must flag the mismatch. Collected chapter
 /// 69 ships exactly this: 079-081.jpg are WebP files.
+/// One brush stroke must add exactly one history entry, otherwise undo needs
+/// two presses and the second one silently undoes something else.
+#[test]
+fn single_brush_stroke_pushes_one_history_entry() {
+    let mut document = Document::new(
+        RgbImage::from_pixel(200, 200, Rgb([255, 255, 255])),
+        "brush".into(),
+        None,
+        1,
+        vec![stitcher::PageInfo {
+            index: 0,
+            name: "1.jpg".into(),
+            path: String::new(),
+            width: 200,
+            height: 200,
+            y: 0,
+            format: "JPEG".into(),
+            extension_mismatch: false,
+        }],
+    );
+    let before = document.history.len();
+    if let Some(patch) = cleaner::brush_stroke(
+        &mut document.clean,
+        &[[40.0, 40.0], [120.0, 120.0]],
+        12.0,
+        0.8,
+        "#000000",
+        1.0,
+    ) {
+        document.apply_patch(patch);
+    }
+    assert_eq!(
+        document.history.len() - before,
+        1,
+        "one stroke must record exactly one history entry"
+    );
+    assert!(document.undo());
+    assert_eq!(document.history.len() - before, 1, "undo keeps the entry");
+    // The canvas must be white again after a single undo.
+    assert_eq!(document.clean.get_pixel(80, 80), &Rgb([255, 255, 255]));
+}
+
 #[test]
 fn webp_with_wrong_extension_imports_and_is_reported() {
     let dir = temp_dir("webp-mismatch");
