@@ -9,7 +9,7 @@ export interface TextPreset {
 
 export const BASE_TEXT_STYLE: TextStyle = {
   fontFamily: "DejaVu Sans",
-  fontSize: 24,
+  fontSize: 40,
   bold: false,
   italic: false,
   color: "#111111",

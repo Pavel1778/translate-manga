@@ -8,6 +8,11 @@ import {
 } from "./textPresets";
 
 describe("text presets", () => {
+  it("defaults new text to 40 pt", () => {
+    // Regression for 1.3.1-04: a fresh install must create 40 pt text.
+    expect(BASE_TEXT_STYLE.fontSize).toBe(40);
+  });
+
   it("ships built-in presets with complete styles", () => {
     expect(BUILTIN_TEXT_PRESETS.length).toBeGreaterThanOrEqual(5);
     for (const preset of BUILTIN_TEXT_PRESETS) {

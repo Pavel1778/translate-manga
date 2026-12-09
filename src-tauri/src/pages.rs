@@ -377,6 +377,83 @@ pub fn crop_page(
     Ok((output, new_infos))
 }
 
+/// Delete a page-local rectangle and close the gap vertically. This is the
+/// "delete selection" crop mode: everything outside the rectangle survives,
+/// the page shrinks by the rectangle's height, and other pages keep their
+/// pixels. Width is preserved (the region is removed as a full-width band of
+/// `h` rows starting at `y`), so the remaining content keeps its geometry.
+pub fn delete_page_region(
+    image: &RgbImage,
+    infos: &[PageInfo],
+    index: usize,
+    _x: u32,
+    y: u32,
+    _w: u32,
+    h: u32,
+) -> Result<(RgbImage, Vec<PageInfo>), String> {
+    let info = infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?
+        .clone();
+    let (top, bottom) = page_bounds(image, &info);
+    let strip_width = image.width();
+    let page_width = info.width.min(strip_width).max(1);
+    let page_height = bottom.saturating_sub(top).max(1);
+
+    let y = y.min(page_height.saturating_sub(1));
+    let h = h.min(page_height - y).max(1);
+    if h >= page_height {
+        return Err("Нельзя удалить всю страницу целиком — используйте «Удалить страницу»".into());
+    }
+    check_size(page_width, page_height - h)?;
+
+    let band_top = top + y;
+    let band_bottom = band_top + h;
+
+    let mut new_infos: Vec<PageInfo> = Vec::new();
+    for (i, previous) in infos.iter().enumerate() {
+        let (p_top, p_bottom) = page_bounds(image, previous);
+        if i < index {
+            new_infos.push(page_info_like(
+                previous,
+                p_top,
+                p_bottom - p_top,
+                strip_width,
+                previous.name.clone(),
+            ));
+        } else if i == index {
+            new_infos.push(page_info_like(
+                previous,
+                p_top,
+                (p_bottom - p_top).saturating_sub(h).max(1),
+                page_width,
+                previous.name.clone(),
+            ));
+        } else {
+            new_infos.push(page_info_like(
+                previous,
+                p_top.saturating_sub(h),
+                p_bottom - p_top,
+                strip_width,
+                previous.name.clone(),
+            ));
+        }
+    }
+    reindex(&mut new_infos);
+
+    let new_height = image.height().saturating_sub(h).max(1);
+    let mut output = RgbImage::from_pixel(strip_width, new_height, WHITE);
+    let prefix = band_top.min(new_height);
+    blit_rows(&mut output, 0, image, 0, prefix);
+    let suffix_src = band_bottom;
+    let suffix_dst = band_top;
+    let suffix_len = new_height.saturating_sub(suffix_dst);
+    if suffix_len > 0 && suffix_src < image.height() {
+        blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
+    }
+    Ok((output, new_infos))
+}
+
 /// Split one page into two. `position` is relative to the page top (horizontal
 /// cut) or left edge (vertical cut).
 pub fn split_page(

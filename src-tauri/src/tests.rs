@@ -2500,6 +2500,69 @@ fn crop_page_keeps_other_pages() {
 }
 
 #[test]
+fn delete_page_region_removes_the_selection_and_keeps_the_rest() {
+    // Two 100x100 pages. Page 0 is red, page 1 is blue, so a lost pixel is
+    // obvious. Deleting rows 20..60 of page 0 must shrink page 0 by 40 and
+    // keep page 1 fully intact (byte for byte).
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let mut image = RgbImage::from_pixel(100, 200, Rgb([200, 0, 0]));
+    for y in 100..200 {
+        for x in 0..100 {
+            image.put_pixel(x, y, Rgb([0, 0, 200]));
+        }
+    }
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (out, infos) =
+        pages::delete_page_region(&image, &pages, 0, 0, 20, 100, 40).unwrap();
+
+    // Document shrinks by exactly the deleted height.
+    assert_eq!(out.height(), 160);
+    // Page 0 keeps its width, loses 40 rows; page 1 is untouched.
+    assert_eq!((infos[0].width, infos[0].height), (100, 60));
+    assert_eq!(infos[1].y, 60);
+    assert_eq!(infos[1].height, 100);
+    assert_eq!(infos.len(), 2);
+
+    // Page 0 above the cut is still red, below the cut is still red, and the
+    // page-1 block is still entirely blue (the deleted band was red only).
+    assert_eq!(out.get_pixel(50, 0).0, [200, 0, 0]);
+    assert_eq!(out.get_pixel(50, 59).0, [200, 0, 0]);
+    assert_eq!(out.get_pixel(50, 60).0, [0, 0, 200]);
+    assert_eq!(out.get_pixel(50, 159).0, [0, 0, 200]);
+    // No blue pixel was deleted and no red pixel leaked into page 1.
+    let blue = (0..160).filter(|&y| out.get_pixel(50, y).0 == [0, 0, 200]).count();
+    assert_eq!(blue, 100);
+}
+
+#[test]
+fn delete_page_region_rejects_deleting_the_whole_page() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let image = RgbImage::from_pixel(100, 100, Rgb([10, 20, 30]));
+    let pages = vec![page(0, 0)];
+    let result = pages::delete_page_region(&image, &pages, 0, 0, 0, 100, 100);
+    assert!(result.is_err());
+}
+
+
+#[test]
 #[ignore]
 fn bench_page_transform() {
     use std::time::Instant;

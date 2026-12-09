@@ -84,6 +84,14 @@ export const cropPage = (
   h: number
 ) => invoke<DocInfo>("crop_page", { pageIndex, x, y, w, h });
 
+export const deletePageRegion = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) => invoke<DocInfo>("delete_page_region", { pageIndex, x, y, w, h });
+
 export const removeBand = (y0: number, y1: number) =>
   invoke<DocInfo>("remove_band", { y0, y1 });
 
