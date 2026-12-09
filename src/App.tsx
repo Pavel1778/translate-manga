@@ -107,6 +107,7 @@ import {
   undoHistoryState,
 } from "./lib/history";
 import { cropTargetForRect } from "./lib/pageCrop";
+import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
 import { runQueue } from "./lib/queue";
@@ -741,6 +742,12 @@ export default function App() {
         const info = await refreshDocument();
         pushHistory({ type: "raster", label });
         setDirty(true);
+        // `rev` is no longer the tile-cache key, so a fresh edit has to drop the
+        // tiles it touched or the stroke stays invisible until the next pan/zoom.
+        // The backend just pushed an entry at `rev - 1`; ask for its rectangle and
+        // fall back to a full invalidation for whole-image edits (clean_regions).
+        const rect = await api.historyRect(info.rev - 1).catch(() => null);
+        canvasRef.current?.invalidateTiles(tilesToInvalidate(rect));
         return info;
       } catch (error) {
         notify(String(error));
