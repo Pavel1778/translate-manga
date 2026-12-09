@@ -55,3 +55,51 @@ describe("history ordering", () => {
     expect(state.entries[59].label).toBe("x-79");
   });
 });
+
+describe("interleaved raster and vector history", () => {
+  const raster = (label: string): HistoryEntry => ({ type: "raster", label });
+  const rasterVector = (label: string): HistoryEntry => ({
+    type: "raster-vector",
+    before: [],
+    after: [],
+    label,
+  });
+
+  it("brush -> shape -> undo removes the shape and keeps the brush", () => {
+    let state = { entries: [] as HistoryEntry[], index: 0 };
+    state = pushHistoryState(state, raster("Кисть"));
+    state = pushHistoryState(state, vector("Фигура", 1));
+    // The first undo targets the vector entry; it must not be a raster undo.
+    const undone = undoHistoryState(state)!;
+    expect(undone.entry.type).toBe("vector");
+    expect(undone.entry.label).toBe("Фигура-1");
+    // The brush entry is still there to be undone next.
+    const undone2 = undoHistoryState(undone.state)!;
+    expect(undone2.entry.type).toBe("raster");
+    expect(undone2.entry.label).toBe("Кисть");
+  });
+
+  it("raster page op -> undo restores the combined step in one press", () => {
+    let state = { entries: [] as HistoryEntry[], index: 0 };
+    state = pushHistoryState(state, rasterVector("Обрезка области"));
+    const undone = undoHistoryState(state)!;
+    // A raster-vector entry is undone as one step (raster + OCR/translations).
+    expect(undone.entry.type).toBe("raster-vector");
+    expect(undone.state.index).toBe(0);
+  });
+
+  it("redo replays the exact undone action across mixed types", () => {
+    let state = { entries: [] as HistoryEntry[], index: 0 };
+    state = pushHistoryState(state, raster("Кисть"));
+    state = pushHistoryState(state, rasterVector("Поворот"));
+    state = pushHistoryState(state, vector("Текст", 1));
+    const u1 = undoHistoryState(state)!;
+    const u2 = undoHistoryState(u1.state)!;
+    expect([u1.entry.type, u2.entry.type]).toEqual(["vector", "raster-vector"]);
+    const r1 = redoHistoryState(u2.state)!;
+    const r2 = redoHistoryState(r1.state)!;
+    expect([r1.entry.type, r2.entry.type]).toEqual(["raster-vector", "vector"]);
+    expect(r1.entry.label).toBe("Поворот");
+    expect(r2.entry.label).toBe("Текст-1");
+  });
+});
