@@ -68,3 +68,30 @@ describe("shortcuts", () => {
     expect(isTypingTarget(null)).toBe(false);
   });
 });
+
+describe("redo and navigation keys", () => {
+  const key = (init: KeyboardEventInit) =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+  it("maps Ctrl+Y to redo", () => {
+    expect(shortcutFor(key({ key: "y", ctrlKey: true }))).toBe("edit.redo");
+  });
+
+  it("maps Ctrl+Shift+Z to redo as well", () => {
+    expect(shortcutFor(key({ key: "z", ctrlKey: true, shiftKey: true }))).toBe("edit.redo");
+  });
+
+  it("leaves arrows and paging to the navigation handler", () => {
+    for (const value of ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"]) {
+      expect(shortcutFor(key({ key: value }))).toBeNull();
+    }
+  });
+
+  it("does not turn a plain letter into a shortcut while typing", () => {
+    const input = document.createElement("input");
+    expect(isTypingTarget(input)).toBe(true);
+    const area = document.createElement("textarea");
+    expect(isTypingTarget(area)).toBe(true);
+    expect(isTypingTarget(document.createElement("div"))).toBe(false);
+  });
+});

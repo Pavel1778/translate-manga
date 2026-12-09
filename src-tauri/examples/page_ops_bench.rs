@@ -11,7 +11,6 @@
 //! PNG snapshot pair, so every stage below drops its temporaries before the
 //! next one starts instead of holding several copies at once.
 
-use image::RgbImage;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zato_pereveli_studio_lib::pages::{self, PageTransform};

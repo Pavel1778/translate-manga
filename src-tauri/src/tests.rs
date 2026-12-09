@@ -351,6 +351,312 @@ fn save_as(path: &std::path::Path, image: &RgbImage, format: image::ImageFormat)
     .unwrap();
 }
 
+/// A WebP page must survive crop and export; the pixel data comes from WebP
+/// decoding, not from the extension.
+#[test]
+fn webp_page_crops_and_exports() {
+    let dir = temp_dir("webp-crop");
+    let image = RgbImage::from_fn(80, 60, |x, y| Rgb([x as u8, y as u8, 150]));
+    save_as(&dir.join("079.jpg"), &image, image::ImageFormat::WebP);
+
+    let stitched = stitcher::stitch_folder(&dir, false).unwrap();
+    assert_eq!(stitched.page_infos[0].format, "WebP");
+
+    let (cropped, infos) =
+        pages::crop_page(&stitched.image, &stitched.page_infos, 0, 10, 5, 40, 30).unwrap();
+    assert_eq!(infos[0].width, 40);
+    assert_eq!(infos[0].height, 30);
+    // WebP is lossy, so the first pixel only needs to be close to the source
+    // (10, 5, 150); a byte-exact check would test the encoder, not our code.
+    let near = |pixel: &Rgb<u8>, expected: [u8; 3], tolerance: i16| {
+        pixel
+            .0
+            .iter()
+            .zip(expected.iter())
+            .all(|(actual, want)| (*actual as i16 - *want as i16).abs() <= tolerance)
+    };
+    assert!(
+        near(cropped.get_pixel(0, 0), [10, 5, 150], 4),
+        "crop must keep the top-left of the WebP source, got {:?}",
+        cropped.get_pixel(0, 0)
+    );
+
+    let out = dir.join("out");
+    let result = exporter::export_chapter(&cropped, &[], &out, 4000, 92, false, "webp").unwrap();
+    let exported = image::open(&result.files[0]).unwrap().to_rgb8();
+    assert_eq!(exported.width(), 80);
+    assert!(
+        near(exported.get_pixel(0, 0), [10, 5, 150], 4),
+        "export must keep the cropped WebP pixels, got {:?}",
+        exported.get_pixel(0, 0)
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// WebP content saved with a `.jpg` name must import by sniffing the bytes, not
+/// the extension, and the report must flag the mismatch. Collected chapter
+/// 69 ships exactly this: 079-081.jpg are WebP files.
+/// One brush stroke must add exactly one history entry, otherwise undo needs
+/// two presses and the second one silently undoes something else.
+#[test]
+fn single_brush_stroke_pushes_one_history_entry() {
+    let mut document = Document::new(
+        RgbImage::from_pixel(200, 200, Rgb([255, 255, 255])),
+        "brush".into(),
+        None,
+        1,
+        vec![stitcher::PageInfo {
+            index: 0,
+            name: "1.jpg".into(),
+            path: String::new(),
+            width: 200,
+            height: 200,
+            y: 0,
+            format: "JPEG".into(),
+            extension_mismatch: false,
+        }],
+    );
+    let before = document.history.len();
+    if let Some(patch) = cleaner::brush_stroke(
+        &mut document.clean,
+        &[[40.0, 40.0], [120.0, 120.0]],
+        12.0,
+        0.8,
+        "#000000",
+        1.0,
+    ) {
+        document.apply_patch(patch);
+    }
+    assert_eq!(
+        document.history.len() - before,
+        1,
+        "one stroke must record exactly one history entry"
+    );
+    assert!(document.undo());
+    assert_eq!(document.history.len() - before, 1, "undo keeps the entry");
+    // The canvas must be white again after a single undo.
+    assert_eq!(document.clean.get_pixel(80, 80), &Rgb([255, 255, 255]));
+}
+
+/// Local HTTP server helper for the translator tests: answers one request with
+/// the given status/body and reports what the client actually sent.
+fn serve_once(
+    status: u16,
+    body: &'static str,
+) -> (String, std::sync::mpsc::Receiver<(String, String)>) {
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", server.server_addr());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        if let Ok(Some(mut request)) = server.recv_timeout(std::time::Duration::from_secs(10)) {
+            let path = request.url().to_string();
+            let authorization = request
+                .headers()
+                .iter()
+                .find(|header| {
+                    header
+                        .field
+                        .as_str()
+                        .as_str()
+                        .eq_ignore_ascii_case("authorization")
+                })
+                .map(|header| header.value.as_str().to_string())
+                .unwrap_or_default();
+            let mut request_body = String::new();
+            let _ = request.as_reader().read_to_string(&mut request_body);
+            let _ = sender.send((path, format!("{authorization}\n{request_body}")));
+            let _ =
+                request.respond(tiny_http::Response::from_string(body).with_status_code(status));
+        }
+    });
+    (address, receiver)
+}
+
+fn test_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .unwrap()
+}
+
+/// LibreTranslate: успешный ответ разбирается, и в теле уходят нужные поля.
+#[test]
+fn libretranslate_request_and_response_are_parsed() {
+    let (address, captured) = serve_once(200, r#"{"translatedText":"Привет"}"#);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Libretranslate,
+        endpoint: address,
+        api_key: Some("test-key".into()),
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let result = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect("translate should succeed");
+    assert_eq!(result, "Привет");
+    let (path, body) = captured
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert!(path.contains("/translate"), "path was {path}");
+    assert!(body.contains("\"q\""), "body was {body}");
+    assert!(body.contains("Hello"));
+    assert!(body.contains("\"source\":\"en\""));
+    assert!(body.contains("\"target\":\"ru\""));
+    assert!(body.contains("test-key"));
+}
+
+/// LibreTranslate: HTTP 4xx даёт понятную ошибку, а не пустой перевод.
+#[test]
+fn libretranslate_reports_http_error() {
+    let (address, _captured) = serve_once(429, r#"{"error":"Slowdown"}"#);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Libretranslate,
+        endpoint: address,
+        api_key: None,
+        source: "auto".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("429 must be an error");
+    assert!(error.contains("429"), "error was {error}");
+}
+
+/// Ответ без ожидаемого поля не должен выглядеть как успешный перевод.
+#[test]
+fn libretranslate_rejects_unexpected_payload() {
+    let (address, _captured) = serve_once(200, r#"{"ok":true}"#);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Libretranslate,
+        endpoint: address,
+        api_key: None,
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("missing translatedText must be an error");
+    assert!(error.contains("translatedText"), "error was {error}");
+}
+
+/// DeepL: ключ уходит в заголовке, код языка нормализуется, текст разбирается.
+#[test]
+fn deepl_sends_key_and_parses_translation() {
+    let (address, captured) = serve_once(
+        200,
+        r#"{"translations":[{"detected_source_language":"EN","text":"Привет"}]}"#,
+    );
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Deepl,
+        endpoint: address,
+        api_key: Some("deepl-test-key".into()),
+        source: "zh-CN".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let result = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect("translate should succeed");
+    assert_eq!(result, "Привет");
+    let (path, body) = captured
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert!(path.contains("/v2/translate"), "path was {path}");
+    assert!(
+        body.contains("DeepL-Auth-Key deepl-test-key"),
+        "body was {body}"
+    );
+    assert!(body.contains("target_lang=RU"), "body was {body}");
+    assert!(body.contains("source_lang=ZH"), "body was {body}");
+}
+
+/// DeepL без ключа: запрос не уходит, ошибка понятная.
+#[test]
+fn deepl_requires_api_key() {
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Deepl,
+        endpoint: "http://127.0.0.1:1".into(),
+        api_key: None,
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("missing key must be an error");
+    assert!(error.contains("ключ"), "error was {error}");
+}
+
+/// DeepL 403 (неверный ключ) распознаётся отдельным сообщением.
+#[test]
+fn deepl_reports_invalid_key() {
+    let (address, _captured) = serve_once(403, r#"{"message":"Wrong key"}"#);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Deepl,
+        endpoint: address,
+        api_key: Some("bad".into()),
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("403 must be an error");
+    assert!(error.contains("403"), "error was {error}");
+}
+
+/// Пустой текст не должен ходить в сеть.
+#[test]
+fn empty_text_returns_empty_without_request() {
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Deepl,
+        endpoint: "http://127.0.0.1:1".into(),
+        api_key: None,
+        source: "en".into(),
+        target: "ru".into(),
+        text: "   ".into(),
+    };
+    let result = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request));
+    assert_eq!(result.unwrap(), "");
+}
+
+#[test]
+fn webp_with_wrong_extension_imports_and_is_reported() {
+    let dir = temp_dir("webp-mismatch");
+    let image = RgbImage::from_pixel(32, 24, Rgb([30, 200, 90]));
+    // Real WebP bytes under a .jpg name.
+    save_as(&dir.join("001.jpg"), &image, image::ImageFormat::WebP);
+    // A correct WebP and a plain JPEG next to it.
+    save_as(&dir.join("002.webp"), &image, image::ImageFormat::WebP);
+    save_as(&dir.join("003.jpg"), &image, image::ImageFormat::Jpeg);
+
+    let result = stitcher::stitch_folder(&dir, false).unwrap();
+    assert_eq!(result.pages, 3, "all three pages must import");
+    assert_eq!(result.image.width(), 32);
+
+    let first = &result.page_infos[0];
+    assert_eq!(first.format, "WebP", "format is sniffed from content");
+    assert!(first.extension_mismatch, "wrong extension must be reported");
+
+    let second = &result.page_infos[1];
+    assert_eq!(second.format, "WebP");
+    assert!(
+        !second.extension_mismatch,
+        "correct extension is not a mismatch"
+    );
+
+    let third = &result.page_infos[2];
+    assert_eq!(third.format, "Jpeg");
+    assert!(!third.extension_mismatch);
+
+    assert!(
+        result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("079") || warning.contains("001")),
+        "the mismatched file must produce a warning: {:?}",
+        result.warnings
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn mixed_formats_and_natural_order() {
     let dir = temp_dir("mixed-formats");

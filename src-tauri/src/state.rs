@@ -11,11 +11,19 @@ use std::sync::{Arc, Mutex};
 const MAX_HISTORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_HISTORY_ENTRIES: usize = 60;
 
-/// History snapshots are write-once and are decoded on undo. On a real 800x41240
-/// chapter the adaptive default took 5.5 s per encode; the fast deflate with the
-/// Sub filter takes 0.31 s for a comparable size, so this is the right trade-off.
+/// History snapshots are write-once and are decoded on undo. Measured on the
+/// real 800x41240 chapter (per encode / file size):
+///
+/// | setting        | time   | size   |
+/// | -------------- | ------ | ------ |
+/// | Fast + Sub     | 286 ms | 34 MB  |
+/// | Fast + Up      | 245 ms | 30 MB  |
+/// | Fast + none    | 389 ms | 97 MB  |
+/// | Level(1) + Sub | 625 ms | 33 MB  |
+///
+/// `Up` wins on both axes, so it is used for snapshots.
 const SNAPSHOT_COMPRESSION: CompressionType = CompressionType::Fast;
-const SNAPSHOT_FILTER: PngFilter = PngFilter::Sub;
+const SNAPSHOT_FILTER: PngFilter = PngFilter::Up;
 
 pub enum HistoryEntry {
     Patch {
@@ -314,6 +322,18 @@ impl Document {
         ok
     }
 
+    /// Record a local pixel patch. Exposed for benchmarks and tests; the tool
+    /// commands go through `apply_patch`.
+    pub fn apply_local_patch(&mut self, x: u32, y: u32, before: RgbImage, after: RgbImage) {
+        util::blit(&mut self.clean, &after, x as i32, y as i32);
+        self.push(HistoryEntry::Patch {
+            x,
+            y,
+            before,
+            after,
+        });
+    }
+
     pub fn apply_patch(&mut self, patch: crate::cleaner::Patch) {
         util::blit(
             &mut self.clean,
@@ -411,6 +431,18 @@ impl Document {
             after_count: self.pages,
             label: label.to_string(),
         });
+    }
+
+    /// Rectangle touched by the entry at `index`, when it is a local patch.
+    /// The frontend uses it to invalidate only the affected canvas tiles after
+    /// an undo/redo instead of refetching the whole chapter.
+    pub fn history_rect(&self, index: usize) -> Option<(u32, u32, u32, u32)> {
+        match self.history.get(index)? {
+            HistoryEntry::Patch { x, y, before, .. } => {
+                Some((*x, *y, before.width(), before.height()))
+            }
+            _ => None,
+        }
     }
 
     pub fn history_labels(&self) -> Vec<(String, bool)> {

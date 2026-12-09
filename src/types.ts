@@ -84,6 +84,18 @@ export interface ShapeItem extends BaseItem {
   radius: number;
   opacity: number;
   layer: "shapes";
+  /**
+   * Optional gradient fill. When present it overrides `fill`, so old projects
+   * (which never had this field) keep rendering exactly as before.
+   */
+  gradient?: ShapeGradient | null;
+}
+
+export interface ShapeGradient {
+  /** Two or more stops, colours as `#rrggbb`. */
+  stops: Array<{ offset: number; color: string }>;
+  /** Degrees clockwise: 0 points right, 90 points down. */
+  angle: number;
 }
 
 export interface TextItem extends BaseItem {
