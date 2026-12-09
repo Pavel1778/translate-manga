@@ -11,6 +11,7 @@ import type {
   LayersState,
   OcrChapterResult,
   OcrPageResult,
+  OcrRegionResult,
   OcrStatus,
   ProjectInfo,
   ProviderConfig,
@@ -324,6 +325,16 @@ export const ocrStatus = () => invoke<OcrStatus>("ocr_status");
 
 export const ocrPage = (pageIndex: number, language: string) =>
   invoke<OcrPageResult>("ocr_page", { pageIndex, language });
+
+/** Recognise only the selected rectangle of a page (the OCR tool). */
+export const ocrRegion = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  language: string
+) => invoke<OcrRegionResult>("ocr_region", { pageIndex, x, y, w, h, language });
 
 export const ocrChapter = (language: string, skipPages: number[] = []) =>
   invoke<OcrChapterResult>("ocr_chapter", { language, skipPages });

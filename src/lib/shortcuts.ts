@@ -44,6 +44,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   l: "lasso",
   c: "crop",
   k: "split",
+  o: "ocr",
   t: "text",
   u: "shape-rect",
   "1": "shape-rect",

@@ -439,6 +439,122 @@ pub fn recognize_page(
     })
 }
 
+/// A single recognised line inside a selected region, relative to the region
+/// origin (0..1 fractions of the region box) so the UI can draw a grid.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrLine {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub text: String,
+    pub confidence: f32,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OcrRegionResult {
+    pub text: String,
+    pub lines: Vec<OcrLine>,
+    pub confidence: f32,
+    pub width: u32,
+    pub height: u32,
+    pub language: String,
+    pub empty: bool,
+    pub elapsed_ms: u64,
+}
+
+/// Recognise text inside a page-local rectangle only. The caller passes the
+/// already-cropped region image so the backend never re-reads the whole strip.
+/// Tries several page-segmentation modes and keeps the pass that produced the
+/// most text, which handles both single bubbles (sparse) and dense lines.
+pub fn recognize_region(
+    region: &RgbImage,
+    language: &str,
+) -> Result<OcrRegionResult, String> {
+    let started = Instant::now();
+    let width = region.width().max(1);
+    let height = region.height().max(1);
+    let mut best: Option<(Vec<OcrRegion>, String)> = None;
+    let mut last_error: Option<String> = None;
+    for psm in ["6", "11", "4"] {
+        match recognize_psm(region, language, psm) {
+            Ok(tsv) => {
+                let regions = parse_tsv(&tsv, 0, language);
+                let score = regions
+                    .iter()
+                    .map(|entry| entry.text.trim().chars().count())
+                    .sum::<usize>();
+                let best_score = best
+                    .as_ref()
+                    .map(|(entries, _)| {
+                        entries
+                            .iter()
+                            .map(|entry| entry.text.trim().chars().count())
+                            .sum::<usize>()
+                    })
+                    .unwrap_or(0);
+                if best.is_none() || score > best_score {
+                    best = Some((regions, psm.to_string()));
+                }
+                if score > 0 && psm == "6" {
+                    // Dense single-block read already found text; stop early.
+                    break;
+                }
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let Some((regions, _)) = best else {
+        return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
+    };
+    let merged = merge_regions(regions, 0);
+    let mut lines = Vec::new();
+    let mut parts = Vec::new();
+    let mut weight = 0.0f32;
+    let mut confidence = 0.0f32;
+    for entry in &merged {
+        let text = entry.text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        lines.push(OcrLine {
+            x: (entry.x / width as f32).clamp(0.0, 1.0),
+            y: (entry.y / height as f32).clamp(0.0, 1.0),
+            w: (entry.w / width as f32).clamp(0.0, 1.0),
+            h: (entry.h / height as f32).clamp(0.0, 1.0),
+            text: text.to_string(),
+            confidence: entry.confidence,
+        });
+        parts.push(text.to_string());
+        let chars = text.chars().count() as f32;
+        weight += chars;
+        confidence += entry.confidence * chars;
+    }
+    // Order lines top-to-bottom, then left-to-right, for a natural reading order.
+    lines.sort_by(|a, b| {
+        (a.y * 1000.0)
+            .round()
+            .partial_cmp(&(b.y * 1000.0).round())
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    let text = parts.join("\n");
+    let confidence = if weight > 0.0 { confidence / weight } else { 0.0 };
+    Ok(OcrRegionResult {
+        empty: text.trim().is_empty(),
+        text,
+        lines,
+        confidence,
+        width,
+        height,
+        language: language.to_string(),
+        elapsed_ms: started.elapsed().as_millis() as u64,
+    })
+}
+
+
 pub fn chapter_targets(total: usize, skip: &[usize]) -> Vec<usize> {
     let skip: std::collections::HashSet<usize> = skip
         .iter()

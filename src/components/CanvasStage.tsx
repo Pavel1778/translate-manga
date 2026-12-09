@@ -119,6 +119,10 @@ interface Props {
   cropRect?: Selection | null;
   setCropRect?: (rect: Selection | null) => void;
   cropAspect?: number;
+  /** Fired when the OCR tool's selection drag ends with a usable rectangle. */
+  onOcrSelect?: (rect: Selection) => void;
+  /** Recognised lines of the current OCR selection (0..1 fractions of the box). */
+  ocrLines?: Array<{ x: number; y: number; w: number; h: number }>;
   splitPreview?: SplitPreview | null;
   editingTextId?: string | null;
   onItemsChange: (next: Item[], label: string) => void;
@@ -192,6 +196,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     cropRect = null,
     setCropRect,
     cropAspect = 0,
+    onOcrSelect,
+    ocrLines,
     splitPreview = null,
     editingTextId = null,
     onItemsChange,
@@ -667,7 +673,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     const scene = pointerScene();
     if (!scene) return;
 
-    if (tool === "crop") {
+    if (tool === "crop" || tool === "ocr") {
       handleCropDown(scene);
       setMode("crop");
       return;
@@ -823,7 +829,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       return;
     }
 
-    if (tool === "crop") {
+    if (tool === "crop" || tool === "ocr") {
       const drag = cropDragRef.current;
       if (drag && setCropRect) {
         if (drag.mode === "new") {
@@ -941,6 +947,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (cropDragRef.current) {
       cropDragRef.current = null;
       setMode("idle");
+      if (tool === "ocr" && cropRect && cropRect.w >= 4 && cropRect.h >= 4) {
+        onOcrSelect?.(cropRect);
+      }
       return;
     }
 
@@ -1541,6 +1550,20 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                     />
                   );
                 })}
+                {tool === "ocr" &&
+                  ocrLines?.map((line, index) => (
+                    <Rect
+                      key={`ocr-line-${index}`}
+                      x={cropRect.x + line.x * cropRect.w}
+                      y={cropRect.y + line.y * cropRect.h}
+                      width={Math.max(1, line.w * cropRect.w)}
+                      height={Math.max(1, line.h * cropRect.h)}
+                      stroke="#22d3ee"
+                      strokeWidth={1.5 / zoom}
+                      fill="rgba(34,211,238,0.12)"
+                      listening={false}
+                    />
+                  ))}
               </Group>
             )}
 

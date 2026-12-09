@@ -1016,6 +1016,45 @@ async fn ocr_page(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+/// Recognise text inside a page-local rectangle only (the OCR tool's selection).
+#[tauri::command]
+async fn ocr_region(
+    app: tauri::AppHandle,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    language: String,
+) -> Result<ocr::OcrRegionResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let crop = {
+            let state = app.state::<AppState>();
+            let guard = state.doc.lock().map_err(|_| lock_error())?;
+            let doc = guard.as_ref().ok_or_else(not_open)?;
+            let page = doc
+                .page_infos
+                .get(page_index)
+                .ok_or_else(|| format!("Страница {} не найдена", page_index + 1))?;
+            let page_width = page.width.min(doc.original.width()).max(1);
+            let page_top = page.y.min(doc.original.height().saturating_sub(1));
+            let page_height = page
+                .height
+                .min(doc.original.height().saturating_sub(page_top))
+                .max(1);
+            // Clamp the selection to the page, then read it from the original.
+            let rx = x.min(page_width.saturating_sub(1));
+            let ry = y.min(page_height.saturating_sub(1));
+            let rw = w.min(page_width - rx).max(1);
+            let rh = h.min(page_height - ry).max(1);
+            image::imageops::crop_imm(&doc.original, rx, page_top + ry, rw, rh).to_image()
+        };
+        ocr::recognize_region(&crop, &language)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
 #[tauri::command]
 async fn ocr_chapter(
     app: tauri::AppHandle,
@@ -1343,6 +1382,7 @@ pub fn run() {
             mark_session_clean,
             ocr_status,
             ocr_page,
+            ocr_region,
             ocr_chapter,
             ocr_cancel,
             clean_regions,
