@@ -80,3 +80,15 @@ export function cropTargetForRect(
   const h = Math.max(1, Math.min(Math.round(rect.h), page.height - y));
   return { pageIndex, x, y, w, h };
 }
+
+/**
+ * A crop/OCR rectangle is page-local. Once the active page changes, any
+ * rectangle drawn for the previous page is stale and must not be applied to the
+ * new one. Returns true when the editor should drop the current selection.
+ */
+export function shouldResetSelectionOnPageChange(
+  previousPage: number,
+  nextPage: number
+): boolean {
+  return previousPage !== nextPage;
+}
