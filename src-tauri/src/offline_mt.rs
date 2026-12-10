@@ -244,16 +244,15 @@ fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<
         .map_err(|error| format!("Модель повреждена (не ZIP): {error}"))?;
 
     let dest = pair_dir(root, from, to);
-    if dest.exists() {
-        fs::remove_dir_all(&dest).ok();
-    }
     let staging = root.join(format!(".staging_{from}_{to}"));
     if staging.exists() {
         fs::remove_dir_all(&staging).ok();
     }
     fs::create_dir_all(&staging).map_err(|error| format!("Не удалось создать каталог: {error}"))?;
 
-    // Find the inner directory that holds model/, sentencepiece.model.
+    // Extract into staging first. The existing installed model (if any) is left
+    // untouched until the new one is fully built and validated, so a corrupt
+    // download can never destroy a working model.
     let mut spm_path: Option<PathBuf> = None;
     let mut model_dir: Option<PathBuf> = None;
     for index in 0..zip.len() {
@@ -291,20 +290,39 @@ fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<
     let model_dir = model_dir.ok_or_else(|| "В архиве нет model.bin".to_string())?;
     let spm = spm_path.ok_or_else(|| "В архиве нет sentencepiece.model".to_string())?;
 
-    // Flatten: move model files to the pair root and add source/target spm.
-    let final_dir = dest.clone();
-    fs::create_dir_all(&final_dir).ok();
-    for name in ["model.bin", "config.json", "shared_vocabulary.json"] {
+    // Flatten into a fresh build dir, then validate it before touching `dest`.
+    let build = staging.join("__build");
+    fs::create_dir_all(&build).map_err(|error| format!("Не удалось создать каталог: {error}"))?;
+    fs::copy(model_dir.join("model.bin"), build.join("model.bin"))
+        .map_err(|error| format!("Не удалось скопировать model.bin: {error}"))?;
+    for name in ["config.json", "shared_vocabulary.json"] {
         let src = model_dir.join(name);
         if src.is_file() {
-            fs::copy(&src, final_dir.join(name)).ok();
+            fs::copy(&src, build.join(name)).ok();
         }
     }
-    fs::copy(&spm, final_dir.join("sentencepiece.model"))
+    fs::copy(&spm, build.join("sentencepiece.model"))
         .map_err(|error| format!("Не удалось скопировать tokenizer: {error}"))?;
-    fs::copy(&spm, final_dir.join("source.spm")).ok();
-    fs::copy(&spm, final_dir.join("target.spm")).ok();
+    fs::copy(&spm, build.join("source.spm"))
+        .map_err(|error| format!("Не удалось скопировать tokenizer: {error}"))?;
+    fs::copy(&spm, build.join("target.spm"))
+        .map_err(|error| format!("Не удалось скопировать tokenizer: {error}"))?;
 
+    let ready = build.join("model.bin").is_file()
+        && build.join("config.json").is_file()
+        && build.join("source.spm").is_file()
+        && build.join("target.spm").is_file();
+    if !ready {
+        fs::remove_dir_all(&staging).ok();
+        return Err("Модель неполная: нет model.bin/config.json/tokenizer".into());
+    }
+
+    // Swap atomically: drop the old model only now that the new one is ready.
+    if dest.exists() {
+        fs::remove_dir_all(&dest)
+            .map_err(|error| format!("Не удалось заменить модель: {error}"))?;
+    }
+    fs::rename(&build, &dest).map_err(|error| format!("Не удалось установить модель: {error}"))?;
     fs::remove_dir_all(&staging).ok();
     if !is_installed(root, from, to) {
         return Err("Модель установлена не полностью".into());
@@ -511,6 +529,70 @@ mod tests {
         std::env::remove_var("ZPS_DATA_DIR");
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("модели"));
+    }
+
+    fn write_minimal_argosmodel(path: &Path) {
+        use std::io::Write;
+        let file = fs::File::create(path).unwrap();
+        let mut writer = zip::ZipWriter::new(file);
+        let opts: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (name, body) in [
+            ("translate-x_y/model/model.bin", &b"fake-model"[..]),
+            ("translate-x_y/model/config.json", &b"{}"[..]),
+            ("translate-x_y/sentencepiece.model", &b"fake-spm"[..]),
+        ] {
+            writer.start_file(name, opts).unwrap();
+            writer.write_all(body).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+
+    #[test]
+    fn corrupt_archive_does_not_destroy_an_existing_model() {
+        let root = std::env::temp_dir().join(format!("zps-mt-corrupt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let dest = pair_dir(&root, "zh", "en");
+        fs::create_dir_all(&dest).unwrap();
+        // A pre-existing working model (marker files) that must survive.
+        for name in ["model.bin", "config.json", "source.spm", "target.spm"] {
+            fs::write(dest.join(name), b"old").unwrap();
+        }
+        let corrupt = root.join("bad.argosmodel");
+        fs::write(&corrupt, b"not a zip at all").unwrap();
+
+        let result = install_archive(&corrupt, &root, "zh", "en");
+        assert!(result.is_err());
+        // The old model is untouched because extraction failed before the swap.
+        assert!(
+            is_installed(&root, "zh", "en"),
+            "existing model must survive"
+        );
+        assert_eq!(fs::read(dest.join("model.bin")).unwrap(), b"old");
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn valid_archive_installs_and_replaces_cleanly() {
+        let root = std::env::temp_dir().join(format!("zps-mt-install-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let archive = root.join("ok.argosmodel");
+        write_minimal_argosmodel(&archive);
+
+        install_archive(&archive, &root, "x", "y").unwrap();
+        assert!(is_installed(&root, "x", "y"));
+        // Reinstalling over itself is idempotent and leaves a valid model.
+        install_archive(&archive, &root, "x", "y").unwrap();
+        assert!(is_installed(&root, "x", "y"));
+        // No leftover staging directories.
+        let leftovers = fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with(".staging_"))
+            .count();
+        assert_eq!(leftovers, 0);
+        fs::remove_dir_all(&root).ok();
     }
 
     /// Real offline translation through installed models. Ignored by default
