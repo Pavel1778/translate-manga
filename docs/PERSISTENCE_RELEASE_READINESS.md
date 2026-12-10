@@ -5,14 +5,15 @@
 
 ## 1. Что публикуется
 
-Четыре локальных коммита поверх `origin/main` (`77f31ea`):
+Пять коммитов в `main` (четыре инфраструктурных и документация результатов):
 
 | Коммит | Содержание |
 |---|---|
 | `91dc30c` | `.openhands/hooks.json` (SessionStart → setup.sh), `setup.sh` (persistent Redis dir), `docs/PERSISTENCE_AND_MCP_AUDIT.md` |
 | `4954472` | Уточнение документации по свежей sandbox |
 | `b423bed` | Усиление `setup.sh` и раздел release readiness |
-| текущий | Проверка запущенного Redis до создания каталога, итоги независимого аудита |
+| `01bbbf5` | Проверка запущенного Redis до создания каталога |
+| текущий | Результаты публикации и проверки новой sandbox |
 
 Файлы, входящие в публикацию:
 
@@ -87,10 +88,19 @@ grep -rInE 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,
 - Настройки Cloud восстанавливаются из
   `/workspace/.openhands-backup/settings-before.json` (не публиковать).
 
-## 8. Текущий статус
+## 8. Статус публикации (2026-12-10)
 
-- Локально всё проверено; push не выполнялся.
-- До публикации: автобутстрап работает только при переиспользовании persistent
-  `/workspace`; после публикации — и для новых sandbox.
-- Готовность: READY WITH LIMITATIONS (ограничения: Browser MCP без расширения,
-  эфемерность системных пакетов и `/mnt/data`).
+- Push выполнен: `77f31ea..01bbbf5 main -> main`, без force.
+- `HEAD` = `origin/main` = `01bbbf5`; рабочее дерево чистое; blob SHA файлов
+  совпадают с GitHub.
+- Проверка после push в новой sandbox `48yLU5YW…` (новая беседа):
+  - `.openhands/hooks.json` есть в клоне;
+  - `HookExecutionEvent` `SessionStart`, `exit_code=0`, stdout
+    `[setup] installing redis-server`, `redis started`, `created /mnt/data`;
+  - `redis-cli ping` → `PONG`;
+  - `/mnt/data` существует;
+  - Filesystem MCP: `/workspace /tmp /mnt/data`;
+  - Memory MCP: `MEMORY_FILE_PATH=/workspace/.openhands-memory/memory.jsonl`.
+- Остаётся: Browser MCP требует Chrome extension; системные пакеты и `/mnt/data`
+  по-прежнему эфемерны и пересоздаются хуком при каждом старте.
+- Готовность: PUSHED AND VERIFIED.
