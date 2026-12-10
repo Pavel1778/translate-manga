@@ -5,19 +5,21 @@
 
 ## 1. Что публикуется
 
-Три локальных коммита поверх `origin/main` (`77f31ea`):
+Четыре локальных коммита поверх `origin/main` (`77f31ea`):
 
 | Коммит | Содержание |
 |---|---|
 | `91dc30c` | `.openhands/hooks.json` (SessionStart → setup.sh), `setup.sh` (persistent Redis dir), `docs/PERSISTENCE_AND_MCP_AUDIT.md` |
 | `4954472` | Уточнение документации по свежей sandbox |
-| текущий | Усиление `setup.sh` и раздел release readiness |
+| `b423bed` | Усиление `setup.sh` и раздел release readiness |
+| текущий | Проверка запущенного Redis до создания каталога, итоги независимого аудита |
 
 Файлы, входящие в публикацию:
 
 - `.openhands/hooks.json` — новый, 14 строк.
-- `.openhands/setup.sh` — 2 изменения: persistent Redis dir и hardening
-  (права `700`, проверка `dir`, `timeout` для apt, код возврата 1 при недоступном Redis).
+- `.openhands/setup.sh` — persistent Redis dir и hardening
+  (права `700`, проверка `dir`, `timeout` для apt, код возврата 1 при недоступном Redis,
+  проверка уже запущенного Redis до создания каталога).
 - `docs/PERSISTENCE_AND_MCP_AUDIT.md` — фактическая архитектура и тесты.
 - `docs/PERSISTENCE_RELEASE_READINESS.md` — этот документ.
 
