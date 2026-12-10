@@ -17,7 +17,7 @@ ensure_redis() {
     fi
   fi
 
-  local dir="${ZPS_REDIS_DIR:-$HOME/.local/share/zps-redis}"
+  local dir="${ZPS_REDIS_DIR:-/workspace/.openhands-redis}"
   mkdir -p "$dir"
 
   if redis-cli -h 127.0.0.1 ping >/dev/null 2>&1; then
