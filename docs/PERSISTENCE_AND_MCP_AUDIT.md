@@ -55,9 +55,16 @@
 - Повторный запуск идемпотентен: `[setup] redis already running`, дублей Redis нет.
 - `setup.sh` совместим и с `bash`, и с `sh` (dash); `source` в нём не используется.
 
-Ограничение: локальный коммит не отправлен в GitHub, поэтому при пересоздании
-workspace с нуля (новый клон) хук исчезнет. Пока `/workspace` переиспользуется,
-хук сохраняется.
+Проверено на двух сценариях:
+
+1. Новая беседа в той же sandbox (тот же `/workspace`) — `hooks.json` присутствует,
+   хук выполнился, `/mnt/data` создан, Memory и Filesystem MCP получили новый конфиг.
+2. Новая беседа в новой sandbox (свежий клон из GitHub) — `hooks.json` **отсутствует**,
+   `/mnt/data` нет, `redis-server` нет. Причина: локальный коммит не отправлен в origin.
+
+Следствие: автозапуск работает при переиспользовании persistent `/workspace`, но не
+для brand-new sandbox, пока коммит не будет отправлен в `main` (push не выполнялся
+по условию задачи).
 
 ## 3. Redis
 
@@ -140,6 +147,14 @@ workspace с нуля (новый клон) хук исчезнет. Пока `/
 ## 9. Реальные тесты
 
 - Пересоздание sandbox: наблюдалось 3 раза (22:40, 04:04, 04:51) — persistence подтверждён.
+- Свежая sandbox (новая беседа, новый volume): без push хука нет —
+  `ls: cannot access '.openhands/hooks.json'`, `no-redis`, `/mnt/data` отсутствует.
+- Новая беседа в существующей sandbox: хук выполнился (`exit 0`, `[setup] created /mnt/data`),
+  Memory MCP записал в `/workspace/.openhands-memory/memory.jsonl` (105 байт), затем удалил
+  запись (файл 1 байт); Filesystem MCP вернул `/workspace /tmp /mnt/data` и записал/прочитал
+  `/mnt/data/zps-probe.txt`.
+- MCP-серверы запускаются на каждую беседу: новые процессы Memory/Filesystem появились
+  в 04:56:29 с `MEMORY_FILE_PATH` в окружении.
 - Bootstrap: запуск в чистой sandbox, повторный запуск, `exit 0`.
 - Redis: restart процесса, восстановление AOF, MCP SET/GET/DEL.
 - Memory: запись/чтение/удаление через MCP, проверка файла и env процесса.
