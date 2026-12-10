@@ -65,16 +65,20 @@
 - при недоступном Redis скрипт завершается с кодом `1` (SessionStart не может блокировать
   сессию, поэтому это безопасно и делает сбой видимым).
 
-Проверено на двух сценариях:
+Проверено на трёх сценариях:
 
 1. Новая беседа в той же sandbox (тот же `/workspace`) — `hooks.json` присутствует,
    хук выполнился, `/mnt/data` создан, Memory и Filesystem MCP получили новый конфиг.
-2. Новая беседа в новой sandbox (свежий клон из GitHub) — `hooks.json` **отсутствует**,
-   `/mnt/data` нет, `redis-server` нет. Причина: локальный коммит не отправлен в origin.
+2. Новая беседа в новой sandbox до публикации — `hooks.json` **отсутствовал**
+   (клон из `origin/main`), `/mnt/data` и `redis-server` отсутствовали.
+3. После публикации (`01bbbf5`) новая беседа в новой sandbox `48yLU5YW…`:
+   `hooks.json` есть в клоне, `HookExecutionEvent` `SessionStart`, `exit_code=0`,
+   stdout `[setup] installing redis-server`, `redis started`, `created /mnt/data`;
+   `redis-cli ping → PONG`; `/mnt/data` существует; Filesystem MCP вернул
+   `/workspace /tmp /mnt/data`; Memory MCP использует
+   `/workspace/.openhands-memory/memory.jsonl`.
 
-Следствие: автозапуск работает при переиспользовании persistent `/workspace`, но не
-для brand-new sandbox, пока коммит не будет отправлен в `main` (push не выполнялся
-по условию задачи).
+Следствие: после push автобутстрап работает и для brand-new sandbox.
 
 ## 3. Redis
 
@@ -181,8 +185,8 @@
 - `/mnt/data` эфемерен; без хука Filesystem MCP теряет корень.
 - Системные пакеты (Redis) ставятся при каждом старте; первый bootstrap занимает
   несколько секунд и требует сети.
-- Локальный коммит не отправлен в GitHub: при новом клоне workspace bootstrap-хук
-  исчезнет. Для постоянного решения нужен push в `main` (не выполнялся).
+- Изменения опубликованы в `main` (`01bbbf5`); brand-new sandbox проверен после push
+  (хук установил Redis, создал `/mnt/data`, MCP получили новый конфиг).
 - В Cloud settings нет платформенного поля hooks: `GET /api/v1/settings/schema` не содержит
   `hooks`/`hook_config`. Хуки задаются только репозиторием (`.openhands/hooks.json`)
   или плагинами, поэтому обойти push для новой sandbox нельзя.
