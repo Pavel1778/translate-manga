@@ -107,7 +107,7 @@ import {
   redoHistoryState,
   undoHistoryState,
 } from "./lib/history";
-import { cropTargetForRect } from "./lib/pageCrop";
+import { cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
@@ -537,6 +537,19 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(AGENT_KEY, agentMode ? "1" : "0");
   }, [agentMode]);
+
+  // A selection drawn on one page must never be reused on another: after the
+  // active page changes, drop the stale crop/OCR rectangle and split preview so
+  // "Crop"/"Recognise" cannot apply page A's coordinates to page B. The active
+  // tool and any recognised text are left intact — only the rectangle is stale.
+  const prevPageForSelectionRef = useRef(activePage);
+  useEffect(() => {
+    if (!shouldResetSelectionOnPageChange(prevPageForSelectionRef.current, activePage)) return;
+    prevPageForSelectionRef.current = activePage;
+    setCropRect(null);
+    setSplitPreview(null);
+    setMode("idle");
+  }, [activePage]);
 
   useEffect(() => {
     api

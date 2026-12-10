@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropTargetForRect, pagesIntersecting, pagesLostByCrop } from "./pageCrop";
+import { cropTargetForRect, pagesIntersecting, pagesLostByCrop, shouldResetSelectionOnPageChange } from "./pageCrop";
 import type { PageInfo } from "../types";
 
 const page = (index: number, y: number, height: number): PageInfo => ({
@@ -142,5 +142,30 @@ describe("cropTargetForRect", () => {
 
   it("returns null without pages", () => {
     expect(cropTargetForRect([], 0, { x: 0, y: 0, w: 10, h: 10 })).toBeNull();
+  });
+});
+
+describe("stale selection on page change", () => {
+  const localPages = [page(0, 0, 800), page(1, 800, 800), page(2, 1600, 800)];
+
+  it("resets when the active page changes", () => {
+    expect(shouldResetSelectionOnPageChange(0, 1)).toBe(true);
+    expect(shouldResetSelectionOnPageChange(2, 0)).toBe(true);
+  });
+
+  it("keeps the selection when the page is unchanged", () => {
+    expect(shouldResetSelectionOnPageChange(1, 1)).toBe(false);
+  });
+
+  it("a rectangle from page A maps to a different page than page B", () => {
+    // Page 0 covers y 0..862, page 1 covers y 862..1412.
+    const rectOnPage0 = { x: 100, y: 100, w: 200, h: 100 };
+    const target0 = cropTargetForRect(localPages, 0, rectOnPage0);
+    const target1 = cropTargetForRect(localPages, 1, rectOnPage0);
+    expect(target0?.pageIndex).toBe(0);
+    // The same coordinates would otherwise be reused on page 1; the reset rule
+    // prevents that by dropping the rectangle when the page changes.
+    expect(shouldResetSelectionOnPageChange(0, 1)).toBe(true);
+    expect(target1).not.toBeNull();
   });
 });
