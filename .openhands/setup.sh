@@ -21,11 +21,6 @@ ensure_redis() {
   fi
 
   local dir="${ZPS_REDIS_DIR:-/workspace/.openhands-redis}"
-  if ! mkdir -p "$dir" 2>/dev/null; then
-    log "cannot create $dir; redis not started"
-    return 0
-  fi
-  chmod 700 "$dir" 2>/dev/null || true
 
   if redis-cli -h 127.0.0.1 ping >/dev/null 2>&1; then
     local cur
@@ -38,6 +33,12 @@ ensure_redis() {
     redis_ok=1
     return 0
   fi
+
+  if ! mkdir -p "$dir" 2>/dev/null; then
+    log "cannot create $dir; redis not started"
+    return 0
+  fi
+  chmod 700 "$dir" 2>/dev/null || true
 
   redis-server --port 6379 --bind 127.0.0.1 --protected-mode yes \
     --dir "$dir" --appendonly yes --appendfsync everysec \
