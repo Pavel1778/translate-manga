@@ -202,3 +202,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `scripts/package_appimage_container.sh` (распаковывает linuxdeploy/appimagetool
   и запускает их напрямую с `APPIMAGE_EXTRACT_AND_RUN=1`). Готовый AppImage
   ~106 МБ: в git не кладётся (лимит 100 МБ), заливается как release asset.
+
+## v1.3.2 (RC, ветка `feature/v1.3.2-development`)
+
+- Работа начата от `v1.3.1` (`6374310`): коммит аудита `a0f8079` в этой копии
+  отсутствует, `main` (`41d99c1`) не трогали.
+- Импорт ZIP/CBZ — `src-tauri/src/archive.rs` + команда `open_archive`.
+  UI: «Файл → Импорт ZIP/CBZ…», `Ctrl+Shift+I`, кнопка на стартовом экране.
+  Архив можно передать аргументом командной строки.
+- Лимиты архива: 512 МБ файл, 64 МБ запись, 512 МБ суммарно, 4096 записей,
+  1000 страниц; запрещены traversal/абсолютные пути/Windows-разделители/
+  буква диска/симлинки/дубликаты/зарезервированные имена Windows. Распаковка
+  только в `zps-import-*`, удаляется через `Drop`.
+- Zip-bomb защита `.argosmodel` — `offline_mt.rs` (`InstallLimits`).
+- Тесты: frontend 281, Rust 175 + 11 ignored; clippy 24 → 6
+  (`too_many_arguments`); `verify_release.py --config-only` 15/15.
+- Артефакты: `releases/1.3.2/*.deb` (в git), AppImage 92,7 МБ (в git не
+  кладётся, правило `releases/*/*.AppImage`). SHA256SUMS проверен.
+- GUI: DEB и AppImage запущены под Xvfb с ZIP-архивом; скриншоты в
+  `docs/acceptance-v1.3.2/`.
+- Не проверено: Windows GUI, реальные OCR/MT ignored-тесты, вертикальный CJK,
+  качество pivot, updater signing, полный GUI-регресс.
