@@ -120,11 +120,7 @@ pub fn find_cuts(image: &RgbImage, max_height: u32, min_height: u32) -> Vec<u32>
 }
 
 fn sanitize_archive_name(value: &str) -> String {
-    let base = value
-        .rsplit(|character| character == '/' || character == '\\')
-        .next()
-        .unwrap_or("")
-        .trim();
+    let base = value.rsplit(['/', '\\']).next().unwrap_or("").trim();
     let cleaned: String = base
         .chars()
         .map(|character| {

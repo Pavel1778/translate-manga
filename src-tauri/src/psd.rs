@@ -160,8 +160,8 @@ pub fn write_psd(
     }
 
     for layer in &clipped {
-        let layer_width = layer.image.width() as u32;
-        let layer_height = layer.image.height() as u32;
+        let layer_width = layer.image.width();
+        let layer_height = layer.image.height();
         for channel in 0..4 {
             write_u16(&mut records, 0); // raw compression
             for y in 0..layer_height {
@@ -261,7 +261,7 @@ mod tests {
 
     fn padded_name_len(name: &str) -> usize {
         let mut len = 1 + name.len();
-        while len % 4 != 0 {
+        while !len.is_multiple_of(4) {
             len += 1;
         }
         len

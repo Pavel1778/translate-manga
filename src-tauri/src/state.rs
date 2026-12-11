@@ -97,12 +97,11 @@ pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
     Ok(decoded.to_rgb8())
 }
 
+type LayerPair = (Arc<Vec<u8>>, Arc<Vec<u8>>);
+
 /// Encode the clean and original layers, sharing one buffer when they hold the
 /// same pixels (the common case before any cleaning was done).
-fn encode_layer_pair(
-    clean: &RgbImage,
-    original: &RgbImage,
-) -> Result<(Arc<Vec<u8>>, Arc<Vec<u8>>), String> {
+fn encode_layer_pair(clean: &RgbImage, original: &RgbImage) -> Result<LayerPair, String> {
     if clean.dimensions() == original.dimensions() && clean.as_raw() == original.as_raw() {
         let shared = Arc::new(encode_png(clean)?);
         return Ok((shared.clone(), shared));
