@@ -72,6 +72,10 @@
 
 - Unicode-имена и каталоги в ZIP/CBZ покрыты тестом.
 - `Ctrl+Shift+I` добавлен как импорт архива и не перехватывает `Ctrl+I`.
+- Windows CI: `ct2rs-sys` собирает C++ с `/MT`, а `sentencepiece-sys` и Rust std
+  использовали `/MD`, из-за чего `cargo test` падал на LNK2038/LNK2005. Для
+  Windows check/tests/NSIS добавлен `RUSTFLAGS=-C target-feature=+crt-static`;
+  CI `windows-latest` теперь проходит (176 PASS, 11 ignored).
 - Clippy: 24 → 6 warnings (остались `too_many_arguments`).
 
 ## 3. ZIP/CBZ

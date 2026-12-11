@@ -631,8 +631,11 @@ GUI). Пункты без проверки — **OPEN / PARTIAL / BLOCKED / NOT 
 
 - **ID:** 1.3.2-08
 - **Описание:** нет реальной Windows VM для запуска NSIS.
-- **Статус:** BLOCKED.
-- **Доказательство:** CI matrix содержит `windows-latest`, но GUI не запускался.
+- **Статус:** PARTIAL: Rust build/tests на `windows-latest` — PASS (176, 11
+  ignored); GUI/NSIS — BLOCKED.
+- **Доказательство:** CI run после `2f433e5`; `RUSTFLAGS=-C
+  target-feature=+crt-static` устранил LNK2038/LNK2005 между ct2rs-sys и
+  sentencepiece-sys.
 - **Приоритет:** P3.
 - **Дальше:** Windows acceptance plan: установка NSIS, запуск, ZIP-импорт,
   OCR, экспорт, updater.
