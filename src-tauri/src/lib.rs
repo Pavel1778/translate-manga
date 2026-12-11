@@ -1,9 +1,11 @@
 pub mod ai;
 pub mod ai_settings;
+pub mod archive;
 pub mod cleaner;
 pub mod exporter;
 pub mod mt;
 pub mod ocr;
+pub mod offline_mt;
 pub mod pages;
 pub mod project;
 pub mod psd;
@@ -123,6 +125,49 @@ async fn open_chapter(
             result.image,
             title,
             Some(folder),
+            result.pages,
+            result.page_infos,
+        ));
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = None;
+        }
+        recovery::mark_dirty(None);
+        Ok(info)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn open_archive(app: tauri::AppHandle, path: String) -> Result<ChapterInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let archive = PathBuf::from(&path);
+        if !archive::is_supported_archive(&archive) {
+            return Err("Поддерживаются только архивы .zip и .cbz".to_string());
+        }
+        let result = archive::import_archive(&archive)?;
+        let title = archive
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("Глава")
+            .to_string();
+        let info = ChapterInfo {
+            width: result.image.width(),
+            height: result.image.height(),
+            pages: result.pages,
+            title: title.clone(),
+            path: path.clone(),
+            target_width: result.target_width,
+            pages_info: result.page_infos.clone(),
+            errors: result.errors,
+            warnings: result.warnings,
+        };
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        *guard = Some(Document::new(
+            result.image,
+            title,
+            Some(archive),
             result.pages,
             result.page_infos,
         ));
@@ -411,6 +456,24 @@ async fn crop_page(
     with_doc(state, "Обрезка страницы", |image, infos| {
         pages::crop_page(image, infos, page_index, x, y, w, h)
     })
+}
+
+/// Crop mode B: delete the selected rectangle and close the gap. Everything
+/// outside the selection survives; other pages are untouched.
+#[tauri::command]
+async fn delete_page_region(
+    state: State<'_, AppState>,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<DocInfo, String> {
+    with_doc(
+        state,
+        "Удаление выделенной области",
+        |image, infos| pages::delete_page_region(image, infos, page_index, x, y, w, h),
+    )
 }
 
 #[tauri::command]
@@ -1000,6 +1063,45 @@ async fn ocr_page(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+/// Recognise text inside a page-local rectangle only (the OCR tool's selection).
+#[tauri::command]
+async fn ocr_region(
+    app: tauri::AppHandle,
+    page_index: usize,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    language: String,
+) -> Result<ocr::OcrRegionResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let crop = {
+            let state = app.state::<AppState>();
+            let guard = state.doc.lock().map_err(|_| lock_error())?;
+            let doc = guard.as_ref().ok_or_else(not_open)?;
+            let page = doc
+                .page_infos
+                .get(page_index)
+                .ok_or_else(|| format!("Страница {} не найдена", page_index + 1))?;
+            let page_width = page.width.min(doc.original.width()).max(1);
+            let page_top = page.y.min(doc.original.height().saturating_sub(1));
+            let page_height = page
+                .height
+                .min(doc.original.height().saturating_sub(page_top))
+                .max(1);
+            // Clamp the selection to the page, then read it from the original.
+            let rx = x.min(page_width.saturating_sub(1));
+            let ry = y.min(page_height.saturating_sub(1));
+            let rw = w.min(page_width - rx).max(1);
+            let rh = h.min(page_height - ry).max(1);
+            image::imageops::crop_imm(&doc.original, rx, page_top + ry, rw, rh).to_image()
+        };
+        ocr::recognize_region(&crop, &language)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
 #[tauri::command]
 async fn ocr_chapter(
     app: tauri::AppHandle,
@@ -1235,6 +1337,51 @@ async fn mt_translate(request: mt::MtRequest) -> Result<String, String> {
     mt::translate(request).await
 }
 
+/// Offline translation status: which models are installed and usable.
+#[tauri::command]
+fn offline_mt_status() -> offline_mt::OfflineStatus {
+    offline_mt::status()
+}
+
+/// Every published Argos model, with an `installed` flag.
+#[tauri::command]
+async fn offline_mt_available() -> Result<Vec<offline_mt::ModelInfo>, String> {
+    offline_mt::available_models().await
+}
+
+/// Download and install a model, streaming progress events to the UI.
+#[tauri::command]
+async fn offline_mt_install(
+    app: tauri::AppHandle,
+    from_code: String,
+    to_code: String,
+    download_url: String,
+) -> Result<(), String> {
+    offline_mt::install_model(&from_code, &to_code, &download_url, |progress| {
+        let _ = app.emit("offline-mt-progress", progress);
+    })
+    .await
+}
+
+#[tauri::command]
+fn offline_mt_remove(from_code: String, to_code: String) -> Result<(), String> {
+    offline_mt::remove_model(&from_code, &to_code)
+}
+
+/// Translate text fully offline using installed CTranslate2 models.
+#[tauri::command]
+async fn offline_mt_translate(
+    from_code: String,
+    to_code: String,
+    text: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        offline_mt::translate(offline_mt::cache(), &from_code, &to_code, &text)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
 #[tauri::command]
 async fn ai_translate_batch(
     provider: ProviderConfig,
@@ -1276,6 +1423,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_chapter,
+            open_archive,
             startup_path,
             new_document,
             document_info,
@@ -1291,6 +1439,7 @@ pub fn run() {
             restore_brush,
             crop_region,
             crop_page,
+            delete_page_region,
             crop_vertical,
             remove_band,
             split_page,
@@ -1326,12 +1475,18 @@ pub fn run() {
             mark_session_clean,
             ocr_status,
             ocr_page,
+            ocr_region,
             ocr_chapter,
             ocr_cancel,
             clean_regions,
             export_chapter_v2,
             ai_translate_batch,
-            mt_translate
+            mt_translate,
+            offline_mt_status,
+            offline_mt_available,
+            offline_mt_install,
+            offline_mt_remove,
+            offline_mt_translate
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");

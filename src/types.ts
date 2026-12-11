@@ -13,6 +13,7 @@ export type Tool =
   | "lasso"
   | "crop"
   | "split"
+  | "ocr"
   | "text"
   | "shape-rect"
   | "shape-round"
@@ -308,6 +309,28 @@ export interface OcrRegion {
   excluded?: boolean;
 }
 
+/** A recognised line inside the OCR tool's selection, as 0..1 fractions. */
+export interface OcrLine {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  confidence: number;
+}
+
+/** Result of recognising only the OCR tool's selected rectangle. */
+export interface OcrRegionResult {
+  text: string;
+  lines: OcrLine[];
+  confidence: number;
+  width: number;
+  height: number;
+  language: string;
+  empty: boolean;
+  elapsedMs: number;
+}
+
 export type TranslationStatus = "pending" | "translated" | "edited" | "error";
 
 export interface TranslationItem {
@@ -414,6 +437,7 @@ export const TOOL_LABELS: Record<Tool, string> = {
   lasso: "Лассо",
   crop: "Обрезка",
   split: "Разрезание страницы",
+  ocr: "Распознавание текста (OCR)",
   text: "Текст",
   "shape-rect": "Прямоугольник",
   "shape-round": "Скруглённая плашка",

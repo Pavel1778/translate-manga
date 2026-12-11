@@ -11,6 +11,7 @@ import type {
   LayersState,
   OcrChapterResult,
   OcrPageResult,
+  OcrRegionResult,
   OcrStatus,
   ProjectInfo,
   ProviderConfig,
@@ -19,6 +20,9 @@ import type {
 
 export const openChapter = (path: string, recursive = false) =>
   invoke<ChapterInfo>("open_chapter", { path, recursive });
+
+export const openArchive = (path: string) =>
+  invoke<ChapterInfo>("open_archive", { path });
 
 export const startupPath = () => invoke<string | null>("startup_path");
 
@@ -84,6 +88,14 @@ export const cropPage = (
   h: number
 ) => invoke<DocInfo>("crop_page", { pageIndex, x, y, w, h });
 
+export const deletePageRegion = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) => invoke<DocInfo>("delete_page_region", { pageIndex, x, y, w, h });
+
 export const removeBand = (y0: number, y1: number) =>
   invoke<DocInfo>("remove_band", { y0, y1 });
 
@@ -139,9 +151,53 @@ export interface MtRequestPayload {
   text: string;
 }
 
+/** One published offline model and whether it is installed locally. */
+export interface OfflineModelInfo {
+  fromCode: string;
+  toCode: string;
+  fromName: string;
+  toName: string;
+  packageVersion: string;
+  downloadUrl: string;
+  sizeBytes: number | null;
+  installed: boolean;
+  pivotsViaEnglish: boolean;
+}
+
+export interface OfflineMtStatus {
+  modelsDir: string;
+  installedPairs: string[];
+  readyPairs: string[];
+  engineAvailable: boolean;
+}
+
+export interface OfflineDownloadProgress {
+  fromCode: string;
+  toCode: string;
+  received: number;
+  total: number | null;
+  done: boolean;
+  error: string | null;
+}
+
 /** Translate plain text through a non-LLM provider (LibreTranslate, DeepL). */
 export const mtTranslate = (request: MtRequestPayload) =>
   invoke<string>("mt_translate", { request });
+
+// --- Offline machine translation (CTranslate2 / Argos models) ---
+
+export const offlineMtStatus = () => invoke<OfflineMtStatus>("offline_mt_status");
+
+export const offlineMtAvailable = () => invoke<OfflineModelInfo[]>("offline_mt_available");
+
+export const offlineMtInstall = (fromCode: string, toCode: string, downloadUrl: string) =>
+  invoke<void>("offline_mt_install", { fromCode, toCode, downloadUrl });
+
+export const offlineMtRemove = (fromCode: string, toCode: string) =>
+  invoke<void>("offline_mt_remove", { fromCode, toCode });
+
+export const offlineMtTranslate = (fromCode: string, toCode: string, text: string) =>
+  invoke<string>("offline_mt_translate", { fromCode, toCode, text });
 
 export const historyRect = (index: number) =>
   invoke<[number, number, number, number] | null>("history_rect", { index });
@@ -316,6 +372,16 @@ export const ocrStatus = () => invoke<OcrStatus>("ocr_status");
 
 export const ocrPage = (pageIndex: number, language: string) =>
   invoke<OcrPageResult>("ocr_page", { pageIndex, language });
+
+/** Recognise only the selected rectangle of a page (the OCR tool). */
+export const ocrRegion = (
+  pageIndex: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  language: string
+) => invoke<OcrRegionResult>("ocr_region", { pageIndex, x, y, w, h, language });
 
 export const ocrChapter = (language: string, skipPages: number[] = []) =>
   invoke<OcrChapterResult>("ocr_chapter", { language, skipPages });

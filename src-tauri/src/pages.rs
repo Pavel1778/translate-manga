@@ -72,8 +72,7 @@ fn fit_width(image: RgbImage, width: u32) -> RgbImage {
     let height = ((image.height() as f64) * (width as f64) / (image.width().max(1) as f64))
         .round()
         .max(1.0) as u32;
-    let resized = image::imageops::resize(&image, width, height, FilterType::Lanczos3);
-    resized
+    image::imageops::resize(&image, width, height, FilterType::Lanczos3)
 }
 
 /// Place an image inside a white canvas of `width`, centered horizontally.
@@ -373,6 +372,83 @@ pub fn crop_page(
         if suffix_len > 0 && suffix_src < image.height() {
             blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
         }
+    }
+    Ok((output, new_infos))
+}
+
+/// Delete a page-local rectangle and close the gap vertically. This is the
+/// "delete selection" crop mode: everything outside the rectangle survives,
+/// the page shrinks by the rectangle's height, and other pages keep their
+/// pixels. Width is preserved (the region is removed as a full-width band of
+/// `h` rows starting at `y`), so the remaining content keeps its geometry.
+pub fn delete_page_region(
+    image: &RgbImage,
+    infos: &[PageInfo],
+    index: usize,
+    _x: u32,
+    y: u32,
+    _w: u32,
+    h: u32,
+) -> Result<(RgbImage, Vec<PageInfo>), String> {
+    let info = infos
+        .get(index)
+        .ok_or_else(|| "Страница не найдена".to_string())?
+        .clone();
+    let (top, bottom) = page_bounds(image, &info);
+    let strip_width = image.width();
+    let page_width = info.width.min(strip_width).max(1);
+    let page_height = bottom.saturating_sub(top).max(1);
+
+    let y = y.min(page_height.saturating_sub(1));
+    let h = h.min(page_height - y).max(1);
+    if h >= page_height {
+        return Err("Нельзя удалить всю страницу целиком — используйте «Удалить страницу»".into());
+    }
+    check_size(page_width, page_height - h)?;
+
+    let band_top = top + y;
+    let band_bottom = band_top + h;
+
+    let mut new_infos: Vec<PageInfo> = Vec::new();
+    for (i, previous) in infos.iter().enumerate() {
+        let (p_top, p_bottom) = page_bounds(image, previous);
+        if i < index {
+            new_infos.push(page_info_like(
+                previous,
+                p_top,
+                p_bottom - p_top,
+                strip_width,
+                previous.name.clone(),
+            ));
+        } else if i == index {
+            new_infos.push(page_info_like(
+                previous,
+                p_top,
+                (p_bottom - p_top).saturating_sub(h).max(1),
+                page_width,
+                previous.name.clone(),
+            ));
+        } else {
+            new_infos.push(page_info_like(
+                previous,
+                p_top.saturating_sub(h),
+                p_bottom - p_top,
+                strip_width,
+                previous.name.clone(),
+            ));
+        }
+    }
+    reindex(&mut new_infos);
+
+    let new_height = image.height().saturating_sub(h).max(1);
+    let mut output = RgbImage::from_pixel(strip_width, new_height, WHITE);
+    let prefix = band_top.min(new_height);
+    blit_rows(&mut output, 0, image, 0, prefix);
+    let suffix_src = band_bottom;
+    let suffix_dst = band_top;
+    let suffix_len = new_height.saturating_sub(suffix_dst);
+    if suffix_len > 0 && suffix_src < image.height() {
+        blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
     }
     Ok((output, new_infos))
 }
@@ -1034,7 +1110,7 @@ pub fn crop_imm_rgba(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Vec<u8
     for row in 0..height as usize {
         let offset = (y0 as usize + row) * stride + x0 as usize * 3;
         let line = &raw[offset..offset + width as usize * 3];
-        for chunk in line.chunks_exact(3) {
+        for chunk in line.as_chunks::<3>().0 {
             out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
         }
     }
@@ -1072,20 +1148,21 @@ pub fn page_thumbnail_rgba(
     for out_y in 0..thumb_h {
         let row_start =
             (out_y as u64 * source_height as u64 / thumb_h as u64) as usize + top as usize;
-        let row_end = (((out_y as u64 + 1) * source_height as u64 + thumb_h as u64 - 1)
-            / thumb_h as u64) as usize
+        let row_end = ((out_y as u64 + 1) * source_height as u64).div_ceil(thumb_h as u64) as usize
             + top as usize;
         let row_end = row_end.max(row_start + 1).min(image.height() as usize);
         for out_x in 0..thumb_w {
             let col_start = (out_x as u64 * width as u64 / thumb_w as u64) as usize;
-            let col_end = (((out_x as u64 + 1) * width as u64 + thumb_w as u64 - 1)
-                / thumb_w as u64) as usize;
+            let col_end = ((out_x as u64 + 1) * width as u64).div_ceil(thumb_w as u64) as usize;
             let col_end = col_end.max(col_start + 1).min(width as usize);
             let mut sum = [0u32; 3];
             let mut count = 0u32;
             for row in row_start..row_end {
                 let offset = row * stride + col_start * 3;
-                for chunk in raw[offset..offset + (col_end - col_start) * 3].chunks_exact(3) {
+                for chunk in raw[offset..offset + (col_end - col_start) * 3]
+                    .as_chunks::<3>()
+                    .0
+                {
                     sum[0] += chunk[0] as u32;
                     sum[1] += chunk[1] as u32;
                     sum[2] += chunk[2] as u32;

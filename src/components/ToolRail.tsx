@@ -13,6 +13,7 @@ import {
   Pipette,
   RectangleHorizontal,
   Scissors,
+  ScanText,
   Square,
   SquareDashed,
   Stamp,
@@ -27,6 +28,7 @@ interface Props {
   setTool: (tool: Tool) => void;
   color: string;
   setColor: (color: string) => void;
+  onToolContextMenu?: (tool: Tool, event: { clientX: number; clientY: number }) => void;
 }
 
 const GROUPS: Array<Array<{ id: Tool; icon: typeof MousePointer2 }>> = [
@@ -37,6 +39,7 @@ const GROUPS: Array<Array<{ id: Tool; icon: typeof MousePointer2 }>> = [
   [
     { id: "crop", icon: Crop },
     { id: "split", icon: Scissors },
+    { id: "ocr", icon: ScanText },
   ],
   [
     { id: "rect", icon: SquareDashed },
@@ -61,7 +64,7 @@ const GROUPS: Array<Array<{ id: Tool; icon: typeof MousePointer2 }>> = [
   [{ id: "inpaint", icon: Droplets }],
 ];
 
-export default function ToolRail({ tool, setTool, color, setColor }: Props) {
+export default function ToolRail({ tool, setTool, color, setColor, onToolContextMenu }: Props) {
   return (
     <aside
       className="flex w-14 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-surface py-2"
@@ -83,6 +86,15 @@ export default function ToolRail({ tool, setTool, color, setColor }: Props) {
                     : "border-transparent text-muted hover:bg-panel2 hover:text-body"
                 }`}
                 onClick={() => setTool(id)}
+                onContextMenu={(event) => {
+                  if (!onToolContextMenu) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onToolContextMenu(id, {
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                  });
+                }}
                 aria-pressed={active}
                 title={shortcut ? `${TOOL_LABELS[id]} (${shortcut})` : TOOL_LABELS[id]}
               >

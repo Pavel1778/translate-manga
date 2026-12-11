@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      linux_only:
+        description: "Собрать только Linux (Windows EXE не обязателен)"
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "v*"
@@ -193,6 +198,7 @@ jobs:
   build-windows:
     name: Windows NSIS
     needs: verify
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.linux_only != 'true'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -293,8 +299,12 @@ jobs:
     name: Assemble and publish release
     needs: [verify, build-linux, build-windows]
     if: >-
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
+      always() &&
+      needs.verify.result == 'success' &&
+      needs.build-linux.result == 'success' &&
+      (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -318,8 +328,12 @@ jobs:
             \( -name '*.deb' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.sig' -o -name 'latest-*.json' \) \
             -exec cp -v {} release/ \;
           test -n "$(find release -name '*.deb' -print -quit)"
-          test -n "$(find release -name '*.exe' -print -quit)"
           test -n "$(find release -name '*.AppImage' -print -quit)"
+          if [ "${{ github.event.inputs.linux_only }}" = "true" ]; then
+            echo "Linux-only release: Windows EXE не требуется."
+          else
+            test -n "$(find release -name '*.exe' -print -quit)"
+          fi
 
       - name: Merge latest.json fragments
         shell: bash
@@ -340,15 +354,42 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Verify assembled release
-        run: python3 scripts/verify_release.py --version "${{ needs.verify.outputs.version }}" --releases-dir release
+        shell: bash
+        run: |
+          if [ "${{ github.event.inputs.linux_only }}" = "true" ]; then
+            python3 scripts/verify_release.py --version "${{ needs.verify.outputs.version }}" --releases-dir release --linux-only
+          else
+            python3 scripts/verify_release.py --version "${{ needs.verify.outputs.version }}" --releases-dir release
+          fi
+
+      - name: Detect updater secrets
+        id: signing
+        shell: bash
+        env:
+          PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          ENDPOINT: ${{ secrets.TAURI_UPDATER_ENDPOINT }}
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$PUBKEY" ] && [ -n "$ENDPOINT" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Require signed updater manifest
+        if: steps.signing.outputs.enabled == 'true'
         shell: bash
         run: |
           if [ ! -f release/latest.json ]; then
-            echo "::error::latest.json отсутствует. Настройте TAURI_UPDATER_PUBKEY, TAURI_UPDATER_ENDPOINT и TAURI_SIGNING_PRIVATE_KEY."
+            echo "::error::latest.json отсутствует при настроенных updater-секретах."
             exit 1
           fi
+
+      - name: Warn about unsigned release
+        if: steps.signing.outputs.enabled != 'true'
+        shell: bash
+        run: |
+          echo "::warning::Updater-секреты не настроены; latest.json не публикуется, сборка остаётся неподписанной."
 
       - name: Upload assembled release artifact
         uses: actions/upload-artifact@v4
