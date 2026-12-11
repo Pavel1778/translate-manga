@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod ai_settings;
+pub mod archive;
 pub mod cleaner;
 pub mod exporter;
 pub mod mt;
@@ -124,6 +125,49 @@ async fn open_chapter(
             result.image,
             title,
             Some(folder),
+            result.pages,
+            result.page_infos,
+        ));
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = None;
+        }
+        recovery::mark_dirty(None);
+        Ok(info)
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+async fn open_archive(app: tauri::AppHandle, path: String) -> Result<ChapterInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let archive = PathBuf::from(&path);
+        if !archive::is_supported_archive(&archive) {
+            return Err("Поддерживаются только архивы .zip и .cbz".to_string());
+        }
+        let result = archive::import_archive(&archive)?;
+        let title = archive
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("Глава")
+            .to_string();
+        let info = ChapterInfo {
+            width: result.image.width(),
+            height: result.image.height(),
+            pages: result.pages,
+            title: title.clone(),
+            path: path.clone(),
+            target_width: result.target_width,
+            pages_info: result.page_infos.clone(),
+            errors: result.errors,
+            warnings: result.warnings,
+        };
+        let state = app.state::<AppState>();
+        let mut guard = state.doc.lock().map_err(|_| lock_error())?;
+        *guard = Some(Document::new(
+            result.image,
+            title,
+            Some(archive),
             result.pages,
             result.page_infos,
         ));
@@ -1379,6 +1423,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_chapter,
+            open_archive,
             startup_path,
             new_document,
             document_info,

@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   BookOpenCheck,
   Download,
+  FileArchive,
   FileImage,
   FolderOpen,
   History,
@@ -590,7 +591,7 @@ export default function App() {
       }
       try {
         const path = await api.startupPath();
-        if (path) await openChapterAt(path);
+        if (path) await openChapterAt(path, false, /\.(zip|cbz)$/i.test(path));
       } catch {
         // no startup path
       }
@@ -1741,10 +1742,10 @@ export default function App() {
   );
 
   const openChapterAt = useCallback(
-    async (path: string, recursive = recursiveImport) => {
-      setBusy("Импортирую страницы…");
+    async (path: string, recursive = recursiveImport, archive = false) => {
+      setBusy(archive ? "Распаковываю архив…" : "Импортирую страницы…");
       try {
-        const info = await api.openChapter(path, recursive);
+        const info = archive ? await api.openArchive(path) : await api.openChapter(path, recursive);
         const docInfo: DocInfo = {
           width: info.width,
           height: info.height,
@@ -1813,6 +1814,21 @@ export default function App() {
     if (typeof selected !== "string") return;
     await openChapterAt(selected);
   }, [openChapterAt]);
+
+  const openArchive = useCallback(async () => {
+    const selected = await openDialog({
+      directory: false,
+      multiple: false,
+      title: "Импорт главы из ZIP/CBZ",
+      filters: [{ name: "Архивы глав", extensions: ["zip", "cbz", "ZIP", "CBZ"] }],
+    });
+    if (typeof selected !== "string") return;
+    if (!/\.(zip|cbz)$/i.test(selected)) {
+      notify("Выберите архив .zip или .cbz");
+      return;
+    }
+    await openChapterAt(selected, false, true);
+  }, [notify, openChapterAt]);
 
   const openProject = useCallback(async () => {
     const selected = await openDialog({
@@ -2813,6 +2829,9 @@ export default function App() {
         case "file.open":
           void openFolder();
           break;
+        case "file.openArchive":
+          void openArchive();
+          break;
         case "file.openProject":
           void openProject();
           break;
@@ -2908,6 +2927,7 @@ export default function App() {
     groupSelected,
     mode,
     newProject,
+    openArchive,
     openFolder,
     openProject,
     pasteClipboard,
@@ -3493,7 +3513,10 @@ export default function App() {
       label: "Файл",
       items: [
         menuEntry("Новый проект", () => void newProject(), { shortcut: "Ctrl+N" }),
-        menuEntry("Открыть главу…", () => void openFolder(), { shortcut: "Ctrl+O" }),
+        menuEntry("Открыть папку с главой…", () => void openFolder(), { shortcut: "Ctrl+O" }),
+        menuEntry("Импорт ZIP/CBZ…", () => void openArchive(), {
+          shortcut: "Ctrl+Shift+I",
+        }),
         menuEntry("Открыть проект…", () => void openProject(), { shortcut: "Ctrl+Shift+O" }),
         separator,
         menuEntry("Сохранить", () => void saveProject(), {
@@ -4099,6 +4122,9 @@ export default function App() {
                     <button className="btn btn-primary h-11" onClick={openFolder}>
                       <FolderOpen size={18} /> Открыть папку с главой
                     </button>
+                    <button className="btn h-11" onClick={openArchive}>
+                      <FileArchive size={18} /> Импортировать ZIP/CBZ
+                    </button>
                     <button className="btn h-11" onClick={openProject}>
                       <Download size={18} /> Открыть проект .zpproj
                     </button>
@@ -4110,12 +4136,9 @@ export default function App() {
                     </button>
                   </div>
                   <p className="mt-5 text-[11px] text-muted">
-                    JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF. Формат определяется по содержимому.
-                    Натуральная сортировка: 1, 2, … 109. Повреждённые страницы пропускаются с отчётом.
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted">
-                    Импорт из папки. ZIP/CBZ не импортируются — распакуйте архив в папку
-                    (ZIP/CBZ доступны только для экспорта).
+                    JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF из папки или архива ZIP/CBZ.
+                    Формат определяется по содержимому. Натуральная сортировка: 1, 2, … 109.
+                    Повреждённые страницы пропускаются с отчётом.
                   </p>
                 </div>
               </div>

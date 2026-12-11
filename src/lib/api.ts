@@ -21,6 +21,9 @@ import type {
 export const openChapter = (path: string, recursive = false) =>
   invoke<ChapterInfo>("open_chapter", { path, recursive });
 
+export const openArchive = (path: string) =>
+  invoke<ChapterInfo>("open_archive", { path });
+
 export const startupPath = () => invoke<string | null>("startup_path");
 
 export const documentInfo = () => invoke<DocInfo>("document_info");
