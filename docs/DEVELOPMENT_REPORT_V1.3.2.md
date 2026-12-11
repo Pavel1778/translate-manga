@@ -2,7 +2,7 @@
 
 ## 1. Git и интеграция
 
-Итог: `main` = `d617429` (docs-only коммит после релиза), тег `v1.3.2` → `93d9504`, релиз
+Итог: `main` содержит post-release docs-коммиты; тег `v1.3.2` → `93d9504`, релиз
 https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2.
 Локальная `feature/v1.3.2-development` и удалённые `fix/ux-ocr-offline-1.3.1`,
 `fix/openhands-mcp-environment` удалены после проверки; осталась `main`.
