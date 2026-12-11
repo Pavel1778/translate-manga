@@ -29,7 +29,8 @@
 | Updater signing | PARTIAL (нет production-секретов) |
 | Linux DEB | PASS (сборка/установка/запуск) |
 | Linux AppImage | PASS (сборка/запуск) |
-| SHA256SUMS | PASS (`sha256sum -c`) |
+| SHA256SUMS | PASS (`sha256sum -c`, включая скачанные из GitHub Release) |
+| GitHub Release | PASS: https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2 |
 
 ## Команды и результаты
 

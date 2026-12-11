@@ -2,6 +2,11 @@
 
 ## 1. Git и интеграция
 
+Итог: `main` = `93d9504`, тег `v1.3.2` → `93d9504`, релиз
+https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2.
+Локальная `feature/v1.3.2-development` и удалённые `fix/ux-ocr-offline-1.3.1`,
+`fix/openhands-mcp-environment` удалены после проверки; осталась `main`.
+
 Исходное состояние перед интеграцией:
 
 - `main` / `origin/main`: `41d99c1` (v1.3.0 + инфраструктура OpenHands).
@@ -169,14 +174,14 @@ Xvfb 1600×1000, реальная debug-сборка, ZIP из 3 страниц:
 
 ## 7. Релизные артефакты
 
-- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.deb`;
-- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.AppImage` (не коммитится
-  из-за правила `releases/*/*.AppImage`, но публикуется как release asset);
-- `releases/1.3.2/SHA256SUMS.txt`;
-- `releases/1.3.2/RELEASE_NOTES.md`, `KNOWN_LIMITATIONS.md`.
+Опубликованы в GitHub Release v1.3.2:
 
-Артефакты пересобираются после финальных исправлений; SHA256 фиксируется в
-GitHub Release.
+- `zato-pereveli-studio_1.3.2_amd64.deb` (6 235 142 байт);
+- `zato-pereveli-studio_1.3.2_amd64.AppImage` (97 176 056 байт);
+- `SHA256SUMS.txt`;
+- `RELEASE_NOTES.md`, `KNOWN_LIMITATIONS.md`.
+
+SHA256 скачанных обратно файлов проверен: `sha256sum -c` — оба `OK`.
 
 ## 8. Ограничения
 

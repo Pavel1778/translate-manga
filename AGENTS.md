@@ -230,7 +230,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   и запускает их напрямую с `APPIMAGE_EXTRACT_AND_RUN=1`). Готовый AppImage
   ~106 МБ: в git не кладётся (лимит 100 МБ), заливается как release asset.
 
-## v1.3.2 (merged into `main`)
+## v1.3.2 (released, `main`)
 
 - Ветка `feature/v1.3.2-development` влита в `main` merge-коммитом `fd9d77f`;
   сохранены и линия 1.3.1, и инфраструктура OpenHands из `main`.
@@ -255,5 +255,10 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   End/Home, Split View; скриншоты в `docs/acceptance-v1.3.2/`.
 - Windows: CI `windows-latest` собирает и проходит тесты (176 PASS, 11 ignored)
   с `RUSTFLAGS=-C target-feature=+crt-static`; GUI/NSIS не проверялись.
+- Релиз: tag `v1.3.2` → `93d9504`,
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2 (Linux-only,
+  DEB + AppImage + SHA256SUMS, скачанные файлы проверены).
+- Ветки `feature/v1.3.2-development`, `fix/ux-ocr-offline-1.3.1`,
+  `fix/openhands-mcp-environment` удалены после интеграции; осталась `main`.
 - Не проверено: Windows GUI, AI LLM с ключом, вертикальный CJK отдельно,
   качество pivot на длинных текстах, updater signing, полный GUI-регресс.

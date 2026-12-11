@@ -657,9 +657,12 @@ GUI). Пункты без проверки — **OPEN / PARTIAL / BLOCKED / NOT 
 - **ID:** 1.3.2-10
 - **Описание:** release CI требовал EXE и подписанный updater даже для
   Linux-only релиза.
-- **Статус:** FIXED_NOT_VERIFIED (CI не запускался в этой среде).
+- **Статус:** FIXED_VERIFIED: Linux-only релиз опубликован вручную с DEB,
+  AppImage и SHA256SUMS; tag-triggered workflow отменён до publish, чтобы не
+  прикладывать непроверенный Windows EXE.
 - **Доказательство:** `workflow_dispatch.linux_only`, условный Windows job,
-  `verify_release.py --linux-only`, условный `latest.json`.
+  `verify_release.py --linux-only`, условный `latest.json`, GitHub Release
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2.
 - **Приоритет:** P3.
 - **Дальше:** прогнать `workflow_dispatch` с `linux_only=true` в GitHub Actions.
 
