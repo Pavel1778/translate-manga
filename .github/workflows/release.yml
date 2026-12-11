@@ -246,6 +246,7 @@ jobs:
           TAURI_UPDATER_ENDPOINT: ${{ secrets.TAURI_UPDATER_ENDPOINT }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RUSTFLAGS: "-C target-feature=+crt-static"
         run: |
           python scripts/configure_updater.py
           npx tauri build --bundles nsis --config src-tauri/tauri.production.conf.json
@@ -253,6 +254,8 @@ jobs:
       - name: Build unsigned NSIS installer
         if: steps.signing.outputs.enabled != 'true'
         shell: bash
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
         run: |
           echo "::warning::Production updater secrets are not configured; building an unsigned installer."
           npx tauri build --bundles nsis

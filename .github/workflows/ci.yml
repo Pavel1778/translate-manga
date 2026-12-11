@@ -91,10 +91,16 @@ jobs:
 
       - name: Check
         working-directory: src-tauri
+        env:
+          # ct2rs-sys builds its C++ runtime with /MT on Windows; keep
+          # sentencepiece-sys and Rust std on the same static CRT.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo check --locked
 
       - name: Unit tests
         working-directory: src-tauri
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo test --lib --locked
 
   release-config:
