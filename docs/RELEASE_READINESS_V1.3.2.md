@@ -1,10 +1,13 @@
 # Готовность к релизу v1.3.2
 
-## Вердикт на момент подготовки
+## Вердикт
 
-**READY — NOT PUBLISHED** (Linux-only, без production updater signing).
-Публикация выполняется отдельным этапом; после неё статус меняется на
-`RELEASED — WITH LIMITATIONS`.
+**RELEASED — WITH LIMITATIONS.**
+
+Linux-only релиз опубликован: https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
+(тег `v1.3.2` → `93d9504`). Production updater signing отсутствует, Windows
+GUI/NSIS не проверялся, AI LLM-провайдеры без ключа — ограничения указаны
+в release notes и `KNOWN_LIMITATIONS.md`.
 
 ## Что готово и проверено
 
@@ -64,9 +67,14 @@
 
 ## Артефакты
 
-- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.deb`
-- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.AppImage` (92,7 МБ)
-- `releases/1.3.2/SHA256SUMS.txt`
+Опубликованы в GitHub Release v1.3.2:
+
+- `zato-pereveli-studio_1.3.2_amd64.deb` (6 235 142 байт)
+- `zato-pereveli-studio_1.3.2_amd64.AppImage` (97 176 056 байт)
+- `SHA256SUMS.txt`
+- `RELEASE_NOTES.md`, `KNOWN_LIMITATIONS.md`
+
+SHA256 скачанных из релиза файлов проверен: оба `OK`.
 - AppImage намеренно исключён из git правилом `releases/*/*.AppImage`; файл
   публикуется как release asset.
 
