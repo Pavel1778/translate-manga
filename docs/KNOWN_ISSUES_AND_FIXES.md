@@ -814,8 +814,9 @@ PARTIAL. VERIFIED ставится только после реального т
 
 ## 1.4.0-09. Windows GUI/NSIS
 
-- **Статус:** BLOCKED — нет Windows VM. CI `windows-latest` собирает и
-  проходит Rust-тесты; установщик не запускался.
+- **Статус:** PARTIAL — CI `windows-latest` собрал проект и прошёл Rust-тесты
+  (192 PASS, 12 ignored, run 48888245306); GUI и NSIS не запускались, нет
+  Windows VM.
 - **Дальше:** Windows acceptance: NSIS, запуск, ZIP, OCR, экспорт, updater.
 
 ## 1.4.0-10. AI LLM-провайдеры
