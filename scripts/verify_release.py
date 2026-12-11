@@ -331,7 +331,7 @@ def check_appimage(path: Path) -> None:
         fail(f"AppImage {path.name}: неверная сигнатура {magic!r}")
 
 
-def check_artifacts(releases: Path, version: str) -> None:
+def check_artifacts(releases: Path, version: str, linux_only: bool = False) -> None:
     if not releases.is_dir():
         fail("нет каталога releases/")
         return
@@ -343,7 +343,10 @@ def check_artifacts(releases: Path, version: str) -> None:
     for path in debs:
         check_deb(path, version)
     if not exes:
-        fail("нет EXE-артефакта")
+        if linux_only:
+            ok("EXE не требуется для Linux-only релиза")
+        else:
+            fail("нет EXE-артефакта")
     for path in exes:
         check_exe(path)
     if not appimages:
@@ -363,6 +366,11 @@ def main() -> int:
     parser.add_argument("--version", default=None)
     parser.add_argument("--releases-dir", type=Path, default=ROOT / "releases")
     parser.add_argument("--config-only", action="store_true")
+    parser.add_argument(
+        "--linux-only",
+        action="store_true",
+        help="Linux-only релиз: EXE не обязателен, Linux-артефакты проверяются как обычно",
+    )
     parser.add_argument("--strict", action="store_true", help="BLOCKED считать ошибкой")
     args = parser.parse_args()
 
@@ -375,7 +383,7 @@ def main() -> int:
     if not args.config_only:
         check_gitignore(args.releases_dir)
         check_checksums(args.releases_dir, version)
-        check_artifacts(args.releases_dir, version)
+        check_artifacts(args.releases_dir, version, linux_only=args.linux_only)
 
     print("\n=== Summary ===")
     print(f"PASS: {len(PASSES)}  FAIL: {len(FAILURES)}  BLOCKED: {len(BLOCKED)}")

@@ -24,4 +24,17 @@ describe("machine translation panel helpers", () => {
     expect(DEFAULT_ENDPOINTS.libretranslate).toBe("https://libretranslate.com");
     expect(DEFAULT_ENDPOINTS.deepl).toBe("https://api-free.deepl.com");
   });
+
+  it("offers the full language list for the offline provider too", () => {
+    // Offline pivots through English, so it exposes the same codes; whether a
+    // pair actually works depends on the installed models, which the backend
+    // reports via readyPairs.
+    expect(languagesFor("offline").length).toBeGreaterThan(20);
+    expect(DEFAULT_ENDPOINTS.offline).toBe("");
+  });
+
+  it("hides auto-detect for the offline provider (no auto model)", () => {
+    expect(languagesFor("offline").some((l) => l.code === "auto")).toBe(false);
+    expect(languagesFor("libretranslate").some((l) => l.code === "auto")).toBe(true);
+  });
 });

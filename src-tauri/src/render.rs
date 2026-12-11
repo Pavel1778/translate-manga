@@ -25,7 +25,7 @@ impl FontCache {
             .faces()
             .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
             .collect();
-        names.sort_by(|left, right| left.to_lowercase().cmp(&right.to_lowercase()));
+        names.sort_by_key(|left| left.to_lowercase());
         names.dedup();
         names
     }
@@ -77,6 +77,12 @@ impl FontCache {
         } else {
             None
         }
+    }
+}
+
+impl Default for FontCache {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -385,7 +391,7 @@ fn estimate_line_count(text: &str, width: f32, font_size: f32, glyph_ratio: f32)
             if paragraph.is_empty() {
                 1
             } else {
-                (paragraph.chars().count() + per_line - 1) / per_line
+                paragraph.chars().count().div_ceil(per_line)
             }
         })
         .sum()
@@ -407,7 +413,7 @@ fn estimate_vertical_columns(
             if length == 0 {
                 1
             } else {
-                (length + max_rows - 1) / max_rows
+                length.div_ceil(max_rows)
             }
         })
         .sum::<usize>()

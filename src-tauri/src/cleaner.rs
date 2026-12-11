@@ -544,19 +544,13 @@ pub fn inpaint_patch(image: &RgbImage, mask: &[u8], method: &str) -> RgbImage {
     output
 }
 
-fn fill_pyramid(
-    buffer: &mut Vec<f32>,
-    known: &mut Vec<bool>,
-    width: usize,
-    height: usize,
-    depth: usize,
-) {
+fn fill_pyramid(buffer: &mut [f32], known: &mut [bool], width: usize, height: usize, depth: usize) {
     if depth >= 10 || width <= 2 || height <= 2 || known.iter().all(|value| *value) {
         return;
     }
 
-    let new_width = (width + 1) / 2;
-    let new_height = (height + 1) / 2;
+    let new_width = width.div_ceil(2);
+    let new_height = height.div_ceil(2);
     let mut coarse = vec![0f32; new_width * new_height * 3];
     let mut coarse_known = vec![false; new_width * new_height];
 
