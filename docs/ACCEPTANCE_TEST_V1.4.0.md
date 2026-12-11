@@ -29,7 +29,7 @@
 | Linux DEB | PASS | `releases/1.4.0/*.deb`, `dpkg -i`, запуск |
 | Linux AppImage | PASS | `releases/1.4.0/*.AppImage`, запуск |
 | SHA256SUMS | PASS | `sha256sum -c` |
-| Windows Rust build/tests | PASS (CI) | `windows-latest` |
+| Windows Rust build/tests | PASS (CI) | `windows-latest`: 192 PASS, 12 ignored, run [48888245306](https://github.com/Pavel1778/translate-manga/actions/runs/48888245306) |
 | Windows GUI/NSIS | BLOCKED | нет Windows VM |
 | AI LLM-провайдеры | NOT TESTED | нет ключа |
 | Updater signing | PARTIAL | нет production-секретов |

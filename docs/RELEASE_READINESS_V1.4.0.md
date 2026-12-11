@@ -28,6 +28,7 @@ updater signing, качество pivot на длинных текстах, по
 | SHA256SUMS | PASS |
 | Секреты не найдены | PASS |
 | Документация обновлена | PASS |
+| Windows Rust build/tests (CI) | PASS — 192 PASS, 12 ignored |
 | Windows GUI/NSIS | BLOCKED |
 | AI LLM с ключом | NOT TESTED |
 | Updater signing | BLOCKED (нет ключей) |
