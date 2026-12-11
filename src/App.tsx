@@ -1365,6 +1365,7 @@ export default function App() {
       } else if (next === "ocr") {
         // The OCR tool reuses the selection rectangle; keep whatever the user
         // already drew instead of wiping it when they switch to OCR.
+        setRightTab("ocr");
       } else {
         setCropRect(null);
       }
@@ -1496,6 +1497,7 @@ export default function App() {
     async (rect: Selection, language: string) => {
       const target = cropTargetForRect(pages, activePageRef.current, rect);
       if (!target) {
+        setRightTab("ocr");
         setOcrToolError("Не удалось определить страницу для распознавания");
         return;
       }
@@ -1512,13 +1514,14 @@ export default function App() {
         );
         setOcrToolResult(result);
         setOcrToolText(result.text);
+        setRightTab("ocr");
         if (result.empty) {
           notify("Текст в выделенной области не найден");
         } else {
-          setRightTab("ocr");
           notify(`Распознано символов: ${result.text.length}`);
         }
       } catch (error) {
+        setRightTab("ocr");
         setOcrToolError(String(error));
         setOcrToolResult(null);
       } finally {

@@ -44,14 +44,25 @@ export default function TextOverlay({
   }, [autoFocus, item.id]);
 
   useEffect(() => {
+    // The click that inserts a text block mounts this overlay while the same
+    // pointerdown is still bubbling. A capture listener added at that moment
+    // would close the freshly created editor immediately; arm it next tick.
+    let armed = false;
+    const timer = window.setTimeout(() => {
+      armed = true;
+    }, 0);
     const onPointerDown = (event: PointerEvent) => {
+      if (!armed) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-text-editor]")) return;
       if (target?.closest("[data-text-toolbar]")) return;
       onCommit();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
   }, [onCommit]);
 
   const padding = textPadding(item) * zoom;

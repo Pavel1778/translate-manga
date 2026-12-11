@@ -104,3 +104,25 @@ describe("TextOverlay", () => {
     window.removeEventListener("keydown", windowHandler);
   });
 });
+
+describe("TextOverlay insertion", () => {
+  it("does not close on the pointerdown that created it", async () => {
+    const onCommit = vi.fn();
+    render(
+      <TextOverlay
+        item={item}
+        pan={{ x: 0, y: 0 }}
+        zoom={1}
+        onChange={vi.fn()}
+        onCommit={onCommit}
+        onCancel={vi.fn()}
+        onToggleFormat={vi.fn()}
+      />
+    );
+    fireEvent.pointerDown(document.body);
+    expect(onCommit).not.toHaveBeenCalled();
+    await new Promise((resolve) => window.setTimeout(resolve, 5));
+    fireEvent.pointerDown(document.body);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+});
