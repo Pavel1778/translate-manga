@@ -72,3 +72,12 @@ updater signing, качество pivot на длинных текстах, по
 запущен под Xvfb с ZIP; AppImage запущен с `APPIMAGE_EXTRACT_AND_RUN=1` под
 Xvfb с ZIP. Скриншоты: `docs/acceptance-v1.3.2/v1.4.0-deb-zip-import.jpg`,
 `v1.4.0-appimage-zip-import.jpg`.
+
+## Почему релиз опубликован вручную
+
+Пуш тега `v*` автоматически запускает `.github/workflows/release.yml`, который
+собирает и Windows-артефакты. Как и в 1.3.2, запуск был отменён до шага
+публикации (`cancelled`), чтобы не прикладывать непроверенный Windows EXE/NSIS
+и не перезаписать проверенные Linux-ассеты. Linux-only релиз опубликован
+вручную из проверенных файлов; Windows Rust-сборка отдельно подтверждена CI
+(run 48888245306).
