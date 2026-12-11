@@ -72,8 +72,7 @@ fn fit_width(image: RgbImage, width: u32) -> RgbImage {
     let height = ((image.height() as f64) * (width as f64) / (image.width().max(1) as f64))
         .round()
         .max(1.0) as u32;
-    let resized = image::imageops::resize(&image, width, height, FilterType::Lanczos3);
-    resized
+    image::imageops::resize(&image, width, height, FilterType::Lanczos3)
 }
 
 /// Place an image inside a white canvas of `width`, centered horizontally.
@@ -1111,7 +1110,7 @@ pub fn crop_imm_rgba(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Vec<u8
     for row in 0..height as usize {
         let offset = (y0 as usize + row) * stride + x0 as usize * 3;
         let line = &raw[offset..offset + width as usize * 3];
-        for chunk in line.chunks_exact(3) {
+        for chunk in line.as_chunks::<3>().0 {
             out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
         }
     }
@@ -1149,20 +1148,21 @@ pub fn page_thumbnail_rgba(
     for out_y in 0..thumb_h {
         let row_start =
             (out_y as u64 * source_height as u64 / thumb_h as u64) as usize + top as usize;
-        let row_end = (((out_y as u64 + 1) * source_height as u64 + thumb_h as u64 - 1)
-            / thumb_h as u64) as usize
+        let row_end = ((out_y as u64 + 1) * source_height as u64).div_ceil(thumb_h as u64) as usize
             + top as usize;
         let row_end = row_end.max(row_start + 1).min(image.height() as usize);
         for out_x in 0..thumb_w {
             let col_start = (out_x as u64 * width as u64 / thumb_w as u64) as usize;
-            let col_end = (((out_x as u64 + 1) * width as u64 + thumb_w as u64 - 1)
-                / thumb_w as u64) as usize;
+            let col_end = ((out_x as u64 + 1) * width as u64).div_ceil(thumb_w as u64) as usize;
             let col_end = col_end.max(col_start + 1).min(width as usize);
             let mut sum = [0u32; 3];
             let mut count = 0u32;
             for row in row_start..row_end {
                 let offset = row * stride + col_start * 3;
-                for chunk in raw[offset..offset + (col_end - col_start) * 3].chunks_exact(3) {
+                for chunk in raw[offset..offset + (col_end - col_start) * 3]
+                    .as_chunks::<3>()
+                    .0
+                {
                     sum[0] += chunk[0] as u32;
                     sum[1] += chunk[1] as u32;
                     sum[2] += chunk[2] as u32;
