@@ -76,3 +76,14 @@
 - Полный экспорт из GUI (диалог выбора пути) — не автоматизирован.
 - Подпись updater — нет ключей.
 - Длительная стабильность (часы) — не измерялась.
+
+## Проверка опубликованных файлов
+
+```text
+gh release download v1.4.0
+sha256sum -c SHA256SUMS.txt
+zato-pereveli-studio_1.4.0_amd64.deb: OK
+zato-pereveli-studio_1.4.0_amd64.AppImage: OK
+```
+
+Релиз: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.0
