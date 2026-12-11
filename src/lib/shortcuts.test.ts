@@ -140,3 +140,55 @@ describe("Russian (and other) keyboard layouts", () => {
     expect(shortcutFor(ru("", "u"))).toBe("tool.shape-rect");
   });
 });
+
+describe("Ctrl+Shift+D/G and archive import regression", () => {
+  const event = (init: KeyboardEventInit) =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+  it("keeps Split View and Ungroup separate from Duplicate and Group", () => {
+    expect(shortcutFor(event({ key: "d", ctrlKey: true, shiftKey: true }))).toBe("view.split");
+    expect(shortcutFor(event({ key: "d", ctrlKey: true }))).toBe("edit.duplicate");
+    expect(shortcutFor(event({ key: "g", ctrlKey: true, shiftKey: true }))).toBe("edit.ungroup");
+    expect(shortcutFor(event({ key: "g", ctrlKey: true }))).toBe("edit.group");
+  });
+
+  it("does not mix the two Shift combinations", () => {
+    expect(shortcutFor(event({ key: "D", code: "KeyD", ctrlKey: true, shiftKey: true }))).not.toBe(
+      "edit.duplicate"
+    );
+    expect(shortcutFor(event({ key: "G", code: "KeyG", ctrlKey: true, shiftKey: true }))).not.toBe(
+      "edit.group"
+    );
+    expect(shortcutFor(event({ key: "d", code: "KeyD", ctrlKey: true, shiftKey: true }))).toBe(
+      "view.split"
+    );
+    expect(shortcutFor(event({ key: "g", code: "KeyG", ctrlKey: true, shiftKey: true }))).toBe(
+      "edit.ungroup"
+    );
+  });
+
+  it("works on the Russian layout through physical key codes", () => {
+    expect(
+      shortcutFor(event({ key: "в", code: "KeyD", ctrlKey: true, shiftKey: true }))
+    ).toBe("view.split");
+    expect(
+      shortcutFor(event({ key: "п", code: "KeyG", ctrlKey: true, shiftKey: true }))
+    ).toBe("edit.ungroup");
+  });
+
+  it("maps Ctrl+Shift+I to archive import without stealing Ctrl+I", () => {
+    expect(shortcutFor(event({ key: "i", ctrlKey: true, shiftKey: true }))).toBe(
+      "file.openArchive"
+    );
+    expect(shortcutFor(event({ key: "i", ctrlKey: true }))).toBe("edit.italic");
+    expect(shortcutFor(event({ key: "i", shiftKey: true }))).not.toBe("file.openArchive");
+  });
+
+  it("returns exactly one command for a single key press", () => {
+    const pressed = event({ key: "d", ctrlKey: true, shiftKey: true });
+    const first = shortcutFor(pressed);
+    const second = shortcutFor(pressed);
+    expect(first).toBe(second);
+    expect([first]).toEqual(["view.split"]);
+  });
+});
