@@ -1766,6 +1766,94 @@ fn recovery_marks_saved_session_clean() {
 
 #[test]
 #[ignore]
+fn real_openrouter_translation_batch() {
+    let Ok(key) = std::env::var("OPENROUTER_API_KEY") else {
+        eprintln!("OPENROUTER_API_KEY not set; skipped");
+        return;
+    };
+    let provider = crate::ai_settings::ProviderConfig {
+        id: "openrouter".into(),
+        name: "OpenRouter".into(),
+        kind: "openrouter".into(),
+        base_url: "https://openrouter.ai/api/v1".into(),
+        model: "google/gemma-4-31b-it:free".into(),
+        max_tokens: None,
+    };
+    let requests = vec![
+        ("b1".to_string(), "你好，世界".to_string()),
+        ("b2".to_string(), "谢谢你".to_string()),
+    ];
+    let result = match tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &requests,
+        "ru",
+        &[],
+        "Комикс, короткие реплики.",
+    )) {
+        Ok(result) => result,
+        Err(error) if error.contains("402") || error.contains("429") => {
+            eprintln!("OpenRouter unavailable for this account (credits/rate limit): {error}");
+            return;
+        }
+        Err(error) => panic!("OpenRouter translation failed: {error}"),
+    };
+    assert_eq!(result.len(), 2);
+    for (_, target) in &result {
+        assert!(!target.trim().is_empty(), "empty translation");
+        assert!(
+            target
+                .chars()
+                .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+            "translation is not Russian: {target:?}"
+        );
+    }
+    eprintln!("openrouter translations: {result:?}");
+}
+
+#[test]
+#[ignore]
+fn real_gemini_translation_batch() {
+    let Ok(key) = std::env::var("GEMINI_API_KEY") else {
+        eprintln!("GEMINI_API_KEY not set; skipped");
+        return;
+    };
+    let provider = crate::ai_settings::ProviderConfig {
+        id: "gemini".into(),
+        name: "Gemini".into(),
+        kind: "gemini".into(),
+        base_url: "https://generativelanguage.googleapis.com".into(),
+        model: "gemini-3.5-flash-lite".into(),
+        max_tokens: None,
+    };
+    let requests = vec![
+        ("b1".to_string(), "你好，世界".to_string()),
+        ("b2".to_string(), "谢谢你".to_string()),
+    ];
+    let result = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &requests,
+        "ru",
+        &[],
+        "Комикс, короткие реплики.",
+    ))
+    .expect("Gemini translation failed");
+    assert_eq!(result.len(), 2);
+    for (_, target) in &result {
+        assert!(!target.trim().is_empty(), "empty translation");
+        assert!(
+            target
+                .chars()
+                .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+            "translation is not Russian: {target:?}"
+        );
+    }
+    eprintln!("gemini translations: {result:?}");
+}
+
+#[test]
+#[ignore]
 fn real_ai_translation_batches() {
     use crate::ai_settings::ProviderConfig;
     let key = std::fs::read_to_string("/tmp/groq_key")
@@ -3176,4 +3264,25 @@ fn archive_temp_dir_is_private() {
     let temp = archive::TempDir::new().unwrap();
     let mode = std::fs::metadata(temp.path()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
+#[ignore]
+fn vertical_cjk_region_reads_top_to_bottom() {
+    if !crate::ocr::status().available {
+        eprintln!("tesseract unavailable; skipped");
+        return;
+    }
+    let image = image::open("tests/fixtures/ocr/vertical_chinese.png")
+        .expect("vertical fixture")
+        .to_rgb8();
+    let result = crate::ocr::recognize_region(&image, "chi_sim").expect("vertical OCR");
+    let squashed: String = result.text.chars().filter(|c| !c.is_whitespace()).collect();
+    assert!(
+        squashed.contains("你好世界"),
+        "vertical OCR lost order: {:?}",
+        result.text
+    );
+    assert!(!result.lines.is_empty());
+    eprintln!("vertical OCR: {:?}", result.text);
 }
