@@ -309,6 +309,7 @@ fn apply_stamp(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn inpaint_rect(
     app: tauri::AppHandle,
     x: i32,
@@ -898,6 +899,7 @@ async fn ai_chat(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn ai_translate_selection(
     app: tauri::AppHandle,
     provider: ProviderConfig,

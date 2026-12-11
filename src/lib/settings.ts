@@ -1,4 +1,5 @@
 import type { BrushSettings, TextStyle, ThemeMode, Tool } from "../types";
+import { isAiTargetCode } from "./mt";
 import { DEFAULT_GRID, type GridSettings } from "./positioning";
 import {
   BASE_TEXT_STYLE,
@@ -9,7 +10,7 @@ import {
 } from "./textPresets";
 
 export const SETTINGS_KEY = "zps-app-settings";
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 
 export interface PanelSettings {
   rightTab: string;
@@ -26,6 +27,8 @@ export interface AppSettings {
   panels: PanelSettings;
   theme: ThemeMode;
   textPresets: TextPreset[];
+  /** Language the AI chapter translator produces (ISO code). */
+  targetLanguage: string;
 }
 
 export const DEFAULT_BRUSH: BrushSettings = {
@@ -52,6 +55,7 @@ export const defaultSettings = (): AppSettings => ({
   panels: { rightTab: "tools", showPageStrip: true },
   theme: "dark",
   textPresets: BUILTIN_TEXT_PRESETS.map(clonePreset),
+  targetLanguage: "ru",
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -138,6 +142,9 @@ export function migrateSettings(raw: unknown): AppSettings {
     },
     theme,
     textPresets: mergeTextPresets(raw.textPresets),
+    targetLanguage: isAiTargetCode(String(raw.targetLanguage ?? ""))
+      ? String(raw.targetLanguage)
+      : base.targetLanguage,
   };
 }
 

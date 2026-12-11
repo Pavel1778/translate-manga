@@ -192,3 +192,13 @@ SHA256 скачанных обратно файлов проверен: `sha256s
 - Updater signing — PARTIAL: production-секреты не настроены; релиз
   Linux-only и без updater-feed.
 - Полный интерактивный GUI-регресс — PARTIAL.
+
+---
+
+## Пост-релизная проверка 2026-12-11 (сессия 1.4.0)
+
+Репозиторий восстановлен из GitHub: `HEAD`/`origin/main` = `d617429`, тег
+`v1.3.2` → `93d9504`. Ветка `feature/v1.3.2-development` уже влита, удалена.
+Повторно прогнаны тесты и GUI: 287 frontend и 177 Rust на базе 1.3.2
+подтверждены; дальнейшие улучшения вынесены в
+[DEVELOPMENT_REPORT_V1.4.0.md](DEVELOPMENT_REPORT_V1.4.0.md).

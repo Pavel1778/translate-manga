@@ -46,6 +46,10 @@ const OCR_LANGUAGES: Array<{ code: string; label: string }> = [
   { code: "jpn", label: "Японский" },
   { code: "kor", label: "Корейский" },
   { code: "rus", label: "Русский" },
+  { code: "jpn_vert", label: "Японский (вертикальный)" },
+  { code: "chi_sim_vert", label: "Китайский упр. (вертикальный)" },
+  { code: "chi_tra_vert", label: "Китайский трад. (вертикальный)" },
+  { code: "kor_vert", label: "Корейский (вертикальный)" },
 ];
 
 export default function OcrToolPanel({

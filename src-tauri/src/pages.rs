@@ -258,6 +258,7 @@ fn blit_rows(dst: &mut RgbImage, dst_y: u32, src: &RgbImage, src_y: u32, len: u3
 }
 
 /// Copy a rectangle of `src` into `dst` at (`dst_x`, `dst_y`), clipping to both.
+#[allow(clippy::too_many_arguments)]
 fn blit_region(
     dst: &mut RgbImage,
     dst_x: u32,
@@ -570,6 +571,7 @@ pub fn split_page(
 
 /// Split a page along an arbitrary line (page-relative coordinates). Each side is
 /// cut out, trimmed to its content and stacked as a separate page.
+#[allow(clippy::too_many_arguments)]
 pub fn split_page_line(
     image: &RgbImage,
     infos: &[PageInfo],

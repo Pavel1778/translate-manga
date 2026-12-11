@@ -72,5 +72,9 @@ TOOLROOT="$(unpack "$APPIMAGETOOL_SRC" "$WORK/appimagetool")"
 
 OUT="releases/$VERSION/zato-pereveli-studio_${VERSION}_amd64.AppImage"
 mkdir -p "releases/$VERSION"
-ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$TOOLROOT/AppRun" --no-appstream "$APPDIR" "$PWD/$OUT"
+# Newer plugin bundles ship the real appimagetool in usr/bin; the AppRun
+# wrapper only accepts --appdir and rejects --no-appstream.
+TOOL="$TOOLROOT/usr/bin/appimagetool"
+[ -x "$TOOL" ] || TOOL="$TOOLROOT/AppRun"
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream "$APPDIR" "$PWD/$OUT"
 echo "Готово: $OUT"

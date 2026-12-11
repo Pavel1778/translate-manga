@@ -81,6 +81,29 @@ describe("panel tab persistence", () => {
   });
 });
 
+describe("target language", () => {
+  it("defaults to Russian", () => {
+    expect(defaultSettings().targetLanguage).toBe("ru");
+  });
+
+  it("keeps a valid target language", () => {
+    expect(migrateSettings({ targetLanguage: "en" }).targetLanguage).toBe("en");
+  });
+
+  it("falls back to Russian for unknown codes", () => {
+    expect(migrateSettings({ targetLanguage: "xx" }).targetLanguage).toBe("ru");
+    expect(migrateSettings({ targetLanguage: 42 }).targetLanguage).toBe("ru");
+  });
+
+  it("round-trips through storage", () => {
+    const storage = memoryStorage();
+    const settings = defaultSettings();
+    settings.targetLanguage = "de";
+    saveSettings(settings, storage);
+    expect(loadSettings(storage).targetLanguage).toBe("de");
+  });
+});
+
 describe("text presets", () => {
   it("restores built-in presets and keeps valid custom ones", () => {
     const migrated = migrateSettings({

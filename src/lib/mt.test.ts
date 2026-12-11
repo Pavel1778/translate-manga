@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ENDPOINTS, languageLabel, languagesFor } from "./mt";
+import {
+  AI_TARGET_LANGUAGES,
+  DEFAULT_ENDPOINTS,
+  aiTargetPrompt,
+  isAiTargetCode,
+  languageLabel,
+  languagesFor,
+} from "./mt";
 
 describe("machine translation panel helpers", () => {
   it("offers the full language list for LibreTranslate", () => {
@@ -36,5 +43,26 @@ describe("machine translation panel helpers", () => {
   it("hides auto-detect for the offline provider (no auto model)", () => {
     expect(languagesFor("offline").some((l) => l.code === "auto")).toBe(false);
     expect(languagesFor("libretranslate").some((l) => l.code === "auto")).toBe(true);
+  });
+});
+
+describe("AI target language", () => {
+  it("maps a code to the Russian prompt name", () => {
+    expect(aiTargetPrompt("ru")).toBe("русский");
+    expect(aiTargetPrompt("en")).toBe("английский");
+    expect(aiTargetPrompt("ja")).toBe("японский");
+  });
+
+  it("falls back to Russian for an unknown code", () => {
+    expect(aiTargetPrompt("xx")).toBe("русский");
+  });
+
+  it("validates target codes and offers Russian first", () => {
+    expect(isAiTargetCode("de")).toBe(true);
+    expect(isAiTargetCode("xx")).toBe(false);
+    expect(AI_TARGET_LANGUAGES[0].code).toBe("ru");
+    expect(new Set(AI_TARGET_LANGUAGES.map((l) => l.code)).size).toBe(
+      AI_TARGET_LANGUAGES.length
+    );
   });
 });

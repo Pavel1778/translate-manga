@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { Check } from "lucide-react";
 
 export interface MenuItem {
@@ -25,7 +26,22 @@ interface Props {
 
 export default function MenuBar({ menus, title, subtitle, dirty }: Props) {
   const [open, setOpen] = useState<string | null>(null);
+  const [version, setVersion] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getVersion()
+      .then((value) => {
+        if (alive) setVersion(value);
+      })
+      .catch(() => {
+        // The version badge is cosmetic; a non-Tauri preview has no API.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -111,7 +127,9 @@ export default function MenuBar({ menus, title, subtitle, dirty }: Props) {
       </nav>
 
       <div className="ml-auto flex items-center gap-1 pr-3 text-[10px] text-muted">
-        <span className="rounded border border-line bg-panel2 px-1.5 py-0.5">v1.3.2</span>
+        <span className="rounded border border-line bg-panel2 px-1.5 py-0.5">
+          {version ? `v${version}` : "…"}
+        </span>
       </div>
 
     </div>

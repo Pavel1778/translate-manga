@@ -6,27 +6,30 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.3.2 (Linux)
+## Статус релиза 1.4.0 (Linux)
 
-- Поверх 1.3.1: **безопасный импорт ZIP/CBZ** (меню, `Ctrl+Shift+I`, стартовый
-  экран, аргумент командной строки), natural sorting, Unicode-имена, защита от
-  traversal/zip-bomb/симлинков/лимитов, приватный temp-каталог.
-- Исправлена синхронизация активной страницы при `Home`/`End`/`PageUp`/`PageDown`
-  и конфликт AltGr с командами редактора.
+- Поверх 1.3.2: **вертикальный CJK-OCR** (`jpn_vert`, `chi_sim_vert`,
+  `chi_tra_vert`, `kor_vert`, PSM 5) с автоопределением высоких областей,
+  склейка CJK-глифов без лишних пробелов и выбор целевого языка AI-перевода
+  главы (14 языков, сохраняется в настройках).
+- Переводчик: повтор запросов при 429/5xx/сетевых ошибках, сохранение абзацев
+  при нарезке длинного текста, очистка SentencePiece-маркеров (`▁`) в
+  офлайн-переводе.
+- Clippy: **0** предупреждений.
+- Frontend: **294** теста PASS; Rust: **193** PASS, 12 ignored; реально пройден
+  vertical OCR (`jpn_vert` + PSM 5 → «こんにちは») и offline pivot zh→ru.
 - Реестр замечаний — [docs/KNOWN_ISSUES_AND_FIXES.md](docs/KNOWN_ISSUES_AND_FIXES.md),
-  приёмка — [docs/ACCEPTANCE_TEST_V1.3.2.md](docs/ACCEPTANCE_TEST_V1.3.2.md),
-  готовность — [docs/RELEASE_READINESS_V1.3.2.md](docs/RELEASE_READINESS_V1.3.2.md).
-- Frontend: **287** тестов PASS; Rust: **177** PASS, 11 ignored.
-- Реально проверены: OCR 82 страниц, OCR 5 языков, экспорт 6 форматов,
-  сохранение/открытие проекта 800×41240, offline pivot zh→ru.
-- GUI (Xvfb): ZIP-импорт, навигация страниц, Split View, диалог экспорта.
-- Формат `.zpproj` совместим с 1.0.0–1.3.1.
+  приёмка — [docs/ACCEPTANCE_TEST_V1.4.0.md](docs/ACCEPTANCE_TEST_V1.4.0.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.0.md](docs/RELEASE_READINESS_V1.4.0.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.0.md](docs/DEVELOPMENT_REPORT_V1.4.0.md).
+- Формат `.zpproj` совместим с 1.0.0–1.3.2.
 - **Linux-only релиз.** Windows GUI/NSIS не проверялся; AI LLM-провайдеры без
-  ключа, vertical CJK и quality pivot — ограничения; updater не подписан.
-  См. [releases/1.3.2/KNOWN_LIMITATIONS.md](releases/1.3.2/KNOWN_LIMITATIONS.md).
+  ключа, качество pivot на длинных текстах и updater-подпись — ограничения.
+- Релиз 1.3.2 остаётся опубликованным и не перезаписывается:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
 
-Что нового в 1.3.2 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.3.2/RELEASE_NOTES.md](releases/1.3.2/RELEASE_NOTES.md).
+Что нового в 1.4.0 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.0/RELEASE_NOTES.md](releases/1.4.0/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),

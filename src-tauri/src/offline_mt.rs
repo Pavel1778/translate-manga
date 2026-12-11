@@ -547,8 +547,56 @@ fn translate_direct(
     Ok(result
         .into_iter()
         .next()
-        .map(|(text, _)| text)
+        .map(|(text, _)| clean_sentencepiece(&text))
         .unwrap_or_default())
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0x3040..=0x30FF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+    )
+}
+
+fn is_cjk_punctuation(ch: char) -> bool {
+    matches!(ch as u32, 0x3000..=0x303F | 0xFF00..=0xFF65)
+}
+
+fn is_cjk_like(ch: char) -> bool {
+    is_cjk(ch) || is_cjk_punctuation(ch)
+}
+
+/// CTranslate2/SentencePiece marks word starts with U+2581. Decoding leaves it
+/// in the text, so a zh→en result can start with "▁Hello.". Turn each marker
+/// into a space, then drop spaces that touch CJK (Chinese is written without
+/// them) and collapse duplicates.
+pub fn clean_sentencepiece(text: &str) -> String {
+    let replaced: Vec<char> = text
+        .chars()
+        .map(|ch| if ch == '\u{2581}' { ' ' } else { ch })
+        .collect();
+    let mut output = String::new();
+    for (index, ch) in replaced.iter().enumerate() {
+        if *ch == ' ' {
+            if output.is_empty() || output.ends_with(' ') {
+                continue;
+            }
+            let previous = output.chars().last();
+            let next = replaced[index + 1..]
+                .iter()
+                .copied()
+                .find(|candidate| *candidate != ' ');
+            if previous.map(is_cjk_like).unwrap_or(true) || next.map(is_cjk_like).unwrap_or(true) {
+                continue;
+            }
+        }
+        output.push(*ch);
+    }
+    output.trim().to_string()
 }
 
 /// Translate offline, using the English pivot when there is no direct model.
@@ -596,6 +644,24 @@ mod tests {
         // zh->ru has no direct Argos model, only zh->en and en->ru.
         assert!(SUPPORTED_LANGUAGES.iter().any(|(c, _)| *c == "zh"));
         assert!(SUPPORTED_LANGUAGES.iter().any(|(c, _)| *c == "ru"));
+    }
+
+    #[test]
+    fn sentencepiece_markers_are_stripped() {
+        assert_eq!(clean_sentencepiece("\u{2581}Hello."), "Hello.");
+        assert_eq!(clean_sentencepiece("Hello \u{2581}world."), "Hello world.");
+    }
+
+    #[test]
+    fn spaces_around_cjk_are_removed() {
+        assert_eq!(clean_sentencepiece("你 \u{2581}好 世界"), "你好世界");
+        assert_eq!(clean_sentencepiece("你好。 \u{2581}世界。"), "你好。世界。");
+    }
+
+    #[test]
+    fn latin_spaces_are_preserved() {
+        assert_eq!(clean_sentencepiece("Hello, world!"), "Hello, world!");
+        assert_eq!(clean_sentencepiece("  Hello  world  "), "Hello world");
     }
 
     #[test]
@@ -740,6 +806,10 @@ mod tests {
         std::env::remove_var("ZPS_DATA_DIR");
         assert!(!ru.trim().is_empty(), "zh->ru produced empty text");
         assert!(!en.trim().is_empty(), "zh->en produced empty text");
+        assert!(
+            !en.contains('\u{2581}') && !ru.contains('\u{2581}'),
+            "SentencePiece marker leaked: en={en:?} ru={ru:?}"
+        );
         // The Russian result must contain Cyrillic (not leftover Latin/Chinese).
         assert!(
             ru.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
