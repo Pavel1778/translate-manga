@@ -3,6 +3,7 @@ import type { Tool } from "../types";
 export type ShortcutId =
   | "file.new"
   | "file.open"
+  | "file.openArchive"
   | "file.openProject"
   | "file.save"
   | "file.saveAs"
@@ -108,6 +109,7 @@ export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
 
   if (ctrl && !event.shiftKey && key === "n") return "file.new";
   if (ctrl && !event.shiftKey && key === "o") return "file.open";
+  if (ctrl && event.shiftKey && key === "i") return "file.openArchive";
   if (ctrl && event.shiftKey && key === "o") return "file.openProject";
   if (ctrl && event.shiftKey && key === "s") return "file.saveAs";
   if (ctrl && !event.shiftKey && key === "s") return "file.save";
@@ -160,7 +162,8 @@ export const SHORTCUT_REFERENCE: ShortcutDescription[] = [
   { keys: "Ctrl+D", label: "Дублировать объект" },
   { keys: "Ctrl+G / Ctrl+Shift+G", label: "Группировать / разгруппировать" },
   { keys: "Ctrl+S / Ctrl+Shift+S", label: "Сохранить / сохранить как" },
-  { keys: "Ctrl+O / Ctrl+Shift+O", label: "Открыть главу / проект" },
+  { keys: "Ctrl+O / Ctrl+Shift+O", label: "Открыть папку главы / проект" },
+  { keys: "Ctrl+Shift+I", label: "Импорт главы из ZIP/CBZ" },
   { keys: "Ctrl+N", label: "Новый проект" },
   { keys: "Ctrl+E", label: "Экспорт" },
   { keys: "Ctrl+0 / Ctrl+1", label: "Вписать по ширине / 100%" },
