@@ -3,6 +3,7 @@ import type { Tool } from "../types";
 export type ShortcutId =
   | "file.new"
   | "file.open"
+  | "file.openArchive"
   | "file.openProject"
   | "file.save"
   | "file.saveAs"
@@ -44,6 +45,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   l: "lasso",
   c: "crop",
   k: "split",
+  o: "ocr",
   t: "text",
   u: "shape-rect",
   "1": "shape-rect",
@@ -69,15 +71,45 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Physical-key (US-layout) letter for an event, independent of the active
+ * keyboard layout. `event.key` reflects the *produced character*, so on a
+ * Russian layout Ctrl+Z arrives as key "я" and every letter shortcut would
+ * silently fail. `event.code` is the *physical* key ("KeyZ"), so it maps back
+ * to "z" regardless of layout. Falls back to `event.key` when `code` is absent
+ * (synthetic events, some IMEs).
+ */
+export function physicalLetter(event: KeyboardEvent): string | null {
+  const code = event.code;
+  if (code && /^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (code && /^Digit[0-9]$/.test(code)) return code.slice(5);
+  const key = event.key;
+  if (key.length === 1) return key.toLowerCase();
+  return null;
+}
+
+/**
+ * Resolve the character a shortcut should match. Shortcuts are bound to
+ * *physical* keys, so Ctrl+Z, Ctrl+Y, Ctrl+S, tool keys (U/Г, B/И, …) and
+ * Shift+R / Shift+E all work on the Russian layout and any other layout that
+ * reuses the US key positions. Punctuation (\, =, +, -) has no physical letter
+ * code and falls back to the produced character.
+ */
+function shortcutKey(event: KeyboardEvent): string {
+  const physical = physicalLetter(event);
+  return physical ?? event.key.toLowerCase();
+}
+
+/**
  * Central keyboard mapping. Returns `null` for keys the editor should ignore
  * (plain typing, browser shortcuts, modifier-only presses).
  */
 export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
   const ctrl = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
+  const key = shortcutKey(event);
 
   if (ctrl && !event.shiftKey && key === "n") return "file.new";
   if (ctrl && !event.shiftKey && key === "o") return "file.open";
+  if (ctrl && event.shiftKey && key === "i") return "file.openArchive";
   if (ctrl && event.shiftKey && key === "o") return "file.openProject";
   if (ctrl && event.shiftKey && key === "s") return "file.saveAs";
   if (ctrl && !event.shiftKey && key === "s") return "file.save";
@@ -130,7 +162,8 @@ export const SHORTCUT_REFERENCE: ShortcutDescription[] = [
   { keys: "Ctrl+D", label: "Дублировать объект" },
   { keys: "Ctrl+G / Ctrl+Shift+G", label: "Группировать / разгруппировать" },
   { keys: "Ctrl+S / Ctrl+Shift+S", label: "Сохранить / сохранить как" },
-  { keys: "Ctrl+O / Ctrl+Shift+O", label: "Открыть главу / проект" },
+  { keys: "Ctrl+O / Ctrl+Shift+O", label: "Открыть папку главы / проект" },
+  { keys: "Ctrl+Shift+I", label: "Импорт главы из ZIP/CBZ" },
   { keys: "Ctrl+N", label: "Новый проект" },
   { keys: "Ctrl+E", label: "Экспорт" },
   { keys: "Ctrl+0 / Ctrl+1", label: "Вписать по ширине / 100%" },

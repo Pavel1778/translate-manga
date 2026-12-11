@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   BookOpenCheck,
   Download,
+  FileArchive,
   FileImage,
   FolderOpen,
   History,
@@ -33,6 +34,7 @@ import ToolRail from "./components/ToolRail";
 import ToolsPanel from "./components/ToolsPanel";
 import ObjectPanel from "./components/ObjectPanel";
 import OcrPanel from "./components/OcrPanel";
+import OcrToolPanel from "./components/editor/OcrToolPanel";
 import TranslationPanel from "./components/TranslationPanel";
 import SplitView from "./components/SplitView";
 import RecoveryModal from "./components/RecoveryModal";
@@ -106,7 +108,7 @@ import {
   redoHistoryState,
   undoHistoryState,
 } from "./lib/history";
-import { cropTargetForRect } from "./lib/pageCrop";
+import { cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
@@ -153,6 +155,7 @@ import {
   type Layer,
   type OcrProgress,
   type OcrRegion,
+  type OcrRegionResult,
   type OcrStatus,
   type ProjectVersion,
   type RecoveryInfo,
@@ -183,7 +186,7 @@ const DEFAULT_SETTINGS: AiSettings = {
 
 const DEFAULT_TEXT_STYLE: TextStyle = {
   fontFamily: "DejaVu Sans",
-  fontSize: 24,
+  fontSize: 40,
   bold: false,
   italic: false,
   color: "#111111",
@@ -309,6 +312,14 @@ export default function App() {
   const [ocrStatus, setOcrStatus] = useState<OcrStatus | null>(null);
   const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
+  // OCR tool: the selected rectangle (page-local, pixels), its recognition
+  // result, the chosen language and the editable text. This state survives
+  // switching tools or pages so a recognition is never lost by accident.
+  const [ocrToolLang, setOcrToolLang] = useState<string>("chi_sim+eng");
+  const [ocrToolResult, setOcrToolResult] = useState<OcrRegionResult | null>(null);
+  const [ocrToolError, setOcrToolError] = useState<string | null>(null);
+  const [ocrToolBusy, setOcrToolBusy] = useState(false);
+  const [ocrToolText, setOcrToolText] = useState<string>("");
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [translateBusy, setTranslateBusy] = useState(false);
   const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
@@ -366,6 +377,13 @@ export default function App() {
     screenY: number;
     itemId?: string;
   } | null>(null);
+  // Right-click on a tool rail button opens that tool's parameters at the
+  // pointer. Kept separate from the canvas context menu so the two never
+  // fight over the same state.
+  const [toolMenu, setToolMenu] = useState<{ x: number; y: number; tool: Tool } | null>(null);
+  // Text handed from the OCR panel to the text translator; the nonce forces a
+  // reload even when the same text is sent twice.
+  const [translatorSeed, setTranslatorSeed] = useState<{ text: string; nonce: number } | null>(null);
   const [selectedPageIndices, setSelectedPageIndices] = useState<number[]>([]);
   const [rightWidth, setRightWidth] = useState<number>(() => {
     const saved = Number(localStorage.getItem("zps-right-width"));
@@ -521,6 +539,19 @@ export default function App() {
     localStorage.setItem(AGENT_KEY, agentMode ? "1" : "0");
   }, [agentMode]);
 
+  // A selection drawn on one page must never be reused on another: after the
+  // active page changes, drop the stale crop/OCR rectangle and split preview so
+  // "Crop"/"Recognise" cannot apply page A's coordinates to page B. The active
+  // tool and any recognised text are left intact — only the rectangle is stale.
+  const prevPageForSelectionRef = useRef(activePage);
+  useEffect(() => {
+    if (!shouldResetSelectionOnPageChange(prevPageForSelectionRef.current, activePage)) return;
+    prevPageForSelectionRef.current = activePage;
+    setCropRect(null);
+    setSplitPreview(null);
+    setMode("idle");
+  }, [activePage]);
+
   useEffect(() => {
     api
       .aiSettingsLoad()
@@ -560,7 +591,7 @@ export default function App() {
       }
       try {
         const path = await api.startupPath();
-        if (path) await openChapterAt(path);
+        if (path) await openChapterAt(path, false, /\.(zip|cbz)$/i.test(path));
       } catch {
         // no startup path
       }
@@ -1267,7 +1298,7 @@ export default function App() {
   );
 
   const createTextAt = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, text = "") => {
       const before = itemsRef.current;
       const activeLayer = layerListRef.current.find(
         (layer) => layer.id === activeLayerIdRef.current
@@ -1285,7 +1316,7 @@ export default function App() {
         w: 340,
         h: 160,
         rotation: 0,
-        text: "",
+        text,
         ...textStyleRef.current,
         layer: "text",
         layerId: targetLayer,
@@ -1306,6 +1337,9 @@ export default function App() {
       setSplitPreview(null);
       if (next === "crop") {
         setCropRect(selectionRef.current ?? null);
+      } else if (next === "ocr") {
+        // The OCR tool reuses the selection rectangle; keep whatever the user
+        // already drew instead of wiping it when they switch to OCR.
       } else {
         setCropRect(null);
       }
@@ -1414,6 +1448,67 @@ export default function App() {
     }
     applyCropRect(rect, "Обрезка выделения");
   }, [activeCropRect, applyCropRect, notify]);
+
+  /** Crop mode B: delete the selected rectangle, keep everything around it. */
+  const applyDeleteSelection = useCallback(() => {
+    const rect = activeCropRect();
+    if (!rect) {
+      notify("Сначала выделите область прямоугольником (R)");
+      return;
+    }
+    const target = cropTargetForRect(pages, activePageRef.current, rect);
+    if (!target) {
+      notify("Не удалось определить страницу для удаления области");
+      return;
+    }
+    void runPageOp("Удаление выделенной области", () =>
+      api.deletePageRegion(target.pageIndex, target.x, target.y, target.w, target.h)
+    );
+  }, [activeCropRect, notify, pages, runPageOp]);
+
+  /** OCR tool: recognise only the selected rectangle and fill the OCR panel. */
+  const runOcrRegion = useCallback(
+    async (rect: Selection, language: string) => {
+      const target = cropTargetForRect(pages, activePageRef.current, rect);
+      if (!target) {
+        setOcrToolError("Не удалось определить страницу для распознавания");
+        return;
+      }
+      setOcrToolBusy(true);
+      setOcrToolError(null);
+      try {
+        const result = await api.ocrRegion(
+          target.pageIndex,
+          Math.round(target.x),
+          Math.round(target.y),
+          Math.round(target.w),
+          Math.round(target.h),
+          language
+        );
+        setOcrToolResult(result);
+        setOcrToolText(result.text);
+        if (result.empty) {
+          notify("Текст в выделенной области не найден");
+        } else {
+          setRightTab("ocr");
+          notify(`Распознано символов: ${result.text.length}`);
+        }
+      } catch (error) {
+        setOcrToolError(String(error));
+        setOcrToolResult(null);
+      } finally {
+        setOcrToolBusy(false);
+      }
+    },
+    [notify, pages]
+  );
+
+  const handleOcrSelect = useCallback(
+    (rect: Selection) => {
+      void runOcrRegion(rect, ocrToolLang);
+    },
+    [ocrToolLang, runOcrRegion]
+  );
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -1647,10 +1742,10 @@ export default function App() {
   );
 
   const openChapterAt = useCallback(
-    async (path: string, recursive = recursiveImport) => {
-      setBusy("Импортирую страницы…");
+    async (path: string, recursive = recursiveImport, archive = false) => {
+      setBusy(archive ? "Распаковываю архив…" : "Импортирую страницы…");
       try {
-        const info = await api.openChapter(path, recursive);
+        const info = archive ? await api.openArchive(path) : await api.openChapter(path, recursive);
         const docInfo: DocInfo = {
           width: info.width,
           height: info.height,
@@ -1719,6 +1814,21 @@ export default function App() {
     if (typeof selected !== "string") return;
     await openChapterAt(selected);
   }, [openChapterAt]);
+
+  const openArchive = useCallback(async () => {
+    const selected = await openDialog({
+      directory: false,
+      multiple: false,
+      title: "Импорт главы из ZIP/CBZ",
+      filters: [{ name: "Архивы глав", extensions: ["zip", "cbz", "ZIP", "CBZ"] }],
+    });
+    if (typeof selected !== "string") return;
+    if (!/\.(zip|cbz)$/i.test(selected)) {
+      notify("Выберите архив .zip или .cbz");
+      return;
+    }
+    await openChapterAt(selected, false, true);
+  }, [notify, openChapterAt]);
 
   const openProject = useCallback(async () => {
     const selected = await openDialog({
@@ -2719,6 +2829,9 @@ export default function App() {
         case "file.open":
           void openFolder();
           break;
+        case "file.openArchive":
+          void openArchive();
+          break;
         case "file.openProject":
           void openProject();
           break;
@@ -2814,6 +2927,7 @@ export default function App() {
     groupSelected,
     mode,
     newProject,
+    openArchive,
     openFolder,
     openProject,
     pasteClipboard,
@@ -3339,13 +3453,70 @@ export default function App() {
     })
   );
 
+  // Right-click parameters for a single tool. Each entry opens the exact panel
+  // that owns the setting (tool options bar / properties / pages) instead of a
+  // duplicate copy, so a value lives in one place only.
+  const toolParamItems = (target: Tool): MenuItem[] => {
+    const openToolOptions = () => changeTool(target);
+    const brushSize = (delta: number) => () =>
+      setBrush({ ...brush, size: Math.max(1, Math.min(400, brush.size + delta)) });
+    switch (target) {
+      case "crop":
+        return [
+          menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, {
+            disabled: !hasDoc,
+          }),
+          menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, {
+            disabled: !hasDoc,
+          }),
+          separator,
+          menuEntry("Настройки инструмента обрезки", openToolOptions),
+        ];
+      case "brush":
+      case "eraser":
+      case "restore":
+      case "stamp":
+      case "fill":
+      case "inpaint":
+        return [
+          menuEntry(`Размер кисти: ${brush.size} px`, openToolOptions),
+          menuEntry("− 5 px", brushSize(-5)),
+          menuEntry("+ 5 px", brushSize(5)),
+          separator,
+          menuEntry("Настройки инструмента", openToolOptions),
+        ];
+      case "shape-rect":
+      case "shape-round":
+      case "shape-ellipse":
+      case "line":
+        return [
+          menuEntry("Цвет заливки/обводки…", openToolOptions),
+          menuEntry("Открыть свойства фигуры", () => {
+            changeTool(target);
+            setRightTab("properties");
+          }),
+        ];
+      case "text":
+        return [
+          menuEntry(`Размер шрифта: ${textStyle.fontSize} pt`, openToolOptions),
+          menuEntry("Шрифт и стиль…", openToolOptions),
+          menuEntry("Открыть свойства текста", () => setRightTab("properties")),
+        ];
+      default:
+        return [menuEntry("Настройки инструмента", openToolOptions)];
+    }
+  };
+
   const menus: MenuDefinition[] = [
     {
       id: "file",
       label: "Файл",
       items: [
         menuEntry("Новый проект", () => void newProject(), { shortcut: "Ctrl+N" }),
-        menuEntry("Открыть главу…", () => void openFolder(), { shortcut: "Ctrl+O" }),
+        menuEntry("Открыть папку с главой…", () => void openFolder(), { shortcut: "Ctrl+O" }),
+        menuEntry("Импорт ZIP/CBZ…", () => void openArchive(), {
+          shortcut: "Ctrl+Shift+I",
+        }),
         menuEntry("Открыть проект…", () => void openProject(), { shortcut: "Ctrl+Shift+O" }),
         separator,
         menuEntry("Сохранить", () => void saveProject(), {
@@ -3467,6 +3638,7 @@ export default function App() {
           disabled: !hasDoc,
         }),
         menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, { disabled: !hasDoc }),
         separator,
         menuEntry("Удалить пустые поля страницы", () => transformActivePage("trim"), {
           disabled: !hasDoc,
@@ -3764,6 +3936,10 @@ export default function App() {
           setTool={changeTool}
           color={brush.color}
           setColor={(color) => setBrush({ ...brush, color })}
+          onToolContextMenu={(id, event) => {
+            changeTool(id);
+            setToolMenu({ x: event.clientX, y: event.clientY, tool: id });
+          }}
         />
 
         <main className="relative flex min-w-0 flex-1 flex-col">
@@ -3871,6 +4047,8 @@ export default function App() {
                 cropRect={cropRect}
                 setCropRect={setCropRect}
                 cropAspect={cropAspect}
+                onOcrSelect={handleOcrSelect}
+                ocrLines={tool === "ocr" ? ocrToolResult?.lines : undefined}
                 splitPreview={splitPreview}
                 editingTextId={editingTextId}
                 onItemsChange={updateItems}
@@ -3878,11 +4056,11 @@ export default function App() {
                 onTextEdit={openTextEditor}
                 onCreateText={createTextAt}
                 onShapeCreated={(item) => {
-                  // A new shape is white on a white page until the user styles
-                  // it. Selecting it (and leaving the shape tool) shows the
-                  // transformer outline and the properties panel immediately.
+                  // Select the new shape so its transformer and properties are
+                  // visible, but KEEP the active shape tool so the user can
+                  // draw several shapes in a row (drawing a square must not
+                  // silently drop back to "select").
                   setSelectedIds([item.id]);
-                  setTool("select");
                   setRightTab("properties");
                 }}
                 onTextDraft={updateTextDraft}
@@ -3944,6 +4122,9 @@ export default function App() {
                     <button className="btn btn-primary h-11" onClick={openFolder}>
                       <FolderOpen size={18} /> Открыть папку с главой
                     </button>
+                    <button className="btn h-11" onClick={openArchive}>
+                      <FileArchive size={18} /> Импортировать ZIP/CBZ
+                    </button>
                     <button className="btn h-11" onClick={openProject}>
                       <Download size={18} /> Открыть проект .zpproj
                     </button>
@@ -3955,12 +4136,9 @@ export default function App() {
                     </button>
                   </div>
                   <p className="mt-5 text-[11px] text-muted">
-                    JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF. Формат определяется по содержимому.
-                    Натуральная сортировка: 1, 2, … 109. Повреждённые страницы пропускаются с отчётом.
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted">
-                    Импорт из папки. ZIP/CBZ не импортируются — распакуйте архив в папку
-                    (ZIP/CBZ доступны только для экспорта).
+                    JPG, PNG, WEBP, GIF, BMP, TIFF, AVIF из папки или архива ZIP/CBZ.
+                    Формат определяется по содержимому. Натуральная сортировка: 1, 2, … 109.
+                    Повреждённые страницы пропускаются с отчётом.
                   </p>
                 </div>
               </div>
@@ -4231,6 +4409,43 @@ export default function App() {
                 )}
 
                 {rightTab === "ocr" && (
+                  tool === "ocr" || ocrToolResult ? (
+                    <OcrToolPanel
+                      status={ocrStatus}
+                      hasSelection={!!cropRect && cropRect.w >= 4 && cropRect.h >= 4}
+                      result={ocrToolResult}
+                      busy={ocrToolBusy}
+                      error={ocrToolError}
+                      language={ocrToolLang}
+                      text={ocrToolText}
+                      onLanguageChange={(language) => {
+                        setOcrToolLang(language);
+                        if (cropRect) void runOcrRegion(cropRect, language);
+                      }}
+                      onRun={() => {
+                        if (cropRect) void runOcrRegion(cropRect, ocrToolLang);
+                      }}
+                      onClear={() => {
+                        setOcrToolResult(null);
+                        setOcrToolError(null);
+                        setOcrToolText("");
+                      }}
+                      onTextChange={setOcrToolText}
+                      onCopy={(text) => void navigator.clipboard.writeText(text)}
+                      onInsertText={(text) => {
+                        const rect = cropRect;
+                        const x = rect ? rect.x + 8 : 20;
+                        const y = rect ? rect.y + 8 : 20;
+                        createTextAt(x, y, text);
+                      }}
+                      onTranslate={(text) => {
+                        setTranslatorSeed({ text, nonce: Date.now() });
+                        setRightTab("mt");
+                        notify("Текст передан в панель переводчика");
+                      }}
+                      notify={notify}
+                    />
+                  ) : (
                   <OcrPanel
                     regions={ocrRegions}
                     pageIndex={activePage}
@@ -4252,6 +4467,7 @@ export default function App() {
                     onClean={(ids) => void cleanRegionIds(ids)}
                     onClear={clearOcr}
                   />
+                  )
                 )}
 
                 {rightTab === "translate" && (
@@ -4327,6 +4543,8 @@ export default function App() {
                   <TranslatorPanel
                     onMessage={notify}
                     onInsert={(text) => pasteTextBlock(text)}
+                    seedText={translatorSeed?.text}
+                    seedNonce={translatorSeed?.nonce}
                   />
                 )}
 
@@ -4349,6 +4567,19 @@ export default function App() {
         )}
       </div>
 
+      {toolMenu && (
+        <ContextMenu
+          x={toolMenu.x}
+          y={toolMenu.y}
+          onClose={() => setToolMenu(null)}
+          items={[
+            menuEntry(TOOL_LABELS[toolMenu.tool], () => undefined, { checked: true }),
+            separator,
+            ...toolParamItems(toolMenu.tool),
+          ]}
+        />
+      )}
+
       {contextMenu && (
         <ContextMenu
           x={contextMenu.screenX}
@@ -4370,6 +4601,7 @@ export default function App() {
               : []),
             menuEntry("Создать текст здесь", () => createTextAt(contextMenu.x, contextMenu.y)),
             menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop),
+            menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection),
             menuEntry("Вписать по ширине", () => canvasRef.current?.fitWidth()),
           ]}
         />

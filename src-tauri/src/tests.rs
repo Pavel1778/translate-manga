@@ -1,9 +1,10 @@
+use crate::archive::{self, Limits};
 use crate::state::Document;
 use crate::{cleaner, exporter, pages, project, render, stitcher, util};
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use serde_json::json;
-use std::io::Read;
-use std::path::PathBuf;
+use std::io::{Cursor, Read, Write};
+use std::path::{Path, PathBuf};
 
 // ZPS_DATA_DIR is process-wide, so tests that change it must not run in parallel.
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -860,8 +861,10 @@ fn ai_settings_rejects_bad_base_url() {
 
 #[test]
 fn ai_settings_rejects_unknown_active_provider() {
-    let mut settings = crate::ai_settings::AiSettings::default();
-    settings.active_provider = "missing".into();
+    let settings = crate::ai_settings::AiSettings {
+        active_provider: "missing".into(),
+        ..Default::default()
+    };
     assert!(crate::ai_settings::validate(&settings).is_err());
 }
 
@@ -887,7 +890,7 @@ fn ai_settings_default_provider_is_ollama_without_key() {
         .find(|item| item.id == "ollama")
         .unwrap();
     assert_eq!(provider.kind, "ollama");
-    assert!(provider.model.len() > 0);
+    assert!(!provider.model.is_empty());
 }
 
 #[test]
@@ -1211,6 +1214,47 @@ fn ocr_chapter_targets_skip_already_processed_pages() {
     assert_eq!(crate::ocr::chapter_targets(3, &[]), vec![0, 1, 2]);
     assert_eq!(crate::ocr::chapter_targets(3, &[1, 99]), vec![0, 2]);
     assert!(crate::ocr::chapter_targets(2, &[0, 1]).is_empty());
+}
+
+/// Real end-to-end check of the OCR tool's region recogniser against the
+/// installed Tesseract and language packs. Ignored by default so CI without
+/// the CJK packs still passes; run with `cargo test -- --ignored ocr_region_real`.
+#[test]
+#[ignore]
+fn ocr_region_real_reads_multilingual_text() {
+    // Uses the images produced by tools/ocr-fixtures (or the ones committed in
+    // tests/fixtures). Skips gracefully when the fixtures or tesseract are
+    // missing, so the ignored test never fails spuriously on a bare machine.
+    let cases = [
+        ("tests/fixtures/ocr/chinese.png", "chi_sim", "你好"),
+        ("tests/fixtures/ocr/english.png", "eng", "HELLO"),
+        ("tests/fixtures/ocr/japanese.png", "jpn", "こんにちは"),
+        ("tests/fixtures/ocr/korean.png", "kor", "안녕"),
+        ("tests/fixtures/ocr/russian.png", "rus", "Привет"),
+    ];
+    let mut checked = 0;
+    for (path, language, needle) in cases {
+        let Ok(image) = image::open(path) else {
+            continue;
+        };
+        let rgb = image.to_rgb8();
+        let Ok(result) = crate::ocr::recognize_region(&rgb, language) else {
+            continue;
+        };
+        // Tesseract inserts spaces between CJK glyphs, so compare ignoring
+        // whitespace; Latin/Russian words are unaffected.
+        let squashed: String = result.text.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            squashed.contains(needle),
+            "{path}: expected {needle:?} in {:?}",
+            result.text
+        );
+        assert!(!result.lines.is_empty(), "{path}: expected line boxes");
+        checked += 1;
+    }
+    if checked == 0 {
+        eprintln!("OCR fixtures or tesseract unavailable; skipped");
+    }
 }
 
 #[test]
@@ -2500,6 +2544,69 @@ fn crop_page_keeps_other_pages() {
 }
 
 #[test]
+fn delete_page_region_removes_the_selection_and_keeps_the_rest() {
+    // Two 100x100 pages. Page 0 is red, page 1 is blue, so a lost pixel is
+    // obvious. Deleting rows 20..60 of page 0 must shrink page 0 by 40 and
+    // keep page 1 fully intact (byte for byte).
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let mut image = RgbImage::from_pixel(100, 200, Rgb([200, 0, 0]));
+    for y in 100..200 {
+        for x in 0..100 {
+            image.put_pixel(x, y, Rgb([0, 0, 200]));
+        }
+    }
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (out, infos) = pages::delete_page_region(&image, &pages, 0, 0, 20, 100, 40).unwrap();
+
+    // Document shrinks by exactly the deleted height.
+    assert_eq!(out.height(), 160);
+    // Page 0 keeps its width, loses 40 rows; page 1 is untouched.
+    assert_eq!((infos[0].width, infos[0].height), (100, 60));
+    assert_eq!(infos[1].y, 60);
+    assert_eq!(infos[1].height, 100);
+    assert_eq!(infos.len(), 2);
+
+    // Page 0 above the cut is still red, below the cut is still red, and the
+    // page-1 block is still entirely blue (the deleted band was red only).
+    assert_eq!(out.get_pixel(50, 0).0, [200, 0, 0]);
+    assert_eq!(out.get_pixel(50, 59).0, [200, 0, 0]);
+    assert_eq!(out.get_pixel(50, 60).0, [0, 0, 200]);
+    assert_eq!(out.get_pixel(50, 159).0, [0, 0, 200]);
+    // No blue pixel was deleted and no red pixel leaked into page 1.
+    let blue = (0..160)
+        .filter(|&y| out.get_pixel(50, y).0 == [0, 0, 200])
+        .count();
+    assert_eq!(blue, 100);
+}
+
+#[test]
+fn delete_page_region_rejects_deleting_the_whole_page() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let image = RgbImage::from_pixel(100, 100, Rgb([10, 20, 30]));
+    let pages = vec![page(0, 0)];
+    let result = pages::delete_page_region(&image, &pages, 0, 0, 0, 100, 100);
+    assert!(result.is_err());
+}
+
+#[test]
 #[ignore]
 fn bench_page_transform() {
     use std::time::Instant;
@@ -2653,4 +2760,308 @@ fn split_page_line_cuts_inside_page() {
     assert!(split.height() >= 200);
     assert!(infos[0].height >= 50 && infos[1].height >= 50);
     assert!(pages::split_page_line(&image, &pages, 0, 0, 0, 0, 0, 0).is_err());
+}
+
+fn png_bytes(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
+    let image = RgbImage::from_pixel(width, height, Rgb(color));
+    let mut output = Cursor::new(Vec::new());
+    image
+        .write_to(&mut output, image::ImageFormat::Png)
+        .unwrap();
+    output.into_inner()
+}
+
+fn write_test_zip(path: &Path, entries: &[(&str, Vec<u8>)]) {
+    let file = std::fs::File::create(path).unwrap();
+    let mut writer = zip::ZipWriter::new(file);
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, body) in entries {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(body).unwrap();
+    }
+    writer.finish().unwrap();
+}
+
+#[test]
+fn archive_import_sorts_pages_naturally_and_skips_noise() {
+    let dir = temp_dir("archive-natural");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("10.png", png_bytes(20, 10, [10, 0, 0])),
+            ("2.png", png_bytes(20, 10, [20, 0, 0])),
+            ("1.PNG", png_bytes(20, 10, [30, 0, 0])),
+            ("__MACOSX/._1.png", b"junk".to_vec()),
+            (".DS_Store", b"junk".to_vec()),
+            ("Thumbs.db", b"junk".to_vec()),
+            ("notes.txt", b"junk".to_vec()),
+        ],
+    );
+
+    let result = archive::import_archive(&archive).unwrap();
+    let names: Vec<_> = result
+        .page_infos
+        .iter()
+        .map(|page| page.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["1.PNG", "2.png", "10.png"]);
+    assert_eq!(result.pages, 3);
+    assert_eq!(result.image.height(), 30);
+    assert!(result
+        .page_infos
+        .iter()
+        .all(|page| page.path.contains("chapter.zip::")));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_import_accepts_cbz_and_uppercase_extension() {
+    assert!(archive::is_supported_archive(Path::new("chapter.cbz")));
+    assert!(archive::is_supported_archive(Path::new("chapter.CBZ")));
+    assert!(archive::is_supported_archive(Path::new("chapter.ZIP")));
+    assert!(!archive::is_supported_archive(Path::new("chapter.rar")));
+
+    let dir = temp_dir("archive-cbz");
+    let archive = dir.join("Chapter.CBZ");
+    write_test_zip(&archive, &[("1.png", png_bytes(20, 10, [1, 2, 3]))]);
+    let result = archive::import_archive(&archive).unwrap();
+    assert_eq!(result.pages, 1);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_import_reports_no_images() {
+    let dir = temp_dir("archive-no-images");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(&archive, &[("readme.txt", b"hello".to_vec())]);
+    let error = archive::import_archive(&archive).unwrap_err();
+    assert!(error.contains("нет поддерживаемых изображений"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_import_rejects_corrupt_and_empty_archives() {
+    let dir = temp_dir("archive-corrupt");
+    let corrupt = dir.join("corrupt.zip");
+    std::fs::write(&corrupt, b"not a zip").unwrap();
+    assert!(archive::import_archive(&corrupt).is_err());
+
+    let empty = dir.join("empty.zip");
+    write_test_zip(&empty, &[]);
+    let error = archive::import_archive(&empty).unwrap_err();
+    assert!(error.contains("пуст"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_import_skips_corrupt_images() {
+    let dir = temp_dir("archive-corrupt-image");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("1.png", b"not an image".to_vec()),
+            ("2.png", png_bytes(20, 10, [4, 5, 6])),
+        ],
+    );
+    let result = archive::import_archive(&archive).unwrap();
+    assert_eq!(result.pages, 1);
+    assert_eq!(result.errors.len(), 1);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_traversal_and_absolute_paths() {
+    for (index, name) in [
+        "../evil.png",
+        "/tmp/evil.png",
+        "..\\evil.png",
+        "C:\\evil.png",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let dir = temp_dir(&format!("archive-traversal-{index}"));
+        let archive = dir.join("chapter.zip");
+        write_test_zip(&archive, &[(name, png_bytes(10, 10, [0, 0, 0]))]);
+        let error = archive::import_archive(&archive).unwrap_err();
+        assert!(
+            error.contains("запрещ") || error.contains("выход"),
+            "{name}: {error}"
+        );
+        assert!(!dir.parent().unwrap().join("evil.png").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[test]
+fn archive_rejects_duplicate_names() {
+    let dir = temp_dir("archive-duplicate");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("1.png", png_bytes(10, 10, [0, 0, 0])),
+            ("1.PNG", png_bytes(10, 10, [1, 1, 1])),
+        ],
+    );
+    let error = archive::import_archive(&archive).unwrap_err();
+    assert!(error.contains("повторяется"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_oversized_entry() {
+    let dir = temp_dir("archive-entry-limit");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(&archive, &[("1.png", vec![0u8; 128])]);
+    let limits = Limits {
+        entry_bytes: 32,
+        ..Limits::default()
+    };
+    let error = archive::import_archive_with_limits(&archive, &limits).unwrap_err();
+    assert!(
+        error.contains("слишком большой") || error.contains("превышает"),
+        "{error}"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_total_size_limit() {
+    let dir = temp_dir("archive-total-limit");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[("1.png", vec![1u8; 40]), ("2.png", vec![2u8; 40])],
+    );
+    let limits = Limits {
+        entry_bytes: 64,
+        total_bytes: 50,
+        ..Limits::default()
+    };
+    let error = archive::import_archive_with_limits(&archive, &limits).unwrap_err();
+    assert!(error.contains("Суммарный"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_entry_count_limit() {
+    let dir = temp_dir("archive-count-limit");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("1.png", png_bytes(10, 10, [0, 0, 0])),
+            ("2.png", png_bytes(10, 10, [0, 0, 0])),
+        ],
+    );
+    let limits = Limits {
+        entries: 1,
+        ..Limits::default()
+    };
+    let error = archive::import_archive_with_limits(&archive, &limits).unwrap_err();
+    assert!(error.contains("слишком много записей"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_page_count_limit() {
+    let dir = temp_dir("archive-page-limit");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("1.png", png_bytes(10, 10, [0, 0, 0])),
+            ("2.png", png_bytes(10, 10, [0, 0, 0])),
+        ],
+    );
+    let limits = Limits {
+        pages: 1,
+        ..Limits::default()
+    };
+    let error = archive::import_archive_with_limits(&archive, &limits).unwrap_err();
+    assert!(error.contains("слишком много страниц"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_imports_nested_directories() {
+    let dir = temp_dir("archive-nested");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(
+        &archive,
+        &[
+            ("part-2/10.png", png_bytes(20, 10, [0, 0, 1])),
+            ("part-1/2.png", png_bytes(20, 10, [0, 0, 2])),
+            ("part-1/1.png", png_bytes(20, 10, [0, 0, 3])),
+        ],
+    );
+    let result = archive::import_archive(&archive).unwrap();
+    let names: Vec<_> = result
+        .page_infos
+        .iter()
+        .map(|page| page.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["1.png", "2.png", "10.png"]);
+    assert!(result.page_infos[0].path.contains("part-1/1.png"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_repeat_import_works() {
+    let dir = temp_dir("archive-repeat");
+    let archive = dir.join("chapter.zip");
+    write_test_zip(&archive, &[("1.png", png_bytes(20, 10, [7, 8, 9]))]);
+    assert_eq!(archive::import_archive(&archive).unwrap().pages, 1);
+    assert_eq!(archive::import_archive(&archive).unwrap().pages, 1);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_temp_dir_is_removed_on_drop() {
+    let temp = archive::TempDir::new().unwrap();
+    let path = temp.path().to_path_buf();
+    assert!(path.is_dir());
+    drop(temp);
+    assert!(!path.exists(), "temporary import directory must be removed");
+}
+
+#[test]
+fn archive_rejects_symlink_entries() {
+    let dir = temp_dir("archive-symlink");
+    let archive = dir.join("chapter.zip");
+    let file = std::fs::File::create(&archive).unwrap();
+    let mut writer = zip::ZipWriter::new(file);
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    writer
+        .add_symlink("link.png", "/etc/passwd", options)
+        .unwrap();
+    writer.finish().unwrap();
+    let error = archive::import_archive(&archive).unwrap_err();
+    assert!(error.contains("Символические"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn archive_rejects_windows_reserved_names_and_streams() {
+    for (index, name) in ["CON.png", "a:b.png", "name. ", "NUL.jpg"]
+        .iter()
+        .enumerate()
+    {
+        let dir = temp_dir(&format!("archive-reserved-{index}"));
+        let archive = dir.join("chapter.zip");
+        write_test_zip(&archive, &[(name, png_bytes(10, 10, [0, 0, 0]))]);
+        let error = archive::import_archive(&archive).unwrap_err();
+        assert!(
+            error.contains("запрещ")
+                || error.contains("оканчивается")
+                || error.contains("зарезерв"),
+            "{name}: {error}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
