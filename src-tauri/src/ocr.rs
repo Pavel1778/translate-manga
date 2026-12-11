@@ -155,6 +155,50 @@ fn parse_number(value: &str) -> Option<f32> {
     value.trim().parse::<f32>().ok()
 }
 
+/// CJK ideographs, kana and Hangul are written without spaces between words.
+pub(crate) fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0x3040..=0x30FF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+    )
+}
+
+fn is_cjk_punctuation(ch: char) -> bool {
+    matches!(ch as u32, 0x3000..=0x303F | 0xFF00..=0xFF65)
+}
+
+fn is_cjk_like(ch: char) -> bool {
+    is_cjk(ch) || is_cjk_punctuation(ch)
+}
+
+fn needs_space(previous: char, next: char) -> bool {
+    !(is_cjk_like(previous) && is_cjk_like(next))
+}
+
+/// Join the words Tesseract reported on one line. Latin words keep spaces;
+/// CJK characters are concatenated, because Tesseract emits one "word" per
+/// glyph and `"你 好 世 界"` would leak spaces into the translation.
+fn join_line_words(words: &[&str]) -> String {
+    let mut line = String::new();
+    for word in words {
+        let word = word.trim();
+        if word.is_empty() {
+            continue;
+        }
+        if let (Some(previous), Some(next)) = (line.chars().last(), word.chars().next()) {
+            if needs_space(previous, next) {
+                line.push(' ');
+            }
+        }
+        line.push_str(word);
+    }
+    line
+}
+
 pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion> {
     struct Word {
         block: i32,
@@ -232,10 +276,8 @@ pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion>
         let text = lines
             .iter()
             .map(|(_, list)| {
-                list.iter()
-                    .map(|word| word.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ")
+                let words: Vec<&str> = list.iter().map(|word| word.text.as_str()).collect();
+                join_line_words(&words)
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -314,6 +356,42 @@ fn recognize_psm(image: &RgbImage, language: &str, psm: &str) -> Result<String, 
 
 fn recognize(image: &RgbImage, language: &str) -> Result<String, String> {
     recognize_psm(image, language, "11")
+}
+
+/// Vertical Tesseract models for languages that have them. Manga dialogue in
+/// CJK is often written top-to-bottom, and the horizontal models miss most of
+/// it; the `_vert` models plus PSM 5 read it correctly.
+fn vertical_variant(language: &str) -> Option<&'static str> {
+    match language.split('+').next().unwrap_or(language) {
+        "jpn" => Some("jpn_vert"),
+        "chi_sim" => Some("chi_sim_vert"),
+        "chi_tra" => Some("chi_tra_vert"),
+        "kor" => Some("kor_vert"),
+        _ => None,
+    }
+}
+
+fn is_vertical_language(language: &str) -> bool {
+    language.split('+').any(|part| part.ends_with("_vert"))
+}
+
+fn installed_languages() -> Vec<String> {
+    static LANGS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    LANGS.get_or_init(|| status().languages).clone()
+}
+
+/// Character count weighted by confidence. A pass that hallucinates many
+/// low-confidence glyphs must not beat a clean, shorter read.
+fn weighted_score(regions: &[OcrRegion]) -> f32 {
+    regions
+        .iter()
+        .map(|region| {
+            // Whitespace is not recognition: newlines between lines must not
+            // make a horizontal pass look richer than a vertical one.
+            let chars = region.text.chars().filter(|ch| !ch.is_whitespace()).count() as f32;
+            chars * (region.confidence.max(0.0) / 100.0)
+        })
+        .sum()
 }
 
 fn region_score(region: &OcrRegion) -> f32 {
@@ -467,35 +545,45 @@ pub struct OcrRegionResult {
 
 /// Recognise text inside a page-local rectangle only. The caller passes the
 /// already-cropped region image so the backend never re-reads the whole strip.
-/// Tries several page-segmentation modes and keeps the pass that produced the
-/// most text, which handles both single bubbles (sparse) and dense lines.
+/// Tries several page-segmentation modes and keeps the pass with the highest
+/// confidence-weighted score. A tall CJK region is also tried with the vertical
+/// model (PSM 5), which is the only pass that reads top-to-bottom dialogue.
 pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionResult, String> {
     let started = Instant::now();
     let width = region.width().max(1);
     let height = region.height().max(1);
-    let mut best: Option<(Vec<OcrRegion>, String)> = None;
-    let mut last_error: Option<String> = None;
+    let tall = height as f32 > width as f32 * 1.25;
+    let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
+    if is_vertical_language(language) {
+        attempts.push((language.to_string(), "5", true));
+    } else if tall {
+        if let Some(variant) = vertical_variant(language) {
+            if installed_languages()
+                .iter()
+                .any(|installed| installed == variant)
+            {
+                attempts.push((variant.to_string(), "5", true));
+            }
+        }
+    }
     for psm in ["6", "11", "4"] {
-        match recognize_psm(region, language, psm) {
+        attempts.push((language.to_string(), psm, false));
+    }
+    let mut best: Option<(Vec<OcrRegion>, bool, f32)> = None;
+    let mut last_error: Option<String> = None;
+    for (attempt_language, psm, vertical) in attempts {
+        match recognize_psm(region, &attempt_language, psm) {
             Ok(tsv) => {
                 let regions = parse_tsv(&tsv, 0, language);
-                let score = regions
-                    .iter()
-                    .map(|entry| entry.text.trim().chars().count())
-                    .sum::<usize>();
-                let best_score = best
+                let score = weighted_score(&regions);
+                if best
                     .as_ref()
-                    .map(|(entries, _)| {
-                        entries
-                            .iter()
-                            .map(|entry| entry.text.trim().chars().count())
-                            .sum::<usize>()
-                    })
-                    .unwrap_or(0);
-                if best.is_none() || score > best_score {
-                    best = Some((regions, psm.to_string()));
+                    .map(|(_, _, best_score)| score > *best_score)
+                    .unwrap_or(true)
+                {
+                    best = Some((regions, vertical, score));
                 }
-                if score > 0 && psm == "6" {
+                if !vertical && score > 0.0 && psm == "6" {
                     // Dense single-block read already found text; stop early.
                     break;
                 }
@@ -503,10 +591,24 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
             Err(error) => last_error = Some(error),
         }
     }
-    let Some((regions, _)) = best else {
+    let Some((regions, vertical, _)) = best else {
         return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
     };
-    let merged = merge_regions(regions, 0);
+    let mut merged = merge_regions(regions, 0);
+    if vertical {
+        // Vertical CJK reads right-to-left, top-to-bottom.
+        merged.sort_by(|left, right| {
+            (right.x * 1000.0)
+                .round()
+                .partial_cmp(&(left.x * 1000.0).round())
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(
+                    left.y
+                        .partial_cmp(&right.y)
+                        .unwrap_or(std::cmp::Ordering::Equal),
+                )
+        });
+    }
     let mut lines = Vec::new();
     let mut parts = Vec::new();
     let mut weight = 0.0f32;
@@ -529,15 +631,31 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
         weight += chars;
         confidence += entry.confidence * chars;
     }
-    // Order lines top-to-bottom, then left-to-right, for a natural reading order.
-    lines.sort_by(|a, b| {
-        (a.y * 1000.0)
-            .round()
-            .partial_cmp(&(b.y * 1000.0).round())
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
-    });
-    let text = parts.join("\n");
+    // Horizontal text reads top-to-bottom, then left-to-right; vertical text
+    // reads right-to-left, then top-to-bottom.
+    if vertical {
+        lines.sort_by(|a, b| {
+            (b.x * 1000.0)
+                .round()
+                .partial_cmp(&(a.x * 1000.0).round())
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal))
+        });
+    } else {
+        lines.sort_by(|a, b| {
+            (a.y * 1000.0)
+                .round()
+                .partial_cmp(&(b.y * 1000.0).round())
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+        });
+    }
+    // Columns of vertical text are a continuous sentence, not separate lines.
+    let text = if vertical {
+        parts.join("")
+    } else {
+        parts.join("\n")
+    };
     let confidence = if weight > 0.0 {
         confidence / weight
     } else {
@@ -566,4 +684,121 @@ pub fn chapter_targets(total: usize, skip: &[usize]) -> Vec<usize> {
 
 pub fn is_cancelled(flag: &AtomicBool) -> bool {
     flag.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn header() -> String {
+        "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+            .to_string()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn word(
+        block: i32,
+        par: i32,
+        line: i32,
+        index: i32,
+        left: f32,
+        top: f32,
+        width: f32,
+        height: f32,
+        confidence: f32,
+        text: &str,
+    ) -> String {
+        format!(
+            "5\t1\t{block}\t{par}\t{line}\t{index}\t{left}\t{top}\t{width}\t{height}\t{confidence}\t{text}\n"
+        )
+    }
+
+    #[test]
+    fn cjk_glyphs_are_joined_without_spaces() {
+        let mut tsv = header();
+        for (index, text) in ["你", "好", "世", "界"].iter().enumerate() {
+            tsv.push_str(&word(
+                1,
+                1,
+                1,
+                index as i32 + 1,
+                index as f32 * 20.0,
+                0.0,
+                18.0,
+                20.0,
+                95.0,
+                text,
+            ));
+        }
+        let regions = parse_tsv(&tsv, 0, "chi_sim");
+        assert_eq!(regions.len(), 1);
+        assert_eq!(regions[0].text, "你好世界");
+    }
+
+    #[test]
+    fn latin_words_keep_their_spaces() {
+        let mut tsv = header();
+        tsv.push_str(&word(1, 1, 1, 1, 0.0, 0.0, 50.0, 20.0, 96.0, "Hello"));
+        tsv.push_str(&word(1, 1, 1, 2, 60.0, 0.0, 50.0, 20.0, 94.0, "world"));
+        let regions = parse_tsv(&tsv, 0, "eng");
+        assert_eq!(regions[0].text, "Hello world");
+    }
+
+    #[test]
+    fn cjk_punctuation_and_mixed_script_are_joined_correctly() {
+        let mut tsv = header();
+        tsv.push_str(&word(1, 1, 1, 1, 0.0, 0.0, 40.0, 20.0, 95.0, "你好"));
+        tsv.push_str(&word(1, 1, 1, 2, 45.0, 0.0, 10.0, 20.0, 95.0, "。"));
+        tsv.push_str(&word(1, 1, 1, 3, 60.0, 0.0, 80.0, 20.0, 95.0, "Studio"));
+        let regions = parse_tsv(&tsv, 0, "chi_sim");
+        assert_eq!(regions[0].text, "你好。 Studio");
+    }
+
+    #[test]
+    fn vertical_models_are_mapped_only_for_cjk() {
+        assert_eq!(vertical_variant("jpn"), Some("jpn_vert"));
+        assert_eq!(vertical_variant("jpn+eng"), Some("jpn_vert"));
+        assert_eq!(vertical_variant("chi_sim"), Some("chi_sim_vert"));
+        assert_eq!(vertical_variant("kor+eng"), Some("kor_vert"));
+        assert_eq!(vertical_variant("eng"), None);
+        assert!(is_vertical_language("jpn_vert"));
+        assert!(!is_vertical_language("jpn"));
+    }
+
+    #[test]
+    fn weighted_score_prefers_confident_text() {
+        let confident = vec![OcrRegion {
+            id: "a".into(),
+            page_index: 0,
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            text: "こんにちは".into(),
+            confidence: 93.0,
+            language: "jpn".into(),
+            order: 0,
+        }];
+        let noisy = vec![OcrRegion {
+            text: "こんにちは!!!!!".into(),
+            confidence: 20.0,
+            ..confident[0].clone()
+        }];
+        assert!(weighted_score(&confident) > weighted_score(&noisy));
+    }
+
+    /// Real vertical Japanese OCR. Requires `tesseract-ocr-jpn-vert`; ignored
+    /// by default because the language pack is not part of the minimal build.
+    #[test]
+    #[ignore]
+    fn ocr_region_reads_vertical_japanese() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/vertical_japanese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_region(&image, "jpn").expect("vertical OCR must run");
+        assert!(
+            result.text.replace(' ', "").contains("こんにちは"),
+            "unexpected text: {:?}",
+            result.text
+        );
+    }
 }

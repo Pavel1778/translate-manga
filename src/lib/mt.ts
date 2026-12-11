@@ -65,6 +65,44 @@ export function languageLabel(code: string): string {
   return MT_LANGUAGES.find((language) => language.code === code)?.label ?? code;
 }
 
+export interface AiTargetLanguage {
+  code: string;
+  label: string;
+  /** Russian name used in the model prompt. */
+  prompt: string;
+}
+
+/**
+ * Languages the chapter translator can produce. The AI prompt is written in
+ * Russian, so the target is passed as a Russian name rather than an ISO code.
+ */
+export const AI_TARGET_LANGUAGES: AiTargetLanguage[] = [
+  { code: "ru", label: "Русский", prompt: "русский" },
+  { code: "en", label: "Английский", prompt: "английский" },
+  { code: "uk", label: "Украинский", prompt: "украинский" },
+  { code: "de", label: "Немецкий", prompt: "немецкий" },
+  { code: "fr", label: "Французский", prompt: "французский" },
+  { code: "es", label: "Испанский", prompt: "испанский" },
+  { code: "it", label: "Итальянский", prompt: "итальянский" },
+  { code: "pt", label: "Португальский", prompt: "португальский" },
+  { code: "pl", label: "Польский", prompt: "польский" },
+  { code: "tr", label: "Турецкий", prompt: "турецкий" },
+  { code: "ja", label: "Японский", prompt: "японский" },
+  { code: "zh", label: "Китайский", prompt: "китайский" },
+  { code: "ko", label: "Корейский", prompt: "корейский" },
+  { code: "ar", label: "Арабский", prompt: "арабский" },
+];
+
+export function isAiTargetCode(code: string): boolean {
+  return AI_TARGET_LANGUAGES.some((language) => language.code === code);
+}
+
+export function aiTargetPrompt(code: string): string {
+  return (
+    AI_TARGET_LANGUAGES.find((language) => language.code === code)?.prompt ?? "русский"
+  );
+}
+
 export const DEFAULT_ENDPOINTS: Record<MtProviderId, string> = {
   offline: "",
   libretranslate: "https://libretranslate.com",
