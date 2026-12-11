@@ -46,6 +46,14 @@ impl Default for InstallLimits {
     }
 }
 
+struct StagingGuard(PathBuf);
+
+impl Drop for StagingGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Language codes Argos models are published under, with Russian labels.
 pub const SUPPORTED_LANGUAGES: &[(&str, &str)] = &[
     ("zh", "Китайский"),
@@ -299,6 +307,9 @@ fn install_archive_with_limits(
         fs::remove_dir_all(&staging).ok();
     }
     fs::create_dir_all(&staging).map_err(|error| format!("Не удалось создать каталог: {error}"))?;
+    // Removes partial staging data on every error path (including a zip bomb
+    // that is rejected halfway through extraction).
+    let _staging_guard = StagingGuard(staging.clone());
 
     // Extract into staging first. The existing installed model (if any) is left
     // untouched until the new one is fully built and validated, so a corrupt
@@ -700,6 +711,15 @@ mod tests {
             "{error}"
         );
         assert!(!is_installed(&root, "x", "y"));
+        let leftovers = fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(".staging_"))
+            .count();
+        assert_eq!(
+            leftovers, 0,
+            "staging must be removed after a rejected archive"
+        );
         fs::remove_dir_all(&root).ok();
     }
 
