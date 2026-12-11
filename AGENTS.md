@@ -253,5 +253,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   кладётся, правило `releases/*/*.AppImage`). SHA256SUMS проверен.
 - GUI: DEB и AppImage запущены под Xvfb с ZIP-архивом; проверены ZIP-импорт,
   End/Home, Split View; скриншоты в `docs/acceptance-v1.3.2/`.
+- Windows: CI `windows-latest` собирает и проходит тесты (176 PASS, 11 ignored)
+  с `RUSTFLAGS=-C target-feature=+crt-static`; GUI/NSIS не проверялись.
 - Не проверено: Windows GUI, AI LLM с ключом, вертикальный CJK отдельно,
   качество pivot на длинных текстах, updater signing, полный GUI-регресс.
