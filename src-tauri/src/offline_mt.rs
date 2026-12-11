@@ -20,6 +20,32 @@ use std::sync::Mutex;
 use ct2rs::{Config, Translator};
 use serde::{Deserialize, Serialize};
 
+/// `.argosmodel` files are downloaded from third parties, so treat them as
+/// untrusted archives. These limits stop a zip bomb before it is unpacked.
+pub const MAX_MODEL_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
+pub const MAX_MODEL_ENTRY_BYTES: u64 = 512 * 1024 * 1024;
+pub const MAX_MODEL_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
+pub const MAX_MODEL_ENTRIES: usize = 4096;
+
+#[derive(Debug, Clone)]
+struct InstallLimits {
+    archive_bytes: u64,
+    entry_bytes: u64,
+    total_bytes: u64,
+    entries: usize,
+}
+
+impl Default for InstallLimits {
+    fn default() -> Self {
+        Self {
+            archive_bytes: MAX_MODEL_ARCHIVE_BYTES,
+            entry_bytes: MAX_MODEL_ENTRY_BYTES,
+            total_bytes: MAX_MODEL_TOTAL_BYTES,
+            entries: MAX_MODEL_ENTRIES,
+        }
+    }
+}
+
 /// Language codes Argos models are published under, with Russian labels.
 pub const SUPPORTED_LANGUAGES: &[(&str, &str)] = &[
     ("zh", "Китайский"),
@@ -239,9 +265,33 @@ pub async fn available_models() -> Result<Vec<ModelInfo>, String> {
 /// SentencePiece model as both source and target tokenizer (Argos ships one
 /// shared spm for both sides of a pair).
 fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<(), String> {
+    install_archive_with_limits(archive, root, from, to, &InstallLimits::default())
+}
+
+fn install_archive_with_limits(
+    archive: &Path,
+    root: &Path,
+    from: &str,
+    to: &str,
+    limits: &InstallLimits,
+) -> Result<(), String> {
+    let metadata =
+        fs::metadata(archive).map_err(|error| format!("Модель не открылась: {error}"))?;
+    if metadata.len() > limits.archive_bytes {
+        return Err(format!(
+            "Архив модели слишком большой: {} МБ",
+            metadata.len() / (1024 * 1024)
+        ));
+    }
     let file = fs::File::open(archive).map_err(|error| format!("Модель не открылась: {error}"))?;
     let mut zip = zip::ZipArchive::new(file)
         .map_err(|error| format!("Модель повреждена (не ZIP): {error}"))?;
+    if zip.len() > limits.entries {
+        return Err(format!(
+            "В архиве модели слишком много записей: {}",
+            zip.len()
+        ));
+    }
 
     let dest = pair_dir(root, from, to);
     let staging = root.join(format!(".staging_{from}_{to}"));
@@ -255,12 +305,26 @@ fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<
     // download can never destroy a working model.
     let mut spm_path: Option<PathBuf> = None;
     let mut model_dir: Option<PathBuf> = None;
+    let mut total: u64 = 0;
     for index in 0..zip.len() {
-        let mut entry = zip
+        let entry = zip
             .by_index(index)
             .map_err(|error| format!("Ошибка чтения архива: {error}"))?;
+        if entry
+            .unix_mode()
+            .map(|mode| mode & 0o170000 == 0o120000)
+            .unwrap_or(false)
+        {
+            return Err(format!(
+                "Символическая ссылка в архиве модели: {}",
+                entry.name()
+            ));
+        }
         let Some(name) = entry.enclosed_name() else {
-            continue;
+            return Err(format!(
+                "Небезопасный путь в архиве модели: {}",
+                entry.name()
+            ));
         };
         let name_str = name.to_string_lossy().replace('\\', "/");
         if name.is_dir() {
@@ -270,14 +334,29 @@ fn install_archive(archive: &Path, root: &Path, from: &str, to: &str) -> Result<
         if name_str.contains("/stanza/") || name_str.ends_with("README.md") {
             continue;
         }
+        if entry.size() > limits.entry_bytes {
+            return Err(format!(
+                "Файл модели {} слишком большой: {} МБ",
+                name_str,
+                entry.size() / (1024 * 1024)
+            ));
+        }
         let target = staging.join(&name_str);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).ok();
         }
-        let mut buffer = Vec::new();
+        let mut buffer = Vec::with_capacity(entry.size().min(limits.entry_bytes) as usize);
         entry
+            .take(limits.entry_bytes + 1)
             .read_to_end(&mut buffer)
             .map_err(|error| format!("Ошибка распаковки: {error}"))?;
+        if buffer.len() as u64 > limits.entry_bytes {
+            return Err(format!("Файл модели {name_str} превышает лимит распаковки"));
+        }
+        total = total.saturating_add(buffer.len() as u64);
+        if total > limits.total_bytes {
+            return Err("Суммарный объём архива модели превышает лимит".to_string());
+        }
         fs::write(&target, &buffer).map_err(|error| format!("Ошибка записи: {error}"))?;
         if name_str.ends_with("sentencepiece.model") {
             spm_path = Some(target.clone());
@@ -592,6 +671,35 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().starts_with(".staging_"))
             .count();
         assert_eq!(leftovers, 0);
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn oversized_archive_entry_is_rejected() {
+        let root = std::env::temp_dir().join(format!("zps-mt-bomb-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let archive = root.join("bomb.argosmodel");
+        let file = fs::File::create(&archive).unwrap();
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer
+            .start_file("translate-x_y/model/model.bin", options)
+            .unwrap();
+        writer.write_all(&vec![0u8; 256]).unwrap();
+        writer.finish().unwrap();
+
+        let limits = InstallLimits {
+            entry_bytes: 32,
+            ..InstallLimits::default()
+        };
+        let error = install_archive_with_limits(&archive, &root, "x", "y", &limits).unwrap_err();
+        assert!(
+            error.contains("слишком большой") || error.contains("превышает"),
+            "{error}"
+        );
+        assert!(!is_installed(&root, "x", "y"));
         fs::remove_dir_all(&root).ok();
     }
 
