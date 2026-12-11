@@ -104,6 +104,10 @@ function shortcutKey(event: KeyboardEvent): string {
  * (plain typing, browser shortcuts, modifier-only presses).
  */
 export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
+  // AltGr arrives as Ctrl+Alt on many layouts; never treat it as an editor
+  // shortcut, otherwise typing a special character outside a text field can
+  // trigger Import/Undo/Save.
+  if (event.altKey) return null;
   const ctrl = event.ctrlKey || event.metaKey;
   const key = shortcutKey(event);
 
