@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { aiModels, aiTestConnection } from "../lib/api";
+import { AI_TARGET_LANGUAGES } from "../lib/mt";
 import type {
   AiSettings,
   ExportResult,
@@ -95,9 +96,13 @@ export function SettingsModal({
   onClose,
   theme,
   onThemeChange,
+  targetLanguage,
+  onTargetLanguageChange,
 }: {
   theme: "dark" | "light" | "system";
   onThemeChange: (theme: "dark" | "light" | "system") => void;
+  targetLanguage: string;
+  onTargetLanguageChange: (code: string) => void;
   settings: AiSettings;
   activeProviderId: string;
   keyStatus: Record<string, boolean>;
@@ -261,6 +266,21 @@ export function SettingsModal({
             <option value="system">Как в системе</option>
           </select>
           <span className="text-muted">Тема сохраняется между запусками</span>
+        </div>
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-panel2/50 px-3 py-2 text-xs">
+          <span className="font-medium text-body">Язык перевода</span>
+          <select
+            className="field h-8 max-w-[180px] py-0"
+            value={targetLanguage}
+            onChange={(event) => onTargetLanguageChange(event.target.value)}
+          >
+            {AI_TARGET_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.label}
+              </option>
+            ))}
+          </select>
+          <span className="text-muted">Целевой язык AI-перевода главы</span>
         </div>
         <div className="grid gap-3 md:grid-cols-[210px_1fr]">
           <div className="space-y-1.5">

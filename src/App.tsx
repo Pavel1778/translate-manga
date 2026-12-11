@@ -77,6 +77,7 @@ import {
   saveSettings,
   type AppSettings,
 } from "./lib/settings";
+import { aiTargetPrompt } from "./lib/mt";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
 import {
   applyGlossary,
@@ -328,6 +329,13 @@ export default function App() {
   const [splitView, setSplitView] = useState(false);
   const [pageY, setPageY] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
+  const [targetLanguage, setTargetLanguage] = useState(
+    initialSettings.targetLanguage
+  );
+  const targetLanguageRef = useRef(targetLanguage);
+  useEffect(() => {
+    targetLanguageRef.current = targetLanguage;
+  }, [targetLanguage]);
   const [recovery, setRecovery] = useState<RecoveryInfo | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
@@ -417,8 +425,9 @@ export default function App() {
       panels: { rightTab, showPageStrip: true },
       theme,
       textPresets,
+      targetLanguage,
     });
-  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme, textPresets]);
+  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme, textPresets, targetLanguage]);
   const [provider, setProvider] = useState<ProviderConfig>(DEFAULT_PROVIDER);
   const [aiSettings, setAiSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
@@ -2664,7 +2673,7 @@ export default function App() {
           Math.round(current.y),
           Math.round(current.w),
           Math.round(current.h),
-          "русский"
+          aiTargetPrompt(targetLanguageRef.current)
         );
         lastTranslationRef.current = translation;
         lastTranslationRectRef.current = current;
@@ -3186,7 +3195,7 @@ export default function App() {
                   id: translation.id,
                   text: translation.source,
                 })),
-                "русский",
+                aiTargetPrompt(targetLanguageRef.current),
                 glossaryRef.current,
                 translationContext(
                   batch,
@@ -4640,6 +4649,8 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           theme={theme}
           onThemeChange={setTheme}
+          targetLanguage={targetLanguage}
+          onTargetLanguageChange={setTargetLanguage}
         />
       )}
       {hotkeysOpen && <HotkeysModal onClose={() => setHotkeysOpen(false)} />}

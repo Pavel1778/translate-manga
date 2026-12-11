@@ -316,6 +316,7 @@ fn flatten_uniform_background(patch: &mut RgbImage, mask: &[u8]) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn inpaint_rect(
     image: &mut RgbImage,
     x: i32,

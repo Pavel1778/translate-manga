@@ -262,3 +262,27 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `fix/openhands-mcp-environment` удалены после интеграции; осталась `main`.
 - Не проверено: Windows GUI, AI LLM с ключом, вертикальный CJK отдельно,
   качество pivot на длинных текстах, updater signing, полный GUI-регресс.
+
+## v1.4.0 (2026-12-11, `main`)
+
+- Тег `v1.3.2` и его релиз не перезаписывались; следующий релиз — **1.4.0**.
+- OCR: `parse_tsv` склеивает CJK без пробелов (`join_line_words`); вертикальный
+  CJK — `jpn_vert`/`chi_sim_vert`/`chi_tra_vert`/`kor_vert` + PSM 5 для высоких
+  областей. Выбор прохода — `weighted_score` по непустым символам с весом
+  уверенности. Реальный ignored-тест: `ocr_region_reads_vertical_japanese`
+  (фикстура `src-tauri/tests/fixtures/ocr/vertical_japanese.png`).
+- Переводчик: `chunk_text_with_breaks` + `join_translations` сохраняют абзацы;
+  `translate_chunk` повторяет 429/5xx/сеть до 3 раз; `clean_sentencepiece`
+  убирает `▁`. Тесты — `src-tauri/src/tests.rs` (`serve_sequence`) и `mt.rs`.
+- Целевой язык AI-перевода: `AI_TARGET_LANGUAGES` в `lib/mt.ts`,
+  `AppSettings.targetLanguage` (версия настроек 4), выбор в «Настройках ИИ»,
+  в `App.tsx` читается через `targetLanguageRef`.
+- `MenuBar` берёт версию из `getVersion()`, не хардкодит.
+- Clippy: 0 warnings; для геометрических API и Tauri-команд стоят
+  `#[allow(clippy::too_many_arguments)]`.
+- Тесты: frontend 294, Rust 193 + 12 ignored.
+- `openhands-disk-guard/` — отдельный Python-проект (26 тестов). В песочнице
+  нет systemd/cron, поэтому `install.sh` ставит sandbox-only daemon; статус
+  `INSTALLED — SANDBOX ONLY`. Подробности — `docs/DISK_GUARD.md`.
+- В песочнице для сборки нужны `cmake`, `clang`, `libclang-dev` (ct2rs), а
+  также вертикальные пакеты Tesseract.

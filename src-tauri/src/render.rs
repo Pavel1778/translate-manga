@@ -296,6 +296,7 @@ fn wrap_text(
     lines
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_text_run(
     layer: &mut RgbaImage,
     x: f32,

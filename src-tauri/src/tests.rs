@@ -480,6 +480,27 @@ fn test_client() -> reqwest::Client {
         .unwrap()
 }
 
+/// Answers several requests in order on one port and counts them, so a retry
+/// can be observed instead of guessed.
+fn serve_sequence(
+    responses: Vec<(u16, &'static str)>,
+) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", server.server_addr());
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = count.clone();
+    std::thread::spawn(move || {
+        for (status, body) in responses {
+            if let Ok(Some(request)) = server.recv_timeout(std::time::Duration::from_secs(10)) {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let _ = request
+                    .respond(tiny_http::Response::from_string(body).with_status_code(status));
+            }
+        }
+    });
+    (address, count)
+}
+
 /// LibreTranslate: успешный ответ разбирается, и в теле уходят нужные поля.
 #[test]
 fn libretranslate_request_and_response_are_parsed() {
@@ -506,10 +527,15 @@ fn libretranslate_request_and_response_are_parsed() {
     assert!(body.contains("test-key"));
 }
 
-/// LibreTranslate: HTTP 4xx даёт понятную ошибку, а не пустой перевод.
+/// LibreTranslate: повторяемый HTTP 4xx/5xx ретраится, но после исчерпания
+/// попыток возвращается понятная ошибка, а не пустой перевод.
 #[test]
 fn libretranslate_reports_http_error() {
-    let (address, _captured) = serve_once(429, r#"{"error":"Slowdown"}"#);
+    let (address, count) = serve_sequence(vec![
+        (429, r#"{"error":"Slowdown"}"#),
+        (429, r#"{"error":"Slowdown"}"#),
+        (429, r#"{"error":"Slowdown"}"#),
+    ]);
     let request = crate::mt::MtRequest {
         provider: crate::mt::MtProvider::Libretranslate,
         endpoint: address,
@@ -521,6 +547,58 @@ fn libretranslate_reports_http_error() {
     let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
         .expect_err("429 must be an error");
     assert!(error.contains("429"), "error was {error}");
+    assert_eq!(
+        count.load(std::sync::atomic::Ordering::SeqCst),
+        3,
+        "a rate limit must be retried up to the attempt limit"
+    );
+}
+
+/// A transient 500 must be retried and the next successful response used.
+#[test]
+fn libretranslate_retries_a_transient_server_error() {
+    let (address, count) = serve_sequence(vec![
+        (500, r#"{"error":"boom"}"#),
+        (200, r#"{"translatedText":"Привет"}"#),
+    ]);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Libretranslate,
+        endpoint: address,
+        api_key: None,
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let result = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect("the second attempt must succeed");
+    assert_eq!(result, "Привет");
+    assert_eq!(
+        count.load(std::sync::atomic::Ordering::SeqCst),
+        2,
+        "exactly one retry is expected"
+    );
+}
+
+/// A permanent error (bad key, malformed payload) is not retried.
+#[test]
+fn permanent_errors_are_not_retried() {
+    let (address, count) = serve_sequence(vec![(403, r#"{"message":"Wrong key"}"#)]);
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Deepl,
+        endpoint: address,
+        api_key: Some("bad".into()),
+        source: "en".into(),
+        target: "ru".into(),
+        text: "Hello".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("403 must be an error");
+    assert!(error.contains("403"), "error was {error}");
+    assert_eq!(
+        count.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a wrong key must not be retried"
+    );
 }
 
 /// Ответ без ожидаемого поля не должен выглядеть как успешный перевод.
