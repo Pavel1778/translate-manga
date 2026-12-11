@@ -1,38 +1,41 @@
 # Приёмочные проверки v1.3.2
 
-Дата: 2026-12-11. Ветка: `feature/v1.3.2-development` (от `v1.3.1`).
+Дата: 2026-12-11. Целевая ветка: `main` после интеграции
+`feature/v1.3.2-development` (merge `fd9d77f`) и последующих исправлений.
 
 ## Сводка
 
 | Проверка | Результат |
 | --- | --- |
-| Frontend unit/integration | **281 PASS**, 38 файлов |
-| Rust unit tests | **175 PASS**, 11 ignored |
+| Frontend unit/integration | **287 PASS**, 39 файлов |
+| Rust unit tests | **177 PASS**, 11 ignored |
+| Реальные ignored-тесты | **5 PASS**: мультиязычный OCR, OCR 82 страниц, экспорт 6 форматов, сохранение/открытие проекта, offline pivot zh→ru |
 | TypeScript `tsc --noEmit` | PASS |
 | Frontend production build | PASS |
 | `cargo fmt --check` | PASS |
 | `cargo clippy --all-targets` | 6 warnings (`too_many_arguments`), было 24 |
 | `npm audit --audit-level=high` | 0 vulnerabilities |
 | `verify_release.py --config-only` | 15 PASS, 0 FAIL |
-| `verify_release.py --linux-only` (полный) | 26 PASS, 1 ожидаемый FAIL (AppImage намеренно в `.gitignore`), 1 BLOCKED (нет `.sig`) |
 | ZIP/CBZ security tests | PASS |
 | GUI: импорт ZIP | PASS |
-| GUI: переключение страниц | PARTIAL |
-| OCR вертикального CJK | NOT TESTED |
-| Pivot-перевод | PARTIAL |
-| Windows GUI / NSIS | BLOCKED |
-| Updater signing | PARTIAL |
+| GUI: навигация Home/End | PASS (статус 1/3 → 3/3) |
+| GUI: Split View | PASS |
+| GUI: диалог экспорта | PARTIAL (открывается, экспорт не завершён) |
+| GUI: OCR/Crop/Undo/текст | PARTIAL (backend проверен, интерактив не автоматизирован) |
+| Вертикальный CJK | PARTIAL |
+| AI LLM-провайдеры | NOT TESTED (нет ключа в приложении) |
+| Windows GUI / NSIS | BLOCKED (нет Windows VM) |
+| Updater signing | PARTIAL (нет production-секретов) |
 | Linux DEB | PASS (сборка/установка/запуск) |
-| Linux AppImage | PASS (сборка/запуск через `APPIMAGE_EXTRACT_AND_RUN=1`) |
+| Linux AppImage | PASS (сборка/запуск) |
 | SHA256SUMS | PASS (`sha256sum -c`) |
 
 ## Команды и результаты
 
 ```text
-npm ci
 npm test
-  Test Files  38 passed (38)
-  Tests       281 passed (281)
+  Test Files  39 passed (39)
+  Tests       287 passed (287)
 
 npx tsc --noEmit
   exit 0
@@ -46,25 +49,28 @@ npm audit --audit-level=high
 cargo fmt --check
   exit 0
 
-cargo check --locked
-  exit 0
-
 cargo test --locked
-  test result: ok. 174 passed; 0 failed; 11 ignored
+  test result: ok. 177 passed; 0 failed; 11 ignored
 
 cargo clippy --locked --all-targets
   6 warnings, все clippy::too_many_arguments
 
 python3 scripts/verify_release.py --config-only
   PASS: 15  FAIL: 0  BLOCKED: 0
-
-python3 scripts/verify_release.py --version 1.3.2 \
-  --releases-dir releases/1.3.2 --linux-only
-  PASS: 26  FAIL: 1  BLOCKED: 1
-  FAIL: AppImage игнорируется git — ожидаемо, файл не коммитится
-  BLOCKED: нет .sig — production updater key не настроен
-  SHA256 обоих артефактов: OK
 ```
+
+## Реальные ignored-тесты
+
+| Тест | Результат | Фактические данные |
+| --- | --- | --- |
+| `ocr_region_real_reads_multilingual_text` | PASS | 5 языков: chi_sim, eng, jpn, kor, rus; все ожидаемые строки найдены |
+| `real_chapter_ocr` | PASS | 82 стр., лента 800×41240, 394 региона, 0 ошибок, 0 регионов вне границ, 52,2 с |
+| `real_chapter_export_all_formats` | PASS | 82 стр.; jpg-parts, jpg-long, png, zip, cbz, folder; 163 с |
+| `real_project_save_and_open` | PASS | 82 стр., 800×41240; save 24,2 с, open 12,4 с, items=1 |
+| `offline_mt_real_translates_zh_to_ru_via_english` | PASS | zh→en: `Hello.`; zh→ru: `Добрый день, это комический разговор.` |
+
+Не запускались: `real_ai_translation_batches` (нет Groq-ключа),
+benchmark-тесты (ручной запуск). Это зафиксировано, а не выдано за PASS.
 
 ## ZIP/CBZ
 
@@ -73,8 +79,11 @@ python3 scripts/verify_release.py --version 1.3.2 \
 | Корректный ZIP | PASS | `archive_import_sorts_pages_naturally_and_skips_noise` |
 | Корректный CBZ, верхний регистр | PASS | `archive_import_accepts_cbz_and_uppercase_extension` |
 | Несколько изображений | PASS | тот же тест |
-| Natural sorting `1,2,10` | PASS | `archive_import_sorts_pages_naturally_and_skips_noise` |
+| Natural sorting `1,2,10` | PASS | natural-тест |
 | Смешанный регистр расширений | PASS | `1.PNG` в natural-тесте |
+| Unicode-каталоги и имена | PASS | `archive_imports_unicode_directory_and_file_names` |
+| Вложенные каталоги | PASS | `archive_imports_nested_directories` |
+| Скрытые каталоги/системные файлы | PASS | natural-тест (`.hidden`, `part/.secret`, `__MACOSX`, `.DS_Store`, `Thumbs.db`) |
 | Архив без изображений | PASS | `archive_import_reports_no_images` |
 | Повреждённый архив | PASS | `archive_import_rejects_corrupt_and_empty_archives` |
 | Пустой архив | PASS | тот же тест |
@@ -82,41 +91,38 @@ python3 scripts/verify_release.py --version 1.3.2 \
 | Traversal `../` | PASS | `archive_rejects_traversal_and_absolute_paths` |
 | Абсолютный путь | PASS | тот же тест |
 | Windows traversal / диск | PASS | тот же тест |
+| Зарезервированные имена / ADS | PASS | `archive_rejects_windows_reserved_names_and_streams` |
+| Символические ссылки | PASS | `archive_rejects_symlink_entries` |
 | Слишком большая запись | PASS | `archive_rejects_oversized_entry` |
 | Суммарный лимит | PASS | `archive_rejects_total_size_limit` |
 | Лимит количества файлов | PASS | `archive_rejects_entry_count_limit` |
 | Лимит страниц | PASS | `archive_rejects_page_count_limit` |
 | Дубликаты имён | PASS | `archive_rejects_duplicate_names` |
-| Вложенные каталоги | PASS | `archive_imports_nested_directories` |
-| Системные файлы | PASS | natural-тест |
 | Повторный импорт | PASS | `archive_repeat_import_works` |
-| Удаление temp на ошибке/успехе | PASS | `archive_temp_dir_is_removed_on_drop` |
-| Символические ссылки | PASS | `archive_rejects_symlink_entries` |
-| Зарезервированные имена Windows / ADS | PASS | `archive_rejects_windows_reserved_names_and_streams` |
-| Zip-bomb модели | PASS | `oversized_archive_entry_is_rejected` |
+| Удаление temp на успехе/ошибке | PASS | `archive_temp_dir_is_removed_on_drop` |
+| Приватность temp-каталога | PASS | `archive_temp_dir_is_private` (0700) |
+| Zip-bomb модели | PASS | `oversized_archive_entry_is_rejected`, staging удалён |
 
 ## GUI (Xvfb)
 
 Окружение: `Xvfb :98 -screen 0 1600x1000x24`, debug-сборка 1.3.2,
-`ZPS_DATA_DIR=/tmp/mts-gui`, аргумент `/tmp/gui-chapter.zip` (3 реальные
-страницы из `Глава_69.zip`).
+`ZPS_DATA_DIR=/tmp/mts-final2`, аргумент `/tmp/gui-chapter.zip`
+(3 реальные страницы из `Глава_69.zip`).
 
 | Сценарий | Статус | Доказательство |
 | --- | --- | --- |
-| Приложение запускается | PASS | окно 1560×980, скриншот |
-| ZIP открывается из аргумента | PASS | статус «Страница: 1 / 3 · 800×862» |
-| Лента склеена | PASS | изображение страницы на холсте |
-| Версия в UI | PASS | бейдж `v1.3.2` |
-| Переключение страниц | PARTIAL | число страниц видно; клик по миниатюре не автоматизирован |
-| OCR | NOT TESTED | требует выбора области и проверки текста |
-| Crop/Undo | NOT TESTED | не автоматизировано в headless |
-| Split View | NOT TESTED | не автоматизировано в headless |
-| Экспорт | NOT TESTED | не автоматизировано в headless |
+| Первый запуск и ZIP из аргумента | PASS | `final-zip-page1.jpg`, статус 1/3 |
+| Навигация End | PASS | `final-page3-active.jpg`, статус 3/3 · 800×508 |
+| Навигация Home | PASS | возврат на 1/3 |
+| Split View `Ctrl+Shift+D` | PASS | `final-split-view.jpg` |
+| Диалог экспорта `Ctrl+E` | PARTIAL | `final-export-dialog.jpg`, файловый chooser открылся |
+| Импорт ZIP/CBZ из меню | PASS | меню и кнопка стартового экрана, unit/TS |
+| OCR в GUI | PARTIAL | backend OCR проверен на 82 стр.; интерактивный выбор области не автоматизирован |
+| Текст/фигуры/Crop/Undo | PARTIAL | покрыты unit-тестами и прежними GUI-проверками; в этой сессии не автоматизированы |
+| Сохранение/повторное открытие | PARTIAL | backend `real_project_save_and_open` PASS; GUI-диалог сохранения не автоматизирован |
 
-Скриншоты: `docs/acceptance-v1.3.2/zip-import-page1.jpg`,
-`docs/acceptance-v1.3.2/zip-import-pages.jpg`,
-`docs/acceptance-v1.3.2/deb-zip-import.jpg` (установленный DEB),
-`docs/acceptance-v1.3.2/appimage-zip-import.jpg` (AppImage).
+Скриншоты: `docs/acceptance-v1.3.2/final-*.jpg`, а также более ранние
+`zip-import-*.jpg`, `deb-zip-import.jpg`, `appimage-zip-import.jpg`.
 
 ## Артефакты Linux
 
@@ -126,18 +132,16 @@ python3 scripts/verify_release.py --version 1.3.2 \
 | `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.AppImage` | ELF, запуск, ZIP-импорт |
 | `releases/1.3.2/SHA256SUMS.txt` | `sha256sum -c` — оба файла OK |
 
-```text
-1b8b324005e5ae8699a25ad28c31927a53180f1d5acce8feb404829f534245b4  zato-pereveli-studio_1.3.2_amd64.deb
-3fde55fa7f2a1b37f8ca56934e6dec3c275897b17ed5f51bc07bc4682a5481f8  zato-pereveli-studio_1.3.2_amd64.AppImage
-```
+SHA256 будет пересчитан после финальной пересборки на `main`; значения
+публикуются в GitHub Release.
 
 ## Ограничения
 
-- Реальные OCR/MT ignored-тесты не запускались: нет моделей/ключей и
-  подготовленных лицензированных фикстур.
-- Windows GUI недоступен: нет Windows VM. CI-конфигурация проверена статически.
-- Release workflow с `linux_only=true` не запускался в GitHub Actions; локально
-  проверены YAML, скрипт `verify_release.py` и сборка DEB.
-- DEB и AppImage собраны и запущены локально. AppImage запускался с
-  `APPIMAGE_EXTRACT_AND_RUN=1`, потому что в контейнере нет `/dev/fuse`; это не
-  влияет на обычный запуск на машине с FUSE.
+- AI LLM-провайдеры не проверялись с реальными ключами; offline pivot проверен.
+- Вертикальный CJK: реальный OCR главы прошёл, но отдельного измерения
+  вертикальной раскладки нет — PARTIAL.
+- Windows GUI/NSIS: нет Windows VM; CI-компиляция проверяется отдельно, GUI —
+  BLOCKED.
+- Updater: production-секреты отсутствуют, релиз Linux-only и без updater-feed.
+- Полный интерактивный GUI-регресс (OCR, Crop, Undo, текст, сохранение, экспорт)
+  не автоматизирован; backend-эквиваленты проверены.

@@ -1,158 +1,185 @@
 # Отчёт о разработке v1.3.2
 
-## 1. Git
+## 1. Git и интеграция
 
-- Рабочая ветка: `feature/v1.3.2-development`, создана от тега `v1.3.1`
-  (`6374310`).
-- `main` / `origin/main`: `41d99c1`, не изменялся.
-- `v1.3.0` → `919b33f`, `v1.3.1` → `6374310`, теги не переписывались.
-- Коммит аудита `a0f8079` в этой копии отсутствует; zip-bomb fix реализован
-  заново.
-- Push, merge в `main`, тег `v1.3.2` и GitHub Release не выполнялись.
+Исходное состояние перед интеграцией:
 
-## 2. Импорт ZIP/CBZ
+- `main` / `origin/main`: `41d99c1` (v1.3.0 + инфраструктура OpenHands).
+- `feature/v1.3.2-development`: `149f5f1`, 14 уникальных коммитов от `v1.3.1`.
+- `origin/fix/ux-ocr-offline-1.3.1`: `6374310` (`v1.3.1`), полностью входила
+  в ветку разработки.
+- `origin/fix/openhands-mcp-environment`: уже полностью влита в `main`.
+- Других веток не было; незавершённых merge/rebase/cherry-pick и stash нет.
+- Коммит аудита `a0f8079` отсутствовал; zip-bomb fix реализован заново.
 
-### Backend
+Перед изменениями создана резервная копия:
 
-Новый модуль `src-tauri/src/archive.rs`:
+- `/workspace/backups/pre-v1.3.2-release-20261211/repo-all-refs.bundle` (258 МБ);
+- `worktree-feature-v1.3.2.tar.gz`;
+- `git-dir.tar.gz`;
+- `refs.txt`, `status.txt`, `log-all.txt`, `stash.txt`.
 
-- `is_supported_archive()` — `.zip`/`.cbz` без учёта регистра.
-- `extract_images()` — читает только изображения поддерживаемых форматов.
-- `import_archive()` — распаковка в приватный `TempDir`, затем существующий
-  `stitcher::stitch_folder(..., recursive = true)`.
-- `TempDir` удаляет каталог через `Drop` и на успехе, и на любой ошибке.
+Интеграция:
+
+- `git merge --no-ff feature/v1.3.2-development` в `main`;
+- merge-коммит `fd9d77f`;
+- конфликтов не было (`git merge-tree` чистый);
+- сохранены обе линии: OCR/офлайн-перевод 1.3.1, ZIP/CBZ 1.3.2 и
+  инфраструктура OpenHands из `main`.
+
+Секреты:
+
+- в истории Git не найдено `sk-oh-`, `ghp_`, `github_pat_`, `AKIA`,
+  приватных ключей и файлов `.env`/`*.key`/`*.pem`;
+- `OpenHands.wps` содержит ключ, но не отслеживается и исключён локально через
+  `.git/info/exclude`; ключ не копировался в репозиторий и артефакты.
+
+## 2. Найденные и исправленные дефекты
+
+### 2.1. Stale active page при прокрутке (P1)
+
+- **Симптом:** `Home`/`End`/`PageUp`/`PageDown` двигали холст, но
+  `activePage` оставался прежним. Статус показывал «Страница: 1/3», хотя на
+  экране была страница 3; OCR/Crop/операции страницы применялись к старой
+  странице.
+- **Причина:** клавиатурная навигация вызывала `goToPage()`, не меняя
+  `activePage`; прокрутка мышью тоже не синхронизировала страницу.
+- **Исправление:** `src/lib/pageViewport.ts` + эффект в `App.tsx` выбирают
+  страницу по центру viewport с учётом zoom.
+- **Тест:** `pageViewport.test.ts` (4 кейса).
+- **GUI:** `End` → статус 3/3 · 800×508, `Home` → 1/3.
+
+### 2.2. AltGr/Alt запускал команды редактора (P2)
+
+- **Симптом:** на раскладках, где AltGr приходит как Ctrl+Alt, `Ctrl+Alt+I`
+  мог открыть импорт, `Ctrl+Alt+Z` — Undo.
+- **Исправление:** `shortcutFor()` игнорирует события с `altKey`.
+- **Тест:** блок «AltGr and Alt combinations» в `shortcuts.test.ts`.
+
+### 2.3. Скрытые каталоги в архиве (P2)
+
+- Файлы из `.hidden/` и `part/.secret/` попадали в главу.
+- Теперь пропускается любой компонент пути, начинающийся с `.`, вместе с
+  `__MACOSX`, `.DS_Store`, `Thumbs.db`, `desktop.ini`.
+
+### 2.4. Приватность temp-каталога и очистка staging (P2)
+
+- `zps-import-*` теперь создаётся с правами `0700` на Unix.
+- `StagingGuard` в `offline_mt.rs` удаляет частично распакованную модель на
+  любой ошибке, включая zip-bomb; тест проверяет отсутствие `.staging_*`.
+
+### 2.5. Остальные улучшения
+
+- Unicode-имена и каталоги в ZIP/CBZ покрыты тестом.
+- `Ctrl+Shift+I` добавлен как импорт архива и не перехватывает `Ctrl+I`.
+- Clippy: 24 → 6 warnings (остались `too_many_arguments`).
+
+## 3. ZIP/CBZ
+
+Backend `src-tauri/src/archive.rs`:
+
+- `.zip`/`.cbz` без учёта регистра;
+- natural sorting с вложенными каталогами;
+- только поддерживаемые изображения, служебные файлы и скрытые каталоги
+  пропускаются;
+- повреждённые изображения — в отчёт, полный отказ — понятная ошибка;
+- `TempDir` удаляется через `Drop` на успехе и ошибке;
+- `page_infos[].path` переписывается в `<архив>::<путь>`;
+- команда `open_archive` зарегистрирована в Tauri.
 
 Безопасность:
 
 | Проверка | Поведение |
 | --- | --- |
-| Абсолютный путь (`/tmp/...`) | ошибка |
-| `../` и `a/../../b` | ошибка |
-| Windows `..\` и `C:\...` | ошибка |
-| Символическая ссылка | ошибка |
-| Дубликат имени (без учёта регистра) | ошибка |
-| Служебные файлы (`__MACOSX`, `.DS_Store`, `Thumbs.db`) | пропуск |
-| Неподдерживаемое расширение | пропуск |
-| Заявленный размер записи > 64 МБ | ошибка |
-| Фактически прочитано > 64 МБ | ошибка |
+| Абсолютный путь / UNC | ошибка |
+| `../`, `a/../../b` | ошибка |
+| Windows `..\`, `C:\` | ошибка |
+| Симлинк | ошибка |
+| Дубликат имени без учёта регистра | ошибка |
+| Зарезервированные имена Windows, ADS, точка/пробел в конце | ошибка |
+| Скрытые/служебные файлы | пропуск |
+| Запись > 64 МБ (заявленная/фактическая) | ошибка |
 | Суммарно > 512 МБ | ошибка |
 | Записей > 4096 | ошибка |
 | Страниц > 1000 | ошибка |
 | Архив > 512 МБ | ошибка |
+| Temp-каталог | `0700`, удаляется |
 
-Запись выполняется через `create_new(true)`, поэтому существующие файлы не
-перезаписываются. После склейки `page_infos[].path` переписывается в
-`<архив>::<путь-в-архиве>`, чтобы сохранённый проект не ссылался на удалённый
-temp-каталог.
+Frontend:
 
-Новая Tauri-команда `open_archive` зарегистрирована в `invoke_handler`.
+- «Файл → Импорт ZIP/CBZ…», `Ctrl+Shift+I`, кнопка стартового экрана;
+- архив можно передать аргументом командной строки;
+- диалог с фильтрами `.zip`/`.cbz` и проверкой расширения.
 
-### Frontend
+## 4. OCR, экспорт, сохранение, перевод
 
-- `src/lib/api.ts`: `openArchive()`.
-- `src/App.tsx`: `openArchive()` с диалогом файлов, проверкой расширения и
-  общим путём `openChapterAt(path, recursive, archive)`.
-- Меню «Файл → Импорт ZIP/CBZ…» и кнопка на стартовом экране.
-- Горячая клавиша `Ctrl+Shift+I` (добавлена в `lib/shortcuts.ts`).
-- Аргумент командной строки с `.zip`/`.cbz` теперь тоже открывается как архив.
-- Обновлены подсказки стартового экрана и версия в `MenuBar` (v1.3.2).
+Реально выполнено на главе 69 (82 страницы, WebP с расширением `.jpg`):
 
-### Тесты ZIP/CBZ
+- мультиязычный OCR-фикстурный тест: chi_sim, eng, jpn, kor, rus — PASS;
+- OCR всей главы: 394 региона, 0 ошибок, 0 выходов за границы, 52,2 с;
+- экспорт 6 форматов (jpg-parts, jpg-long, png, zip, cbz, folder) — PASS;
+- сохранение/открытие `.zpproj` 800×41240 — PASS (24,2 с / 12,4 с);
+- offline pivot zh→ru через en — PASS:
+  `zh→en: Hello.`, `zh→ru: Добрый день, это комический разговор.`
 
-В `src-tauri/src/tests.rs` добавлено 16 тестов:
+Не проверено:
 
-- `archive_import_sorts_pages_naturally_and_skips_noise`
-- `archive_import_accepts_cbz_and_uppercase_extension`
-- `archive_import_reports_no_images`
-- `archive_import_rejects_corrupt_and_empty_archives`
-- `archive_import_skips_corrupt_images`
-- `archive_rejects_traversal_and_absolute_paths`
-- `archive_rejects_duplicate_names`
-- `archive_rejects_oversized_entry`
-- `archive_rejects_total_size_limit`
-- `archive_rejects_entry_count_limit`
-- `archive_rejects_page_count_limit`
-- `archive_imports_nested_directories`
-- `archive_repeat_import_works`
-- `archive_temp_dir_is_removed_on_drop`
-- `archive_rejects_symlink_entries`
-- `archive_rejects_windows_reserved_names_and_streams`
+- AI LLM-провайдеры с реальными ключами (нет ключа в приложении);
+- качество вертикального CJK отдельно от общего OCR;
+- Windows GUI/NSIS;
+- production updater signing.
 
-## 3. Zip-bomb в offline_mt.rs
+## 5. Тесты
 
-Добавлены лимиты:
+| Проверка | Результат |
+| --- | --- |
+| Frontend | 287 PASS (39 файлов) |
+| Rust | 177 PASS, 11 ignored |
+| Реальные ignored | 5 PASS |
+| `tsc --noEmit` | PASS |
+| `npm run build` | PASS |
+| `cargo fmt --check` | PASS |
+| `cargo clippy --all-targets` | 6 warnings |
+| `npm audit` | 0 vulnerabilities |
+| `verify_release.py --config-only` | 15/15 PASS |
 
-- архив модели ≤ 1 ГБ;
-- запись ≤ 512 МБ (заявленный и фактический размер);
-- суммарно ≤ 1 ГБ;
-- записей ≤ 4096;
-- симлинки и небезопасные пути отклоняются.
+Новые regression-тесты:
 
-Тест: `offline_mt::tests::oversized_archive_entry_is_rejected`.
+- `pageViewport.test.ts` — синхронизация активной страницы;
+- AltGr/Alt в `shortcuts.test.ts`;
+- Unicode и приватность temp в `tests.rs`;
+- очистка staging в `offline_mt.rs`;
+- расширенный natural-тест скрытыми каталогами.
 
-## 4. Горячие клавиши
+## 6. GUI
 
-`Ctrl+Shift+D` → Split View, `Ctrl+D` → Duplicate; `Ctrl+Shift+G` → Ungroup,
-`Ctrl+G` → Group. Добавлены regression-тесты:
+Xvfb 1600×1000, реальная debug-сборка, ZIP из 3 страниц:
 
-- разделение Shift/без Shift;
-- физические коды клавиш на русской раскладке;
-- `Ctrl+Shift+I` не перехватывает `Ctrl+I`;
-- один keydown возвращает ровно одну команду.
+- импорт ZIP и лента — PASS;
+- `End` → 3/3 · 800×508, `Home` → 1/3 — PASS;
+- Split View `Ctrl+Shift+D` — PASS;
+- диалог экспорта `Ctrl+E` открывается — PARTIAL;
+- OCR/Crop/Undo/текст/сохранение — PARTIAL (backend-эквиваленты проверены).
 
-## 5. OCR и pivot-перевод
+Скриншоты: `docs/acceptance-v1.3.2/final-*.jpg`.
 
-- Вертикальный CJK OCR: код не переписывался. Нет набора реальных изображений
-  и подтверждённого улучшения; статус PARTIAL / NOT TESTED.
-- Pivot-перевод: архитектура не менялась. Существующие тесты пустого текста,
-  same-language passthrough и понятной ошибки отсутствующей модели сохранены.
-  Реальный `offline_mt_real_translates_zh_to_ru_via_english` остаётся ignored,
-  так как модели не установлены. Статус PARTIAL.
+## 7. Релизные артефакты
 
-## 6. Clippy
+- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.deb`;
+- `releases/1.3.2/zato-pereveli-studio_1.3.2_amd64.AppImage` (не коммитится
+  из-за правила `releases/*/*.AppImage`, но публикуется как release asset);
+- `releases/1.3.2/SHA256SUMS.txt`;
+- `releases/1.3.2/RELEASE_NOTES.md`, `KNOWN_LIMITATIONS.md`.
 
-До: 24 уникальных warning. После безопасных правок: 6 warning, все —
-`clippy::too_many_arguments` в существующих API (`cleaner::inpaint_rect`,
-`pages::blit_region`, `pages::split_page_line`, `render::draw_text_run`,
-`lib::inpaint_rect`, `lib::ai_translate_selection`). Они оставлены осознанно:
-разбиение сигнатур затронуло бы публичные команды и не относится к v1.3.2.
+Артефакты пересобираются после финальных исправлений; SHA256 фиксируется в
+GitHub Release.
 
-Исправлено: `len_zero`, `manual_pattern_char_comparison`, `let_and_return`,
-`unnecessary_cast`, `manual_is_multiple_of`, `new_without_default`,
-`unnecessary_sort_by`, `manual_div_ceil`, `ptr_arg`, `chunks_exact_to_as_chunks`,
-`field_reassign_with_default`, `type_complexity`.
+## 8. Ограничения
 
-## 7. Windows и release pipeline
-
-- Windows CI уже запускается на `windows-latest` и собирает frontend/Rust;
-  реальная Windows VM недоступна → GUI BLOCKED.
-- Release workflow получил `workflow_dispatch.linux_only`.
-- При Linux-only сборке Windows job пропускается, EXE не требуется, а DEB и
-  AppImage проверяются как обычно.
-- `scripts/verify_release.py --linux-only` не требует EXE, но сохраняет
-  проверки DEB/AppImage/checksums/секретов.
-- `latest.json` обязателен только при настроенных updater-секретах; без них
-  выпускается предупреждение, а не фиктивная подпись.
-
-## 8. Изменённые файлы
-
-- `src-tauri/src/archive.rs` (новый)
-- `src-tauri/src/lib.rs`
-- `src-tauri/src/offline_mt.rs`
-- `src-tauri/src/tests.rs`
-- `src-tauri/src/cleaner.rs`, `pages.rs`, `psd.rs`, `render.rs`, `state.rs`,
-  `exporter.rs` (clippy)
-- `src/lib/api.ts`
-- `src/lib/shortcuts.ts`
-- `src/lib/shortcuts.test.ts`
-- `src/App.tsx`
-- `src/components/editor/MenuBar.tsx`
-- `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`,
-  `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`
-- `.github/workflows/release.yml`
-- `scripts/verify_release.py`
-- `README.md`, `docs/IMPORT.md`, `docs/USER_GUIDE.md`
-- `docs/V1.3.2_PLAN.md`, `docs/DEVELOPMENT_REPORT_V1.3.2.md`,
-  `docs/ACCEPTANCE_TEST_V1.3.2.md`, `docs/RELEASE_READINESS_V1.3.2.md`,
-  `docs/KNOWN_ISSUES_AND_FIXES.md`
-- `docs/acceptance-v1.3.2/*.jpg` (GUI evidence)
+- Windows GUI/NSIS — BLOCKED: нет Windows VM; CI-компиляция проверяется
+  отдельно.
+- AI LLM-провайдеры — NOT TESTED: нет ключа в приложении.
+- Вертикальный CJK — PARTIAL: общий OCR проверен, отдельного замера нет.
+- Updater signing — PARTIAL: production-секреты не настроены; релиз
+  Linux-only и без updater-feed.
+- Полный интерактивный GUI-регресс — PARTIAL.

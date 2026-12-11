@@ -230,23 +230,28 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   и запускает их напрямую с `APPIMAGE_EXTRACT_AND_RUN=1`). Готовый AppImage
   ~106 МБ: в git не кладётся (лимит 100 МБ), заливается как release asset.
 
-## v1.3.2 (RC, ветка `feature/v1.3.2-development`)
+## v1.3.2 (merged into `main`)
 
-- Работа начата от `v1.3.1` (`6374310`): коммит аудита `a0f8079` в этой копии
-  отсутствует, `main` (`41d99c1`) не трогали.
+- Ветка `feature/v1.3.2-development` влита в `main` merge-коммитом `fd9d77f`;
+  сохранены и линия 1.3.1, и инфраструктура OpenHands из `main`.
 - Импорт ZIP/CBZ — `src-tauri/src/archive.rs` + команда `open_archive`.
-  UI: «Файл → Импорт ZIP/CBZ…», `Ctrl+Shift+I`, кнопка на стартовом экране.
-  Архив можно передать аргументом командной строки.
+  UI: «Файл → Импорт ZIP/CBZ…», `Ctrl+Shift+I`, кнопка на стартовом экране,
+  аргумент командной строки.
 - Лимиты архива: 512 МБ файл, 64 МБ запись, 512 МБ суммарно, 4096 записей,
   1000 страниц; запрещены traversal/абсолютные пути/Windows-разделители/
-  буква диска/симлинки/дубликаты/зарезервированные имена Windows. Распаковка
-  только в `zps-import-*`, удаляется через `Drop`.
-- Zip-bomb защита `.argosmodel` — `offline_mt.rs` (`InstallLimits`).
-- Тесты: frontend 281, Rust 175 + 11 ignored; clippy 24 → 6
-  (`too_many_arguments`); `verify_release.py --config-only` 15/15.
-- Артефакты: `releases/1.3.2/*.deb` (в git), AppImage 92,7 МБ (в git не
+  буква диска/симлинки/дубликаты/зарезервированные имена Windows/ADS.
+  Распаковка только в `zps-import-*` с правами 0700, удаляется через `Drop`.
+- Zip-bomb защита `.argosmodel` — `offline_mt.rs` (`InstallLimits`,
+  `StagingGuard`).
+- Активная страница синхронизируется с viewport (`lib/pageViewport.ts`) —
+  Home/End/PageUp/PageDown больше не оставляют OCR/Crop на старой странице.
+- `shortcutFor()` игнорирует Alt/AltGr, чтобы `Ctrl+Alt+I` не открывал импорт.
+- Тесты: frontend 287, Rust 177 + 11 ignored; реально пройдены OCR 82 стр.,
+  OCR 5 языков, экспорт 6 форматов, save/open 800×41240, offline pivot zh→ru.
+- clippy 24 → 6 (`too_many_arguments`); `verify_release.py --config-only` 15/15.
+- Артефакты: `releases/1.3.2/*.deb` (в git), AppImage ~93 МБ (в git не
   кладётся, правило `releases/*/*.AppImage`). SHA256SUMS проверен.
-- GUI: DEB и AppImage запущены под Xvfb с ZIP-архивом; скриншоты в
-  `docs/acceptance-v1.3.2/`.
-- Не проверено: Windows GUI, реальные OCR/MT ignored-тесты, вертикальный CJK,
-  качество pivot, updater signing, полный GUI-регресс.
+- GUI: DEB и AppImage запущены под Xvfb с ZIP-архивом; проверены ZIP-импорт,
+  End/Home, Split View; скриншоты в `docs/acceptance-v1.3.2/`.
+- Не проверено: Windows GUI, AI LLM с ключом, вертикальный CJK отдельно,
+  качество pivot на длинных текстах, updater signing, полный GUI-регресс.

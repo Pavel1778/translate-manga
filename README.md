@@ -6,28 +6,27 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.3.1
+## Статус релиза 1.3.2 (Linux)
 
-- Поверх 1.3.0: **OCR как инструмент редактора** (выделение области, панель с
-  правкой, языки chi_sim/chi_tra/jpn/kor/rus/eng), **офлайн-переводчик** на
-  CTranslate2/Argos (без API-ключа, без сети после загрузки моделей), Crop в двух
-  режимах, ПКМ-параметры инструмента, хоткеи на русской раскладке, шрифт 40 pt,
-  сброс устаревшего выделения при смене страницы.
-- Реестр замечаний и итоги — [docs/KNOWN_ISSUES_AND_FIXES.md](docs/KNOWN_ISSUES_AND_FIXES.md),
-  приёмка — [docs/ACCEPTANCE_TEST_V1.3.1.md](docs/ACCEPTANCE_TEST_V1.3.1.md),
-  готовность — [docs/RELEASE_READINESS_V1.3.1.md](docs/RELEASE_READINESS_V1.3.1.md).
-- Frontend: **276** тестов PASS; Rust: **158** PASS, 11 ignored.
-- `cargo fmt --check`, `tsc --noEmit`, `npm run build`,
-  `verify_release.py --config-only` (15/15) — PASS.
-- GUI (release, Xvfb): Crop A/B + Undo (pixel maxdiff 0), OCR китайского,
-  офлайн-перевод **без сети**, Before/After, Split View, clipboard, Escape,
-  tool persistence, Ctrl+Z/Y на RU-раскладке.
-- Формат `.zpproj` совместим с 1.0.0–1.3.0.
-- Не проверено: реальные LLM-API (нужны ключи), запуск на реальной Windows,
-  подпись updater — см. [releases/1.3.1/KNOWN_LIMITATIONS.md](releases/1.3.1/KNOWN_LIMITATIONS.md).
+- Поверх 1.3.1: **безопасный импорт ZIP/CBZ** (меню, `Ctrl+Shift+I`, стартовый
+  экран, аргумент командной строки), natural sorting, Unicode-имена, защита от
+  traversal/zip-bomb/симлинков/лимитов, приватный temp-каталог.
+- Исправлена синхронизация активной страницы при `Home`/`End`/`PageUp`/`PageDown`
+  и конфликт AltGr с командами редактора.
+- Реестр замечаний — [docs/KNOWN_ISSUES_AND_FIXES.md](docs/KNOWN_ISSUES_AND_FIXES.md),
+  приёмка — [docs/ACCEPTANCE_TEST_V1.3.2.md](docs/ACCEPTANCE_TEST_V1.3.2.md),
+  готовность — [docs/RELEASE_READINESS_V1.3.2.md](docs/RELEASE_READINESS_V1.3.2.md).
+- Frontend: **287** тестов PASS; Rust: **177** PASS, 11 ignored.
+- Реально проверены: OCR 82 страниц, OCR 5 языков, экспорт 6 форматов,
+  сохранение/открытие проекта 800×41240, offline pivot zh→ru.
+- GUI (Xvfb): ZIP-импорт, навигация страниц, Split View, диалог экспорта.
+- Формат `.zpproj` совместим с 1.0.0–1.3.1.
+- **Linux-only релиз.** Windows GUI/NSIS не проверялся; AI LLM-провайдеры без
+  ключа, vertical CJK и quality pivot — ограничения; updater не подписан.
+  См. [releases/1.3.2/KNOWN_LIMITATIONS.md](releases/1.3.2/KNOWN_LIMITATIONS.md).
 
-Что нового в 1.3.1 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.3.1/RELEASE_NOTES.md](releases/1.3.1/RELEASE_NOTES.md).
+Что нового в 1.3.2 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.3.2/RELEASE_NOTES.md](releases/1.3.2/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
