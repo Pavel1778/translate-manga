@@ -35,6 +35,7 @@
 
 | Направление | Статус | Причина |
 | --- | --- | --- |
+| Windows Rust build/tests | PASS | CI `windows-latest`: 176 PASS, 11 ignored |
 | Windows GUI/NSIS | BLOCKED | нет Windows VM |
 | AI LLM-провайдеры | NOT TESTED | нет ключа в приложении |
 | Вертикальный CJK | PARTIAL | общий OCR проверен, отдельного замера нет |

@@ -31,6 +31,8 @@
   старой странице.
 - AltGr/Alt больше не запускает команды редактора (`Ctrl+Alt+I`, `Ctrl+Alt+Z`).
 - Скрытые каталоги архива больше не попадают в главу.
+- Windows: `RUSTFLAGS=-C target-feature=+crt-static` согласует CRT
+  `ct2rs-sys`/`sentencepiece-sys`; CI `windows-latest` проходит.
 - Clippy: 24 → 6 warnings (остались `too_many_arguments` в существующих API).
 
 ### Проверено

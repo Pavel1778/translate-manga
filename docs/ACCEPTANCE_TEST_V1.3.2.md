@@ -24,6 +24,7 @@
 | GUI: OCR/Crop/Undo/текст | PARTIAL (backend проверен, интерактив не автоматизирован) |
 | Вертикальный CJK | PARTIAL |
 | AI LLM-провайдеры | NOT TESTED (нет ключа в приложении) |
+| Windows Rust build/tests (CI) | PASS: 176 PASS, 11 ignored на `windows-latest` |
 | Windows GUI / NSIS | BLOCKED (нет Windows VM) |
 | Updater signing | PARTIAL (нет production-секретов) |
 | Linux DEB | PASS (сборка/установка/запуск) |
