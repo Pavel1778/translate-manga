@@ -2794,6 +2794,8 @@ fn archive_import_sorts_pages_naturally_and_skips_noise() {
             ("2.png", png_bytes(20, 10, [20, 0, 0])),
             ("1.PNG", png_bytes(20, 10, [30, 0, 0])),
             ("__MACOSX/._1.png", b"junk".to_vec()),
+            (".hidden/9.png", png_bytes(20, 10, [0, 0, 0])),
+            ("part/.secret/8.png", png_bytes(20, 10, [0, 0, 0])),
             (".DS_Store", b"junk".to_vec()),
             ("Thumbs.db", b"junk".to_vec()),
             ("notes.txt", b"junk".to_vec()),
@@ -3064,4 +3066,36 @@ fn archive_rejects_windows_reserved_names_and_streams() {
         );
         std::fs::remove_dir_all(&dir).ok();
     }
+}
+
+#[test]
+fn archive_imports_unicode_directory_and_file_names() {
+    let dir = temp_dir("archive-unicode");
+    let archive = dir.join("Глава 1 — 漫画.cbz");
+    write_test_zip(
+        &archive,
+        &[
+            ("Глава 1/页面 10.png", png_bytes(20, 10, [0, 0, 1])),
+            ("Глава 1/页面 2.png", png_bytes(20, 10, [0, 0, 2])),
+            ("Глава 1/页面 1.png", png_bytes(20, 10, [0, 0, 3])),
+        ],
+    );
+    let result = archive::import_archive(&archive).unwrap();
+    let names: Vec<_> = result
+        .page_infos
+        .iter()
+        .map(|page| page.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["页面 1.png", "页面 2.png", "页面 10.png"]);
+    assert!(result.page_infos[0].path.contains("Глава 1/页面 1.png"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn archive_temp_dir_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = archive::TempDir::new().unwrap();
+    let mode = std::fs::metadata(temp.path()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
 }

@@ -109,6 +109,7 @@ import {
   undoHistoryState,
 } from "./lib/history";
 import { cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
+import { pageIndexAtViewportCenter } from "./lib/pageViewport";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
@@ -551,6 +552,21 @@ export default function App() {
     setSplitPreview(null);
     setMode("idle");
   }, [activePage]);
+
+  // Keyboard scrolling (Home/End/PageUp/PageDown) moves the canvas without
+  // touching `activePage`; page-local tools would then act on the old page.
+  useEffect(() => {
+    if (splitView) return;
+    const next = pageIndexAtViewportCenter(
+      pages,
+      scrollMetrics.offset,
+      scrollMetrics.viewport,
+      zoom
+    );
+    if (next === null || next === activePage) return;
+    setActivePage(next);
+    setPageY(pages[next].y);
+  }, [activePage, pages, scrollMetrics.offset, scrollMetrics.viewport, splitView, zoom]);
 
   useEffect(() => {
     api

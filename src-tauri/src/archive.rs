@@ -77,8 +77,11 @@ fn is_system_entry(path: &Path) -> bool {
         })
         .unwrap_or(true);
     hidden
-        || path.components().any(|component| {
-            matches!(component, Component::Normal(name) if name == std::ffi::OsStr::new("__MACOSX"))
+        || path.components().any(|component| match component {
+            Component::Normal(name) => {
+                name == std::ffi::OsStr::new("__MACOSX") || name.to_string_lossy().starts_with('.')
+            }
+            _ => false,
         })
 }
 
@@ -172,7 +175,14 @@ impl TempDir {
                 std::process::id()
             ));
             match fs::create_dir(&path) {
-                Ok(()) => return Ok(Self { path }),
+                Ok(()) => {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o700));
+                    }
+                    return Ok(Self { path });
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(error) => return Err(format!("Не удалось создать временный каталог: {error}")),
             }

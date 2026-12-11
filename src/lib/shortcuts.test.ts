@@ -192,3 +192,19 @@ describe("Ctrl+Shift+D/G and archive import regression", () => {
     expect([first]).toEqual(["view.split"]);
   });
 });
+
+describe("AltGr and Alt combinations", () => {
+  const event = (init: KeyboardEventInit) =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+  it("ignores Ctrl+Alt combinations produced by AltGr", () => {
+    expect(shortcutFor(event({ key: "i", ctrlKey: true, altKey: true }))).toBeNull();
+    expect(shortcutFor(event({ key: "z", ctrlKey: true, altKey: true }))).toBeNull();
+    expect(shortcutFor(event({ key: "s", ctrlKey: true, altKey: true }))).toBeNull();
+  });
+
+  it("ignores Alt+letter tool keys", () => {
+    expect(shortcutFor(event({ key: "b", altKey: true }))).toBeNull();
+    expect(shortcutFor(event({ key: "t", altKey: true }))).toBeNull();
+  });
+});
