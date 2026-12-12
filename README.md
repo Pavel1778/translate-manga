@@ -35,6 +35,27 @@
 Что нового в 1.4.3 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.3/RELEASE_NOTES.md](releases/1.4.3/RELEASE_NOTES.md).
 
+## Статус релиза 1.4.4 (Linux)
+
+Follow-up к опубликованному 1.4.3; тег 1.4.3 не перезаписывается.
+
+- **OCR:** вертикальные модели (`jpn_vert`, `chi_sim_vert`, `chi_tra_vert`,
+  `kor_vert`) используются в page OCR; исправлен фильтр CJK, который
+  отбрасывал корректный вертикальный текст; полное вертикальное чтение больше
+  не проигрывает частичному.
+- **Offline-перевод:** длинный абзац режется по предложениям (400 симв.) и не
+  обрезается моделью; глоссарий и абзацы v1.4.3 сохранены.
+- **Dirty flag:** commit текста без правок больше не делает документ грязным.
+- **UI:** исправлена обрезка текста в select/input панели «Переводчик».
+- Frontend: **316** тестов PASS; Rust: **211** PASS + 29 ignored; Clippy 0;
+  release config 15/15.
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.4.md](docs/ACCEPTANCE_TEST_V1.4.4.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.4.md](docs/RELEASE_READINESS_V1.4.4.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.4.md](docs/DEVELOPMENT_REPORT_V1.4.4.md).
+
+Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
+
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
 [docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
