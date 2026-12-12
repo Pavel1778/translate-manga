@@ -15,6 +15,28 @@ const settings: ExportSettings = {
 };
 
 describe("ExportPanel", () => {
+  it("accepts a typed directory and exports without the native chooser", () => {
+    const setSettings = vi.fn();
+    const onExport = vi.fn();
+    render(
+      <ExportPanel
+        settings={{ ...settings, directory: "" }}
+        setSettings={setSettings}
+        onChooseDirectory={vi.fn()}
+        onExport={onExport}
+        busy={false}
+        pageCount={20}
+        activePage={0}
+      />
+    );
+    fireEvent.change(screen.getByPlaceholderText("Выберите папку…"), {
+      target: { value: "/tmp/gui-export" },
+    });
+    expect(setSettings).toHaveBeenCalledWith({ ...settings, directory: "/tmp/gui-export" });
+    fireEvent.click(screen.getByText("Экспортировать главу"));
+    expect(onExport).toHaveBeenCalledTimes(1);
+  });
+
   it("switches between chapter and current page scopes", () => {
     const setSettings = vi.fn();
     render(

@@ -6,34 +6,33 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.3 (Linux)
+## Статус релиза 1.4.4 (Linux)
 
-- **OCR:** авто-выбор китайского письма `chi_auto` — упрощённая модель, затем
-  традиционная только при явном выигрыше. Исправлен дефект `畫→书/另`: CER
-  традиционного титула главы 69 снизился с 1.107 до 0.393, `本漫畫…免費`
-  читается правильно. Preprocessing, вертикальный CJK и очистка мусора
-  сохранены.
-- **Несколько OCR-рамок:** выбор, перетаскивание, изменение размера, удаление,
-  распознавание одной/всех выбранных рамок с прогрессом и отменой.
-- **Экспорт подтверждён реальными файлами:** PNG, JPEG, ZIP, CBZ; проверены
-  сигнатуры, порядок страниц и неизменность исходной ленты.
-- **Офлайн-перевод:** реальные Argos `zh_en` 1.9, `en_ru` 1.9, `ja_en` 1.1;
-  zh→ru, ja→ru, абзацы, длинный диалог и глоссарий PASS.
-- **Стресс-тесты 20/50/100 страниц:** импорт 153/364/704 мс, экспорт PNG
-  344/881/1702 мс, пик RAM 196/442/790 МБ.
-- Frontend: **313** тестов PASS; Rust: **206** PASS + 26 ignored; Clippy 0;
+- **Undo/Redo OCR-регионов:** перемещение, изменение размера, удаление и
+  создание рамки — одна запись истории на завершённое действие; dirty-флаг
+  корректен.
+- **GUI-экспорт до папки:** путь вводится в поле «Папка экспорта»; проверено
+  реально — 20 JPEG + ZIP с 20 записями в правильном порядке.
+- **Unicode/CJK:** вставка кириллицы, японского, эмодзи и корейского в
+  inline-редактор; для корейского нужен CJK-шрифт (проверено с
+  `Noto Sans CJK KR`).
+- **OCR:** `chi_auto` сохранён; RapidOCR и `tessdata_best` проверены практически,
+  дополнительный движок не интегрирован (нет выигрыша без +100 МБ).
+- **Офлайн-перевод:** реальные Argos zh_en/en_ru/ja_en, 6 ignored-тестов PASS.
+- **Стресс 20/50/100:** импорт 148/441/724 мс, экспорт PNG 340/847/1655 мс,
+  пик RAM 200/443/791 МБ.
+- Frontend: **324** теста PASS; Rust: **206** PASS + 27 ignored; Clippy 0;
   release config 15/15.
-- Приёмка — [docs/acceptance-v1.4.3/ACCEPTANCE_TEST_V1.4.3.md](docs/acceptance-v1.4.3/ACCEPTANCE_TEST_V1.4.3.md),
-  benchmark — [docs/acceptance-v1.4.3/OCR_BENCHMARK.md](docs/acceptance-v1.4.3/OCR_BENCHMARK.md),
-  ограничения — [releases/1.4.3/KNOWN_LIMITATIONS.md](releases/1.4.3/KNOWN_LIMITATIONS.md).
-- **Linux-only релиз.** Windows GUI/NSIS не проверялся; декоративные шрифты
-  всё ещё ограничены моделью; GUI-экспорт до папки — PARTIAL; updater не
-  подписан.
-- Релизы 1.4.2 и старше не перезаписываются:
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
+- Приёмка — [docs/acceptance-v1.4.4/ACCEPTANCE_TEST_V1.4.4.md](docs/acceptance-v1.4.4/ACCEPTANCE_TEST_V1.4.4.md),
+  benchmark — [docs/acceptance-v1.4.4/OCR_BENCHMARK.md](docs/acceptance-v1.4.4/OCR_BENCHMARK.md),
+  ограничения — [releases/1.4.4/KNOWN_LIMITATIONS.md](releases/1.4.4/KNOWN_LIMITATIONS.md).
+- **Linux-only релиз.** Windows GUI/NSIS и updater не проверялись; IME BLOCKED;
+  декоративные глифы остаются OPEN; pivot-перевод буквальный.
+- Релизы 1.4.3 и старше не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.3
 
-Что нового в 1.4.3 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.4.3/RELEASE_NOTES.md](releases/1.4.3/RELEASE_NOTES.md).
+Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),

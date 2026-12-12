@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pushHistoryState, redoHistoryState, undoHistoryState } from "./history";
-import type { HistoryEntry } from "../types";
+import type { HistoryEntry, OcrRegion } from "../types";
 
 const vector = (label: string, n: number): HistoryEntry => ({
   type: "vector",
@@ -10,6 +10,38 @@ const vector = (label: string, n: number): HistoryEntry => ({
 });
 
 describe("history ordering", () => {
+  it("restores OCR region snapshots across undo and redo", () => {
+    const region = (x: number): OcrRegion => ({
+      id: "r",
+      pageIndex: 0,
+      x,
+      y: 0,
+      w: 10,
+      h: 10,
+      text: "t",
+      confidence: 90,
+      language: "chi_auto",
+      order: 0,
+    });
+    const moved: HistoryEntry = {
+      type: "vector",
+      before: [],
+      after: [],
+      beforeOcr: [region(10)],
+      afterOcr: [region(50)],
+      label: "Перемещение OCR-региона",
+    };
+    let state = pushHistoryState({ entries: [], index: 0 }, moved);
+    const undone = undoHistoryState(state);
+    expect(undone?.entry.type).toBe("vector");
+    if (undone?.entry.type === "vector") {
+      expect(undone.entry.beforeOcr?.[0].x).toBe(10);
+    }
+    const redone = redoHistoryState(undone!.state);
+    if (redone?.entry.type === "vector") {
+      expect(redone.entry.afterOcr?.[0].x).toBe(50);
+    }
+  });
   it("keeps undo and redo in lockstep", () => {
     let state = { entries: [] as HistoryEntry[], index: 0 };
     state = pushHistoryState(state, vector("a", 1));
