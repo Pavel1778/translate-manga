@@ -78,7 +78,7 @@ import {
   type AppSettings,
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
-import { isDirtyAfterHistory } from "./lib/dirty";
+import { dirtyAfterEdit, isDirtyAfterHistory } from "./lib/dirty";
 import {
   deleteOcrRegion,
   moveOcrRegion,
@@ -1423,7 +1423,14 @@ export default function App() {
           translationsRef.current = nextTranslations;
           setTranslations(nextTranslations);
         }
-        setDirty(true);
+        setDirty(
+          dirtyAfterEdit(
+            changed,
+            savedStateRef.current,
+            historyRef.current.index,
+            documentSignature()
+          )
+        );
       }
       editingTextIdRef.current = null;
       setEditingTextId(null);
@@ -1438,7 +1445,7 @@ export default function App() {
         if (stillThere) setSelectedIds([id]);
       }
     },
-    [pushHistory]
+    [documentSignature, pushHistory]
   );
 
   const toggleTextFormat = useCallback(

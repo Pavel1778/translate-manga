@@ -6,7 +6,7 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.4 (Linux)
+## Статус релиза 1.4.5 (Linux)
 
 - **Undo/Redo OCR-регионов:** перемещение, изменение размера, удаление и
   создание рамки — одна запись истории на завершённое действие; dirty-флаг
@@ -23,13 +23,35 @@
   пик RAM 200/443/791 МБ.
 - Frontend: **324** теста PASS; Rust: **206** PASS + 27 ignored; Clippy 0;
   release config 15/15.
-- Приёмка — [docs/acceptance-v1.4.4/ACCEPTANCE_TEST_V1.4.4.md](docs/acceptance-v1.4.4/ACCEPTANCE_TEST_V1.4.4.md),
-  benchmark — [docs/acceptance-v1.4.4/OCR_BENCHMARK.md](docs/acceptance-v1.4.4/OCR_BENCHMARK.md),
-  ограничения — [releases/1.4.4/KNOWN_LIMITATIONS.md](releases/1.4.4/KNOWN_LIMITATIONS.md).
+- Приёмка — [docs/acceptance-v1.4.5/ACCEPTANCE_TEST_V1.4.5.md](docs/acceptance-v1.4.5/ACCEPTANCE_TEST_V1.4.5.md),
+  benchmark — [docs/acceptance-v1.4.5/OCR_BENCHMARK.md](docs/acceptance-v1.4.5/OCR_BENCHMARK.md),
+  ограничения — [releases/1.4.5/KNOWN_LIMITATIONS.md](releases/1.4.5/KNOWN_LIMITATIONS.md).
 - **Linux-only релиз.** Windows GUI/NSIS и updater не проверялись; IME BLOCKED;
   декоративные глифы остаются OPEN; pivot-перевод буквальный.
 - Релизы 1.4.3 и старше не перезаписываются:
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.3
+
+Что нового в 1.4.5 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.5/RELEASE_NOTES.md](releases/1.4.5/RELEASE_NOTES.md).
+
+## Статус релиза 1.4.4 (Linux)
+
+Follow-up к опубликованному 1.4.3; тег 1.4.3 не перезаписывается.
+
+- **OCR:** вертикальные модели (`jpn_vert`, `chi_sim_vert`, `chi_tra_vert`,
+  `kor_vert`) используются в page OCR; исправлен фильтр CJK, который
+  отбрасывал корректный вертикальный текст; полное вертикальное чтение больше
+  не проигрывает частичному.
+- **Offline-перевод:** длинный абзац режется по предложениям (400 симв.) и не
+  обрезается моделью; глоссарий и абзацы v1.4.3 сохранены.
+- **Dirty flag:** commit текста без правок больше не делает документ грязным.
+- **UI:** исправлена обрезка текста в select/input панели «Переводчик».
+- Frontend: **316** тестов PASS; Rust: **211** PASS + 29 ignored; Clippy 0;
+  release config 15/15.
+- Релиз 1.4.4: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.4.md](docs/ACCEPTANCE_TEST_V1.4.4.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.4.md](docs/RELEASE_READINESS_V1.4.4.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.4.md](docs/DEVELOPMENT_REPORT_V1.4.4.md).
 
 Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
