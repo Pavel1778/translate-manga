@@ -153,3 +153,11 @@ backend-поток (1.4.4-09).
 - AppImage запущен под Xvfb (`APPIMAGE_EXTRACT_AND_RUN=1`) с главой 69,
   версия `v1.4.4`, 82 стр.
 - GUI-скриншоты финальной сборки: `docs/acceptance-v1.4.4/`.
+
+## 8. Публикация
+
+- `main`: `d920394..fe39751` (push).
+- Тег `v1.4.4` → `635a87e` → `fe39751`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
+- Ассеты скачаны и проверены `sha256sum -c` → оба OK.
+- CI на `main`: run `49020087829`, success (3m51s).
