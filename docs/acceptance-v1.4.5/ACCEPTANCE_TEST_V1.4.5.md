@@ -1,4 +1,4 @@
-# Acceptance test — v1.4.4
+# Acceptance test — v1.4.5
 
 Date: 2026-12-12. Linux sandbox, Tesseract 5.5.0, Xvfb 1600×1000, release binary
 `/tmp/target/release/zato-pereveli-studio`.
@@ -6,7 +6,7 @@ Date: 2026-12-12. Linux sandbox, Tesseract 5.5.0, Xvfb 1600×1000, release binar
 ## Environment
 
 - Repository: `/workspace/project/translate-manga`
-- Branch: `feature/v1.4.4-advanced-ocr`, base `d920394` (v1.4.3)
+- Branch: `feature/v1.4.5-advanced-ocr`, base `d920394` (v1.4.3)
 - Test material: `Глава_69.zip` (82 real pages), 20-page ZIP for GUI.
 - Tesseract: `chi_sim`, `chi_tra`, `chi_sim_vert`, `chi_tra_vert`, `jpn`,
   `jpn_vert`, `kor`, `kor_vert`, `rus`, `eng`, `osd`.
@@ -16,7 +16,7 @@ Date: 2026-12-12. Linux sandbox, Tesseract 5.5.0, Xvfb 1600×1000, release binar
 
 ## OCR
 
-Benchmark details: `docs/acceptance-v1.4.4/OCR_BENCHMARK.md`.
+Benchmark details: `docs/acceptance-v1.4.5/OCR_BENCHMARK.md`.
 
 - Carried v1.4.3 `chi_auto` results: traditional title CER 0.393, simplified
   bubble 0.167, credits 0.000, vertical JP 0.000.
@@ -30,20 +30,20 @@ Benchmark details: `docs/acceptance-v1.4.4/OCR_BENCHMARK.md`.
 
 GUI sequence with two history entries (add, move):
 
-1. Add region → dirty «Не сохранено» (`v144_region_added_dirty.png`).
-2. Drag region down → new position (`v144_region_moved.png`).
-3. Undo → original position (`v144_region_undo_move.png`).
+1. Add region → dirty «Не сохранено» (`v145_region_added_dirty.png`).
+2. Drag region down → new position (`v145_region_moved.png`).
+3. Undo → original position (`v145_region_undo_move.png`).
 4. Undo add → region gone, dirty «Сохранено»
-   (`v144_region_undo_add_saved.png`).
+   (`v145_region_undo_add_saved.png`).
 5. Redo add → region restored, dirty «Не сохранено»
-   (`v144_region_redo_add_dirty.png`).
+   (`v145_region_redo_add_dirty.png`).
 
 Unit coverage: `moveOcrRegion`/`deleteOcrRegion` helpers, history
 `beforeOcr/afterOcr` round-trip.
 
 ## GUI export
 
-`v144_gui_export_20_pages.png`: «Экспорт завершён», 20 страниц, ZIP path,
+`v145_gui_export_20_pages.png`: «Экспорт завершён», 20 страниц, ZIP path,
 file range.
 
 - Path typed into «Папка экспорта» (safe fallback, no unknown directory).
@@ -56,7 +56,7 @@ file range.
 ## IME / Unicode
 
 - Pasted `Привет мир / 日本語のテキスト 😀 한글` into the inline editor via the
-  clipboard (`v144_unicode_cjk_font.png`).
+  clipboard (`v145_unicode_cjk_font.png`).
 - Cyrillic, Japanese, emoji render; Korean renders correctly with
   `Noto Sans CJK KR`. With DejaVu Sans Korean showed boxes (missing Hangul in
   the font), which is a font-coverage limitation, not encoding loss.

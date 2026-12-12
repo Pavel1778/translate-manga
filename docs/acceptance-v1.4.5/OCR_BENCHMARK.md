@@ -1,4 +1,4 @@
-# OCR benchmark — v1.4.4
+# OCR benchmark — v1.4.5
 
 Real chapter-69 crops and the repository vertical fixtures. Reference strings were
 transcribed after viewing the original images. CER = Levenshtein over
@@ -13,7 +13,7 @@ whitespace-stripped text / reference length.
 | Simplified credits (page 003) | 0.000 | 0.000 |
 | Vertical Japanese fixture | 0.000 | 0.000 |
 
-## v1.4.4: additional engines and model sets
+## v1.4.5: additional engines and model sets
 
 ### RapidOCR (`rapidocr-onnxruntime`, PP-OCR ch+en, CPU)
 
@@ -55,6 +55,6 @@ and produced `抬` in one pass, but the selector still chose the horizontal
 `格头` read; the variant was removed rather than keeping an unproven slowdown.
 The fixture is kept as an ignored test (`ocr_region_reads_outlined_caption`).
 
-**Status: PARTIAL / OPEN.** Decorative/outline glyphs are not solved in v1.4.4.
+**Status: PARTIAL / OPEN.** Decorative/outline glyphs are not solved in v1.4.5.
 A justified future fix would be an optional Rust ONNX backend with a dedicated
 CJK recognition model, separate SHA256-verified download and user selection.
