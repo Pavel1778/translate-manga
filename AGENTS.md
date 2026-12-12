@@ -286,3 +286,18 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `INSTALLED — SANDBOX ONLY`. Подробности — `docs/DISK_GUARD.md`.
 - В песочнице для сборки нужны `cmake`, `clang`, `libclang-dev` (ct2rs), а
   также вертикальные пакеты Tesseract.
+
+## v1.4.1 Functional Completion (ветка, не опубликована)
+
+- Fallback-ветка `feature/v1.4.1-functional-completion` от `origin/main`
+  `04c6b08` (v1.4.0): `feature/v1.4.1-integration` отсутствовала.
+- Сохранены v1.4.0 (vertical CJK, target language, retry, clippy 0) и v1.3.3
+  (OCR panel auto-open, TextOverlay insertion guard) через cherry-picks.
+- Dirty-флаг: снимок (`doc.rev`, items, groups, layers, OCR, translations,
+  glossary, versions, meta) сравнивается с baseline; `markSaved()` +
+  `refreshDirty()`. Тесты `dirtyState.test.ts`, GUI change/undo/redo/save-undo.
+- Тесты: frontend 302, Rust 193 + 15 ignored; clippy 0; реально Gemini,
+  vertical jpn/chi, OCR 82 стр., export 6 форматов, save/open, pivot.
+- Версия 1.4.1; `main`, `v1.3.2`, `v1.4.0` не изменялись; tag/release 1.4.1
+  не создавались. PR в `feature/v1.4.1-integration` невозможен, пока ветка
+  не создана.
