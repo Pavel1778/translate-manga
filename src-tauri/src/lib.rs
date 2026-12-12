@@ -1376,9 +1376,21 @@ async fn offline_mt_translate(
     from_code: String,
     to_code: String,
     text: String,
+    glossary: Option<Vec<GlossaryEntry>>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        offline_mt::translate(offline_mt::cache(), &from_code, &to_code, &text)
+        let glossary: Vec<(String, String)> = glossary
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| (entry.source, entry.target))
+            .collect();
+        offline_mt::translate_with_glossary(
+            offline_mt::cache(),
+            &from_code,
+            &to_code,
+            &text,
+            &glossary,
+        )
     })
     .await
     .map_err(|error| format!("Ошибка выполнения: {error}"))?

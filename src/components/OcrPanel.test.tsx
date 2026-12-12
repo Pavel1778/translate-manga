@@ -43,6 +43,11 @@ const setup = (regions: OcrRegion[]) => {
     onCreateText: vi.fn(),
     onClean: vi.fn(),
     onClear: vi.fn(),
+    onRecognizeRegions: vi.fn(),
+    onDeleteRegion: vi.fn(),
+    recognizeBusy: false,
+    recognizeProgress: null,
+    onCancelRecognize: vi.fn(),
   };
   render(<OcrPanel {...props} />);
   return props;
@@ -65,5 +70,24 @@ describe("OcrPanel cleaning", () => {
     const props = setup([region("a", 0)]);
     fireEvent.click(screen.getByTitle("Не очищать эту область"));
     expect(props.onToggleExcluded).toHaveBeenCalledWith("a");
+  });
+
+  it("recognizes all selected page regions", () => {
+    const props = setup([region("a", 0), region("b", 0), region("c", 1)]);
+    fireEvent.click(screen.getByText("Выбрать страницу"));
+    fireEvent.click(screen.getByText("Распознать (2)"));
+    expect(props.onRecognizeRegions).toHaveBeenCalledWith(["a", "b"]);
+  });
+
+  it("deletes a single region without touching the image", () => {
+    const props = setup([region("a", 0)]);
+    fireEvent.click(screen.getByTitle("Удалить эту рамку (изображение не меняется)"));
+    expect(props.onDeleteRegion).toHaveBeenCalledWith("a");
+  });
+
+  it("recognizes one region from its own button", () => {
+    const props = setup([region("a", 0), region("b", 0)]);
+    fireEvent.click(screen.getAllByText("Распознать")[1]);
+    expect(props.onRecognizeRegions).toHaveBeenCalledWith(["b"]);
   });
 });

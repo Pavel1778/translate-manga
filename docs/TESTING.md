@@ -128,3 +128,25 @@ Mock-серверы поднимаются на `127.0.0.1` и проверяю�
 - проверка JSON, Python-скриптов, shell-скриптов и версий.
 
 CI не публикует артефакты и не создаёт релизы.
+
+## v1.4.3 — OCR benchmark и офлайн-модели
+
+```bash
+# OCR benchmark на реальных кропах (нужны tesseract + chi_sim/chi_tra)
+python3 scripts/ocr_benchmark.py --dir docs/acceptance-v1.4.3/ocr-benchmark
+
+# Реальный OCR главы
+ZPS_OCR_CHAPTER=/tmp/mts-data/ch69/Глава_69 \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_chapter
+
+# Офлайн-перевод: положите zh_en, en_ru, ja_en в $ZPS_MT_MODELS/mt-models
+ZPS_MT_MODELS=/tmp/mt-models \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture offline_mt_real
+
+# Стресс 20/50/100 страниц (release)
+ZPS_BENCH_CHAPTER=/tmp/stress/100 \
+  CARGO_TARGET_DIR=/tmp/target cargo run --release --locked --example page_ops_bench
+```
+
+`chi_auto` требует пакет `tesseract-ocr-chi-tra`; без него приложение
+работает на `chi_sim`. Для вертикального традиционного — `chi_tra_vert`.

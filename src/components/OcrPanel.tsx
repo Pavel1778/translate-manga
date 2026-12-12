@@ -20,6 +20,11 @@ interface Props {
   onCreateText: (region: OcrRegion) => void;
   onClean: (ids: string[]) => void;
   onClear: () => void;
+  onRecognizeRegions: (ids: string[]) => void;
+  onDeleteRegion: (id: string) => void;
+  recognizeBusy: boolean;
+  recognizeProgress: { done: number; total: number } | null;
+  onCancelRecognize: () => void;
 }
 
 const confidenceClass = (value: number) =>
@@ -43,8 +48,13 @@ export default function OcrPanel({
   onCreateText,
   onClean,
   onClear,
+  onRecognizeRegions,
+  onDeleteRegion,
+  recognizeBusy,
+  recognizeProgress,
+  onCancelRecognize,
 }: Props) {
-  const [language, setLanguage] = useState("jpn+eng");
+  const [language, setLanguage] = useState("chi_auto+eng");
   const [wholeChapter, setWholeChapter] = useState(false);
   const [skipExisting, setSkipExisting] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
@@ -82,11 +92,29 @@ export default function OcrPanel({
                 value={language}
                 onChange={(event) => setLanguage(event.target.value)}
               >
-                {["jpn+eng", "chi_sim+eng", "jpn", "chi_sim", "eng", "rus"].map((code) => (
-                  <option key={code} value={code} disabled={!status.languages.includes(code.split("+")[0])}>
-                    {code}
-                  </option>
-                ))}
+                {[
+                  "chi_auto+eng",
+                  "chi_sim+eng",
+                  "chi_tra+eng",
+                  "jpn+eng",
+                  "chi_auto",
+                  "chi_sim",
+                  "chi_tra",
+                  "jpn",
+                  "eng",
+                  "rus",
+                ].map((code) => {
+                  const primary = code.split("+")[0];
+                  const available =
+                    primary === "chi_auto"
+                      ? status.languages.includes("chi_sim") || status.languages.includes("chi_tra")
+                      : status.languages.includes(primary);
+                  return (
+                    <option key={code} value={code} disabled={!available}>
+                      {code}
+                    </option>
+                  );
+                })}
               </select>
               <span className="text-muted">{status.version ?? ""}</span>
             </div>
@@ -189,6 +217,17 @@ export default function OcrPanel({
                   : `Страница ${pageIndex + 1}`}
               </span>
             </div>
+            {recognizeProgress && (
+              <div className="flex items-center gap-2 text-[10px] text-muted">
+                <span>
+                  Распознавание регионов: {recognizeProgress.done}/
+                  {recognizeProgress.total}
+                </span>
+                <button className="btn h-6 px-2" onClick={onCancelRecognize}>
+                  Отмена
+                </button>
+              </div>
+            )}
             {progress && progress.total > 0 && (
               <div className="h-1.5 w-full overflow-hidden rounded bg-panel2">
                 <div
@@ -204,6 +243,13 @@ export default function OcrPanel({
             )}
             {picked.length > 0 && (
               <div className="flex flex-wrap gap-1">
+                <button
+                  className="btn h-7 px-2"
+                  disabled={recognizeBusy}
+                  onClick={() => onRecognizeRegions(picked)}
+                >
+                  <FileScan size={13} /> Распознать ({picked.length})
+                </button>
                 <button className="btn h-7 px-2" onClick={() => onTranslate(picked)}>
                   <Languages size={13} /> Перевести ({picked.length})
                 </button>
@@ -289,10 +335,30 @@ export default function OcrPanel({
                 className="btn h-6 px-1.5"
                 onClick={(event) => {
                   event.stopPropagation();
+                  onRecognizeRegions([region.id]);
+                }}
+                title="Распознать только эту рамку"
+              >
+                <FileScan size={12} /> Распознать
+              </button>
+              <button
+                className="btn h-6 px-1.5"
+                onClick={(event) => {
+                  event.stopPropagation();
                   onClean([region.id]);
                 }}
               >
                 Очистить
+              </button>
+              <button
+                className="btn h-6 px-1.5 text-rose-300"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDeleteRegion(region.id);
+                }}
+                title="Удалить эту рамку (изображение не меняется)"
+              >
+                <Trash2 size={12} />
               </button>
             </div>
           </div>

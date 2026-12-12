@@ -331,26 +331,29 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Ограничение: Tesseract путает часть декоративных глифов (画→书/另);
   внешний OCR-движок не интегрирован.
 
-## v1.4.3 (2026-12-12, follow-up 1.4.2)
+## v1.4.3 (2026-12-12, `feature/v1.4.3-ocr-quality`)
 
-- `origin/main` уже содержал опубликованный 1.4.2 (`3b7f35c`, тег `v1.4.2` →
-  `c4ca980` → `fa8e5ae`). Тег/релиз не перезаписывались; исправления выпущены
-  как 1.4.3.
-- PR #9: реальный код-фикс — `026ad7e` (не `893a158`, это docs). Cherry-picked
-  как `0332990`; dirty пересчитывается после отмены вставки.
-- `dirtyAfterEdit(changed, saved, index, signature)` — commit без правок не
-  делает документ грязным; 3 теста в `src/lib/dirty.test.ts`.
-- OCR: `text_quality_ratio` считает CJK-глифы (раньше валидный вертикальный
-  текст с conf<60 отбрасывался); page OCR использует `_vert` PSM 5, а для CJK
-  с малым объёмом текста сравнивает вертикальный и горизонтальный проходы.
-  `attempt_score` даёт вертикали ×1.1 в высокой области.
-- Offline MT: `OFFLINE_CHUNK_CHARS = 400`, абзацы отдельно, длинный абзац
-  режется по предложениям (`translate_text`/`translate_paragraph`).
-- TranslatorPanel: `py-0` для select/input — WebKitGTK обрезал строку.
-- Тесты: frontend 310; Rust 206 + 26 ignored; Clippy 0. Реальные: OCR 10
-  ignored, 82-стр. OCR, экспорт 6 форматов, save/open 800×41240, offline
-  zh→ru/абзацы/584 симв.
-- GUI (Xvfb): OCR титула, Escape→«Сохранено», commit→Undo, offline MT,
-  Split View, фигура. Скриншоты — `docs/acceptance-v1.4.3/`.
-- Открыто: batch multi-region OCR (1.4.3-09), отмена backend offline-перевода
-  (1.4.3-10), Windows GUI/NSIS (1.4.3-11).
+- Главный дефект был не в preprocessing: традиционный `畫` читался упрощённой
+  моделью (`chi_sim`). Добавлен `chi_auto`: `chi_sim` первым, `chi_tra` — только
+  при выигрыше 8+ пунктов confidence (90+ у упрощённого — сразу принять).
+  Отсутствующий `chi_tra` отфильтровывается. Тесты:
+  `script_picker_keeps_confident_simplified`,
+  `real_chapter_region_ocr_title_line` (chi_tra 93.3 vs chi_sim 83.3),
+  credits-тесты проверяют, что упрощённое остаётся упрощённым.
+- `docs/acceptance-v1.4.3/ocr-benchmark` — 4 кропа с эталонами;
+  `scripts/ocr_benchmark.py` считает CER для sim/tra/auto/auto+prep и опционально
+  RapidOCR. Результат: title CER 1.107→0.393, bubble 0.167, credits 0.000.
+- RapidOCR (`rapidocr-onnxruntime`) проверен и **не** интегрирован: теряет `畫`,
+  нет вертикального JP, +100 МБ/ONNX.
+- Multi-region: `CanvasStage` рисует OCR-рамки, выбранная тянется и меняет
+  размер (отдельный `ocrTransformerRef`), `moveRegion` клампит к странице.
+  В `OcrPanel` у рамки есть «Распознать»/«Удалить». Перемещение рамки не пишет
+  историю (dirty только) — известное ограничение.
+- Экспорт PNG/CBZ: `export_writes_png_and_cbz_with_ordered_pages`.
+- `page_ops_bench` теперь меряет экспорт PNG. 20/50/100 стр.: импорт
+  153/364/704 мс, экспорт 344/881/1702 мс, RSS 196/442/790 МБ.
+- Офлайн-перевод проверен реальными Argos (zh_en 1.9, en_ru 1.9, ja_en 1.1):
+  `ZPS_MT_MODELS=<dir>` кладёт модели в `<dir>/mt-models`.
+- GUI: релизный бинарь встраивает `dist/`, поэтому перед `cargo build --release`
+  обязателен `npm run build`, иначе в приложении старый фронтенд.
+- Тесты: frontend 313, Rust 206 + 26 ignored, Clippy 0, config 15/15.

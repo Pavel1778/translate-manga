@@ -625,6 +625,38 @@ pub fn clean_sentencepiece(text: &str) -> String {
     output.trim().to_string()
 }
 
+/// Replace glossary source terms with short Latin placeholders. Argos keeps
+/// such tokens unchanged through both direct and pivot translation, which lets
+/// character names and terminology survive the trip.
+fn protect_terms(text: &str, glossary: &[(String, String)]) -> (String, Vec<(String, String)>) {
+    let mut terms: Vec<&(String, String)> = glossary
+        .iter()
+        .filter(|(source, _)| !source.trim().is_empty())
+        .collect();
+    terms.sort_by_key(|(source, _)| std::cmp::Reverse(source.chars().count()));
+    let mut protected = text.to_string();
+    let mut replacements = Vec::new();
+    for (index, (source, target)) in terms.into_iter().enumerate() {
+        let placeholder = format!("ZXQ{index}");
+        if protected.contains(&placeholder) {
+            continue;
+        }
+        if protected.contains(source.as_str()) {
+            protected = protected.replace(source.as_str(), &placeholder);
+            replacements.push((placeholder, target.clone()));
+        }
+    }
+    (protected, replacements)
+}
+
+fn restore_terms(text: &str, replacements: &[(String, String)]) -> String {
+    let mut restored = text.to_string();
+    for (placeholder, target) in replacements {
+        restored = restored.replace(placeholder, target);
+    }
+    restored
+}
+
 fn translate_block(
     cache: &TranslatorCache,
     from: &str,
@@ -711,6 +743,22 @@ pub fn translate(
         return Ok(text.to_string());
     }
     translate_text(text, &mut |chunk| translate_block(cache, from, to, chunk))
+}
+
+/// Translate offline while preserving user glossary terms.
+pub fn translate_with_glossary(
+    cache: &TranslatorCache,
+    from: &str,
+    to: &str,
+    text: &str,
+    glossary: &[(String, String)],
+) -> Result<String, String> {
+    if glossary.is_empty() {
+        return translate(cache, from, to, text);
+    }
+    let (protected, replacements) = protect_terms(text, glossary);
+    let translated = translate(cache, from, to, &protected)?;
+    Ok(restore_terms(&translated, &replacements))
 }
 
 /// Global translator cache used by the Tauri commands.
@@ -1038,6 +1086,92 @@ mod tests {
         assert!(dest.join("config.json").is_file());
         assert!(dest.join("shared_vocabulary.txt").is_file());
         fs::remove_dir_all(&root).ok();
+    }
+
+    /// Long dialogue: every paragraph must survive, in order, without duplicates.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_long_dialogue_keeps_paragraphs() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let source = "你好，我是林风。\n\n你今天怎么来了？\n\n师父说过，不要靠近那座山。\n\n这股力量……不可能！\n\n快跑，别回头！";
+        let ru = translate(&cache, "zh", "ru", source).unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        eprintln!("long zh->ru: {ru:?}");
+        let paragraphs: Vec<&str> = ru.split("\n\n").collect();
+        assert_eq!(paragraphs.len(), 5, "paragraph count changed: {ru:?}");
+        for paragraph in &paragraphs {
+            assert!(!paragraph.trim().is_empty(), "empty paragraph: {ru:?}");
+            assert!(
+                paragraph
+                    .chars()
+                    .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+                "not Russian: {paragraph:?}"
+            );
+            assert!(
+                !paragraph.chars().any(crate::ocr::is_cjk),
+                "CJK leaked: {paragraph:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn glossary_placeholders_are_restored() {
+        let glossary = vec![
+            ("林风".to_string(), "Линь Фэн".to_string()),
+            ("师父".to_string(), "учитель".to_string()),
+        ];
+        let (protected, replacements) = protect_terms("你好，林风。师父来了。", &glossary);
+        assert!(protected.contains("ZXQ0"));
+        assert!(protected.contains("ZXQ1"));
+        assert_eq!(
+            restore_terms(&protected, &replacements),
+            "你好，Линь Фэн。учитель来了。"
+        );
+    }
+
+    #[test]
+    fn longer_glossary_terms_are_protected_first() {
+        let glossary = vec![
+            ("林".to_string(), "Линь".to_string()),
+            ("林风".to_string(), "Линь Фэн".to_string()),
+        ];
+        let (protected, replacements) = protect_terms("林风来了", &glossary);
+        assert!(protected.starts_with("ZXQ0"), "{protected}");
+        assert_eq!(restore_terms(&protected, &replacements), "Линь Фэн来了");
+    }
+
+    /// Real offline glossary: names must not be replaced by random words.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_glossary_preserves_names() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let glossary = vec![
+            ("林风".to_string(), "Линь Фэн".to_string()),
+            ("师父".to_string(), "учитель".to_string()),
+        ];
+        let ru =
+            translate_with_glossary(&cache, "zh", "ru", "你好，我是林风。师父来了。", &glossary)
+                .unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        eprintln!("glossary zh->ru: {ru:?}");
+        assert!(ru.contains("Линь Фэн"), "name lost: {ru:?}");
+        assert!(ru.contains("учитель"), "term lost: {ru:?}");
+        assert!(
+            !ru.contains("Форести"),
+            "name was translated as a word: {ru:?}"
+        );
     }
 
     /// Real offline translation through installed models. Ignored by default
