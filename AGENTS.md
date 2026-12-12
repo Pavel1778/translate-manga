@@ -309,3 +309,15 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Handoff — `docs/AGENT_HANDOFF_V1.4.1.md`.
 - Артефакты 1.4.1: DEB 6 244 182 Б, AppImage 87 312 888 Б; SHA256 в
   `releases/1.4.1/SHA256SUMS.txt`.
+
+## v1.4.1 agent-2 (ветка `agent-2/v1.4.1-functional`)
+
+- Base: `feature/v1.4.1-integration` `07a16ed`; `main`/теги/релизы не менялись.
+- Исправлен cancel новой вставки текста: `insertItemAndEdit` ставил dirty=true,
+  а `finishTextEdit(cancel)` не пересчитывал; теперь `isDirtyAfterHistory`
+  возвращает «Сохранено» после Escape.
+- GUI подтверждён: OCR CJK, inline-редактор после вставки, Escape без мусора,
+  dirty, экспорт GUI до `001.jpg` + `gui-chapter.zip`.
+- Тесты: frontend 299, Rust 193 + 15 ignored; clippy 0.
+- Ограничения: multi-region OCR, rich-text/IME, Ollama/OpenAI, Windows GUI/NSIS,
+  updater; v1.4.1 уже опубликован до этого фикса.
