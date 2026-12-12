@@ -358,7 +358,31 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   обязателен `npm run build`, иначе в приложении старый фронтенд.
 - Тесты: frontend 313, Rust 206 + 26 ignored, Clippy 0, config 15/15.
 
-## v1.4.4 (2026-12-12, `feature/v1.4.4-advanced-ocr`)
+## v1.4.4 (2026-12-12, follow-up к опубликованному 1.4.3)
+
+- Параллельная линия опубликовала v1.4.3 (`d920394`, тег `v1.4.3` → `7b02bcc`)
+  до завершения этого прохода. Тег/релиз не перезаписывались; наши
+  исправления — 1.4.4. Ветка слита с `origin/main` (merge `762ae87`), код
+  v1.4.3 (multi-region, `chi_auto`, glossary, PR #9) сохранён.
+- `dirtyAfterEdit` — commit без правок не делает документ грязным.
+- OCR: `text_quality_ratio` считает CJK-глифы (раньше валидный вертикальный
+  текст с conf<60 отбрасывался); page OCR использует `_vert` PSM 5 и сравнивает
+  вертикальный/горизонтальный проходы; `attempt_score` даёт вертикали ×1.1.
+- Offline MT: `OFFLINE_CHUNK_CHARS = 400`, длинный абзац режется по
+  предложениям; glossary/абзацы v1.4.3 сохранены.
+- TranslatorPanel: `py-0` — WebKitGTK обрезал строку.
+- Тесты: frontend 316; Rust 211 + 29 ignored; Clippy 0. Реальные: вертикальный
+  OCR 4 ignored, glossary/длинный диалог/584 симв. offline MT.
+- GUI (Xvfb): OCR, Escape→«Сохранено», commit→Undo, offline MT, Split View,
+  фигура. Скриншоты — `docs/acceptance-v1.4.4/`.
+- Открыто: отмена backend offline-перевода (1.4.4-09), Windows GUI/NSIS
+  (1.4.4-10).
+- Релиз 1.4.4: релизный коммит `main` `fe39751` (docs дальше), тег `v1.4.4` → `635a87e` → `fe39751`,
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4 (DEB,
+  AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
+  CI `main` run 49020087829 — success.
+
+## v1.4.5 (2026-12-12, `feature/v1.4.5-advanced-ocr`)
 
 - OCR-регионы теперь в истории: `moveRegion`/`deleteRegion` идут через
   `commitContent` (vector-снимок с `beforeOcr/afterOcr`), поэтому один drag =
