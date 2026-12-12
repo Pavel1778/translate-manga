@@ -79,6 +79,7 @@ import {
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
 import { isDirtyAfterHistory } from "./lib/dirty";
+import { upsertOcrRegion } from "./lib/ocrRegions";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
 import {
   applyGlossary,
@@ -1647,6 +1648,58 @@ export default function App() {
     },
     [ocrToolLang, runOcrRegion]
   );
+  const addOcrToolRegion = useCallback(
+    (text: string) => {
+      const content = text.trim();
+      if (!content) {
+        notify("Нет текста для OCR-региона");
+        return;
+      }
+      const rect = activeCropRect();
+      const target = rect
+        ? cropTargetForRect(pagesRef.current, activePageRef.current, rect)
+        : null;
+      if (!target) {
+        notify("Сначала выделите область на странице");
+        return;
+      }
+      const page = pagesRef.current[target.pageIndex];
+      const same = ocrRegionsRef.current.find(
+        (region) =>
+          region.pageIndex === target.pageIndex &&
+          Math.abs(region.x - target.x) <= 3 &&
+          Math.abs(region.y - ((page?.y ?? 0) + target.y)) <= 3 &&
+          Math.abs(region.w - target.w) <= 3 &&
+          Math.abs(region.h - target.h) <= 3
+      );
+      const id = same?.id ?? `ocr-manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const next = upsertOcrRegion(
+        ocrRegionsRef.current,
+        {
+          pageIndex: target.pageIndex,
+          x: target.x,
+          y: (page?.y ?? 0) + target.y,
+          w: target.w,
+          h: target.h,
+          text: content,
+          confidence: ocrToolResult?.confidence ?? 0,
+          language: ocrToolLang,
+        },
+        id
+      );
+      commitContent({ ocr: next }, "OCR-регион");
+      setSelectedRegionId(id);
+      setActivePage(target.pageIndex);
+      if (page) {
+        setPageY(page.y);
+        canvasRef.current?.goToPage(page.y);
+      }
+      notify(same ? "OCR-регион обновлён" : "OCR-регион добавлен");
+    },
+    [activeCropRect, commitContent, notify, ocrToolLang, ocrToolResult]
+  );
+
+
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
@@ -4567,6 +4620,7 @@ export default function App() {
                         const y = rect ? rect.y + 8 : 20;
                         createTextAt(x, y, text);
                       }}
+                      onAddRegion={addOcrToolRegion}
                       onTranslate={(text) => {
                         setTranslatorSeed({ text, nonce: Date.now() });
                         setRightTab("mt");
