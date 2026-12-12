@@ -133,3 +133,12 @@ Windows: установите Tesseract-OCR и отметьте нужные я�
   или ошибке одного региона уже распознанные результаты сохраняются.
 - Движок OCR (Tesseract 5.5.0, `chi_auto`, вертикальные модели, preprocessing)
   не менялся.
+
+
+## v1.4.6 — аудит и ограничения
+
+- Независимый CER benchmark воспроизведён: title auto 0.393, bubble 0.167,
+  credits 0.000. RapidOCR/tessdata_best не интегрированы (см.
+  `docs/acceptance-v1.4.6/OCR_BENCHMARK.md`).
+- Обводочная подпись `抬头` остаётся OPEN (`格/头`, conf 45.2).
+- История OCR-рамок и batch behavior не менялись; см. v1.4.5.
