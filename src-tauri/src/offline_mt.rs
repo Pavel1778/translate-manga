@@ -352,7 +352,11 @@ fn install_archive_with_limits(
             ));
         };
         let name_str = name.to_string_lossy().replace('\\', "/");
-        if name.is_dir() {
+        // ZIP packages often contain explicit directory entries (`ja_en/`).
+        // `Path::is_dir` checks the filesystem, not the archive, so use the
+        // ZIP entry flag; otherwise installing a real Argos model fails with
+        // "Is a directory" when it tries to write `ja_en` as a file.
+        if entry.is_dir() || name_str.ends_with('/') {
             continue;
         }
         // Skip stanza (tokenizer resources we don't use) and README.
@@ -756,6 +760,8 @@ mod tests {
         let mut writer = zip::ZipWriter::new(file);
         let opts: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Stored);
+        writer.add_directory("ja_en/", opts).unwrap();
+        writer.add_directory("ja_en/model/", opts).unwrap();
         for (name, body) in [
             ("ja_en/model/model.bin", &b"fake-model"[..]),
             ("ja_en/model/shared_vocabulary.txt", &b"vocabulary"[..]),
@@ -902,6 +908,26 @@ mod tests {
         std::env::remove_var("ZPS_DATA_DIR");
         eprintln!("zh->ru paragraphs: {ru:?}");
         assert!(ru.contains("\n\n"), "paragraph break lost: {ru:?}");
+    }
+
+    /// Install a real Argos package that omits config.json (ja_en 1.1).
+    #[test]
+    #[ignore]
+    fn offline_mt_real_installs_old_argos_package() {
+        let Ok(archive) = std::env::var("ZPS_MT_ARCHIVE") else {
+            eprintln!("ZPS_MT_ARCHIVE not set; skipped");
+            return;
+        };
+        let root = std::env::temp_dir().join(format!("zps-mt-real-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        install_archive(std::path::Path::new(&archive), &root, "ja", "en")
+            .expect("install real ja_en package");
+        assert!(is_installed(&root, "ja", "en"));
+        let dest = pair_dir(&root, "ja", "en");
+        assert!(dest.join("config.json").is_file());
+        assert!(dest.join("shared_vocabulary.txt").is_file());
+        fs::remove_dir_all(&root).ok();
     }
 
     /// Real offline translation through installed models. Ignored by default
