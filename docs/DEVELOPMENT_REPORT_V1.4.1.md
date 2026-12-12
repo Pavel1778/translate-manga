@@ -141,7 +141,8 @@ Escape проверены.
 - `main` = `07a16ed` (fast-forward от `feature/v1.4.1-integration`).
 - Аннотированный тег `v1.4.1` → `4f42f85` (commit `07a16ed`).
 - GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
-- CI: run 48977469104 — success (Ubuntu, Windows 192/15, frontend, config).
+- CI: run 48977469104 (branch) и 48978281098 (main) — success
+  (Ubuntu, Windows 192/15, frontend, config).
 - Ассеты: DEB 6 244 182 Б, AppImage 87 312 888 Б, SHA256SUMS,
   KNOWN_LIMITATIONS. Скачаны обратно, `sha256sum -c` → оба `OK`.
 - Release-workflow по тегу отменён до публикации, чтобы не прикладывать
