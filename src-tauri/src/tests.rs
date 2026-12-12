@@ -352,6 +352,48 @@ fn corrupted_image_in_folder_is_reported() {
 }
 
 #[test]
+fn oversized_project_manifest_is_rejected() {
+    let dir = temp_dir("project-huge-manifest");
+    let project_dir = dir.join("huge.zpproj");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    let manifest = project_dir.join("project.json");
+    let file = std::fs::File::create(&manifest).unwrap();
+    file.set_len(65 * 1024 * 1024).unwrap();
+    let error = project::load_project(&project_dir).unwrap_err();
+    assert!(error.contains("слишком большой"), "{error}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn export_scale_is_clamped_to_a_safe_range() {
+    let dir = temp_dir("export-huge-scale");
+    let image = RgbImage::from_pixel(100, 300, Rgb([250, 250, 250]));
+    let options = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 1000,
+        quality: 90,
+        scale: 100.0,
+        zip: false,
+        archive_name: "huge".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: false,
+        page_start: None,
+        page_end: None,
+    };
+    let result = exporter::export_chapter_v2(&image, &[], &dir, &options, 0).unwrap();
+    let exported = image::open(&result.files[0]).unwrap();
+    assert!(
+        exported.width() <= image.width() * 4,
+        "scale must be clamped, got {} for {}",
+        exported.width(),
+        image.width()
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn export_refuses_to_overwrite_an_existing_page() {
     let dir = temp_dir("export-overwrite");
     let image = RgbImage::from_pixel(200, 700, Rgb([240, 240, 240]));
