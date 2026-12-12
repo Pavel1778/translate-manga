@@ -299,6 +299,67 @@ fn large_strip_export_preserves_total_height() {
 }
 
 #[test]
+fn export_writes_png_and_cbz_with_ordered_pages() {
+    use std::io::Read;
+    let dir = temp_dir("export-png-cbz");
+    let image = RgbImage::from_pixel(300, 3000, Rgb([200, 210, 220]));
+    let pages = vec![
+        (0u32, 1000u32, 300u32),
+        (1000, 1000, 300),
+        (2000, 1000, 300),
+    ];
+    let base = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 1000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "chapter".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+        page_start: None,
+        page_end: None,
+    };
+    let png = exporter::export_pages(&image, &[], &dir, &base, &pages).unwrap();
+    assert_eq!(png.files.len(), 3);
+    for (index, file) in png.files.iter().enumerate() {
+        assert_eq!(file.extension().unwrap(), "png");
+        assert_eq!(
+            file.file_name().unwrap().to_string_lossy(),
+            format!("{:03}.png", index + 1)
+        );
+        let bytes = std::fs::read(file).unwrap();
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n", "not a PNG");
+        assert!(bytes.len() > 100);
+        assert_eq!(image::open(file).unwrap().width(), 300);
+    }
+
+    let cbz_options = exporter::ExportOptions {
+        format: "cbz".into(),
+        ..base
+    };
+    let cbz = exporter::export_pages(&image, &[], &dir, &cbz_options, &pages).unwrap();
+    let archive_path = cbz.zip_path.expect("cbz path");
+    assert_eq!(archive_path.extension().unwrap(), "cbz");
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&archive_path).unwrap()).unwrap();
+    assert_eq!(archive.len(), 3);
+    let mut names = Vec::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        names.push(entry.name().to_string());
+        let mut header = [0u8; 2];
+        entry.read_exact(&mut header).unwrap();
+        assert_eq!(header, [0xff, 0xd8], "CBZ entry is not JPEG");
+    }
+    assert_eq!(names, vec!["001.jpg", "002.jpg", "003.jpg"]);
+    // Export must not modify the source strip.
+    assert_eq!(image.get_pixel(0, 0), &Rgb([200, 210, 220]));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn export_sanitizes_archive_name() {
     let dir = temp_dir("archive-name");
     let image = RgbImage::from_pixel(100, 1000, Rgb([255, 255, 255]));
