@@ -858,3 +858,77 @@ PARTIAL. VERIFIED ставится только после реального т
 
 - **Статус:** NOT TESTED — код не менялся; автопереключений по выделению не
   найдено в предыдущем аудите.
+
+---
+
+# Реестр 1.4.1 — интеграция v1.3.3 + v1.4.0, dirty flag
+
+Дата: 2026-12-12. База: fallback `origin/main` = `04c6b08` (v1.4.0);
+`feature/v1.4.1-integration` отсутствовала.
+
+## 1.4.1-01. Dirty-флаг не сбрасывался после Undo
+
+- **Исходная проблема:** 1.4.0-14; после изменения и `Ctrl+Z` обратно к
+  сохранённому состоянию статус оставался «Не сохранено».
+- **Исправление:** снимок документа (`doc.rev`, items, groups, layers, OCR,
+  translations, glossary, versions, meta) сравнивается с последним сохранённым;
+  `markSaved()` фиксирует baseline, `undo/redo` вызывают `refreshDirty()`.
+- **Тесты:** `src/lib/dirtyState.test.ts` (7).
+- **GUI:** change → «Не сохранено»; Undo → «Сохранено»; Redo → «Не сохранено»;
+  Save → Undo → «Не сохранено».
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.1-02. Сохранение v1.3.3
+
+- OCR panel auto-open и TextOverlay insertion guard перенесены cherry-pick
+  `aba4ab8`; тесты — `05ab3e2`.
+- **Статус:** PRESERVED_VERIFIED.
+
+## 1.4.1-03. Сохранение v1.4.0
+
+- Vertical CJK, target language, retry, chunking, SentencePiece cleanup,
+  clippy 0, Disk Guard — base `04c6b08`.
+- **Статус:** PRESERVED_VERIFIED.
+
+## 1.4.1-04. AI-провайдеры
+
+- Gemini: PASS, реальный `Привет, мир` / `Спасибо`.
+- OpenRouter: BLOCKED (402/429 на аккаунте).
+- Ollama/OpenAI: NOT TESTED (нет сервера/ключа).
+- **Статус:** PARTIAL.
+
+## 1.4.1-05. Manual multi-region OCR
+
+- Ручной OCR tool выделяет одну область; page OCR даёт несколько (28).
+- Полноценный multi-region потребует нового состояния коллекции рамок и
+  batch-команд; в рамках v1.4.1 не реализовано.
+- **Статус:** PARTIAL.
+
+## 1.4.1-06. Rich-text по словам / IME
+
+- Inline-редактор работает как WYSIWYG-блок (шрифт/размер/цвет/B/I/U), но
+  выделение части текста и отдельные стили слов не реализованы.
+- IME-ввод не автоматизирован.
+- **Статус:** PARTIAL / NOT TESTED.
+
+## 1.4.1-07. Split View
+
+- Синхронный zoom/pan уже реализованы и покрыты `SplitView.test.tsx`
+  (sync/independent/pan alignment/persist).
+- **Статус:** FIXED_VERIFIED (v1.4.0).
+
+## 1.4.1-08. Windows GUI/NSIS
+
+- Rust Windows CI v1.4.0 PASS (192/12); GUI/NSIS не проверялись.
+- **Статус:** BLOCKED.
+
+## 1.4.1-09. Updater signing
+
+- Production-секретов нет; подпись/обновление не проверялись.
+- **Статус:** BLOCKED.
+
+## 1.4.1-10. Интеграционная ветка отсутствовала
+
+- `feature/v1.4.1-integration` не найдена на GitHub; использована fallback-ветка
+  от `origin/main` `04c6b08`.
+- **Статус:** BLOCKED для PR в интеграционную ветку; PR нужно перенацелить.
