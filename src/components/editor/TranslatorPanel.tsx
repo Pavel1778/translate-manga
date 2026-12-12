@@ -163,7 +163,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
     <div className="flex h-full flex-col gap-2 overflow-y-auto p-2 text-[11px]">
       <div className="flex items-center gap-1.5">
         <select
-          className="field h-7 flex-1 px-1 text-[11px]"
+          className="field h-7 flex-1 px-1 py-0 text-[11px]"
           value={state.provider}
           onChange={(event) => {
             const provider = event.target.value as MtProviderId;
@@ -195,7 +195,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
           ) : null}
         <>
           <input
-            className="field h-7 px-2 text-[11px]"
+            className="field h-7 px-2 py-0 text-[11px]"
             placeholder={`Endpoint: ${DEFAULT_ENDPOINTS[state.provider]}`}
             value={state.endpoint}
             onChange={(event) =>
@@ -204,7 +204,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
           />
 
           <input
-            className="field h-7 px-2 text-[11px]"
+            className="field h-7 px-2 py-0 text-[11px]"
             type="password"
             placeholder={
               state.provider === "deepl"
@@ -225,7 +225,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
 
       <div className="flex items-center gap-1">
         <select
-          className="field h-7 flex-1 px-1 text-[11px]"
+          className="field h-7 flex-1 px-1 py-0 text-[11px]"
           value={state.source}
           onChange={(event) => setState((previous) => ({ ...previous, source: event.target.value }))}
         >
@@ -249,7 +249,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
           <ArrowRightLeft size={13} />
         </button>
         <select
-          className="field h-7 flex-1 px-1 text-[11px]"
+          className="field h-7 flex-1 px-1 py-0 text-[11px]"
           value={state.target}
           onChange={(event) => setState((previous) => ({ ...previous, target: event.target.value }))}
         >
