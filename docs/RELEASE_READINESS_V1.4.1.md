@@ -2,7 +2,12 @@
 
 ## Вердикт
 
-**READY — NOT PUBLISHED** на момент подготовки. Обновляется после GitHub Release.
+**RELEASED — WITH LIMITATIONS.**
+
+Опубликован: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
+(тег `v1.4.1` → `4f42f85`; commit `07a16ed`). Теги `v1.4.0` и `v1.3.2` не
+перезаписывались. Ограничения: Windows GUI/NSIS, OpenRouter 402, updater,
+GUI-экспорт до файлов, качество pivot на длинных текстах.
 
 ## Release Gate
 
