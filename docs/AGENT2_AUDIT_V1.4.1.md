@@ -83,8 +83,9 @@
 
 - Branch: `agent-2/v1.4.1-functional`.
 - Base SHA: `07a16ed467c8fc0cccda0a48e7464b562726a65c`.
-- Final SHA: `893a158f4d3b95fbf45d216827129742d8719c34`.
+- Final SHA: `b929a3c1693662adf7f9db935ac9837f50527326`.
 - PR: https://github.com/Pavel1778/translate-manga/pull/9
   (base `feature/v1.4.1-integration`).
 - Fallback PR #8 закрыт как superseded; работа перенесена на точный HEAD
   интеграционной ветки.
+- CI PR #9: frontend, Rust Linux, Rust Windows, release-config — PASS.
