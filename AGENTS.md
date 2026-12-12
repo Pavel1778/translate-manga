@@ -347,7 +347,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Offline MT: `OFFLINE_CHUNK_CHARS = 400`, абзацы отдельно, длинный абзац
   режется по предложениям (`translate_text`/`translate_paragraph`).
 - TranslatorPanel: `py-0` для select/input — WebKitGTK обрезал строку.
-- Тесты: frontend 310; Rust 204 + 25 ignored; Clippy 0. Реальные: OCR 10
+- Тесты: frontend 310; Rust 206 + 26 ignored; Clippy 0. Реальные: OCR 10
   ignored, 82-стр. OCR, экспорт 6 форматов, save/open 800×41240, offline
   zh→ru/абзацы/584 симв.
 - GUI (Xvfb): OCR титула, Escape→«Сохранено», commit→Undo, offline MT,

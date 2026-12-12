@@ -3,7 +3,7 @@
 - Версия: 1.4.3 (`package.json`, `Cargo.toml`, `tauri.conf.json`).
 - База: `3b7f35c` (v1.4.2), ветка `feature/v1.4.2-functional-quality`.
 - PR #9 fix: интегрирован (`0332990`, исходный `026ad7e`).
-- Тесты: frontend 310; Rust 204 + 25 ignored; Clippy 0; fmt PASS;
+- Тесты: frontend 310; Rust 206 + 26 ignored; Clippy 0; fmt PASS;
   npm audit 0; release config 15/15.
 - Реальные проверки: OCR (10 ignored), 82-страничный OCR, экспорт 6 форматов,
   save/open 800×41240, offline zh→ru/абзацы/длинный текст.

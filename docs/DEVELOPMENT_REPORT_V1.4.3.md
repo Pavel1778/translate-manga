@@ -155,7 +155,7 @@ PR #9 (`agent-2/v1.4.1: clear dirty flag on cancelled text insert`) открыт
 | `npm audit --audit-level=high` | 0 vulnerabilities |
 | `cargo fmt --check` | PASS |
 | `cargo clippy --locked --all-targets` | 0 warnings |
-| `cargo test --locked` | **204 PASS**, 25 ignored |
+| `cargo test --locked` | **206 PASS**, 26 ignored |
 | Реальный OCR (10 ignored) | 10 PASS |
 | `real_chapter_ocr` (82 стр.) | PASS, 102 с |
 | `real_chapter_export_all_formats` | PASS: jpg-parts/jpg-long/png/zip/cbz/folder, 82 стр. |
