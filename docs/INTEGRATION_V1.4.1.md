@@ -83,3 +83,26 @@
 
 - Получить и интегрировать ветку агента №2 (см. handoff).
 - Финальный release gate, сборка DEB/AppImage, SHA256, GitHub Release v1.4.1.
+
+## 8. Второй агент
+
+На момент финализации на GitHub не появилось ни ветки, ни PR агента №2:
+доступны только `main` и `feature/v1.4.1-integration` (draft PR №7).
+Чтобы не блокировать релиз, функциональный аудит выполнен агентом №1:
+
+- dirty-флаг после Undo исправлен (`isDirtyAfterHistory`, `dirty.test.ts`);
+- OCR-панель и inline-редактор проверены в GUI;
+- реальные Gemini/OpenRouter тесты добавлены;
+- вертикальный китайский OCR проверен.
+
+Handoff сохранён в `docs/AGENT_HANDOFF_V1.4.1.md`; статус агента №2 —
+`NOT DELIVERED`, scope покрыт fallback-аудитом.
+
+## 9. Коммиты интеграции
+
+| Коммит | Содержание |
+| --- | --- |
+| `0d76efc` | восстановление поведения v1.3.3, OCR-скоринг, вертикальный CN, Gemini/OpenRouter тесты |
+| `167139b` | версия 1.4.1 |
+| `2487910` | integration/handoff docs |
+| `39385e0` | dirty-флаг + `dirty.test.ts` |
