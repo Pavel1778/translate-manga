@@ -1395,6 +1395,23 @@ mod tests {
         assert!(names.len() <= 5, "{names:?}");
     }
 
+    /// Small outlined side caption (`抬头` on page 004). This is kept as
+    /// evidence for the open decorative/outline limitation: Tesseract keeps the
+    /// caption but reads the first glyph as 格/交 instead of 抬. The test only
+    /// checks that the caption is not dropped, not that it is correct.
+    #[test]
+    #[ignore]
+    fn ocr_region_reads_outlined_caption() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/outlined_vertical_caption.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_region(&image, "chi_auto").expect("caption OCR must run");
+        eprintln!(
+            "outlined caption: lang={} conf={:.1} text={:?}",
+            result.language, result.confidence, result.text
+        );
+        assert!(!result.text.trim().is_empty(), "caption was dropped");
+    }
+
     fn test_region(text: &str, confidence: f32) -> OcrRegion {
         OcrRegion {
             id: "r".into(),
