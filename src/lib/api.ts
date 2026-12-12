@@ -203,6 +203,11 @@ export const offlineMtTranslate = (
   glossary: GlossaryEntry[] = []
 ) => invoke<string>("offline_mt_translate", { fromCode, toCode, text, glossary });
 
+export const offlineMtCancel = () => invoke<void>("offline_mt_cancel");
+
+export const exportDirectoryIsEmpty = (path: string) =>
+  invoke<boolean>("export_directory_is_empty", { path });
+
 export const historyRect = (index: number) =>
   invoke<[number, number, number, number] | null>("history_rect", { index });
 

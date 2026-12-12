@@ -31,6 +31,23 @@ pub fn normalize(path: &Path) -> PathBuf {
     PathBuf::from(format!("{base}.zpproj"))
 }
 
+fn image_hash(image: &RgbImage) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    image.width().hash(&mut hasher);
+    image.height().hash(&mut hasher);
+    image.as_raw().hash(&mut hasher);
+    hasher.finish()
+}
+
+fn previous_original_hash(directory: &Path) -> Option<u64> {
+    let bytes = std::fs::read(directory.join("project.json")).ok()?;
+    let manifest: Value = serde_json::from_slice(&bytes).ok()?;
+    manifest
+        .get("original_hash")
+        .and_then(|value| value.as_u64())
+}
+
 fn backup_existing(directory: &Path) -> Result<(), String> {
     if !directory.join("project.json").is_file() {
         return Ok(());
@@ -108,15 +125,23 @@ pub fn save_project(
         .map_err(|error| format!("Не удалось заменить clean.png: {error}"))?;
 
     let original_path = directory.join("original.jpg");
-    let original_temporary = directory.join("original.tmp.jpg");
-    let file = File::create(&original_temporary)
-        .map_err(|error| format!("Не удалось создать original.jpg: {error}"))?;
-    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 88);
-    encoder
-        .encode_image(original)
-        .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
-    std::fs::rename(&original_temporary, &original_path)
-        .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
+    let original_hash = image_hash(original);
+    // The original layer is lossy JPEG; re-encoding it on every save degrades
+    // it even when no page operation touched it. Keep the existing file when
+    // the pixels are identical.
+    let reuse_original =
+        original_path.is_file() && previous_original_hash(&directory) == Some(original_hash);
+    if !reuse_original {
+        let original_temporary = directory.join("original.tmp.jpg");
+        let file = File::create(&original_temporary)
+            .map_err(|error| format!("Не удалось создать original.jpg: {error}"))?;
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 88);
+        encoder
+            .encode_image(original)
+            .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
+        std::fs::rename(&original_temporary, &original_path)
+            .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
+    }
 
     let saved_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -131,6 +156,7 @@ pub fn save_project(
         "items": items,
         "layers": layers,
         "meta": meta,
+        "original_hash": original_hash,
     });
     let manifest_bytes = serde_json::to_vec_pretty(&manifest)
         .map_err(|error| format!("Ошибка сериализации проекта: {error}"))?;

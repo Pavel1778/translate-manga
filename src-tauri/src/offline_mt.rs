@@ -15,10 +15,70 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use ct2rs::{Config, Translator};
 use serde::{Deserialize, Serialize};
+
+/// Cooperative cancellation for the single offline translation job. A desktop
+/// app translates one text at a time, so a process-wide flag is enough; the
+/// command resets it before each run and the chunk loop checks it.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+pub fn reset_cancel() {
+    CANCEL.store(false, Ordering::SeqCst);
+}
+
+pub fn cancel() {
+    CANCEL.store(true, Ordering::SeqCst);
+}
+
+fn is_cancelled() -> bool {
+    CANCEL.load(Ordering::SeqCst)
+}
+
+fn cancelled_error() -> String {
+    "Перевод отменён".to_string()
+}
+
+/// Language codes are used as directory names under the models root, so they
+/// must never contain a separator, a dot or a drive letter.
+pub fn validate_language_code(code: &str) -> Result<(), String> {
+    if (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase()) {
+        Ok(())
+    } else {
+        Err(format!("Некорректный код языка: {code}"))
+    }
+}
+
+/// The frontend may only ask the backend to download an Argos package from the
+/// official hosts, not from an arbitrary URL (SSRF / local-network access).
+pub fn validate_download_url(url: &str) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    let allowed = lower.starts_with("https://argos-net.com/")
+        || lower.starts_with("https://github.com/")
+        || lower.starts_with("https://raw.githubusercontent.com/")
+        || lower.starts_with("https://objects.githubusercontent.com/");
+    if allowed {
+        Ok(())
+    } else {
+        Err("Ссылка на модель должна вести на официальный сервер Argos/GitHub".to_string())
+    }
+}
+
+pub const MAX_TRANSLATE_CHARS: usize = 500_000;
+
+pub fn validate_translate_text(text: &str) -> Result<(), String> {
+    if text.chars().count() > MAX_TRANSLATE_CHARS {
+        return Err(format!(
+            "Текст слишком длинный для перевода: {} символов (лимит {})",
+            text.chars().count(),
+            MAX_TRANSLATE_CHARS
+        ));
+    }
+    Ok(())
+}
 
 /// `.argosmodel` files are downloaded from third parties, so treat them as
 /// untrusted archives. These limits stop a zip bomb before it is unpacked.
@@ -297,6 +357,8 @@ fn install_archive_with_limits(
     to: &str,
     limits: &InstallLimits,
 ) -> Result<(), String> {
+    validate_language_code(from)?;
+    validate_language_code(to)?;
     let metadata =
         fs::metadata(archive).map_err(|error| format!("Модель не открылась: {error}"))?;
     if metadata.len() > limits.archive_bytes {
@@ -456,6 +518,9 @@ pub async fn install_model<F>(
 where
     F: FnMut(DownloadProgress),
 {
+    validate_language_code(from)?;
+    validate_language_code(to)?;
+    validate_download_url(download_url)?;
     let root = models_root()?;
     let tmp = root.join(format!(".download_{from}_{to}.argosmodel"));
     let http = reqwest::Client::builder()
@@ -522,6 +587,8 @@ where
 }
 
 pub fn remove_model(from: &str, to: &str) -> Result<(), String> {
+    validate_language_code(from)?;
+    validate_language_code(to)?;
     let root = models_root()?;
     let dir = pair_dir(&root, from, to);
     if dir.exists() {
@@ -673,6 +740,9 @@ fn translate_block(
         && is_installed(&root, "en", to)
     {
         let english = translate_direct(cache, &root, from, "en", text)?;
+        if is_cancelled() {
+            return Err(cancelled_error());
+        }
         return translate_direct(cache, &root, "en", to, &english);
     }
     Err(format!(
@@ -683,8 +753,10 @@ fn translate_block(
 /// CTranslate2 models are trained on short sequences (typically 512 tokens).
 /// A whole page or chapter sent in one call is silently truncated by the
 /// decoder, so long input is split on sentence boundaries first. The limit is
-/// conservative: CJK glyphs are roughly one token each.
-const OFFLINE_CHUNK_CHARS: usize = 400;
+/// deliberately small: a CTranslate2 call cannot be interrupted, so this also
+/// bounds how long a user cancel waits for the current chunk. CJK glyphs are
+/// roughly one token each.
+const OFFLINE_CHUNK_CHARS: usize = 120;
 
 /// Translate one paragraph, splitting it further only when it exceeds the
 /// model's safe input length.
@@ -692,12 +764,18 @@ fn translate_paragraph<F>(text: &str, translate: &mut F) -> Result<String, Strin
 where
     F: FnMut(&str) -> Result<String, String>,
 {
+    if is_cancelled() {
+        return Err(cancelled_error());
+    }
     let chunks = crate::mt::chunk_text_with_breaks(text, OFFLINE_CHUNK_CHARS);
     if chunks.len() <= 1 {
         return translate(text);
     }
     let mut translated = Vec::with_capacity(chunks.len());
     for chunk in &chunks {
+        if is_cancelled() {
+            return Err(cancelled_error());
+        }
         if chunk.text.trim().is_empty() {
             translated.push(String::new());
         } else {
@@ -715,9 +793,15 @@ fn translate_text<F>(text: &str, translate: &mut F) -> Result<String, String>
 where
     F: FnMut(&str) -> Result<String, String>,
 {
+    if is_cancelled() {
+        return Err(cancelled_error());
+    }
     if text.contains("\n\n") {
         let mut translated = Vec::new();
         for paragraph in text.split("\n\n") {
+            if is_cancelled() {
+                return Err(cancelled_error());
+            }
             if paragraph.trim().is_empty() {
                 translated.push(String::new());
             } else {
@@ -742,6 +826,9 @@ pub fn translate(
     if from == to {
         return Ok(text.to_string());
     }
+    validate_language_code(from)?;
+    validate_language_code(to)?;
+    validate_translate_text(text)?;
     translate_text(text, &mut |chunk| translate_block(cache, from, to, chunk))
 }
 
@@ -772,6 +859,37 @@ mod tests {
     use super::*;
 
     static MODEL_ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn language_codes_cannot_escape_the_models_directory() {
+        assert!(validate_language_code("zh").is_ok());
+        assert!(validate_language_code("en").is_ok());
+        assert!(validate_language_code("../zh").is_err());
+        assert!(validate_language_code("..").is_err());
+        assert!(validate_language_code("zh/..").is_err());
+        assert!(validate_language_code("z h").is_err());
+        assert!(validate_language_code("").is_err());
+        assert!(validate_language_code("ZH").is_err());
+    }
+
+    #[test]
+    fn model_downloads_must_come_from_official_hosts() {
+        assert!(
+            validate_download_url("https://argos-net.com/v1/translate-zh_en-1_9.argosmodel")
+                .is_ok()
+        );
+        assert!(validate_download_url("https://github.com/argosopentech/x").is_ok());
+        assert!(validate_download_url("http://argos-net.com/x").is_err());
+        assert!(validate_download_url("https://127.0.0.1/x").is_err());
+        assert!(validate_download_url("file:///etc/passwd").is_err());
+    }
+
+    #[test]
+    fn oversized_translation_input_is_rejected() {
+        let text = "a".repeat(MAX_TRANSLATE_CHARS + 1);
+        assert!(validate_translate_text(&text).is_err());
+        assert!(validate_translate_text("hello").is_ok());
+    }
 
     #[test]
     fn pivot_is_reported_for_non_english_pairs() {
@@ -851,6 +969,21 @@ mod tests {
             .iter()
             .all(|chunk| chunk.chars().count() <= OFFLINE_CHUNK_CHARS));
         assert_eq!(out.replace("\n\n", ""), long);
+    }
+
+    #[test]
+    fn cancellation_stops_between_chunks() {
+        reset_cancel();
+        let long = "这是一个很长的句子。".repeat(120);
+        let mut calls = 0;
+        let result = translate_text(&long, &mut |chunk| {
+            calls += 1;
+            cancel();
+            Ok(chunk.to_string())
+        });
+        reset_cancel();
+        assert!(result.is_err(), "cancelled translation must fail");
+        assert_eq!(calls, 1, "no chunk may run after cancellation");
     }
 
     #[test]
@@ -948,11 +1081,11 @@ mod tests {
         let archive = root.join("ok.argosmodel");
         write_minimal_argosmodel(&archive);
 
-        install_archive(&archive, &root, "x", "y").unwrap();
-        assert!(is_installed(&root, "x", "y"));
+        install_archive(&archive, &root, "aa", "bb").unwrap();
+        assert!(is_installed(&root, "aa", "bb"));
         // Reinstalling over itself is idempotent and leaves a valid model.
-        install_archive(&archive, &root, "x", "y").unwrap();
-        assert!(is_installed(&root, "x", "y"));
+        install_archive(&archive, &root, "aa", "bb").unwrap();
+        assert!(is_installed(&root, "aa", "bb"));
         // No leftover staging directories.
         let leftovers = fs::read_dir(&root)
             .unwrap()
@@ -983,12 +1116,12 @@ mod tests {
             entry_bytes: 32,
             ..InstallLimits::default()
         };
-        let error = install_archive_with_limits(&archive, &root, "x", "y", &limits).unwrap_err();
+        let error = install_archive_with_limits(&archive, &root, "aa", "bb", &limits).unwrap_err();
         assert!(
             error.contains("слишком большой") || error.contains("превышает"),
             "{error}"
         );
-        assert!(!is_installed(&root, "x", "y"));
+        assert!(!is_installed(&root, "aa", "bb"));
         let leftovers = fs::read_dir(&root)
             .unwrap()
             .flatten()
@@ -1065,6 +1198,38 @@ mod tests {
         assert!(
             cyrillic > 50,
             "long translation looks truncated ({cyrillic} Cyrillic chars): {ru:?}"
+        );
+    }
+
+    /// A real long translation must stop after `cancel()` instead of running to
+    /// completion in the background.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_cancel_stops_long_translation() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        reset_cancel();
+        let source = "这是一个很长的句子，用来检查取消翻译。".repeat(40);
+        let handle = std::thread::spawn(move || {
+            let cache = Mutex::new(BTreeMap::new());
+            translate(&cache, "zh", "ru", &source)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        cancel();
+        let started = std::time::Instant::now();
+        let result = handle.join().expect("translation thread");
+        let elapsed = started.elapsed();
+        std::env::remove_var("ZPS_DATA_DIR");
+        reset_cancel();
+        let error = result.expect_err("cancelled translation must fail");
+        assert!(error.contains("отменён"), "unexpected error: {error}");
+        assert!(
+            elapsed < std::time::Duration::from_secs(30),
+            "cancel took too long: {elapsed:?}"
         );
     }
 

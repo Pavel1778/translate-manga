@@ -1257,6 +1257,15 @@ async fn clean_regions(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+/// Whether a directory has any entries. Used by the GUI to ask before an
+/// export overwrites existing files with the same page names.
+#[tauri::command]
+fn export_directory_is_empty(path: String) -> Result<bool, String> {
+    let entries = std::fs::read_dir(&path)
+        .map_err(|error| format!("Не удалось прочитать папку экспорта: {error}"))?;
+    Ok(entries.filter_map(Result::ok).next().is_none())
+}
+
 #[tauri::command]
 async fn export_chapter_v2(
     app: tauri::AppHandle,
@@ -1334,8 +1343,23 @@ async fn export_chapter_v2(
 }
 
 /// Machine translation through a non-LLM provider (LibreTranslate, DeepL).
+/// When the frontend does not send a key, read the one stored in the OS
+/// keyring so a key is never persisted in WebView localStorage.
 #[tauri::command]
-async fn mt_translate(request: mt::MtRequest) -> Result<String, String> {
+async fn mt_translate(mut request: mt::MtRequest) -> Result<String, String> {
+    if request
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty()
+    {
+        let provider_id = match request.provider {
+            mt::MtProvider::Libretranslate => "mt-libretranslate",
+            mt::MtProvider::Deepl => "mt-deepl",
+        };
+        request.api_key = secrets::get(provider_id)?;
+    }
     mt::translate(request).await
 }
 
@@ -1378,6 +1402,7 @@ async fn offline_mt_translate(
     text: String,
     glossary: Option<Vec<GlossaryEntry>>,
 ) -> Result<String, String> {
+    offline_mt::reset_cancel();
     tauri::async_runtime::spawn_blocking(move || {
         let glossary: Vec<(String, String)> = glossary
             .unwrap_or_default()
@@ -1394,6 +1419,12 @@ async fn offline_mt_translate(
     })
     .await
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+/// Ask the running offline translation to stop between chunks.
+#[tauri::command]
+fn offline_mt_cancel() {
+    offline_mt::cancel();
 }
 
 #[tauri::command]
@@ -1494,13 +1525,15 @@ pub fn run() {
             ocr_cancel,
             clean_regions,
             export_chapter_v2,
+            export_directory_is_empty,
             ai_translate_batch,
             mt_translate,
             offline_mt_status,
             offline_mt_available,
             offline_mt_install,
             offline_mt_remove,
-            offline_mt_translate
+            offline_mt_translate,
+            offline_mt_cancel
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");

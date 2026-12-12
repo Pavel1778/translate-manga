@@ -106,6 +106,62 @@ fn project_roundtrip() {
 }
 
 #[test]
+fn project_roundtrip_preserves_ocr_regions_and_translations() {
+    let dir = temp_dir("project-ocr-meta");
+    let image = RgbImage::from_pixel(80, 160, Rgb([30, 40, 50]));
+    let meta = json!({
+        "title": "OCR",
+        "ocr_regions": [{
+            "id": "r1", "pageIndex": 0, "x": 4.0, "y": 5.0, "w": 40.0, "h": 20.0,
+            "text": "你好", "confidence": 91.0, "language": "chi_sim", "order": 0
+        }],
+        "translations": [{
+            "id": "t1", "regionId": "r1", "text": "Привет", "source": "你好",
+            "provider": "offline"
+        }],
+        "glossary": [{"source": "林风", "target": "Линь Фэн"}]
+    });
+    let saved = project::save_project(
+        &dir.join("chapter.zpproj"),
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &meta,
+    )
+    .unwrap();
+    let loaded = project::load_project(&saved).unwrap();
+    assert_eq!(loaded.meta["ocr_regions"][0]["text"], "你好");
+    assert_eq!(loaded.meta["translations"][0]["text"], "Привет");
+    assert_eq!(loaded.meta["glossary"][0]["target"], "Линь Фэн");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn old_project_without_new_manifest_fields_still_loads() {
+    let dir = temp_dir("project-old");
+    let image = RgbImage::from_pixel(40, 80, Rgb([12, 34, 56]));
+    let saved = project::save_project(
+        &dir.join("old.zpproj"),
+        &image,
+        &image,
+        &[],
+        &json!({}),
+        &json!({"title": "old"}),
+    )
+    .unwrap();
+    let manifest_path = saved.join("project.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+    manifest.as_object_mut().unwrap().remove("original_hash");
+    std::fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let loaded = project::load_project(&saved).expect("old manifest must load");
+    assert_eq!(loaded.clean.width(), 40);
+    assert_eq!(loaded.meta["title"], "old");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn renderer_draws_text_and_shapes() {
     let mut slice = RgbaImage::from_pixel(320, 220, Rgba([255, 255, 255, 255]));
     let items = vec![
@@ -228,6 +284,34 @@ fn saving_twice_replaces_images_without_leftover_temp_files() {
 }
 
 #[test]
+fn resaving_unchanged_original_preserves_the_jpeg_bytes() {
+    let dir = temp_dir("original-preserve");
+    let target = dir.join("chapter.zpproj");
+    let clean = RgbImage::from_pixel(64, 64, Rgb([10, 20, 30]));
+    let original = RgbImage::from_pixel(64, 64, Rgb([200, 150, 100]));
+    let saved =
+        project::save_project(&target, &clean, &original, &[], &json!({}), &json!({})).unwrap();
+    let path = saved.join("original.jpg");
+    let first = std::fs::read(&path).unwrap();
+    let first_modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    // Long enough for a 1-second filesystem timestamp to advance.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let clean2 = RgbImage::from_pixel(64, 64, Rgb([0, 0, 0]));
+    project::save_project(&target, &clean2, &original, &[], &json!({}), &json!({})).unwrap();
+    let second = std::fs::read(&path).unwrap();
+    let second_modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    assert_eq!(first, second, "original.jpg must not be re-encoded");
+    assert_eq!(
+        first_modified, second_modified,
+        "original.jpg must not be rewritten when its pixels did not change"
+    );
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(saved.join("project.json")).unwrap()).unwrap();
+    assert!(manifest.get("original_hash").is_some());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn undo_redo_restores_raster_pixels() {
     let image = RgbImage::from_pixel(40, 40, Rgb([10, 20, 30]));
     let mut doc = Document::new(image, "Тест".into(), None, 1, Vec::new());
@@ -264,6 +348,20 @@ fn corrupted_image_in_folder_is_reported() {
         error.contains("Не удалось декодировать"),
         "неожиданная ошибка: {error}"
     );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn export_refuses_to_overwrite_an_existing_page() {
+    let dir = temp_dir("export-overwrite");
+    let image = RgbImage::from_pixel(200, 700, Rgb([240, 240, 240]));
+    let first = exporter::export_chapter(&image, &[], &dir, 4000, 90, false, "chapter").unwrap();
+    let before = std::fs::read(&first.files[0]).unwrap();
+    let error =
+        exporter::export_chapter(&image, &[], &dir, 4000, 90, false, "chapter").unwrap_err();
+    assert!(error.contains("уже существует"), "{error}");
+    let after = std::fs::read(&first.files[0]).unwrap();
+    assert_eq!(before, after, "an existing export must not be modified");
     std::fs::remove_dir_all(&dir).ok();
 }
 
