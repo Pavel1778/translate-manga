@@ -1370,6 +1370,15 @@ export default function App() {
           groupsRef.current = beforeGroups;
           setGroups(beforeGroups);
         }
+        // A cancelled fresh insert had set dirty=true in insertItemAndEdit;
+        // restoring the saved snapshot must clear it again.
+        setDirty(
+          isDirtyAfterHistory(
+            savedStateRef.current,
+            historyRef.current.index,
+            documentSignature()
+          )
+        );
       } else {
         const final = empty ? after.filter((entry) => entry.id !== id) : after;
         const nextGroups = pruneGroups(groupsRef.current, final);
@@ -1418,7 +1427,7 @@ export default function App() {
         if (stillThere) setSelectedIds([id]);
       }
     },
-    [pushHistory]
+    [documentSignature, pushHistory]
   );
 
   const toggleTextFormat = useCallback(
