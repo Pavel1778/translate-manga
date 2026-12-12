@@ -76,6 +76,7 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 - Frontend: **317** тестов PASS; Rust: **221** PASS + 30 ignored; Clippy 0;
   release config 15/15.
 - Релиз 1.4.5: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5
+  (DEB, AppImage, SHA256SUMS; скачанные ассеты проверены)
 - Приёмка — [docs/ACCEPTANCE_TEST_V1.4.5.md](docs/ACCEPTANCE_TEST_V1.4.5.md),
   готовность — [docs/RELEASE_READINESS_V1.4.5.md](docs/RELEASE_READINESS_V1.4.5.md),
   отчёт — [docs/DEVELOPMENT_REPORT_V1.4.5.md](docs/DEVELOPMENT_REPORT_V1.4.5.md).
