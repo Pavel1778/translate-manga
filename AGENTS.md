@@ -410,3 +410,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5 (DEB,
   AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
   CI `main` run 49033709919 — success.
+
+## v1.4.5 verification addendum (2026-12-12, `verify/v1.4.5-coverage`)
+
+- Параллельная линия опубликовала v1.4.5 (Undo OCR-рамок, защита экспорта,
+  отмена offline-перевода) до завершения этого прохода. Тег/релиз v1.4.5 **не**
+  перезаписывались; наш дублирующий релиз не публиковался.
+- Поверх опубликованного `main` добавлены только проверки и покрытие:
+  `src/lib/textUnicode.test.ts`, обводочная подпись в
+  `src-tauri/tests/fixtures/ocr` + ignored-тест, `scripts/ocr_benchmark.py` и
+  `docs/acceptance-v1.4.5/OCR_BENCHMARK.md`, GUI-скриншоты
+  `docs/acceptance-v1.4.5/v145_*.png`, раздел 1.4.5-Vxx в реестре.
+- Замеры на опубликованном v1.4.5: импорт 157/370/708 мс, экспорт PNG
+  358/852/1731 мс, RSS 203/442/807 МБ; OCR 20 стр. 19.2 с.
+- Тесты: frontend 321, Rust 221 + 31 ignored, Clippy 0, config 15/15.
+- Урок: перед релизом всегда `git fetch origin` и сверять теги/релизы; при
+  коллизии не перезаписывать опубликованное, а добавлять проверки поверх.
