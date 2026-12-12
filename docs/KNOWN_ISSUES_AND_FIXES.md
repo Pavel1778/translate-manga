@@ -910,13 +910,12 @@ PARTIAL. VERIFIED ставится только после реального т
 - **Тест:** `dirty.test.ts`; GUI: «Не сохранено» → Undo → «Сохранено».
 - **Статус:** FIXED_VERIFIED.
 
-## 1.4.1-07. Агент №2 не опубликовал ветку/PR
+## 1.4.1-07. Агент №2: доставка
 
-- **Факт:** на GitHub только `main` и `feature/v1.4.1-integration`; открыт
-  только draft PR №7 интеграционного агента.
-- **Решение:** функциональный аудит выполнен агентом №1 (dirty-флаг, OCR/
-  редактор, провайдеры), handoff сохранён в `docs/AGENT_HANDOFF_V1.4.1.md`.
-- **Статус:** NOT DELIVERED (agent 2); scope covered by agent 1 fallback.
+- **Факт:** интеграционная ветка появилась позже; агент №2 создал
+  `agent-2/v1.4.1-functional` от точного HEAD `07a16ed`.
+- **Решение:** PR #9 в `feature/v1.4.1-integration`; fallback PR #8 закрыт.
+- **Статус:** DELIVERED (PR #9).
 
 ## 1.4.1-08. Windows GUI/NSIS, updater, GUI-экспорт
 
