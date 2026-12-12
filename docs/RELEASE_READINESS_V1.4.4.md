@@ -22,3 +22,13 @@
 - `SHA256SUMS.txt` проверен.
 
 Статус: **RELEASED — VERIFIED** после публикации тега и GitHub Release.
+
+## Публикация
+
+- `main` = `fe39751d3725c88b043c0b68cb9581e64af35d5b` (push `d920394..fe39751`).
+- Аннотированный тег `v1.4.4` → `635a87e` → `fe39751`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
+  (DEB, AppImage, SHA256SUMS, KNOWN_LIMITATIONS).
+- Скачанные из релиза файлы проверены `sha256sum -c` → оба OK.
+- CI на `main` (run `49020087829`) — success, 3m51s.
+- Статус: **RELEASED — VERIFIED**.

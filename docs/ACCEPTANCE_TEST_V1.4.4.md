@@ -50,3 +50,9 @@
 - DEB 4 476 292 Б (`fde00e80…`), AppImage 97 212 920 Б (`439437e9…`),
   `SHA256SUMS.txt` проверен.
 - DEB и AppImage запущены под Xvfb с главой 69 (82 стр.), версия `v1.4.4`.
+
+## Публикация
+
+- GitHub Release v1.4.4: DEB, AppImage, SHA256SUMS, KNOWN_LIMITATIONS.
+- Скачанные ассеты проверены `sha256sum -c` → OK.
+- CI `main` run `49020087829` — success.
