@@ -2,7 +2,7 @@
 
 ## Вердикт
 
-**READY — NOT PUBLISHED** на момент подготовки. Обновляется после релиза.
+**READY FOR REVIEW** — PR #10, CI в процессе. Обновляется после merge/release.
 
 ## Release Gate
 
@@ -35,8 +35,12 @@
 
 ## Артефакты
 
-`releases/1.4.2/`: DEB, AppImage, `SHA256SUMS.txt`, `RELEASE_NOTES.md`,
-`KNOWN_LIMITATIONS.md`.
+| Файл | Размер | SHA256 |
+| --- | ---: | --- |
+| `zato-pereveli-studio_1.4.2_amd64.deb` | 6 254 704 | `2e29fcecb23649474b3e4028d63e9088d9ec5c129038ff21ae89da7ffc32ed2c` |
+| `zato-pereveli-studio_1.4.2_amd64.AppImage` | 97 200 632 | `3b3d5685dfdbbf82fcaffcdcbc18c547d898560333128e4d2459fd66bdc53e88` |
+
+DEB/AppImage запущены под Xvfb с ZIP; `sha256sum -c` → OK. PR #10.
 
 ## Ограничения
 
