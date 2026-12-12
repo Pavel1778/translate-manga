@@ -286,3 +286,26 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `INSTALLED — SANDBOX ONLY`. Подробности — `docs/DISK_GUARD.md`.
 - В песочнице для сборки нужны `cmake`, `clang`, `libclang-dev` (ct2rs), а
   также вертикальные пакеты Tesseract.
+
+## v1.4.1 (2026-12-12, `main`)
+
+- Интеграция v1.4.0 + восстановленных изменений v1.3.3. Ветка
+  `feature/v1.4.1-integration`; теги `v1.3.2`/`v1.4.0` не перезаписывались.
+- Ветка v1.3.3 (`feature/v1.3.3-functional-completion`, коммиты
+  `eaa9694`/`05ab3e2`/`aba4ab8`) отсутствует в GitHub/локально/bundle —
+  поведение восстановлено на v1.4.0 (`0d76efc`). См. `docs/INTEGRATION_V1.4.1.md`.
+- UI: `changeTool("ocr")` открывает панель OCR; `insertItemAndEdit` открывает
+  inline-редактор без записи истории до commit, Escape откатывает объект и
+  translations/OCR/groups. История вставки — одна запись на commit.
+- Dirty-флаг: `savedStateRef` + `lib/dirty.ts::isDirtyAfterHistory`; на open/save
+  фиксируется индекс истории и JSON-подпись items/groups/ocr/translations/
+  layers/glossary/versions/meta.
+- OCR: `weighted_score` = непустые символы × (confidence/100 + 0.2). Фикстуры
+  `vertical_japanese.png` и `vertical_chinese.png`; ignored-тесты вертикального
+  OCR. Реальные ignored-тесты `real_gemini_translation` (PASS,
+  `gemini-3.5-flash-lite`) и `real_openrouter_translation` (402 skip).
+- Тесты: frontend 298, Rust 193 + 15 ignored; Windows CI 192 + 15; Clippy 0.
+- Агент №2 не опубликовал ветку/PR; функциональный аудит выполнен агентом №1.
+  Handoff — `docs/AGENT_HANDOFF_V1.4.1.md`.
+- Артефакты 1.4.1: DEB 6 244 182 Б, AppImage 87 312 888 Б; SHA256 в
+  `releases/1.4.1/SHA256SUMS.txt`.

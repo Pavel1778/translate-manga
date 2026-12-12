@@ -24,11 +24,11 @@
 | OpenRouter | BLOCKED — 402 |
 | GUI основные сценарии | PASS |
 | GUI export files | PARTIAL |
-| Windows Rust CI | ожидает push |
+| Windows Rust CI | PASS — 192 PASS, 15 ignored |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
-| Linux DEB/AppImage | ожидает сборки |
-| SHA256 | ожидает сборки |
+| Linux DEB/AppImage | PASS |
+| SHA256 | PASS |
 | Секреты | PASS |
 
 ## Артефакты
@@ -49,3 +49,13 @@
 - GUI-экспорт проверен до диалога; форматы — Rust-тестами.
 - Ветка v1.3.3 отсутствует; изменения восстановлены по документации.
 - Агент №2 не опубликовал ветку/PR; аудит выполнен агентом №1.
+
+
+## Проверенные артефакты
+
+| Файл | Размер | SHA256 |
+| --- | ---: | --- |
+| `zato-pereveli-studio_1.4.1_amd64.deb` | 6 244 182 | `7aa81cb3c79b576809e50cbdb596e5e7eead126c3e0773153a1a43a483dfb295` |
+| `zato-pereveli-studio_1.4.1_amd64.AppImage` | 87 312 888 | `b9322dd7a10270067bc0231793a02dd19c3d6bddb0ead9d8d08cede86bae7a29` |
+
+CI: run 48975875245 — success (Ubuntu, Windows, frontend, config).
