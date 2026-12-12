@@ -602,6 +602,19 @@ fn weighted_score(regions: &[OcrRegion]) -> f32 {
         .sum()
 }
 
+/// Score a single OCR attempt. A tall region is more likely to be vertical
+/// text, so a vertical read gets a small prior: without it, a three-glyph
+/// horizontal partial read can beat a complete four-glyph vertical read just
+/// because one vertical glyph has confidence 0.
+fn attempt_score(regions: &[OcrRegion], vertical: bool, tall: bool) -> f32 {
+    let base = weighted_score(regions);
+    if vertical && tall {
+        base * 1.1
+    } else {
+        base
+    }
+}
+
 /// Fraction of real text units in a region: CJK glyphs count individually,
 /// Latin/digit words count only when they are at least two characters long.
 /// Artwork noise is dominated by isolated letters and symbols, so it scores
@@ -609,32 +622,31 @@ fn weighted_score(regions: &[OcrRegion]) -> f32 {
 fn text_quality_ratio(text: &str) -> f32 {
     let mut cjk = 0usize;
     let mut latin_words = 0usize;
-    let mut good_words = 0usize;
+    let mut good_latin_words = 0usize;
     for token in text.split_whitespace() {
-        let mut has_cjk = false;
         let mut latin_len = 0usize;
         for ch in token.chars() {
             if is_cjk(ch) {
-                has_cjk = true;
                 cjk += 1;
             } else if ch.is_alphanumeric() {
                 latin_len += 1;
             }
         }
-        if has_cjk {
-            good_words += 1;
-        } else if latin_len > 0 {
+        if latin_len > 0 {
             latin_words += 1;
             if latin_len >= 2 {
-                good_words += 1;
+                good_latin_words += 1;
             }
         }
     }
+    // Every CJK glyph is a real text unit; a Latin token only counts when it
+    // is a word, not an isolated artwork letter. Counting CJK tokens instead
+    // of glyphs made a correct "中国文字" read score 0.25 and get filtered.
     let total = cjk + latin_words;
     if total == 0 {
         0.0
     } else {
-        good_words as f32 / total as f32
+        (cjk + good_latin_words) as f32 / total as f32
     }
 }
 
@@ -745,21 +757,31 @@ pub fn recognize_page_multi(
     let started = Instant::now();
     let mut best: Option<(Vec<OcrRegion>, f32)> = None;
     let mut last_error: Option<String> = None;
-    let mut passes = vec!["11"];
+    // An explicitly vertical language (jpn_vert, chi_sim_vert, …) only reads
+    // top-to-bottom text with PSM 5; the default PSM 11 pass returns artwork
+    // noise for it, so skip the horizontal first pass entirely.
+    let explicit_vertical = is_vertical_language(language);
+    let mut passes = if explicit_vertical {
+        vec!["5"]
+    } else {
+        vec!["11"]
+    };
     // A clean sparse page usually reads well on the first pass; only noisy or
     // low-confidence pages pay for the additional page-segmentation modes.
-    match recognize_psm(page, language, "11") {
-        Ok(tsv) => {
-            let regions = parse_tsv(&tsv, page_index, language);
-            let good = cjk_count(&regions) >= 2 && average_confidence(&regions) >= 70.0;
-            best = Some((regions, 0.0));
-            if !good {
+    if !explicit_vertical {
+        match recognize_psm(page, language, "11") {
+            Ok(tsv) => {
+                let regions = parse_tsv(&tsv, page_index, language);
+                let good = cjk_count(&regions) >= 2 && average_confidence(&regions) >= 70.0;
+                best = Some((regions, 0.0));
+                if !good {
+                    passes = vec!["6", "4", "3"];
+                }
+            }
+            Err(error) => {
+                last_error = Some(error);
                 passes = vec!["6", "4", "3"];
             }
-        }
-        Err(error) => {
-            last_error = Some(error);
-            passes = vec!["6", "4", "3"];
         }
     }
     for psm in passes {
@@ -788,17 +810,44 @@ pub fn recognize_page_multi(
     // coloured, low-contrast or inverted page. Try the same adaptive variants
     // on the whole page (no upscale: page coordinates must stay stable).
     if cjk_count(&regions) < 2 || average_confidence(&regions) < 55.0 {
+        let variant_psms: &[&str] = if explicit_vertical {
+            &["5"]
+        } else {
+            &["11", "6"]
+        };
         for variant in prepare_variants(page, false) {
             if variant.name == "original" {
                 continue;
             }
-            for psm in ["11", "6"] {
+            for psm in variant_psms {
                 if let Ok(tsv) = recognize_psm(&variant.image, language, psm) {
                     let mut candidate = parse_tsv(&tsv, page_index, language);
                     scale_regions(&mut candidate, variant.scale);
                     let score = page_pass_score(&candidate);
                     if score > best_score {
                         best_score = score;
+                        regions = candidate;
+                    }
+                }
+            }
+        }
+    }
+    // A CJK page with little text or low confidence may be typeset
+    // top-to-bottom: the horizontal model often reads a partial vertical
+    // column ("んにちは" instead of "こんにちは"), so compare it against the
+    // vertical model. Pages with plenty of confident horizontal text skip this
+    // extra pass. The vertical model only segments one column with PSM 5, so it
+    // must beat the horizontal score to replace it.
+    if !explicit_vertical && (cjk_count(&regions) < 8 || average_confidence(&regions) < 80.0) {
+        if let Some(vertical) = vertical_variant(language) {
+            if installed_languages()
+                .iter()
+                .any(|installed| installed == vertical)
+            {
+                if let Ok(tsv) = recognize_psm(page, vertical, "5") {
+                    let candidate = parse_tsv(&tsv, page_index, language);
+                    let score = page_pass_score(&candidate);
+                    if score > best_score {
                         regions = candidate;
                     }
                 }
@@ -904,7 +953,7 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
                 Ok(tsv) => {
                     let mut regions = parse_tsv(&tsv, 0, language);
                     scale_regions(&mut regions, variant.scale);
-                    let score = weighted_score(&regions);
+                    let score = attempt_score(&regions, vertical, tall);
                     if best
                         .as_ref()
                         .map(|(_, _, best_score)| score > *best_score)
@@ -1042,6 +1091,50 @@ mod tests {
         format!(
             "5\t1\t{block}\t{par}\t{line}\t{index}\t{left}\t{top}\t{width}\t{height}\t{confidence}\t{text}\n"
         )
+    }
+
+    #[test]
+    fn tall_vertical_read_beats_a_partial_horizontal_read() {
+        let mut horizontal = header();
+        for (index, text) in ["中", "文", "字"].iter().enumerate() {
+            horizontal.push_str(&word(
+                1,
+                1,
+                index as i32 + 1,
+                1,
+                0.0,
+                index as f32 * 100.0,
+                70.0,
+                75.0,
+                85.0,
+                text,
+            ));
+        }
+        let horizontal = parse_tsv(&horizontal, 0, "chi_sim");
+
+        let mut vertical = header();
+        for (index, (text, confidence)) in [("中", 89.0f32), ("国", 0.0), ("文字", 88.0)]
+            .iter()
+            .enumerate()
+        {
+            vertical.push_str(&word(
+                1,
+                1,
+                1,
+                index as i32 + 1,
+                69.0,
+                index as f32 * 100.0,
+                72.0,
+                81.0,
+                *confidence,
+                text,
+            ));
+        }
+        let vertical = parse_tsv(&vertical, 0, "chi_sim");
+        assert!(
+            attempt_score(&vertical, true, true) > attempt_score(&horizontal, false, true),
+            "a complete vertical read must beat a partial horizontal one"
+        );
     }
 
     #[test]
@@ -1191,6 +1284,14 @@ mod tests {
             40.0,
         )];
         assert!(page_pass_score(&clean) > page_pass_score(&noisy));
+    }
+
+    #[test]
+    fn cjk_text_quality_counts_glyphs_not_tokens() {
+        assert!(text_quality_ratio("中国文字") >= 0.99);
+        assert!(text_quality_ratio("根据爱奇艺阅读") >= 0.99);
+        assert!(text_quality_ratio("APP 畅销榜") >= 0.99);
+        assert!(text_quality_ratio("a b c \\ | ~") < 0.5);
     }
 
     #[test]
@@ -1344,6 +1445,45 @@ mod tests {
             result.text.replace(' ', "").contains("中国文字"),
             "unexpected text: {:?}",
             result.text
+        );
+    }
+
+    fn page_text(result: &OcrPageResult) -> String {
+        result
+            .regions
+            .iter()
+            .map(|region| region.text.as_str())
+            .collect::<Vec<_>>()
+            .join("")
+            .replace(' ', "")
+    }
+
+    /// A whole-page pass must detect a vertical CJK column even though the
+    /// horizontal model returns a partial read. Requires the `_vert` package.
+    #[test]
+    #[ignore]
+    fn page_ocr_detects_vertical_japanese() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/vertical_japanese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_page_multi(&image, 0, "jpn").expect("page OCR");
+        assert!(
+            page_text(&result).contains("こんにちは"),
+            "unexpected text: {:?}",
+            page_text(&result)
+        );
+    }
+
+    /// An explicitly vertical language must use PSM 5 for whole-page OCR.
+    #[test]
+    #[ignore]
+    fn page_ocr_reads_explicit_vertical_language() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/vertical_chinese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_page_multi(&image, 0, "chi_sim_vert").expect("page OCR");
+        assert!(
+            page_text(&result).contains("中国文字"),
+            "unexpected text: {:?}",
+            page_text(&result)
         );
     }
 }
