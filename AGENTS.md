@@ -357,3 +357,23 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - GUI: релизный бинарь встраивает `dist/`, поэтому перед `cargo build --release`
   обязателен `npm run build`, иначе в приложении старый фронтенд.
 - Тесты: frontend 313, Rust 206 + 26 ignored, Clippy 0, config 15/15.
+
+## v1.4.4 (2026-12-12, `feature/v1.4.4-advanced-ocr`)
+
+- OCR-регионы теперь в истории: `moveRegion`/`deleteRegion` идут через
+  `commitContent` (vector-снимок с `beforeOcr/afterOcr`), поэтому один drag =
+  одна запись, Undo возвращает координаты/размер, Redo повторяет, dirty
+  пересчитывается. Помощники `moveOcrRegion`/`deleteOcrRegion` — чистые.
+- GUI-экспорт проверен без нативного chooser: путь вводится в поле «Папка
+  экспорта»; 20 JPEG + ZIP с 20 записями, модалка «Экспорт завершён».
+- Unicode/CJK: вставка через буфер работает; корейский требует CJK-шрифт
+  (`Noto Sans CJK KR`), с DejaVu — квадраты. IME в песочнице отсутствует.
+- OCR-аудит: RapidOCR (полная страница title CER 0.143, но `畫`→`蛊`, нет
+  вертикального JP и обводочной подписи) и `tessdata_best` (title 0.179→0.107,
+  остальное без изменений) проверены, но **не интегрированы**. `抬头` всё ещё
+  читается как `格/头`.
+- `page_ops_bench` 20/50/100: импорт 148/441/724 мс, экспорт 340/847/1655 мс,
+  RSS 200/443/791 МБ; OCR 20 стр. 17.3 с.
+- Тесты: frontend 324, Rust 206 + 27 ignored, Clippy 0, config 15/15.
+- Напоминание: перед release-сборкой обязателен `npm run build`, затем
+  `cargo build --release` (или `npx tauri build`).

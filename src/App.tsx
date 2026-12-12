@@ -79,7 +79,12 @@ import {
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
 import { isDirtyAfterHistory } from "./lib/dirty";
-import { regionPageRect, upsertOcrRegion } from "./lib/ocrRegions";
+import {
+  deleteOcrRegion,
+  moveOcrRegion,
+  regionPageRect,
+  upsertOcrRegion,
+} from "./lib/ocrRegions";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
 import {
   applyGlossary,
@@ -3273,34 +3278,26 @@ export default function App() {
     []
   );
 
-  const moveRegion = useCallback((id: string, x: number, y: number, w: number, h: number) => {
-    const next = ocrRegionsRef.current.map((region) => {
-      if (region.id !== id) return region;
+  const moveRegion = useCallback(
+    (id: string, x: number, y: number, w: number, h: number) => {
+      const before = ocrRegionsRef.current;
+      const region = before.find((entry) => entry.id === id);
+      if (!region) return;
       const page = pagesRef.current[region.pageIndex];
-      const width = Math.max(8, page ? Math.min(w, page.width) : w);
-      const height = Math.max(8, page ? Math.min(h, page.height) : h);
-      const minY = page?.y ?? 0;
-      const maxY = page ? page.y + page.height - height : y;
-      return {
-        ...region,
-        x: Math.max(0, page ? Math.min(x, page.width - width) : x),
-        y: Math.max(minY, Math.min(y, maxY)),
-        w: width,
-        h: height,
-      };
-    });
-    ocrRegionsRef.current = next;
-    setOcrRegions(next);
-    setDirty(true);
-  }, []);
+      const next = moveOcrRegion(before, id, x, y, w, h, page);
+      commitContent({ ocr: next }, "Перемещение OCR-региона");
+    },
+    [commitContent]
+  );
 
-  const deleteRegion = useCallback((id: string) => {
-    const next = ocrRegionsRef.current.filter((region) => region.id !== id);
-    ocrRegionsRef.current = next;
-    setOcrRegions(next);
-    setSelectedRegionId((current) => (current === id ? null : current));
-    setDirty(true);
-  }, []);
+  const deleteRegion = useCallback(
+    (id: string) => {
+      const next = deleteOcrRegion(ocrRegionsRef.current, id);
+      if (!commitContent({ ocr: next }, "Удаление OCR-региона")) return;
+      setSelectedRegionId((current) => (current === id ? null : current));
+    },
+    [commitContent]
+  );
 
   const recognizeOcrRegions = useCallback(
     async (ids: string[]) => {

@@ -73,3 +73,33 @@ export function regionPageRect(
     h: Math.max(1, Math.round(region.h)),
   };
 }
+
+/** Move/resize one region, keeping it inside its page. */
+export function moveOcrRegion(
+  regions: OcrRegion[],
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  page?: { y: number; width: number; height: number }
+): OcrRegion[] {
+  return regions.map((region) => {
+    if (region.id !== id) return region;
+    const width = Math.max(8, page ? Math.min(w, page.width) : w);
+    const height = Math.max(8, page ? Math.min(h, page.height) : h);
+    const minY = page?.y ?? 0;
+    const maxY = page ? page.y + page.height - height : y;
+    return {
+      ...region,
+      x: Math.max(0, page ? Math.min(x, page.width - width) : x),
+      y: Math.max(minY, Math.min(y, maxY)),
+      w: width,
+      h: height,
+    };
+  });
+}
+
+export function deleteOcrRegion(regions: OcrRegion[], id: string): OcrRegion[] {
+  return regions.filter((region) => region.id !== id);
+}

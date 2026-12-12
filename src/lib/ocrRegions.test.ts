@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { regionPageRect, upsertOcrRegion, type OcrRegionDraft } from "./ocrRegions";
+import {
+  deleteOcrRegion,
+  moveOcrRegion,
+  regionPageRect,
+  upsertOcrRegion,
+  type OcrRegionDraft,
+} from "./ocrRegions";
 import type { OcrRegion } from "../types";
 
 const draft = (patch: Partial<OcrRegionDraft> = {}): OcrRegionDraft => ({
@@ -77,5 +83,46 @@ describe("regionPageRect", () => {
     expect(
       regionPageRect({ x: 10, y: 50, w: 100, h: 40 }, 200)
     ).toEqual({ x: 10, y: 0, w: 100, h: 40 });
+  });
+});
+
+describe("moveOcrRegion", () => {
+  it("moves the target region and leaves the others untouched", () => {
+    const other = existing({ id: "other", x: 400 });
+    const result = moveOcrRegion([existing(), other], "ocr-0-0", 50, 300, 120, 60, {
+      y: 200,
+      width: 800,
+      height: 1000,
+    });
+    expect(result[0]).toMatchObject({ x: 50, y: 300, w: 120, h: 60 });
+    expect(result[1]).toEqual(other);
+  });
+
+  it("clamps to page bounds and keeps a minimum size", () => {
+    const result = moveOcrRegion([existing()], "ocr-0-0", 900, 100, 5000, 2, {
+      y: 500,
+      width: 800,
+      height: 400,
+    });
+    expect(result[0]).toMatchObject({ x: 0, y: 500, w: 800, h: 8 });
+  });
+
+  it("does not mutate the input array", () => {
+    const regions = [existing()];
+    moveOcrRegion(regions, "ocr-0-0", 1, 2, 30, 40);
+    expect(regions[0]).toMatchObject({ x: 10, y: 20, w: 100, h: 50 });
+  });
+});
+
+describe("deleteOcrRegion", () => {
+  it("removes only the requested region", () => {
+    const result = deleteOcrRegion([existing(), existing({ id: "b" })], "ocr-0-0");
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("b");
+  });
+
+  it("is a no-op for an unknown id", () => {
+    const regions = [existing()];
+    expect(deleteOcrRegion(regions, "missing")).toHaveLength(1);
   });
 });
