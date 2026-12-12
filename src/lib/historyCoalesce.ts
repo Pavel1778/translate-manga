@@ -3,6 +3,9 @@ import type { HistoryEntry } from "../types";
 export interface CoalesceMark {
   key: string;
   at: number;
+  /** `history.index` the mark belongs to. A different index means another
+   *  entry was pushed in between, so merging would corrupt that entry. */
+  index: number;
 }
 
 export const COALESCE_WINDOW_MS = 800;
@@ -21,11 +24,13 @@ export function shouldCoalesce(
   key: string,
   now: number,
   previousEntry: HistoryEntry | undefined,
+  historyIndex: number,
   windowMs = COALESCE_WINDOW_MS
 ): boolean {
   return (
     previous !== null &&
     previous.key === key &&
+    previous.index === historyIndex &&
     now - previous.at < windowMs &&
     previousEntry?.type === "vector"
   );
