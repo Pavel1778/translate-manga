@@ -84,4 +84,10 @@
 
 ## Артефакты
 
-Заполняется после сборки DEB/AppImage и `SHA256SUMS`.
+| Файл | Размер | SHA256 |
+| --- | ---: | --- |
+| `zato-pereveli-studio_1.4.2_amd64.deb` | 6 254 704 | `2e29fcec…32ed2c` |
+| `zato-pereveli-studio_1.4.2_amd64.AppImage` | 97 200 632 | `3b3d5685…c53e88` |
+
+DEB установлен и запущен; AppImage запущен; ZIP открывается. Скриншоты:
+`v142_deb.jpg`, `v142_appimage.jpg`. `sha256sum -c` → оба OK.
