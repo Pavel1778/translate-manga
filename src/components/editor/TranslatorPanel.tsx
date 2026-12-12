@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, Clipboard, Copy, Loader2, Trash2 } from "lucide-react";
 import * as api from "../../lib/api";
 import { DEFAULT_ENDPOINTS, languageLabel, languagesFor, type MtProviderId } from "../../lib/mt";
+import type { GlossaryEntry } from "../../types";
 import OfflineModels from "./OfflineModels";
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   seedText?: string;
   /** Bumped each time a new seed arrives, even with identical text. */
   seedNonce?: number;
+  /** Chapter glossary (names and terminology) applied to offline translation. */
+  glossary?: GlossaryEntry[];
 }
 
 const STORAGE_KEY = "zps-translator";
@@ -63,7 +66,13 @@ function loadPersisted(): Persisted {
  * This is deliberately independent of the OCR pipeline — the usual workflow is
  * "scan or OCR elsewhere, then paste the text here".
  */
-export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNonce }: Props) {
+export default function TranslatorPanel({
+  onInsert,
+  onMessage,
+  seedText,
+  seedNonce,
+  glossary = [],
+}: Props) {
   const [state, setState] = useState<Persisted>(loadPersisted);
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,7 +120,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
     try {
       const result =
         state.provider === "offline"
-          ? await api.offlineMtTranslate(state.source, state.target, text)
+          ? await api.offlineMtTranslate(state.source, state.target, text, glossary)
           : await api.mtTranslate({
               provider: state.provider,
               endpoint,
@@ -184,7 +193,14 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
       </div>
 
       {state.provider === "offline" ? (
-        <OfflineModels onChanged={() => setError(null)} onMessage={onMessage} />
+        <>
+          {glossary.length > 0 ? (
+            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-200">
+              Глоссарий главы: {glossary.length} терм. Имена и термины сохраняются.
+            </div>
+          ) : null}
+          <OfflineModels onChanged={() => setError(null)} onMessage={onMessage} />
+        </>
       ) : (
         <>
           {state.provider === "libretranslate" ? (
