@@ -426,3 +426,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Тесты: frontend 321, Rust 221 + 31 ignored, Clippy 0, config 15/15.
 - Урок: перед релизом всегда `git fetch origin` и сверять теги/релизы; при
   коллизии не перезаписывать опубликованное, а добавлять проверки поверх.
+
+
+## v1.4.6 (2026-12-12, independent audit)
+
+- База: v1.4.5 (`519a685`) + coverage addendum (`3e0f8cb`); ветка
+  `feature/v1.4.6-full-audit`, backup
+  `/workspace/backups/translate-manga-pre-v1.4.6.bundle`.
+- Coalescing history: `CoalesceMark.index`, слияние только при совпадении
+  `history.index`; `markSaved`/open сбрасывают mark.
+- `save_project`: clean.png меняется после кодирования original.jpg; manifest
+  последним. `project.json` ≤64 МБ. Export scale clamp 0.1–4.0.
+- Offline MT glossary: 1000 терминов / 200 символов.
+- Тесты: frontend 322; Rust 224 + 31 ignored; Clippy 0. Real: OCR CER,
+  offline MT 7 PASS, export 6 форматов 159,6 с, save/open 24,8/12,6 с.
+- Открыто: dirty-after-open, batch GUI, Windows GUI/NSIS, IME, outlined `抬头`,
+  updater signing, cargo audit.
