@@ -35,6 +35,7 @@ const baseProps = () => ({
   onTextChange: vi.fn(),
   onCopy: vi.fn(),
   onInsertText: vi.fn(),
+  onAddRegion: vi.fn(),
   onTranslate: vi.fn(),
   notify: vi.fn(),
 });
@@ -64,5 +65,22 @@ describe("OcrToolPanel", () => {
     expect(props.onCopy).toHaveBeenCalledWith("copy me");
     fireEvent.click(screen.getByRole("button", { name: /вставить на страницу/i }));
     expect(props.onInsertText).toHaveBeenCalledWith("copy me");
+  });
+
+  it("adds the current text as an OCR region", () => {
+    const props = { ...baseProps(), text: "region text" };
+    render(<OcrToolPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /в регионы/i }));
+    expect(props.onAddRegion).toHaveBeenCalledWith("region text");
+  });
+
+  it("asks before replacing an edited recognition result", () => {
+    const props = { ...baseProps(), text: "edited text" };
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<OcrToolPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /распознать снова/i }));
+    expect(confirm).toHaveBeenCalled();
+    expect(props.onRun).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 });
