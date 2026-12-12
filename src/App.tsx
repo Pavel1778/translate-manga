@@ -79,7 +79,7 @@ import {
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
 import { isDirtyAfterHistory } from "./lib/dirty";
-import { upsertOcrRegion } from "./lib/ocrRegions";
+import { regionPageRect, upsertOcrRegion } from "./lib/ocrRegions";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
 import {
   applyGlossary,
@@ -320,6 +320,12 @@ export default function App() {
   // result, the chosen language and the editable text. This state survives
   // switching tools or pages so a recognition is never lost by accident.
   const [ocrToolLang, setOcrToolLang] = useState<string>("chi_sim+eng");
+  const [ocrRegionBusy, setOcrRegionBusy] = useState(false);
+  const [ocrRegionProgress, setOcrRegionProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const ocrRegionCancelRef = useRef(false);
   const [ocrToolResult, setOcrToolResult] = useState<OcrRegionResult | null>(null);
   const [ocrToolError, setOcrToolError] = useState<string | null>(null);
   const [ocrToolBusy, setOcrToolBusy] = useState(false);
@@ -1370,6 +1376,15 @@ export default function App() {
           groupsRef.current = beforeGroups;
           setGroups(beforeGroups);
         }
+        // A cancelled fresh insert had set dirty=true; restoring the saved
+        // snapshot must clear it again (PR #9).
+        setDirty(
+          isDirtyAfterHistory(
+            savedStateRef.current,
+            historyRef.current.index,
+            documentSignature()
+          )
+        );
       } else {
         const final = empty ? after.filter((entry) => entry.id !== id) : after;
         const nextGroups = pruneGroups(groupsRef.current, final);
@@ -3239,13 +3254,80 @@ export default function App() {
     void api.ocrCancel().catch(() => undefined);
   }, []);
 
-  const updateRegion = useCallback((id: string, text: string) => {
-    const next = ocrRegionsRef.current.map((region) =>
-      region.id === id ? { ...region, text } : region
-    );
-    ocrRegionsRef.current = next;
-    setOcrRegions(next);
-    setDirty(true);
+  const updateRegion = useCallback(
+    (id: string, text: string, confidence?: number, language?: string) => {
+      const next = ocrRegionsRef.current.map((region) =>
+        region.id === id
+          ? {
+              ...region,
+              text,
+              ...(confidence === undefined ? {} : { confidence }),
+              ...(language ? { language } : {}),
+            }
+          : region
+      );
+      ocrRegionsRef.current = next;
+      setOcrRegions(next);
+      setDirty(true);
+    },
+    []
+  );
+
+  const recognizeOcrRegions = useCallback(
+    async (ids: string[]) => {
+      const targets = ocrRegionsRef.current.filter(
+        (region) => ids.includes(region.id) && !region.excluded
+      );
+      if (!targets.length) {
+        notify("Нет OCR-регионов для распознавания");
+        return;
+      }
+      ocrRegionCancelRef.current = false;
+      setOcrRegionBusy(true);
+      setOcrRegionProgress({ done: 0, total: targets.length });
+      let done = 0;
+      let failures = 0;
+      try {
+        for (const region of targets) {
+          if (ocrRegionCancelRef.current) break;
+          const page = pagesRef.current[region.pageIndex];
+          const rect = regionPageRect(region, page?.y ?? 0);
+          try {
+            const result = await api.ocrRegion(
+              region.pageIndex,
+              rect.x,
+              rect.y,
+              rect.w,
+              rect.h,
+              region.language || ocrToolLang
+            );
+            updateRegion(
+              region.id,
+              result.text,
+              result.confidence,
+              region.language || ocrToolLang
+            );
+          } catch {
+            failures += 1;
+          }
+          done += 1;
+          setOcrRegionProgress({ done, total: targets.length });
+        }
+      } finally {
+        setOcrRegionBusy(false);
+        setOcrRegionProgress(null);
+      }
+      notify(
+        `Распознано регионов: ${done - failures} из ${targets.length}` +
+          (failures ? `, ошибок: ${failures}` : "") +
+          (ocrRegionCancelRef.current ? " (отменено)" : "")
+      );
+    },
+    [notify, ocrToolLang, updateRegion]
+  );
+
+  const cancelOcrRegions = useCallback(() => {
+    ocrRegionCancelRef.current = true;
   }, []);
 
   const selectRegion = useCallback(
@@ -4649,6 +4731,10 @@ export default function App() {
                     onCreateText={(region) => createTextFromRegion(region)}
                     onClean={(ids) => void cleanRegionIds(ids)}
                     onClear={clearOcr}
+                    onRecognizeRegions={(ids) => void recognizeOcrRegions(ids)}
+                    recognizeBusy={ocrRegionBusy}
+                    recognizeProgress={ocrRegionProgress}
+                    onCancelRecognize={cancelOcrRegions}
                   />
                   )
                 )}

@@ -60,3 +60,16 @@ export function upsertOcrRegion(
     },
   ];
 }
+
+/** Convert a global strip OCR region rectangle to page-local pixels. */
+export function regionPageRect(
+  region: Pick<OcrRegion, "x" | "y" | "w" | "h">,
+  pageY: number
+): { x: number; y: number; w: number; h: number } {
+  return {
+    x: Math.max(0, Math.round(region.x)),
+    y: Math.max(0, Math.round(region.y - pageY)),
+    w: Math.max(1, Math.round(region.w)),
+    h: Math.max(1, Math.round(region.h)),
+  };
+}

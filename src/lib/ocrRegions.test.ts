@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { upsertOcrRegion, type OcrRegionDraft } from "./ocrRegions";
+import { regionPageRect, upsertOcrRegion, type OcrRegionDraft } from "./ocrRegions";
 import type { OcrRegion } from "../types";
 
 const draft = (patch: Partial<OcrRegionDraft> = {}): OcrRegionDraft => ({
@@ -63,5 +63,19 @@ describe("upsertOcrRegion", () => {
     const result = upsertOcrRegion([existing()], draft({ pageIndex: 1 }), "page-1");
     expect(result).toHaveLength(2);
     expect(result[1].pageIndex).toBe(1);
+  });
+});
+
+describe("regionPageRect", () => {
+  it("subtracts the page offset from a global region", () => {
+    expect(
+      regionPageRect({ x: 40, y: 900, w: 300, h: 200 }, 800)
+    ).toEqual({ x: 40, y: 100, w: 300, h: 200 });
+  });
+
+  it("clamps a region that starts above the page", () => {
+    expect(
+      regionPageRect({ x: 10, y: 50, w: 100, h: 40 }, 200)
+    ).toEqual({ x: 10, y: 0, w: 100, h: 40 });
   });
 });

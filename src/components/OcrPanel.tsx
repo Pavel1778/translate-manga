@@ -20,6 +20,10 @@ interface Props {
   onCreateText: (region: OcrRegion) => void;
   onClean: (ids: string[]) => void;
   onClear: () => void;
+  onRecognizeRegions: (ids: string[]) => void;
+  recognizeBusy: boolean;
+  recognizeProgress: { done: number; total: number } | null;
+  onCancelRecognize: () => void;
 }
 
 const confidenceClass = (value: number) =>
@@ -43,6 +47,10 @@ export default function OcrPanel({
   onCreateText,
   onClean,
   onClear,
+  onRecognizeRegions,
+  recognizeBusy,
+  recognizeProgress,
+  onCancelRecognize,
 }: Props) {
   const [language, setLanguage] = useState("jpn+eng");
   const [wholeChapter, setWholeChapter] = useState(false);
@@ -189,6 +197,17 @@ export default function OcrPanel({
                   : `Страница ${pageIndex + 1}`}
               </span>
             </div>
+            {recognizeProgress && (
+              <div className="flex items-center gap-2 text-[10px] text-muted">
+                <span>
+                  Распознавание регионов: {recognizeProgress.done}/
+                  {recognizeProgress.total}
+                </span>
+                <button className="btn h-6 px-2" onClick={onCancelRecognize}>
+                  Отмена
+                </button>
+              </div>
+            )}
             {progress && progress.total > 0 && (
               <div className="h-1.5 w-full overflow-hidden rounded bg-panel2">
                 <div
@@ -204,6 +223,13 @@ export default function OcrPanel({
             )}
             {picked.length > 0 && (
               <div className="flex flex-wrap gap-1">
+                <button
+                  className="btn h-7 px-2"
+                  disabled={recognizeBusy}
+                  onClick={() => onRecognizeRegions(picked)}
+                >
+                  <FileScan size={13} /> Распознать ({picked.length})
+                </button>
                 <button className="btn h-7 px-2" onClick={() => onTranslate(picked)}>
                   <Languages size={13} /> Перевести ({picked.length})
                 </button>
