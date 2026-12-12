@@ -6,34 +6,35 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.1 (Linux)
+## Статус релиза 1.4.2 (Linux)
 
-- Интеграция v1.4.0 и восстановленных изменений v1.3.3: OCR-панель
-  открывается при выборе инструмента, вставка текста открывает и удерживает
-  inline-редактор, вертикальный китайский OCR, реальные тесты Gemini и
-  OpenRouter.
-- Исправлен dirty-флаг: Undo до сохранённого состояния снова показывает
-  «Сохранено»; добавлен regression-тест.
-- Сохранены все изменения 1.4.0: вертикальный CJK-OCR, CJK-склейка, целевой
-  язык AI-перевода, повторы запросов, сохранение абзацев, очистка `▁`.
+- **OCR:** адаптивный preprocessing (contrast/binarize/invert/upscale), выбор
+  лучшего прохода по confidence, очистка мусорных регионов страницы, реальные
+  тесты на главе 69 (баблы, credits, титул, инверсия, вертикальный CJK).
+  Мультирегион: OCR-область сохраняется как регион страницы, повторное
+  распознавание отредактированного текста требует подтверждения.
+- **Перевод:** бесплатный офлайн-сценарий с одной кнопкой установки
+  `zh→en + en→ru`; сохранение абзацев; установка старых Argos-пакетов
+  (`ja_en` без `config.json`, с `shared_vocabulary.txt`); понятное сообщение
+  вместо 400 от публичного LibreTranslate.
+- Сохранены все изменения 1.4.0/1.4.1: вертикальный CJK, CJK-склейка, целевой
+  язык, повторы, `▁`, dirty-флаг, v1.3.3 UI-исправления.
 - Clippy: **0** предупреждений.
-- Frontend: **298** тестов PASS; Rust: **193** PASS, 15 ignored. Реально
-  пройдены вертикальный японский/китайский OCR, offline pivot zh→ru и Gemini;
-  OpenRouter — 402 Insufficient credits (не засчитан как PASS).
-- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.1.md](docs/ACCEPTANCE_TEST_V1.4.1.md),
-  готовность — [docs/RELEASE_READINESS_V1.4.1.md](docs/RELEASE_READINESS_V1.4.1.md),
-  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.1.md](docs/DEVELOPMENT_REPORT_V1.4.1.md),
-  интеграция — [docs/INTEGRATION_V1.4.1.md](docs/INTEGRATION_V1.4.1.md).
+- Frontend: **306** тестов PASS; Rust: **201** PASS, 23 ignored. Реально
+  пройдены: OCR 20 страниц, бабл/credits/титул, вертикальный JP/CN, zh→ru,
+  ja→ru, абзацы, установка реального `ja_en`, перевод в network namespace.
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.2.md](docs/ACCEPTANCE_TEST_V1.4.2.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.2.md](docs/RELEASE_READINESS_V1.4.2.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.2.md](docs/DEVELOPMENT_REPORT_V1.4.2.md).
 - Формат `.zpproj` совместим с 1.0.0–1.3.2.
-- **Linux-only релиз.** Windows GUI/NSIS не проверялся; OpenRouter без
-  кредитов, качество pivot на длинных текстах и updater-подпись — ограничения.
-- Релиз 1.4.1: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
-  (DEB, AppImage, SHA256SUMS). Релизы 1.4.0 и 1.3.2 не перезаписываются:
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.0
-  · https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
+- **Linux-only релиз.** Windows GUI/NSIS не проверялся; декоративные шрифты
+  всё ещё ограничены моделью Tesseract; GUI-экспорт до файлов и updater
+  остаются ограничениями.
+- Релизы 1.4.1, 1.4.0 и 1.3.2 не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
 
-Что нового в 1.4.1 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.4.1/RELEASE_NOTES.md](releases/1.4.1/RELEASE_NOTES.md).
+Что нового в 1.4.2 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.2/RELEASE_NOTES.md](releases/1.4.2/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
