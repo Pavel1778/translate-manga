@@ -309,3 +309,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Handoff — `docs/AGENT_HANDOFF_V1.4.1.md`.
 - Артефакты 1.4.1: DEB 6 244 182 Б, AppImage 87 312 888 Б; SHA256 в
   `releases/1.4.1/SHA256SUMS.txt`.
+
+## v1.4.2 (2026-12-12, `feature/v1.4.2-functional-quality`)
+
+- Функциональный аудит OCR/перевода. OCR: adaptive preprocessing
+  (percentile contrast, Otsu binary, invert, 2x upscale), выбор варианта по
+  `chars × (confidence/100 + 0.2)`. Page OCR: PSM 11 для чистых страниц,
+  11/6/4/3 для шумных, `chars × confidence³`; `filter_page_noise`
+  (<45 % conf / word-quality).
+- OCR UI: «В регионы» (`lib/ocrRegions.ts::upsertOcrRegion`) сохраняет
+  page-linked регион; повторное распознавание того же прямоугольника
+  обновляет; confirm при перезаписи правок.
+- Offline MT: одна кнопка zh→en + en→ru; абзацы через `\n\n`;
+  `DEFAULT_CT2_CONFIG` и `shared_vocabulary.txt` для старых Argos (ja_en 1.1);
+  ZIP-каталоги пропускаются (`entry.is_dir()`).
+- LibreTranslate: публичный endpoint без ключа сразу объясняет офлайн-путь.
+- Реальные тесты: `real_chapter_region_ocr_*`, `real_chapter_page_ocr_*`,
+  `inverted_chinese_fixture_is_read`, `offline_mt_real_translates_ja_to_ru_*`,
+  `offline_mt_real_preserves_paragraphs`, `offline_mt_real_installs_old_argos_package`.
+- Тесты: frontend 306, Rust 201 + 23 ignored; Clippy 0.
+- Ограничение: Tesseract путает часть декоративных глифов (画→书/另);
+  внешний OCR-движок не интегрирован.
