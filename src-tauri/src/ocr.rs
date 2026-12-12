@@ -1,4 +1,5 @@
-use image::RgbImage;
+use image::imageops::FilterType;
+use image::{Rgb, RgbImage};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Command;
@@ -199,6 +200,210 @@ fn join_line_words(words: &[&str]) -> String {
     line
 }
 
+#[derive(Clone)]
+struct PreparedImage {
+    name: &'static str,
+    image: RgbImage,
+    /// Tesseract coordinates are divided by this factor to return to the
+    /// original region space.
+    scale: f32,
+}
+
+fn luma(pixel: &Rgb<u8>) -> u8 {
+    ((pixel[0] as f32 * 0.299 + pixel[1] as f32 * 0.587 + pixel[2] as f32 * 0.114) + 0.5) as u8
+}
+
+fn image_stats(image: &RgbImage) -> (f32, f32) {
+    let mut sum = 0.0f64;
+    let mut sum2 = 0.0f64;
+    let count = (image.width() as u64 * image.height() as u64).max(1);
+    for pixel in image.pixels() {
+        let value = luma(pixel) as f64;
+        sum += value;
+        sum2 += value * value;
+    }
+    let mean = sum / count as f64;
+    let variance = (sum2 / count as f64 - mean * mean).max(0.0);
+    (mean as f32, variance.sqrt() as f32)
+}
+
+fn to_gray(image: &RgbImage) -> RgbImage {
+    RgbImage::from_fn(image.width(), image.height(), |x, y| {
+        let value = luma(image.get_pixel(x, y));
+        Rgb([value, value, value])
+    })
+}
+
+fn contrast_stretch(gray: &RgbImage) -> RgbImage {
+    let mut histogram = [0u64; 256];
+    for pixel in gray.pixels() {
+        histogram[pixel[0] as usize] += 1;
+    }
+    let total = (gray.width() as u64 * gray.height() as u64).max(1);
+    let low_target = (total / 50).max(1); // 2 %
+    let high_target = (total * 49 / 50).max(low_target + 1); // 98 %
+    let mut cumulative = 0u64;
+    let mut low = 0u8;
+    for (value, count) in histogram.iter().enumerate() {
+        cumulative += count;
+        if cumulative >= low_target {
+            low = value as u8;
+            break;
+        }
+    }
+    cumulative = 0;
+    let mut high = 255u8;
+    for (value, count) in histogram.iter().enumerate() {
+        cumulative += count;
+        if cumulative >= high_target {
+            high = value as u8;
+            break;
+        }
+    }
+    if high <= low {
+        low = 0;
+        high = 255;
+    }
+    let span = (high as f32 - low as f32).max(1.0);
+    RgbImage::from_fn(gray.width(), gray.height(), |x, y| {
+        let value = gray.get_pixel(x, y)[0];
+        let stretched = ((value.saturating_sub(low) as f32) * 255.0 / span).clamp(0.0, 255.0);
+        let value = stretched as u8;
+        Rgb([value, value, value])
+    })
+}
+
+fn otsu_threshold(gray: &RgbImage) -> u8 {
+    let mut histogram = [0u64; 256];
+    for pixel in gray.pixels() {
+        histogram[pixel[0] as usize] += 1;
+    }
+    let total = (gray.width() as u64 * gray.height() as u64).max(1) as f64;
+    let mut sum = 0.0f64;
+    for (value, count) in histogram.iter().enumerate() {
+        sum += value as f64 * *count as f64;
+    }
+    let mut sum_background = 0.0f64;
+    let mut weight_background = 0u64;
+    let mut best_variance = 0.0f64;
+    let mut threshold = 127u8;
+    for (value, count) in histogram.iter().enumerate() {
+        weight_background += count;
+        if weight_background == 0 {
+            continue;
+        }
+        let weight_foreground = total as u64 - weight_background;
+        if weight_foreground == 0 {
+            break;
+        }
+        sum_background += value as f64 * *count as f64;
+        let mean_background = sum_background / weight_background as f64;
+        let mean_foreground = (sum - sum_background) / weight_foreground as f64;
+        let variance = weight_background as f64
+            * weight_foreground as f64
+            * (mean_background - mean_foreground).powi(2);
+        if variance > best_variance {
+            best_variance = variance;
+            threshold = value as u8;
+        }
+    }
+    threshold
+}
+
+fn binarize(gray: &RgbImage, threshold: u8) -> RgbImage {
+    RgbImage::from_fn(gray.width(), gray.height(), |x, y| {
+        let value = if gray.get_pixel(x, y)[0] <= threshold {
+            0
+        } else {
+            255
+        };
+        Rgb([value, value, value])
+    })
+}
+
+fn invert(image: &RgbImage) -> RgbImage {
+    RgbImage::from_fn(image.width(), image.height(), |x, y| {
+        let pixel = image.get_pixel(x, y);
+        Rgb([255 - pixel[0], 255 - pixel[1], 255 - pixel[2]])
+    })
+}
+
+/// Build a small, adaptive set of preprocessing variants. Tesseract is very
+/// sensitive to contrast and character height, so a clean bubble keeps its
+/// original pixels while a dark, low-contrast or tiny region also gets a
+/// binarized/inverted/upscaled candidate. The pass with the best
+/// confidence-weighted text wins; no variant is trusted blindly.
+fn prepare_variants(image: &RgbImage, allow_upscale: bool) -> Vec<PreparedImage> {
+    let (mean, deviation) = image_stats(image);
+    let mut variants = vec![PreparedImage {
+        name: "original",
+        image: image.clone(),
+        scale: 1.0,
+    }];
+    if mean < 120.0 || deviation < 70.0 {
+        variants.push(PreparedImage {
+            name: "contrast",
+            image: contrast_stretch(&to_gray(image)),
+            scale: 1.0,
+        });
+    }
+    let gray = to_gray(image);
+    let threshold = otsu_threshold(&gray);
+    let binary = binarize(&gray, threshold);
+    variants.push(PreparedImage {
+        name: "binary",
+        image: binary.clone(),
+        scale: 1.0,
+    });
+    if allow_upscale && (image.width() < 520 || image.height() < 160) {
+        let scale = 2.0;
+        let upscaled = image::imageops::resize(
+            image,
+            (image.width() as f32 * scale) as u32,
+            (image.height() as f32 * scale) as u32,
+            FilterType::Lanczos3,
+        );
+        variants.push(PreparedImage {
+            name: "upscaled",
+            image: upscaled,
+            scale,
+        });
+    }
+    if mean < 110.0 {
+        variants.push(PreparedImage {
+            name: "inverted",
+            image: invert(&gray),
+            scale: 1.0,
+        });
+        variants.push(PreparedImage {
+            name: "inverted-binary",
+            image: invert(&binary),
+            scale: 1.0,
+        });
+    }
+    variants.truncate(5);
+    variants
+}
+
+fn scale_regions(regions: &mut [OcrRegion], scale: f32) {
+    if (scale - 1.0).abs() < f32::EPSILON {
+        return;
+    }
+    for region in regions {
+        region.x /= scale;
+        region.y /= scale;
+        region.w /= scale;
+        region.h /= scale;
+    }
+}
+
+fn average_confidence(regions: &[OcrRegion]) -> f32 {
+    if regions.is_empty() {
+        return 0.0;
+    }
+    regions.iter().map(|region| region.confidence).sum::<f32>() / regions.len() as f32
+}
+
 pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion> {
     struct Word {
         block: i32,
@@ -397,6 +602,73 @@ fn weighted_score(regions: &[OcrRegion]) -> f32 {
         .sum()
 }
 
+/// Fraction of real text units in a region: CJK glyphs count individually,
+/// Latin/digit words count only when they are at least two characters long.
+/// Artwork noise is dominated by isolated letters and symbols, so it scores
+/// below real dialogue and captions.
+fn text_quality_ratio(text: &str) -> f32 {
+    let mut cjk = 0usize;
+    let mut latin_words = 0usize;
+    let mut good_words = 0usize;
+    for token in text.split_whitespace() {
+        let mut has_cjk = false;
+        let mut latin_len = 0usize;
+        for ch in token.chars() {
+            if is_cjk(ch) {
+                has_cjk = true;
+                cjk += 1;
+            } else if ch.is_alphanumeric() {
+                latin_len += 1;
+            }
+        }
+        if has_cjk {
+            good_words += 1;
+        } else if latin_len > 0 {
+            latin_words += 1;
+            if latin_len >= 2 {
+                good_words += 1;
+            }
+        }
+    }
+    let total = cjk + latin_words;
+    if total == 0 {
+        0.0
+    } else {
+        good_words as f32 / total as f32
+    }
+}
+
+/// Drop regions that are mostly artwork symbols with low confidence. This is
+/// only applied to whole-page OCR; a user-selected region is always returned so
+/// the user can see what Tesseract actually read.
+fn filter_page_noise(mut regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
+    regions.retain(|region| {
+        let total = region.text.chars().filter(|ch| !ch.is_whitespace()).count();
+        if total == 0 || region.confidence < 45.0 {
+            return false;
+        }
+        let quality = text_quality_ratio(&region.text);
+        !(region.confidence < 60.0 && quality < 0.70)
+    });
+    for (index, region) in regions.iter_mut().enumerate() {
+        region.id = format!("ocr-page-{index}");
+        region.order = index;
+    }
+    regions
+}
+
+/// Page-level passes compete on confidence more strongly than region passes:
+/// a sparse pass with a few clean lines must beat a dense pass full of
+/// low-confidence artwork noise.
+fn page_pass_score(regions: &[OcrRegion]) -> f32 {
+    let chars = regions
+        .iter()
+        .map(|region| region.text.chars().filter(|ch| !ch.is_whitespace()).count())
+        .sum::<usize>() as f32;
+    let confidence = (average_confidence(regions) / 100.0).clamp(0.0, 1.0);
+    chars * confidence * confidence * confidence
+}
+
 fn region_score(region: &OcrRegion) -> f32 {
     let cjk = region
         .text
@@ -471,27 +743,69 @@ pub fn recognize_page_multi(
     language: &str,
 ) -> Result<OcrPageResult, String> {
     let started = Instant::now();
-    let mut best: Option<Vec<OcrRegion>> = None;
+    let mut best: Option<(Vec<OcrRegion>, f32)> = None;
     let mut last_error: Option<String> = None;
-    for psm in ["11", "6", "4"] {
+    let mut passes = vec!["11"];
+    // A clean sparse page usually reads well on the first pass; only noisy or
+    // low-confidence pages pay for the additional page-segmentation modes.
+    match recognize_psm(page, language, "11") {
+        Ok(tsv) => {
+            let regions = parse_tsv(&tsv, page_index, language);
+            let good = cjk_count(&regions) >= 2 && average_confidence(&regions) >= 70.0;
+            best = Some((regions, 0.0));
+            if !good {
+                passes = vec!["6", "4", "3"];
+            }
+        }
+        Err(error) => {
+            last_error = Some(error);
+            passes = vec!["6", "4", "3"];
+        }
+    }
+    for psm in passes {
         match recognize_psm(page, language, psm) {
             Ok(tsv) => {
                 let regions = parse_tsv(&tsv, page_index, language);
-                let has_text = cjk_count(&regions) >= 2;
-                if best.is_none() || has_text {
-                    best = Some(regions);
-                }
-                if has_text {
-                    break;
+                let score = page_pass_score(&regions);
+                if best
+                    .as_ref()
+                    .map(|(_, best_score)| score > *best_score)
+                    .unwrap_or(true)
+                {
+                    best = Some((regions, score));
                 }
             }
             Err(error) => last_error = Some(error),
         }
     }
-    let Some(regions) = best else {
+    let Some((mut regions, mut best_score)) = best else {
         return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
     };
-    let regions = merge_regions(regions, page_index);
+    if best_score == 0.0 {
+        best_score = page_pass_score(&regions);
+    }
+    // A page that produced only a few low-confidence glyphs is usually a
+    // coloured, low-contrast or inverted page. Try the same adaptive variants
+    // on the whole page (no upscale: page coordinates must stay stable).
+    if cjk_count(&regions) < 2 || average_confidence(&regions) < 55.0 {
+        for variant in prepare_variants(page, false) {
+            if variant.name == "original" {
+                continue;
+            }
+            for psm in ["11", "6"] {
+                if let Ok(tsv) = recognize_psm(&variant.image, language, psm) {
+                    let mut candidate = parse_tsv(&tsv, page_index, language);
+                    scale_regions(&mut candidate, variant.scale);
+                    let score = page_pass_score(&candidate);
+                    if score > best_score {
+                        best_score = score;
+                        regions = candidate;
+                    }
+                }
+            }
+        }
+    }
+    let regions = filter_page_noise(merge_regions(regions, page_index));
     Ok(OcrPageResult {
         page_index,
         empty: regions.is_empty(),
@@ -509,7 +823,7 @@ pub fn recognize_page(
 ) -> Result<OcrPageResult, String> {
     let started = Instant::now();
     let tsv = recognize(page, language)?;
-    let regions = parse_tsv(&tsv, page_index, language);
+    let regions = filter_page_noise(parse_tsv(&tsv, page_index, language));
     Ok(OcrPageResult {
         page_index,
         empty: regions.is_empty(),
@@ -556,42 +870,56 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
     let width = region.width().max(1);
     let height = region.height().max(1);
     let tall = height as f32 > width as f32 * 1.25;
-    let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
-    if is_vertical_language(language) {
-        attempts.push((language.to_string(), "5", true));
-    } else if tall {
-        if let Some(variant) = vertical_variant(language) {
-            if installed_languages()
-                .iter()
-                .any(|installed| installed == variant)
-            {
-                attempts.push((variant.to_string(), "5", true));
-            }
-        }
-    }
-    for psm in ["6", "11", "4"] {
-        attempts.push((language.to_string(), psm, false));
-    }
+    let variants = prepare_variants(region, true);
     let mut best: Option<(Vec<OcrRegion>, bool, f32)> = None;
     let mut last_error: Option<String> = None;
-    for (attempt_language, psm, vertical) in attempts {
-        match recognize_psm(region, &attempt_language, psm) {
-            Ok(tsv) => {
-                let regions = parse_tsv(&tsv, 0, language);
-                let score = weighted_score(&regions);
-                if best
-                    .as_ref()
-                    .map(|(_, _, best_score)| score > *best_score)
-                    .unwrap_or(true)
-                {
-                    best = Some((regions, vertical, score));
-                }
-                if !vertical && score > 0.0 && psm == "6" {
-                    // Dense single-block read already found text; stop early.
-                    break;
+    for variant in &variants {
+        let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
+        // Vertical models are expensive and usually benefit from the original
+        // or inverted image; do not run them for every preprocessing variant.
+        if matches!(variant.name, "original" | "upscaled" | "inverted") {
+            if is_vertical_language(language) {
+                attempts.push((language.to_string(), "5", true));
+            } else if tall {
+                if let Some(vertical) = vertical_variant(language) {
+                    if installed_languages()
+                        .iter()
+                        .any(|installed| installed == vertical)
+                    {
+                        attempts.push((vertical.to_string(), "5", true));
+                    }
                 }
             }
-            Err(error) => last_error = Some(error),
+        }
+        let psms: &[&str] = if variant.name == "original" {
+            &["6", "11", "4"]
+        } else {
+            &["6", "11"]
+        };
+        for psm in psms {
+            attempts.push((language.to_string(), psm, false));
+        }
+        for (attempt_language, psm, vertical) in attempts {
+            match recognize_psm(&variant.image, &attempt_language, psm) {
+                Ok(tsv) => {
+                    let mut regions = parse_tsv(&tsv, 0, language);
+                    scale_regions(&mut regions, variant.scale);
+                    let score = weighted_score(&regions);
+                    if best
+                        .as_ref()
+                        .map(|(_, _, best_score)| score > *best_score)
+                        .unwrap_or(true)
+                    {
+                        best = Some((regions, vertical, score));
+                    }
+                    if !vertical && score > 0.0 && psm == "6" {
+                        // Dense single-block read already found text; stop this
+                        // variant early, but let the other variants compete.
+                        break;
+                    }
+                }
+                Err(error) => last_error = Some(error),
+            }
         }
     }
     let Some((regions, vertical, _)) = best else {
@@ -788,6 +1116,206 @@ mod tests {
             ..confident[0].clone()
         }];
         assert!(weighted_score(&confident) > weighted_score(&noisy));
+    }
+
+    #[test]
+    fn otsu_threshold_separates_dark_and_light_pixels() {
+        let mut image = RgbImage::from_pixel(10, 10, Rgb([250, 250, 250]));
+        for y in 0..5 {
+            for x in 0..10 {
+                image.put_pixel(x, y, Rgb([5, 5, 5]));
+            }
+        }
+        let threshold = otsu_threshold(&image);
+        assert!((5..250).contains(&threshold), "threshold={threshold}");
+    }
+
+    #[test]
+    fn contrast_stretch_expands_a_narrow_range() {
+        let image = RgbImage::from_fn(10, 1, |x, _| {
+            let value = 100 + (x as u8 % 4);
+            Rgb([value, value, value])
+        });
+        let stretched = contrast_stretch(&image);
+        let values: Vec<u8> = stretched.pixels().map(|pixel| pixel[0]).collect();
+        assert_eq!(values.iter().min(), Some(&0));
+        assert_eq!(values.iter().max(), Some(&255));
+    }
+
+    #[test]
+    fn invert_flips_luminance() {
+        let image = RgbImage::from_pixel(1, 1, Rgb([10, 20, 30]));
+        let inverted = invert(&image);
+        assert_eq!(inverted.get_pixel(0, 0), &Rgb([245, 235, 225]));
+    }
+
+    #[test]
+    fn variants_cover_dark_and_small_images() {
+        let dark = RgbImage::from_pixel(100, 50, Rgb([10, 10, 10]));
+        let names: Vec<&str> = prepare_variants(&dark, true)
+            .iter()
+            .map(|variant| variant.name)
+            .collect();
+        assert!(names.contains(&"inverted"), "{names:?}");
+        assert!(names.contains(&"upscaled"), "{names:?}");
+
+        let light = RgbImage::from_pixel(1200, 900, Rgb([250, 250, 250]));
+        let names: Vec<&str> = prepare_variants(&light, true)
+            .iter()
+            .map(|variant| variant.name)
+            .collect();
+        assert!(!names.contains(&"upscaled"), "{names:?}");
+        assert!(names.len() <= 5, "{names:?}");
+    }
+
+    fn test_region(text: &str, confidence: f32) -> OcrRegion {
+        OcrRegion {
+            id: "r".into(),
+            page_index: 0,
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            text: text.into(),
+            confidence,
+            language: "chi_sim".into(),
+            order: 0,
+        }
+    }
+
+    #[test]
+    fn page_score_prefers_clean_text_over_noisy_density() {
+        let clean = vec![test_region("你好世界", 90.0)];
+        let noisy = vec![test_region(
+            "\\ | ~~ a / | 人 、 W ( 9 . / f iY af ,) ll JB 全 wp xs ¢",
+            40.0,
+        )];
+        assert!(page_pass_score(&clean) > page_pass_score(&noisy));
+    }
+
+    #[test]
+    fn page_noise_filter_keeps_real_text_and_drops_artwork() {
+        let regions = vec![
+            test_region("根据爱奇艺阅读", 88.0),
+            test_region("\\ | ~~ a / | 人 、 W ( 9 . / f iY af ,) ll JB 全 wp", 38.0),
+            test_region("~~~", 20.0),
+        ];
+        let kept = filter_page_noise(regions);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].text, "根据爱奇艺阅读");
+    }
+
+    /// Real chapter region: bubble on page 010. Requires
+    /// `ZPS_OCR_CHAPTER=/tmp/ch69/Глава_69` (extracted from Глава_69.zip).
+    #[test]
+    #[ignore]
+    fn real_chapter_region_ocr_reads_bubble() {
+        let Ok(directory) = std::env::var("ZPS_OCR_CHAPTER") else {
+            eprintln!("ZPS_OCR_CHAPTER not set; skipped");
+            return;
+        };
+        let bytes =
+            std::fs::read(std::path::Path::new(&directory).join("010.jpg")).expect("page 010.jpg");
+        let page = image::load_from_memory(&bytes)
+            .expect("decode page 010.jpg")
+            .to_rgb8();
+        let crop = image::imageops::crop_imm(&page, 475, 185, 320, 300).to_image();
+        let result = recognize_region(&crop, "chi_sim+eng").expect("region OCR");
+        let text = result.text.replace(' ', "");
+        assert!(text.contains("没什么"), "text={:?}", result.text);
+        assert!(text.contains("多谢你了"), "text={:?}", result.text);
+    }
+
+    /// Real credits page: clean horizontal Chinese lines.
+    #[test]
+    #[ignore]
+    fn real_chapter_region_ocr_reads_credits() {
+        let Ok(directory) = std::env::var("ZPS_OCR_CHAPTER") else {
+            eprintln!("ZPS_OCR_CHAPTER not set; skipped");
+            return;
+        };
+        let bytes =
+            std::fs::read(std::path::Path::new(&directory).join("003.jpg")).expect("page 003.jpg");
+        let page = image::load_from_memory(&bytes)
+            .expect("decode page 003.jpg")
+            .to_rgb8();
+        let crop = image::imageops::crop_imm(&page, 0, 250, 800, 220).to_image();
+        let result = recognize_region(&crop, "chi_sim+eng").expect("region OCR");
+        let text = result.text.replace(' ', "");
+        assert!(text.contains("根据爱奇艺阅读"), "text={:?}", result.text);
+        assert!(text.contains("爱奇艺漫画"), "text={:?}", result.text);
+        assert!(text.contains("原著"), "text={:?}", result.text);
+    }
+
+    /// White text on a dark background must be recovered by the inverted
+    /// preprocessing variant.
+    #[test]
+    #[ignore]
+    fn inverted_chinese_fixture_is_read() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/chinese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let inverted = invert(&image);
+        let result = recognize_region(&inverted, "chi_sim").expect("inverted OCR");
+        let text = result.text.replace(' ', "");
+        assert!(text.contains("你好世界"), "text={:?}", result.text);
+    }
+
+    /// Whole-page OCR on the real credits page.
+    #[test]
+    #[ignore]
+    fn real_chapter_page_ocr_reads_credits_page() {
+        let Ok(directory) = std::env::var("ZPS_OCR_CHAPTER") else {
+            eprintln!("ZPS_OCR_CHAPTER not set; skipped");
+            return;
+        };
+        let bytes =
+            std::fs::read(std::path::Path::new(&directory).join("003.jpg")).expect("page 003.jpg");
+        let page = image::load_from_memory(&bytes)
+            .expect("decode page 003.jpg")
+            .to_rgb8();
+        let result = recognize_page_multi(&page, 2, "chi_sim+eng").expect("page OCR");
+        let text: String = result
+            .regions
+            .iter()
+            .map(|region| region.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let compact = text.replace(' ', "");
+        assert!(compact.contains("根据爱奇艺阅读"), "text={text:?}");
+        assert!(compact.contains("原著"), "text={text:?}");
+        assert!(!result.empty);
+    }
+
+    /// Whole-page OCR on a noisy cover/credits page: it must find the title,
+    /// not only artwork noise.
+    #[test]
+    #[ignore]
+    fn real_chapter_page_ocr_reads_title_page() {
+        let Ok(directory) = std::env::var("ZPS_OCR_CHAPTER") else {
+            eprintln!("ZPS_OCR_CHAPTER not set; skipped");
+            return;
+        };
+        let bytes =
+            std::fs::read(std::path::Path::new(&directory).join("001.jpg")).expect("page 001.jpg");
+        let page = image::load_from_memory(&bytes)
+            .expect("decode page 001.jpg")
+            .to_rgb8();
+        let result = recognize_page_multi(&page, 0, "chi_sim+eng").expect("page OCR");
+        let text: String = result
+            .regions
+            .iter()
+            .map(|region| region.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.replace(' ', "").contains("包子漫"), "text={text:?}");
+        eprintln!(
+            "page 001: {} regions, {} ms, text={text:?}",
+            result.regions.len(),
+            result.elapsed_ms
+        );
+        for region in &result.regions {
+            eprintln!("  conf={:.1} text={:?}", region.confidence, region.text);
+        }
     }
 
     /// Real vertical Japanese OCR. Requires `tesseract-ocr-jpn-vert`; ignored
