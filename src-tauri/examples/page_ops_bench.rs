@@ -13,6 +13,7 @@
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use zato_pereveli_studio_lib::exporter;
 use zato_pereveli_studio_lib::pages::{self, PageTransform};
 use zato_pereveli_studio_lib::state::Document;
 use zato_pereveli_studio_lib::stitcher;
@@ -175,6 +176,42 @@ fn main() {
         bytes
     });
     println!("{:44} {} pages, {} KB", "", page_count, thumbs / 1024);
+
+    let export_dir = std::env::temp_dir().join("zps-bench-export");
+    std::fs::remove_dir_all(&export_dir).ok();
+    let page_rects: Vec<(u32, u32, u32)> = infos
+        .iter()
+        .map(|page| (page.y, page.height, page.width))
+        .collect();
+    let options = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 4000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "bench".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+        page_start: None,
+        page_end: None,
+    };
+    let export = timed("export PNG (every page)", "", || {
+        exporter::export_pages(&image, &[], &export_dir, &options, &page_rects).expect("export")
+    });
+    let export_bytes: u64 = export
+        .files
+        .iter()
+        .map(|file| std::fs::metadata(file).map(|meta| meta.len()).unwrap_or(0))
+        .sum();
+    println!(
+        "{:44} {} files, {} MB",
+        "",
+        export.files.len(),
+        export_bytes / (1024 * 1024)
+    );
+    std::fs::remove_dir_all(&export_dir).ok();
 
     let peak = peak_rss_mb();
     if peak > 0 {
