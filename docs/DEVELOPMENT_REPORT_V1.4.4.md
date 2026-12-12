@@ -161,3 +161,12 @@ backend-поток (1.4.4-09).
 - GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
 - Ассеты скачаны и проверены `sha256sum -c` → оба OK.
 - CI на `main`: run `49020087829`, success (3m51s).
+
+## 9. Финальные реальные проверки на `main`
+
+- `real_chapter_ocr` (82 стр.): 188 регионов, 18 пустых, 0 ошибок,
+  44,9 с.
+- `real_chapter_export_all_formats`: jpg-parts / jpg-long / png / zip / cbz /
+  folder, 82 стр., 155,8 с, RSS ≤ 183 МБ.
+- `real_project_save_and_open`: 800×41240, save 24,2 с / open 12,6 с.
+- Вертикальный OCR (4 ignored) и offline MT (6 ignored) — PASS.

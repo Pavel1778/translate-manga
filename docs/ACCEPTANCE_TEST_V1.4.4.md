@@ -56,3 +56,9 @@
 - GitHub Release v1.4.4: DEB, AppImage, SHA256SUMS, KNOWN_LIMITATIONS.
 - Скачанные ассеты проверены `sha256sum -c` → OK.
 - CI `main` run `49020087829` — success.
+
+## Финальные реальные проверки
+
+- OCR 82 стр.: 188 регионов, 0 ошибок, 44,9 с.
+- Экспорт 6 форматов (jpg-parts/jpg-long/png/zip/cbz/folder), 82 стр. — PASS.
+- Save/open 800×41240: 24,2 с / 12,6 с — PASS.
