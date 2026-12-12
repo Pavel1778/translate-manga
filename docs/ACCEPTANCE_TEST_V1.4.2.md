@@ -32,7 +32,7 @@
 | GUI: inline-редактор | PASS |
 | GUI: Split View | PASS |
 | GUI: экспорт до файлов | PARTIAL (диалог) |
-| Windows Rust CI | см. раздел ниже |
+| Windows Rust CI | **PASS** — 200 PASS, 23 ignored (run 48991074377) |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
 | Linux DEB/AppImage | см. раздел ниже |
@@ -79,8 +79,8 @@
 
 ## Windows CI
 
-Заполняется после push ветки: ожидается `windows-latest` Rust build/tests.
-Установщик NSIS и GUI не запускались.
+CI `windows-latest` (run 48991074377): **200 PASS, 23 ignored**. Установщик
+NSIS и GUI не запускались.
 
 ## Артефакты
 
