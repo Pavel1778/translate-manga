@@ -41,3 +41,9 @@
 - Windows GUI/NSIS (BLOCKED).
 - Строгий network namespace (unshare запрещён в песочнице).
 - IME-ввод CJK через автоматизацию.
+
+## Артефакты
+
+- DEB 4 468 696 Б (`7b94d3d9…`), AppImage 97 200 632 Б (`abda9532…`),
+  `SHA256SUMS.txt` проверен.
+- DEB и AppImage запущены под Xvfb с главой 69 (82 стр.), версия `v1.4.3`.

@@ -12,3 +12,12 @@
   batch multi-region OPEN; отмена offline-перевода PARTIAL.
 
 Статус: **READY FOR REVIEW** до сборки и проверки артефактов.
+
+## Артефакты
+
+- DEB 4 468 696 Б, SHA256 `7b94d3d9…`.
+- AppImage 97 200 632 Б, SHA256 `abda9532…`.
+- Оба запущены под Xvfb (82 стр.), версия `v1.4.3`.
+- `SHA256SUMS.txt` проверен.
+
+Статус: **RELEASED — VERIFIED** после публикации тега и GitHub Release.
