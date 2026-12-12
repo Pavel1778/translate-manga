@@ -28,12 +28,12 @@
 | GUI: Split View | PASS |
 | GUI: фигура | PASS |
 | GUI: диалог экспорта | PARTIAL (открывается) |
-| Windows Rust CI | ожидает push ветки |
+| Windows Rust CI | **PASS** — 192 PASS, 15 ignored, run 48975875245 |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
-| Linux DEB | ожидает сборки |
-| Linux AppImage | ожидает сборки |
-| SHA256 | ожидает сборки |
+| Linux DEB | **PASS** — собран, `dpkg -i`, запущен, ZIP |
+| Linux AppImage | **PASS** — собран, запущен, ZIP |
+| SHA256 | **PASS** — `sha256sum -c` |
 
 ## Детали
 
@@ -74,5 +74,17 @@ textarea поверх холста. Редактор не закрывается
 
 ### Windows
 
-CI на `windows-latest` будет запущен после push integration-ветки. До
-результата статус — NOT TESTED.
+CI `windows-latest` (run 48975875245): **192 PASS, 15 ignored**. Установщик
+NSIS и GUI не запускались.
+
+
+## Артефакты 1.4.1
+
+| Файл | Размер | SHA256 |
+| --- | ---: | --- |
+| `zato-pereveli-studio_1.4.1_amd64.deb` | 6 244 182 | `7aa81cb3…dfb295` |
+| `zato-pereveli-studio_1.4.1_amd64.AppImage` | 87 312 888 | `b9322dd7…ae7a29` |
+
+`sha256sum -c SHA256SUMS.txt` → оба `OK`. Скриншоты установленного DEB и
+AppImage: `acceptance-v1.4.1/deb-zip-import.jpg`,
+`acceptance-v1.4.1/appimage-zip-import.jpg`.
