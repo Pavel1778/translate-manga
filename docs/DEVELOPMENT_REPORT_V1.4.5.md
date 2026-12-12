@@ -151,3 +151,13 @@
 - AppImage запущен под Xvfb, версия `v1.4.5`, 82 стр.
 - Скриншоты: `docs/acceptance-v1.4.5/v145_deb.jpg`,
   `v145_appimage.jpg`.
+
+## 12. Публикация
+
+- `main`: `20cbc96..519a685` (push).
+- Тег: `v1.4.5` → `62c6e94` → `519a685`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5
+- Ассеты скачаны и проверены `sha256sum -c` → оба OK.
+- CI `main` run `49033709919`: Rust ubuntu, Rust windows-latest, frontend и
+  release config — success.
+- Статус релиза: **RELEASED — WITH LIMITATIONS**.
