@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   ClipboardCopy,
   Languages,
+  Plus,
   RefreshCw,
   Type as TypeIcon,
   X,
@@ -26,6 +27,8 @@ interface Props {
   onCopy: (text: string) => void;
   /** Insert the (possibly edited) text as a text block on the page. */
   onInsertText: (text: string) => void;
+  /** Persist the recognised text as an OCR region for the current selection. */
+  onAddRegion: (text: string) => void;
   /** Ask the translator panel to translate this text. */
   onTranslate: (text: string) => void;
   notify: (message: string) => void;
@@ -66,6 +69,7 @@ export default function OcrToolPanel({
   onTextChange,
   onCopy,
   onInsertText,
+  onAddRegion,
   onTranslate,
   notify,
 }: Props) {
@@ -116,7 +120,16 @@ export default function OcrToolPanel({
           <button
             className="btn btn-primary h-7 px-2"
             disabled={busy || !hasSelection}
-            onClick={onRun}
+            onClick={() => {
+              const edited = Boolean(result) && text.trim().length > 0 && text !== result?.text;
+              if (
+                edited &&
+                !window.confirm("Заменить отредактированный текст новым распознаванием?")
+              ) {
+                return;
+              }
+              onRun();
+            }}
             title="Распознать выделенную область"
           >
             <RefreshCw size={13} /> {result ? "Распознать снова" : "Распознать"}
@@ -165,6 +178,14 @@ export default function OcrToolPanel({
             onClick={() => onInsertText(text)}
           >
             <TypeIcon size={13} /> Вставить на страницу
+          </button>
+          <button
+            className="btn h-7 px-2"
+            disabled={!text.trim() || !hasSelection}
+            onClick={() => onAddRegion(text)}
+            title="Сохранить текст как OCR-регион для этой области"
+          >
+            <Plus size={13} /> В регионы
           </button>
           <button
             className="btn h-7 px-2"
