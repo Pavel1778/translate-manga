@@ -110,6 +110,8 @@ interface Props {
   selectedRegionId?: string | null;
   showOcr?: boolean;
   onSelectRegion?: (region: OcrRegion | null) => void;
+  /** Move or resize an OCR region; coordinates are canvas-global. */
+  onRegionMoved?: (id: string, x: number, y: number, w: number, h: number) => void;
   guides?: { horizontal: number[]; vertical: number[] };
   showGrid?: boolean;
   gridSize?: number;
@@ -187,6 +189,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     selectedRegionId = null,
     showOcr = true,
     onSelectRegion,
+    onRegionMoved,
     guides = { horizontal: [], vertical: [] },
     showGrid = false,
     gridSize = 100,
@@ -228,6 +231,8 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
+  const ocrTransformerRef = useRef<Konva.Transformer>(null);
+  const regionNodesRef = useRef<Map<string, Konva.Rect>>(new Map());
   const nodesRef = useRef<Map<string, Konva.Group>>(new Map());
   const tilesRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const loadingRef = useRef<Set<string>>(new Set());
@@ -608,6 +613,14 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       transformer.getLayer()?.batchDraw();
     }
   }, [selectedIds, orderedItems, zoom, tileTick]);
+
+  useEffect(() => {
+    const transformer = ocrTransformerRef.current;
+    if (!transformer) return;
+    const node = selectedRegionId ? regionNodesRef.current.get(selectedRegionId) : undefined;
+    transformer.nodes(node ? [node] : []);
+    transformer.getLayer()?.batchDraw();
+  }, [selectedRegionId, ocrRegions, showOcr, zoom]);
 
   useEffect(() => {
     if (tool !== "select") setSelectedIds([]);
@@ -1251,6 +1264,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 return (
                   <Rect
                     key={`ocr-${region.id}`}
+                    ref={(node) => {
+                      if (node) regionNodesRef.current.set(region.id, node);
+                      else regionNodesRef.current.delete(region.id);
+                    }}
                     x={region.x}
                     y={region.y}
                     width={region.w}
@@ -1260,9 +1277,22 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                     dash={selected ? undefined : [5 / zoom, 3 / zoom]}
                     fill={selected ? "rgba(255,210,77,0.10)" : "rgba(57,192,122,0.05)"}
                     listening={onSelectRegion != null}
+                    draggable={selected && onRegionMoved != null}
                     onMouseDown={(event) => {
                       event.cancelBubble = true;
                       onSelectRegion?.(region);
+                    }}
+                    onDragEnd={(event) => {
+                      const node = event.target as Konva.Rect;
+                      onRegionMoved?.(region.id, node.x(), node.y(), region.w, region.h);
+                    }}
+                    onTransformEnd={(event) => {
+                      const node = event.target as Konva.Rect;
+                      const width = Math.max(8, region.w * node.scaleX());
+                      const height = Math.max(8, region.h * node.scaleY());
+                      node.scaleX(1);
+                      node.scaleY(1);
+                      onRegionMoved?.(region.id, node.x(), node.y(), width, height);
                     }}
                   />
                 );
@@ -1612,6 +1642,29 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 "bottom-right",
               ]}
             />
+            {showOcr && selectedRegionId && onRegionMoved && (
+              <Transformer
+                ref={ocrTransformerRef}
+                rotateEnabled={false}
+                keepRatio={false}
+                anchorSize={8}
+                anchorStroke="#ffd24d"
+                anchorFill="#0e1014"
+                borderStroke="#ffd24d"
+                borderDash={[3, 3]}
+                ignoreStroke
+                enabledAnchors={[
+                  "top-left",
+                  "top-center",
+                  "top-right",
+                  "middle-left",
+                  "middle-right",
+                  "bottom-left",
+                  "bottom-center",
+                  "bottom-right",
+                ]}
+              />
+            )}
           </Group>
         </Layer>
       </Stage>

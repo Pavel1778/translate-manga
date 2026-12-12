@@ -585,6 +585,33 @@ fn installed_languages() -> Vec<String> {
     LANGS.get_or_init(|| status().languages).clone()
 }
 
+/// `chi_auto` is a UI pseudo-language: run Simplified and Traditional Chinese
+/// and keep the better read. Neither model alone is correct for both scripts:
+/// chi_sim reads `漫畫` as unrelated glyphs (畫→书/另), while chi_tra rewrites
+/// simplified text in traditional characters (有没有→有沒有). Missing models
+/// are dropped so a plain Tesseract install keeps working.
+fn language_candidates(language: &str) -> Vec<String> {
+    let Some(suffix) = language.strip_prefix("chi_auto") else {
+        return vec![language.to_string()];
+    };
+    let installed = installed_languages();
+    let candidates: Vec<String> = ["chi_sim", "chi_tra"]
+        .into_iter()
+        .map(|base| format!("{base}{suffix}"))
+        .filter(|candidate| {
+            installed.is_empty()
+                || installed
+                    .iter()
+                    .any(|language| language == candidate.split('+').next().unwrap_or(""))
+        })
+        .collect();
+    if candidates.is_empty() {
+        vec![format!("chi_sim{suffix}")]
+    } else {
+        candidates
+    }
+}
+
 /// Character count weighted by confidence. A pass that hallucinates many
 /// low-confidence glyphs must not beat a clean, shorter read.
 fn weighted_score(regions: &[OcrRegion]) -> f32 {
@@ -743,47 +770,67 @@ pub fn recognize_page_multi(
     language: &str,
 ) -> Result<OcrPageResult, String> {
     let started = Instant::now();
-    let mut best: Option<(Vec<OcrRegion>, f32)> = None;
+    let mut reads: Vec<LanguageRead> = Vec::new();
     let mut last_error: Option<String> = None;
-    let mut passes = vec!["11"];
-    // A clean sparse page usually reads well on the first pass; only noisy or
-    // low-confidence pages pay for the additional page-segmentation modes.
-    match recognize_psm(page, language, "11") {
-        Ok(tsv) => {
-            let regions = parse_tsv(&tsv, page_index, language);
-            let good = cjk_count(&regions) >= 2 && average_confidence(&regions) >= 70.0;
-            best = Some((regions, 0.0));
-            if !good {
+    for candidate in language_candidates(language) {
+        let mut best_for_language: Option<(Vec<OcrRegion>, f32)> = None;
+        let mut passes = vec!["11"];
+        // A clean sparse page usually reads well on the first pass; only noisy
+        // or low-confidence pages pay for the additional page-segmentation
+        // modes.
+        match recognize_psm(page, &candidate, "11") {
+            Ok(tsv) => {
+                let regions = parse_tsv(&tsv, page_index, &candidate);
+                let good = cjk_count(&regions) >= 2 && average_confidence(&regions) >= 70.0;
+                best_for_language = Some((regions, 0.0));
+                if !good {
+                    passes = vec!["6", "4", "3"];
+                }
+            }
+            Err(error) => {
+                last_error = Some(error);
                 passes = vec!["6", "4", "3"];
             }
         }
-        Err(error) => {
-            last_error = Some(error);
-            passes = vec!["6", "4", "3"];
-        }
-    }
-    for psm in passes {
-        match recognize_psm(page, language, psm) {
-            Ok(tsv) => {
-                let regions = parse_tsv(&tsv, page_index, language);
-                let score = page_pass_score(&regions);
-                if best
-                    .as_ref()
-                    .map(|(_, best_score)| score > *best_score)
-                    .unwrap_or(true)
-                {
-                    best = Some((regions, score));
+        for psm in passes {
+            match recognize_psm(page, &candidate, psm) {
+                Ok(tsv) => {
+                    let regions = parse_tsv(&tsv, page_index, &candidate);
+                    let score = page_pass_score(&regions);
+                    if best_for_language
+                        .as_ref()
+                        .map(|(_, best_score)| score > *best_score)
+                        .unwrap_or(true)
+                    {
+                        best_for_language = Some((regions, score));
+                    }
                 }
+                Err(error) => last_error = Some(error),
             }
-            Err(error) => last_error = Some(error),
+        }
+        if let Some((regions, mut score)) = best_for_language {
+            if score == 0.0 {
+                score = page_pass_score(&regions);
+            }
+            let confidence = average_confidence(&regions);
+            let simplified_is_confident = candidate.starts_with("chi_sim") && confidence >= 90.0;
+            reads.push(LanguageRead {
+                language: candidate.clone(),
+                regions,
+                vertical: false,
+                score,
+                confidence,
+            });
+            if simplified_is_confident {
+                break;
+            }
         }
     }
-    let Some((mut regions, mut best_score)) = best else {
+    let Some(chosen) = pick_language_read(reads) else {
         return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
     };
-    if best_score == 0.0 {
-        best_score = page_pass_score(&regions);
-    }
+    let (mut regions, mut best_score, chosen_language) =
+        (chosen.regions, chosen.score, chosen.language);
     // A page that produced only a few low-confidence glyphs is usually a
     // coloured, low-contrast or inverted page. Try the same adaptive variants
     // on the whole page (no upscale: page coordinates must stay stable).
@@ -793,13 +840,13 @@ pub fn recognize_page_multi(
                 continue;
             }
             for psm in ["11", "6"] {
-                if let Ok(tsv) = recognize_psm(&variant.image, language, psm) {
-                    let mut candidate = parse_tsv(&tsv, page_index, language);
-                    scale_regions(&mut candidate, variant.scale);
-                    let score = page_pass_score(&candidate);
+                if let Ok(tsv) = recognize_psm(&variant.image, &chosen_language, psm) {
+                    let mut variant_regions = parse_tsv(&tsv, page_index, &chosen_language);
+                    scale_regions(&mut variant_regions, variant.scale);
+                    let score = page_pass_score(&variant_regions);
                     if score > best_score {
                         best_score = score;
-                        regions = candidate;
+                        regions = variant_regions;
                     }
                 }
             }
@@ -822,8 +869,34 @@ pub fn recognize_page(
     language: &str,
 ) -> Result<OcrPageResult, String> {
     let started = Instant::now();
-    let tsv = recognize(page, language)?;
-    let regions = filter_page_noise(parse_tsv(&tsv, page_index, language));
+    let mut reads: Vec<LanguageRead> = Vec::new();
+    let mut last_error: Option<String> = None;
+    for candidate in language_candidates(language) {
+        match recognize(page, &candidate) {
+            Ok(tsv) => {
+                let regions = filter_page_noise(parse_tsv(&tsv, page_index, &candidate));
+                let score = weighted_score(&regions);
+                let confidence = average_confidence(&regions);
+                let simplified_is_confident =
+                    candidate.starts_with("chi_sim") && confidence >= 90.0;
+                reads.push(LanguageRead {
+                    language: candidate,
+                    regions,
+                    vertical: false,
+                    score,
+                    confidence,
+                });
+                if simplified_is_confident {
+                    break;
+                }
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let Some(chosen) = pick_language_read(reads) else {
+        return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
+    };
+    let regions = chosen.regions;
     Ok(OcrPageResult {
         page_index,
         empty: regions.is_empty(),
@@ -860,6 +933,45 @@ pub struct OcrRegionResult {
     pub elapsed_ms: u64,
 }
 
+struct LanguageRead {
+    language: String,
+    regions: Vec<OcrRegion>,
+    vertical: bool,
+    score: f32,
+    confidence: f32,
+}
+
+/// `chi_auto` reads Simplified first. The Traditional read replaces it only
+/// when it is clearly better (8+ confidence points). A close call keeps
+/// Simplified, so a simplified page is never rewritten as 有沒有; a traditional
+/// title that chi_sim garbles loses by ~10 points and switches correctly.
+fn pick_language_read(reads: Vec<LanguageRead>) -> Option<LanguageRead> {
+    if reads.is_empty() {
+        return None;
+    }
+    if reads.len() == 1 {
+        return reads.into_iter().next();
+    }
+    let simplified = reads
+        .iter()
+        .position(|read| read.language.starts_with("chi_sim"));
+    let traditional = reads
+        .iter()
+        .position(|read| read.language.starts_with("chi_tra"));
+    match (simplified, traditional) {
+        (Some(sim), Some(tra)) => {
+            let use_traditional = reads[tra].confidence >= reads[sim].confidence + 8.0;
+            let chosen = if use_traditional { tra } else { sim };
+            Some(reads.into_iter().nth(chosen).expect("chosen read"))
+        }
+        _ => reads.into_iter().max_by(|a, b| {
+            a.score
+                .partial_cmp(&b.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }),
+    }
+}
+
 /// Recognise text inside a page-local rectangle only. The caller passes the
 /// already-cropped region image so the backend never re-reads the whole strip.
 /// Tries several page-segmentation modes and keeps the pass with the highest
@@ -871,60 +983,81 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
     let height = region.height().max(1);
     let tall = height as f32 > width as f32 * 1.25;
     let variants = prepare_variants(region, true);
-    let mut best: Option<(Vec<OcrRegion>, bool, f32)> = None;
+    let languages = language_candidates(language);
+    let mut reads: Vec<LanguageRead> = Vec::new();
     let mut last_error: Option<String> = None;
-    for variant in &variants {
-        let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
-        // Vertical models are expensive and usually benefit from the original
-        // or inverted image; do not run them for every preprocessing variant.
-        if matches!(variant.name, "original" | "upscaled" | "inverted") {
-            if is_vertical_language(language) {
-                attempts.push((language.to_string(), "5", true));
-            } else if tall {
-                if let Some(vertical) = vertical_variant(language) {
-                    if installed_languages()
-                        .iter()
-                        .any(|installed| installed == vertical)
-                    {
-                        attempts.push((vertical.to_string(), "5", true));
+    for candidate in &languages {
+        let mut best: Option<(Vec<OcrRegion>, bool, f32)> = None;
+        for variant in &variants {
+            let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
+            // Vertical models are expensive and usually benefit from the
+            // original or inverted image; do not run them for every
+            // preprocessing variant.
+            if matches!(variant.name, "original" | "upscaled" | "inverted") {
+                if is_vertical_language(candidate) {
+                    attempts.push((candidate.to_string(), "5", true));
+                } else if tall {
+                    if let Some(vertical) = vertical_variant(candidate) {
+                        if installed_languages()
+                            .iter()
+                            .any(|installed| installed == vertical)
+                        {
+                            attempts.push((vertical.to_string(), "5", true));
+                        }
                     }
                 }
             }
-        }
-        let psms: &[&str] = if variant.name == "original" {
-            &["6", "11", "4"]
-        } else {
-            &["6", "11"]
-        };
-        for psm in psms {
-            attempts.push((language.to_string(), psm, false));
-        }
-        for (attempt_language, psm, vertical) in attempts {
-            match recognize_psm(&variant.image, &attempt_language, psm) {
-                Ok(tsv) => {
-                    let mut regions = parse_tsv(&tsv, 0, language);
-                    scale_regions(&mut regions, variant.scale);
-                    let score = weighted_score(&regions);
-                    if best
-                        .as_ref()
-                        .map(|(_, _, best_score)| score > *best_score)
-                        .unwrap_or(true)
-                    {
-                        best = Some((regions, vertical, score));
+            let psms: &[&str] = if variant.name == "original" {
+                &["6", "11", "4"]
+            } else {
+                &["6", "11"]
+            };
+            for psm in psms {
+                attempts.push((candidate.to_string(), psm, false));
+            }
+            for (attempt_language, psm, vertical) in attempts {
+                match recognize_psm(&variant.image, &attempt_language, psm) {
+                    Ok(tsv) => {
+                        let mut regions = parse_tsv(&tsv, 0, candidate);
+                        scale_regions(&mut regions, variant.scale);
+                        let score = weighted_score(&regions);
+                        if best
+                            .as_ref()
+                            .map(|(_, _, best_score)| score > *best_score)
+                            .unwrap_or(true)
+                        {
+                            best = Some((regions, vertical, score));
+                        }
+                        if !vertical && score > 0.0 && psm == "6" {
+                            // Dense single-block read already found text; stop
+                            // this variant's remaining passes.
+                            break;
+                        }
                     }
-                    if !vertical && score > 0.0 && psm == "6" {
-                        // Dense single-block read already found text; stop this
-                        // variant early, but let the other variants compete.
-                        break;
-                    }
+                    Err(error) => last_error = Some(error),
                 }
-                Err(error) => last_error = Some(error),
+            }
+        }
+        if let Some((regions, vertical, score)) = best {
+            let confidence = average_confidence(&regions);
+            let simplified_is_confident = candidate.starts_with("chi_sim") && confidence >= 90.0;
+            reads.push(LanguageRead {
+                language: candidate.clone(),
+                regions,
+                vertical,
+                score,
+                confidence,
+            });
+            // A reliable Simplified read does not need the Traditional pass.
+            if simplified_is_confident {
+                break;
             }
         }
     }
-    let Some((regions, vertical, _)) = best else {
+    let Some(chosen) = pick_language_read(reads) else {
         return Err(last_error.unwrap_or_else(|| "Tesseract не вернул данных".to_string()));
     };
+    let (regions, vertical, chosen_language) = (chosen.regions, chosen.vertical, chosen.language);
     let mut merged = merge_regions(regions, 0);
     if vertical {
         // Vertical CJK reads right-to-left, top-to-bottom.
@@ -999,7 +1132,7 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
         confidence,
         width,
         height,
-        language: language.to_string(),
+        language: chosen_language,
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
 }
@@ -1240,11 +1373,12 @@ mod tests {
             .expect("decode page 003.jpg")
             .to_rgb8();
         let crop = image::imageops::crop_imm(&page, 0, 250, 800, 220).to_image();
-        let result = recognize_region(&crop, "chi_sim+eng").expect("region OCR");
+        let result = recognize_region(&crop, "chi_auto+eng").expect("region OCR");
         let text = result.text.replace(' ', "");
         assert!(text.contains("根据爱奇艺阅读"), "text={:?}", result.text);
         assert!(text.contains("爱奇艺漫画"), "text={:?}", result.text);
         assert!(text.contains("原著"), "text={:?}", result.text);
+        assert!(!text.contains("愛奇藝"), "text={:?}", result.text);
     }
 
     /// White text on a dark background must be recovered by the inverted
@@ -1274,13 +1408,56 @@ mod tests {
             .expect("decode page 001.jpg")
             .to_rgb8();
         let crop = image::imageops::crop_imm(&page, 30, 165, 760, 55).to_image();
-        let result = recognize_region(&crop, "chi_sim+eng").expect("region OCR");
+        if !installed_languages().iter().any(|name| name == "chi_tra") {
+            eprintln!("chi_tra is not installed; skipped");
+            return;
+        }
+        // The line is traditional Chinese: chi_sim reads 畫 as 书/另, so the
+        // auto script mode must pick the traditional model.
+        let result = recognize_region(&crop, "chi_auto+eng").expect("region OCR");
         eprintln!(
-            "title line: conf={:.1} text={:?}",
-            result.confidence, result.text
+            "title line: lang={} conf={:.1} text={:?}",
+            result.language, result.confidence, result.text
         );
-        assert!(result.text.contains("包子"), "text={:?}", result.text);
-        assert!(result.text.contains("漫画"), "text={:?}", result.text);
+        assert!(result.text.contains("包子漫畫"), "text={:?}", result.text);
+        assert!(result.text.contains("免費"), "text={:?}", result.text);
+        assert!(!result.text.contains("漫书"), "text={:?}", result.text);
+    }
+
+    #[test]
+    fn script_picker_keeps_confident_simplified() {
+        let read = |language: &str, confidence: f32| LanguageRead {
+            language: language.to_string(),
+            regions: Vec::new(),
+            vertical: false,
+            score: 0.0,
+            confidence,
+        };
+        let chosen =
+            pick_language_read(vec![read("chi_sim+eng", 94.9), read("chi_tra+eng", 95.1)]).unwrap();
+        assert_eq!(chosen.language, "chi_sim+eng");
+        let chosen =
+            pick_language_read(vec![read("chi_sim+eng", 38.0), read("chi_tra+eng", 80.0)]).unwrap();
+        assert_eq!(chosen.language, "chi_tra+eng");
+        let chosen =
+            pick_language_read(vec![read("chi_sim+eng", 60.0), read("chi_tra+eng", 65.0)]).unwrap();
+        assert_eq!(chosen.language, "chi_sim+eng");
+        // Real title line: chi_sim reports 83.3 with garbled glyphs, chi_tra 93.3.
+        let chosen =
+            pick_language_read(vec![read("chi_sim+eng", 83.3), read("chi_tra+eng", 93.3)]).unwrap();
+        assert_eq!(chosen.language, "chi_tra+eng");
+    }
+
+    #[test]
+    fn auto_chinese_language_expands_to_both_scripts() {
+        assert_eq!(language_candidates("jpn+eng"), vec!["jpn+eng".to_string()]);
+        let candidates = language_candidates("chi_auto+eng");
+        assert!(candidates.contains(&"chi_sim+eng".to_string()));
+        assert!(!candidates.is_empty());
+        let installed = installed_languages();
+        if installed.iter().any(|name| name == "chi_tra") {
+            assert!(candidates.contains(&"chi_tra+eng".to_string()));
+        }
     }
 
     /// Whole-page OCR on the real credits page.
@@ -1296,7 +1473,7 @@ mod tests {
         let page = image::load_from_memory(&bytes)
             .expect("decode page 003.jpg")
             .to_rgb8();
-        let result = recognize_page_multi(&page, 2, "chi_sim+eng").expect("page OCR");
+        let result = recognize_page_multi(&page, 2, "chi_auto").expect("page OCR");
         let text: String = result
             .regions
             .iter()
@@ -1306,6 +1483,9 @@ mod tests {
         let compact = text.replace(' ', "");
         assert!(compact.contains("根据爱奇艺阅读"), "text={text:?}");
         assert!(compact.contains("原著"), "text={text:?}");
+        // Auto script must keep this simplified page simplified instead of
+        // rewriting it with the traditional model.
+        assert!(!compact.contains("愛奇藝"), "text={text:?}");
         assert!(!result.empty);
     }
 

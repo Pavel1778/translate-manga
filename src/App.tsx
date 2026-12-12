@@ -319,7 +319,7 @@ export default function App() {
   // OCR tool: the selected rectangle (page-local, pixels), its recognition
   // result, the chosen language and the editable text. This state survives
   // switching tools or pages so a recognition is never lost by accident.
-  const [ocrToolLang, setOcrToolLang] = useState<string>("chi_sim+eng");
+  const [ocrToolLang, setOcrToolLang] = useState<string>("chi_auto+eng");
   const [ocrRegionBusy, setOcrRegionBusy] = useState(false);
   const [ocrRegionProgress, setOcrRegionProgress] = useState<{
     done: number;
@@ -3273,6 +3273,35 @@ export default function App() {
     []
   );
 
+  const moveRegion = useCallback((id: string, x: number, y: number, w: number, h: number) => {
+    const next = ocrRegionsRef.current.map((region) => {
+      if (region.id !== id) return region;
+      const page = pagesRef.current[region.pageIndex];
+      const width = Math.max(8, page ? Math.min(w, page.width) : w);
+      const height = Math.max(8, page ? Math.min(h, page.height) : h);
+      const minY = page?.y ?? 0;
+      const maxY = page ? page.y + page.height - height : y;
+      return {
+        ...region,
+        x: Math.max(0, page ? Math.min(x, page.width - width) : x),
+        y: Math.max(minY, Math.min(y, maxY)),
+        w: width,
+        h: height,
+      };
+    });
+    ocrRegionsRef.current = next;
+    setOcrRegions(next);
+    setDirty(true);
+  }, []);
+
+  const deleteRegion = useCallback((id: string) => {
+    const next = ocrRegionsRef.current.filter((region) => region.id !== id);
+    ocrRegionsRef.current = next;
+    setOcrRegions(next);
+    setSelectedRegionId((current) => (current === id ? null : current));
+    setDirty(true);
+  }, []);
+
   const recognizeOcrRegions = useCallback(
     async (ids: string[]) => {
       const targets = ocrRegionsRef.current.filter(
@@ -3688,10 +3717,11 @@ export default function App() {
     }
   }, [notify]);
 
+  const availableOcrLanguages = ocrStatus?.languages ?? [];
   const preferredOcrLanguage =
-    ocrStatus?.languages.find((language) => language === "chi_sim+eng") ??
-    ocrStatus?.languages[0] ??
-    "eng";
+    availableOcrLanguages.includes("chi_sim") || availableOcrLanguages.includes("chi_tra")
+      ? "chi_auto"
+      : availableOcrLanguages[0] ?? "eng";
 
   const toggleTheme = () =>
     setTheme((value) => (value === "light" ? "dark" : "light"));
@@ -4292,6 +4322,7 @@ export default function App() {
                 selectedRegionId={selectedRegionId}
                 showOcr={showOcr}
                 onSelectRegion={selectRegion}
+                onRegionMoved={moveRegion}
                 tool={tool}
                 brush={brush}
                 textStyle={textStyle}
@@ -4732,6 +4763,7 @@ export default function App() {
                     onClean={(ids) => void cleanRegionIds(ids)}
                     onClear={clearOcr}
                     onRecognizeRegions={(ids) => void recognizeOcrRegions(ids)}
+                    onDeleteRegion={deleteRegion}
                     recognizeBusy={ocrRegionBusy}
                     recognizeProgress={ocrRegionProgress}
                     onCancelRecognize={cancelOcrRegions}
