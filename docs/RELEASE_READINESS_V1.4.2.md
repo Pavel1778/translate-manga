@@ -2,7 +2,7 @@
 
 ## Вердикт
 
-**READY FOR REVIEW** — PR #10, CI в процессе. Обновляется после merge/release.
+**READY FOR REVIEW** — PR #10, CI success (Linux/Windows/frontend/config).
 
 ## Release Gate
 
@@ -26,7 +26,7 @@
 | LibreTranslate keyless message | PASS |
 | GUI основные сценарии | PASS |
 | GUI export to files | PARTIAL |
-| Windows Rust CI | ожидает push |
+| Windows Rust CI | PASS — 200 PASS, 23 ignored (run 48991074377) |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
 | Linux DEB/AppImage | ожидает сборки |
