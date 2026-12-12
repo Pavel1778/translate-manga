@@ -6,7 +6,7 @@
 //! of extra dependencies and preserves one raster layer per text/shape object.
 
 use image::{Rgba, RgbaImage};
-use std::fs::File;
+use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
@@ -182,8 +182,20 @@ pub fn write_psd(
         records.push(0);
     }
 
-    let file = File::create(path)
-        .map_err(|error| format!("Не удалось создать {}: {error}", path.display()))?;
+    let file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                format!(
+                    "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
+                    path.display()
+                )
+            } else {
+                format!("Не удалось создать {}: {error}", path.display())
+            }
+        })?;
     let mut out = BufWriter::new(file);
 
     // Header: 8BPS, version 1, 4 channels (RGBA), 8 bits, RGB mode.

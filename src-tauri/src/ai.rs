@@ -109,6 +109,7 @@ fn http_error(status: reqwest::StatusCode, body: &str) -> String {
     let detail: String = redact_secrets(body).chars().take(300).collect();
     match code {
         401 => "Неверный API-ключ (401)".to_string(),
+        402 => "Недостаточно кредитов у провайдера (402)".to_string(),
         403 => "Доступ запрещён (403)".to_string(),
         404 => "Модель или endpoint не найдены (404)".to_string(),
         408 => "Провайдер не ответил вовремя (408)".to_string(),
@@ -1006,4 +1007,25 @@ async fn translate_batch_once(
         output.push((id.clone(), text));
     }
     Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn payment_required_is_explained() {
+        let message = http_error(reqwest::StatusCode::PAYMENT_REQUIRED, "no credits");
+        assert!(message.contains("402"), "{message}");
+        assert!(message.contains("кредит"), "{message}");
+    }
+
+    #[test]
+    fn provider_secrets_are_redacted_from_errors() {
+        let redacted = redact_secrets("request failed: sk-abcdef123456 and ghp_xyz987");
+        assert!(!redacted.contains("abcdef123456"), "{redacted}");
+        assert!(!redacted.contains("xyz987"), "{redacted}");
+        assert!(redacted.contains("sk-***"), "{redacted}");
+        assert!(redacted.contains("ghp_***"), "{redacted}");
+    }
 }
