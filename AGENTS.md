@@ -384,6 +384,11 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 ## v1.4.5 (2026-12-12, `feature/v1.4.5-advanced-ocr`)
 
+- Базируется на опубликованном v1.4.4 (вертикальный page OCR, chunking MT,
+  dirty-fix): ветка слита с `origin/main` (`20cbc96`), тег/релиз v1.4.4 не
+  перезаписывались. Дополнительно: Undo/Redo OCR-регионов, GUI-экспорт,
+  Unicode-проверки.
+
 - OCR-регионы теперь в истории: `moveRegion`/`deleteRegion` идут через
   `commitContent` (vector-снимок с `beforeOcr/afterOcr`), поэтому один drag =
   одна запись, Undo возвращает координаты/размер, Redo повторяет, dirty
@@ -398,6 +403,6 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   читается как `格/头`.
 - `page_ops_bench` 20/50/100: импорт 148/441/724 мс, экспорт 340/847/1655 мс,
   RSS 200/443/791 МБ; OCR 20 стр. 17.3 с.
-- Тесты: frontend 324, Rust 206 + 27 ignored, Clippy 0, config 15/15.
+- Тесты: frontend 327, Rust 211 + 30 ignored, Clippy 0, config 15/15.
 - Напоминание: перед release-сборкой обязателен `npm run build`, затем
   `cargo build --release` (или `npx tauri build`).
