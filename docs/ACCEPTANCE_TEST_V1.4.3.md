@@ -13,7 +13,7 @@
 | `npm audit --audit-level=high` | 0 |
 | `cargo fmt --check` | PASS |
 | `cargo clippy --locked --all-targets` | 0 warnings |
-| `cargo test --locked` | 204 PASS, 25 ignored |
+| `cargo test --locked` | 206 PASS, 26 ignored |
 | `verify_release.py --config-only` | 15/15 |
 
 ## Реальные проверки

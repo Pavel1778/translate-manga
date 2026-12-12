@@ -24,7 +24,7 @@ Follow-up аудит 1.4.2. Теги 1.4.2 и старше не перезапи
 
 ### Проверено
 
-- Frontend 310 PASS; Rust 204 PASS + 25 ignored; Clippy 0; fmt PASS;
+- Frontend 310 PASS; Rust 206 PASS + 26 ignored; Clippy 0; fmt PASS;
   npm audit 0; release config 15/15.
 - Реальный OCR: бабл/credits/титул, вертикальный JP/CN, инвертированный текст.
 - Реальный offline MT: zh→ru, абзацы, 584-символьный текст.
