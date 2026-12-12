@@ -57,6 +57,34 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
 
+## Статус релиза 1.4.5 (Linux)
+
+Аудит чувствительных компонентов и сохранности данных.
+
+- **OCR-рамки в истории:** перемещение, resize и удаление отменяются через
+  Ctrl+Z; batch OCR — одна запись истории, частичные результаты сохраняются.
+- **Отмена offline-перевода:** backend реально останавливается между чанками
+  (проверено: 8,47 с), а не только игнорирует результат.
+- **Ключи MT в OS keyring:** LibreTranslate/DeepL больше не в localStorage;
+  старые ключи мигрируют.
+- **Экспорт не перезаписывает файлы:** существующие файлы защищены, непустая
+  папка отклоняется.
+- **Безопасность IPC:** валидация кодов языков, URL моделей и длины текста;
+  HTTP 402 объясняется; секреты редактируются.
+- **Сохранность:** `original.jpg` не перекодируется при неизменном оригинале;
+  старые проекты загружаются.
+- Frontend: **317** тестов PASS; Rust: **221** PASS + 30 ignored; Clippy 0;
+  release config 15/15.
+- Релиз 1.4.5: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.5.md](docs/ACCEPTANCE_TEST_V1.4.5.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.5.md](docs/RELEASE_READINESS_V1.4.5.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.5.md](docs/DEVELOPMENT_REPORT_V1.4.5.md).
+- Ограничения: Windows GUI/NSIS и IME — BLOCKED; batch multi-region GUI —
+  PARTIAL; dirty-after-open — OPEN.
+
+Что нового в 1.4.5 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.5/RELEASE_NOTES.md](releases/1.4.5/RELEASE_NOTES.md).
+
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
 [docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),

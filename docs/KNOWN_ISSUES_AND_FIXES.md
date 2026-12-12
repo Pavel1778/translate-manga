@@ -1217,3 +1217,120 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 
 - **Статус:** BLOCKED. Windows Rust CI отдельно; GUI/NSIS в этой среде
   недоступны.
+
+# 1.4.5 — полный аудит чувствительных компонентов
+
+Дата: 2026-12-12. База: опубликованный v1.4.4 (`fe39751`). Ветка
+`feature/v1.4.5-full-audit`.
+
+## 1.4.5-01. Перемещение/размер/удаление OCR-рамки не отменялись
+
+- **Компонент:** OCR UI / history, P1.
+- **Факт:** `moveRegion`, `updateRegion`, `deleteRegion` меняли `ocrRegions` и
+  `dirty`, но не создавали `HistoryEntry`; Ctrl+Z не возвращал рамку.
+- **Исправление:** все три операции идут через `commitContent` с
+  `beforeOcr/afterOcr`; текст coalescing по `ocr:<id>:text`.
+- **Тест/GUI:** рамка перемещена, Ctrl+Z вернул позицию
+  (`docs/acceptance-v1.4.5/`).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-02. Batch OCR: история на каждый регион, потеря частичных результатов
+
+- **Компонент:** OCR batch, P2.
+- **Исправление:** `recognizeOcrRegions` накапливает результат и делает один
+  `commitContent` после цикла; при cancel/ошибке частичные успехи сохраняются.
+- **Статус:** FIXED_TESTED_PARTIALLY.
+
+## 1.4.5-03. Отмена offline-перевода не останавливала backend
+
+- **Компонент:** offline MT, P1.
+- **Исправление:** `AtomicBool` cancel, проверки между чанками и между
+  этапами pivot, команда `offline_mt_cancel`, кнопка UI.
+- **Тест:** unit (счётчик вызовов) + real: cancel через 700 мс, остановка за
+  8,47 с.
+- **Статус:** FIXED_VERIFIED (закрывает `1.4.4-09`).
+
+## 1.4.5-04. Долгий cancel из-за крупного чанка
+
+- **Компонент:** offline MT, P2.
+- **Исправление:** `OFFLINE_CHUNK_CHARS` 400 → 120; проверка после первого
+  этапа pivot.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-05. Ключи MT-провайдеров в localStorage
+
+- **Компонент:** security, P2.
+- **Факт:** `zps-mt-key-*` хранились в WebView localStorage, в отличие от
+  AI-ключей в OS keyring.
+- **Исправление:** `ai_key_set/delete/status` с id `mt-<provider>`, миграция
+  legacy-ключа, backend читает ключ из keyring при пустом `apiKey`.
+- **Статус:** FIXED_TESTED_PARTIALLY (keyring-среда в песочнице не
+  гарантирована).
+
+## 1.4.5-06. Экспорт молча перезаписывал файлы
+
+- **Компонент:** export, P1.
+- **Исправление:** `create_new` для JPEG/PNG/ZIP/CBZ/PSD; GUI проверяет
+  пустоту папки и отказывается экспортировать в непустую.
+- **Тест:** `export_refuses_to_overwrite_an_existing_page`; GUI-экспорт 82 стр.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-07. Ошибка автосохранения была не видна
+
+- **Компонент:** autosave, P2.
+- **Исправление:** toast вместо `console.error`.
+- **Статус:** FIXED_TESTED_PARTIALLY (без инъекции ошибки диска).
+
+## 1.4.5-08. Offline MT IPC: path traversal / SSRF / размер текста
+
+- **Компонент:** security/IPC, P1.
+- **Исправление:** `validate_language_code` (`[a-z]{2,3}`),
+  `validate_download_url` (официальные https-хосты), лимит 500 000 символов.
+- **Тест:** 3 unit-теста.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-09. HTTP 402 и redaction
+
+- **Компонент:** AI providers, P3.
+- **Исправление:** понятное сообщение 402; тест `redact_secrets`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-10. original.jpg перекодировался при каждом save
+
+- **Компонент:** data integrity, P1.
+- **Исправление:** `original_hash` в manifest; при совпадении пикселей файл не
+  перезаписывается.
+- **Тест:** `resaving_unchanged_original_preserves_the_jpeg_bytes` (байты и
+  mtime).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-11. Совместимость старого manifest
+
+- **Компонент:** project compatibility, P2.
+- **Тест:** `old_project_without_new_manifest_fields_still_loads`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.5-12. Dirty после открытия проекта
+
+- **Компонент:** dirty flag, P2.
+- **Факт:** в одном GUI-прогоне после открытия проекта наблюдалось
+  «Не сохранено»; чистый повтор не дал воспроизведения (вероятен click-through
+  после нативного диалога).
+- **Статус:** OPEN / NOT_TESTED. Требуется отдельный GUI-тест с изоляцией
+  кликов.
+
+## 1.4.5-13. Multi-region batch/cancel GUI
+
+- **Компонент:** OCR UI, P2.
+- **Факт:** код и unit-проверки есть, полный GUI-сценарий batch/cancel не
+  пройден.
+- **Статус:** PARTIAL.
+
+## 1.4.5-14. Windows GUI/NSIS
+
+- **Статус:** BLOCKED. Windows Rust CI проходит, GUI/NSIS не проверялись.
+
+## 1.4.5-15. IME
+
+- **Статус:** BLOCKED. Реальная IME-среда недоступна; Unicode покрыт
+  unit/save/open-тестами.

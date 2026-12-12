@@ -381,3 +381,28 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4 (DEB,
   AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
   CI `main` run 49020087829 — success.
+
+## v1.4.5 (2026-12-12, full audit)
+
+- Ветка `feature/v1.4.5-full-audit`, база `20cbc96` (v1.4.4); backup bundle
+  `/workspace/backups/translate-manga-pre-v1.4.5.bundle`.
+- OCR-рамки: `updateRegion`/`moveRegion`/`deleteRegion` идут через
+  `commitContent` (beforeOcr/afterOcr), текст coalescing `ocr:<id>:text`;
+  batch recognition — одна запись и частичные результаты.
+- Offline MT: `cancel()`/`reset_cancel()` (`AtomicBool`), команда
+  `offline_mt_cancel`, проверки между чанками и этапами pivot,
+  `OFFLINE_CHUNK_CHARS = 120`. Real cancel test ~8,5 с.
+- MT-ключи: `ai_key_set/delete/status` с id `mt-<provider>`, миграция
+  `zps-mt-key-*`; backend читает keyring при пустом `apiKey`.
+- Export: `create_new` для всех файлов; GUI отклоняет непустую папку
+  (`export_directory_is_empty`).
+- Offline MT IPC: `validate_language_code`, `validate_download_url`,
+  `MAX_TRANSLATE_CHARS=500000`.
+- `project.rs`: `original_hash` + reuse original.jpg; старый manifest грузится.
+- Autosave error → toast; AI 402 → понятное сообщение; redaction test.
+- Тесты: frontend 317; Rust 221 + 30 ignored; Clippy 0. Real: export 6
+  форматов 159,7 с, save/open 24,8/12,4 с, offline cancel 8,47 с.
+- GUI (Xvfb): OCR, 2 рамки, move+Ctrl+Z, save/reopen, GUI export 12 JPEG+ZIP.
+  Скриншоты — `docs/acceptance-v1.4.5/`.
+- Открыто: dirty-after-open (OPEN/NOT_TESTED), batch GUI (PARTIAL),
+  Windows GUI/NSIS и IME (BLOCKED), updater signing (BLOCKED).
