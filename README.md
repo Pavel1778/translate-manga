@@ -30,7 +30,8 @@
 - **Linux-only релиз.** Windows GUI/NSIS не проверялся; декоративные шрифты
   всё ещё ограничены моделью Tesseract; GUI-экспорт до файлов и updater
   остаются ограничениями.
-- Релизы 1.4.1, 1.4.0 и 1.3.2 не перезаписываются:
+- Релиз 1.4.2: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
+  (DEB, AppImage, SHA256SUMS). Релизы 1.4.1, 1.4.0 и 1.3.2 не перезаписываются:
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
 
 Что нового в 1.4.2 — см. [CHANGELOG.md](CHANGELOG.md) и
