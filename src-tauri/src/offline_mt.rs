@@ -79,6 +79,20 @@ pub const SUPPORTED_LANGUAGES: &[(&str, &str)] = &[
 ];
 
 /// Base URL of the Argos model index and packages.
+/// Argos packages built for older CTranslate2 versions omit `config.json`.
+/// This is the default used by their models; without it ct2rs cannot load the
+/// model at all.
+const DEFAULT_CT2_CONFIG: &str = r#"{
+  "add_source_bos": false,
+  "add_source_eos": true,
+  "bos_token": "<s>",
+  "decoder_start_token": "<s>",
+  "eos_token": "</s>",
+  "layer_norm_epsilon": null,
+  "unk_token": "<unk>"
+}
+"#;
+
 const ARGOS_INDEX: &str =
     "https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json";
 
@@ -385,11 +399,19 @@ fn install_archive_with_limits(
     fs::create_dir_all(&build).map_err(|error| format!("Не удалось создать каталог: {error}"))?;
     fs::copy(model_dir.join("model.bin"), build.join("model.bin"))
         .map_err(|error| format!("Не удалось скопировать model.bin: {error}"))?;
-    for name in ["config.json", "shared_vocabulary.json"] {
+    for name in [
+        "config.json",
+        "shared_vocabulary.json",
+        "shared_vocabulary.txt",
+    ] {
         let src = model_dir.join(name);
         if src.is_file() {
             fs::copy(&src, build.join(name)).ok();
         }
+    }
+    if !build.join("config.json").is_file() {
+        fs::write(build.join("config.json"), DEFAULT_CT2_CONFIG)
+            .map_err(|error| format!("Не удалось записать config.json: {error}"))?;
     }
     fs::copy(&spm, build.join("sentencepiece.model"))
         .map_err(|error| format!("Не удалось скопировать tokenizer: {error}"))?;
@@ -599,19 +621,12 @@ pub fn clean_sentencepiece(text: &str) -> String {
     output.trim().to_string()
 }
 
-/// Translate offline, using the English pivot when there is no direct model.
-pub fn translate(
+fn translate_block(
     cache: &TranslatorCache,
     from: &str,
     to: &str,
     text: &str,
 ) -> Result<String, String> {
-    if text.trim().is_empty() {
-        return Ok(String::new());
-    }
-    if from == to {
-        return Ok(text.to_string());
-    }
     let root = models_root()?;
     if is_installed(&root, from, to) {
         return translate_direct(cache, &root, from, to, text);
@@ -629,6 +644,35 @@ pub fn translate(
     ))
 }
 
+/// Translate offline, using the English pivot when there is no direct model.
+/// Blank-line separated paragraphs are translated separately so a long page
+/// keeps its paragraph structure instead of collapsing into one run-on line.
+pub fn translate(
+    cache: &TranslatorCache,
+    from: &str,
+    to: &str,
+    text: &str,
+) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Ok(String::new());
+    }
+    if from == to {
+        return Ok(text.to_string());
+    }
+    if text.contains("\n\n") {
+        let mut translated = Vec::new();
+        for paragraph in text.split("\n\n") {
+            if paragraph.trim().is_empty() {
+                translated.push(String::new());
+            } else {
+                translated.push(translate_block(cache, from, to, paragraph)?);
+            }
+        }
+        return Ok(translated.join("\n\n"));
+    }
+    translate_block(cache, from, to, text)
+}
+
 /// Global translator cache used by the Tauri commands.
 pub fn cache() -> &'static TranslatorCache {
     static CACHE: std::sync::OnceLock<TranslatorCache> = std::sync::OnceLock::new();
@@ -638,6 +682,8 @@ pub fn cache() -> &'static TranslatorCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static MODEL_ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn pivot_is_reported_for_non_english_pairs() {
@@ -702,6 +748,39 @@ mod tests {
             writer.write_all(body).unwrap();
         }
         writer.finish().unwrap();
+    }
+
+    fn write_argosmodel_without_config(path: &Path) {
+        use std::io::Write;
+        let file = fs::File::create(path).unwrap();
+        let mut writer = zip::ZipWriter::new(file);
+        let opts: zip::write::SimpleFileOptions = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (name, body) in [
+            ("ja_en/model/model.bin", &b"fake-model"[..]),
+            ("ja_en/model/shared_vocabulary.txt", &b"vocabulary"[..]),
+            ("ja_en/sentencepiece.model", &b"fake-spm"[..]),
+        ] {
+            writer.start_file(name, opts).unwrap();
+            writer.write_all(body).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+
+    #[test]
+    fn old_argos_package_without_config_is_completed() {
+        let root = std::env::temp_dir().join(format!("zps-mt-noconfig-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let archive = root.join("ja_en.argosmodel");
+        write_argosmodel_without_config(&archive);
+
+        install_archive(&archive, &root, "ja", "en").unwrap();
+        assert!(is_installed(&root, "ja", "en"));
+        let dest = pair_dir(&root, "ja", "en");
+        assert!(dest.join("config.json").is_file());
+        assert!(dest.join("shared_vocabulary.txt").is_file());
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]
@@ -789,6 +868,42 @@ mod tests {
         fs::remove_dir_all(&root).ok();
     }
 
+    /// Real Japanese→Russian pivot. Requires ja→en and en→ru models.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_translates_ja_to_ru_via_english() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let ru = translate(&cache, "ja", "ru", "こんにちは世界。これは漫画の会話です。").unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        assert!(
+            ru.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+            "ja->ru not Cyrillic: {ru:?}"
+        );
+        eprintln!("ja->ru: {ru}");
+    }
+
+    /// Paragraph breaks must survive the offline pipeline.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_preserves_paragraphs() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let ru = translate(&cache, "zh", "ru", "你好世界。\n\n这是漫画对话。").unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        eprintln!("zh->ru paragraphs: {ru:?}");
+        assert!(ru.contains("\n\n"), "paragraph break lost: {ru:?}");
+    }
+
     /// Real offline translation through installed models. Ignored by default
     /// because it needs the model files; run with
     /// `ZPS_MT_MODELS=/path/to/mt-models cargo test -- --ignored offline_mt_real`.
@@ -799,6 +914,7 @@ mod tests {
             eprintln!("ZPS_MT_MODELS not set; skipped");
             return;
         };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
         std::env::set_var("ZPS_DATA_DIR", &dir);
         let cache = Mutex::new(BTreeMap::new());
         let ru = translate(&cache, "zh", "ru", "你好世界，这是漫画对话").unwrap();
