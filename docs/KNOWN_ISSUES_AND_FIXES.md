@@ -844,8 +844,11 @@ PARTIAL. VERIFIED ставится только после реального т
 
 - **Описание:** после вставки текста и `Ctrl+Z` статус остаётся «Не сохранено».
 - **Влияние:** возможен лишний запрос сохранения; данные не теряются.
-- **Статус:** OPEN (низкий приоритет, воспроизведено в GUI 1.4.0).
-- **Дальше:** сравнивать текущий снимок с последним сохранённым.
+- **Статус:** FIXED_VERIFIED в 1.4.1.
+- **Исправление:** `savedStateRef` хранит индекс истории и подпись
+  вектора/meta; `isDirtyAfterHistory` сравнивает их после undo/redo.
+- **Тест:** `src/lib/dirty.test.ts` (4 кейса).
+- **GUI:** вставка → commit → `Ctrl+Z` → статус «Сохранено».
 
 ## 1.4.0-15. Постоянная установка Disk Guard
 
@@ -858,3 +861,64 @@ PARTIAL. VERIFIED ставится только после реального т
 
 - **Статус:** NOT TESTED — код не менялся; автопереключений по выделению не
   найдено в предыдущем аудите.
+
+---
+
+# Реестр 1.4.1 — интеграция v1.3.3 + v1.4.0
+
+Дата: 2026-12-12. Ветка `feature/v1.4.1-integration`, база `04c6b08`.
+
+## 1.4.1-01. Ветка v1.3.3 отсутствует в GitHub и локально
+
+- **Факт:** `feature/v1.3.3-functional-completion`, коммиты `eaa9694`,
+  `05ab3e2`, `aba4ab8` не найдены: `ls-remote`, GitHub API (422), `cat-file`,
+  `fsck`, все bundle.
+- **Решение:** документированное поведение восстановлено на v1.4.0
+  (коммит `0d76efc`), см. `docs/INTEGRATION_V1.4.1.md`.
+- **Статус:** RECONSTRUCTED / VERIFIED (UI-проверки + тесты).
+
+## 1.4.1-02. OCR-панель не открывалась при выборе инструмента
+
+- **Исправление:** `changeTool` → `setRightTab("ocr")`, выделение сохраняется.
+- **GUI:** `O` открывает панель OCR.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.1-03. Inline-редактор после вставки закрывался/не открывался
+
+- **Исправление:** `insertItemAndEdit` открывает редактор без немедленной
+  записи истории; commit пишет одну запись, Escape откатывает без мусора.
+- **GUI:** OCR/перевод/буфер → редактор открыт, commit/Undo/Escape проверены.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.1-04. Вертикальный китайский OCR
+
+- **Исправление:** нижний порог confidence на символ; фикстура
+  `vertical_chinese.png`; ignored-тест.
+- **Проверка:** `ocr_region_reads_vertical_chinese` PASS.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.1-05. Реальные Gemini/OpenRouter
+
+- **Gemini:** `real_gemini_translation` PASS (`gemini-3.5-flash-lite`).
+- **OpenRouter:** `real_openrouter_translation` — 402 Insufficient credits;
+  тест не считает это PASS, печатает причину.
+- **Статус:** Gemini VERIFIED; OpenRouter BLOCKED (аккаунт без кредитов).
+
+## 1.4.1-06. Dirty-флаг после Undo
+
+- **Исправление:** `savedStateRef` + `isDirtyAfterHistory`.
+- **Тест:** `dirty.test.ts`; GUI: «Не сохранено» → Undo → «Сохранено».
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.1-07. Агент №2 не опубликовал ветку/PR
+
+- **Факт:** на GitHub только `main` и `feature/v1.4.1-integration`; открыт
+  только draft PR №7 интеграционного агента.
+- **Решение:** функциональный аудит выполнен агентом №1 (dirty-флаг, OCR/
+  редактор, провайдеры), handoff сохранён в `docs/AGENT_HANDOFF_V1.4.1.md`.
+- **Статус:** NOT DELIVERED (agent 2); scope covered by agent 1 fallback.
+
+## 1.4.1-08. Windows GUI/NSIS, updater, GUI-экспорт
+
+- **Статус:** PARTIAL/BLOCKED — как в 1.4.0; Windows Rust CI PASS, GUI/NSIS
+  не запускались; updater без ключей; GUI-экспорт проверен до диалога.

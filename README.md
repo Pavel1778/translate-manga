@@ -6,31 +6,33 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.0 (Linux)
+## Статус релиза 1.4.1 (Linux)
 
-- Поверх 1.3.2: **вертикальный CJK-OCR** (`jpn_vert`, `chi_sim_vert`,
-  `chi_tra_vert`, `kor_vert`, PSM 5) с автоопределением высоких областей,
-  склейка CJK-глифов без лишних пробелов и выбор целевого языка AI-перевода
-  главы (14 языков, сохраняется в настройках).
-- Переводчик: повтор запросов при 429/5xx/сетевых ошибках, сохранение абзацев
-  при нарезке длинного текста, очистка SentencePiece-маркеров (`▁`) в
-  офлайн-переводе.
+- Интеграция v1.4.0 и восстановленных изменений v1.3.3: OCR-панель
+  открывается при выборе инструмента, вставка текста открывает и удерживает
+  inline-редактор, вертикальный китайский OCR, реальные тесты Gemini и
+  OpenRouter.
+- Исправлен dirty-флаг: Undo до сохранённого состояния снова показывает
+  «Сохранено»; добавлен regression-тест.
+- Сохранены все изменения 1.4.0: вертикальный CJK-OCR, CJK-склейка, целевой
+  язык AI-перевода, повторы запросов, сохранение абзацев, очистка `▁`.
 - Clippy: **0** предупреждений.
-- Frontend: **294** теста PASS; Rust: **193** PASS, 12 ignored; реально пройден
-  vertical OCR (`jpn_vert` + PSM 5 → «こんにちは») и offline pivot zh→ru.
-- Реестр замечаний — [docs/KNOWN_ISSUES_AND_FIXES.md](docs/KNOWN_ISSUES_AND_FIXES.md),
-  приёмка — [docs/ACCEPTANCE_TEST_V1.4.0.md](docs/ACCEPTANCE_TEST_V1.4.0.md),
-  готовность — [docs/RELEASE_READINESS_V1.4.0.md](docs/RELEASE_READINESS_V1.4.0.md),
-  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.0.md](docs/DEVELOPMENT_REPORT_V1.4.0.md).
+- Frontend: **298** тестов PASS; Rust: **193** PASS, 15 ignored. Реально
+  пройдены вертикальный японский/китайский OCR, offline pivot zh→ru и Gemini;
+  OpenRouter — 402 Insufficient credits (не засчитан как PASS).
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.1.md](docs/ACCEPTANCE_TEST_V1.4.1.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.1.md](docs/RELEASE_READINESS_V1.4.1.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.1.md](docs/DEVELOPMENT_REPORT_V1.4.1.md),
+  интеграция — [docs/INTEGRATION_V1.4.1.md](docs/INTEGRATION_V1.4.1.md).
 - Формат `.zpproj` совместим с 1.0.0–1.3.2.
-- **Linux-only релиз.** Windows GUI/NSIS не проверялся; AI LLM-провайдеры без
-  ключа, качество pivot на длинных текстах и updater-подпись — ограничения.
-- Релиз 1.4.0: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.0
-  (DEB, AppImage, SHA256SUMS). Релиз 1.3.2 не перезаписывался:
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
+- **Linux-only релиз.** Windows GUI/NSIS не проверялся; OpenRouter без
+  кредитов, качество pivot на длинных текстах и updater-подпись — ограничения.
+- Релизы 1.4.0 и 1.3.2 не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.0
+  · https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
 
-Что нового в 1.4.0 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.4.0/RELEASE_NOTES.md](releases/1.4.0/RELEASE_NOTES.md).
+Что нового в 1.4.1 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.1/RELEASE_NOTES.md](releases/1.4.1/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
