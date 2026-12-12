@@ -187,6 +187,13 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
         <OfflineModels onChanged={() => setError(null)} onMessage={onMessage} />
       ) : (
         <>
+          {state.provider === "libretranslate" ? (
+            <div className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[9px] text-amber-200">
+              Публичный libretranslate.com требует API-ключ. Бесплатный вариант —
+              офлайн-модели выше или свой сервер.
+            </div>
+          ) : null}
+        <>
           <input
             className="field h-7 px-2 text-[11px]"
             placeholder={`Endpoint: ${DEFAULT_ENDPOINTS[state.provider]}`}
@@ -212,6 +219,7 @@ export default function TranslatorPanel({ onInsert, onMessage, seedText, seedNon
               else localStorage.removeItem(storageKey);
             }}
           />
+        </>
         </>
       )}
 
