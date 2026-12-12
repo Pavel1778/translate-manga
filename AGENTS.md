@@ -377,7 +377,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   фигура. Скриншоты — `docs/acceptance-v1.4.4/`.
 - Открыто: отмена backend offline-перевода (1.4.4-09), Windows GUI/NSIS
   (1.4.4-10).
-- Релиз 1.4.4: `main` `fe39751`, тег `v1.4.4` → `635a87e` → `fe39751`,
+- Релиз 1.4.4: релизный коммит `main` `fe39751` (docs дальше), тег `v1.4.4` → `635a87e` → `fe39751`,
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4 (DEB,
   AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
   CI `main` run 49020087829 — success.
