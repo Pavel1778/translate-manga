@@ -1132,3 +1132,88 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 
 - **Статус:** NOT_TESTED — в headless-песочнице нет IME. Unicode-путь покрыт
   unit-тестами и вставкой CJK в GUI, но IME-композиция не проверялась.
+
+# 1.4.4 — follow-up к опубликованному 1.4.3
+
+Дата: 2026-12-12. База `d920394` (опубликованный v1.4.3), merge `762ae87`.
+Тег v1.4.3 не перезаписывался.
+
+## 1.4.4-01. Commit без изменений делал документ грязным
+
+- **Компонент:** dirty flag, S2.
+- **Воспроизведение:** открыть текст, нажать «Готово» без правок.
+- **Факт:** `setDirty(true)` вызывался даже при `changed == false`.
+- **Исправление:** `dirtyAfterEdit(changed, saved, index, signature)`.
+- **Тест:** `dirty.test.ts` — 3 кейса.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-02. Валидный вертикальный CJK отбрасывался как шум
+
+- **Компонент:** OCR page, S1.
+- **Факт:** корректное `中国文字` с confidence 59 отбрасывалось.
+- **Root cause:** `text_quality_ratio` считал числитель в токенах, знаменатель —
+  в CJK-глифах (`1/4 = 0.25`).
+- **Исправление:** каждый CJK-глиф — единица текста.
+- **Тест:** `cjk_text_quality_counts_glyphs_not_tokens`,
+  `page_ocr_reads_explicit_vertical_language`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-03. Page OCR не использовал вертикальную модель
+
+- **Компонент:** OCR page, S2.
+- **Факт:** явный `*_vert` шёл через PSM 11; горизонтальный CJK никогда не
+  пробовал `_vert`.
+- **Исправление:** PSM 5 для явного вертикального языка; дополнительный `_vert`
+  PSM 5 для CJK с малым текстом/низкой уверенностью.
+- **Тест:** `page_ocr_detects_vertical_japanese`,
+  `page_ocr_reads_explicit_vertical_language`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-04. Полное вертикальное чтение проигрывало частичному
+
+- **Компонент:** OCR region, S2.
+- **Исправление:** `attempt_score` — ×1.1 для вертикали в высокой области.
+- **Тест:** `tall_vertical_read_beats_a_partial_horizontal_read`,
+  `ocr_region_reads_vertical_chinese`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-05. Длинный offline-перевод обрезался
+
+- **Компонент:** offline MT, S1.
+- **Исправление:** абзацы отдельно; длинный абзац режется по предложениям
+  (`OFFLINE_CHUNK_CHARS = 400`) и склеивается `join_translations`.
+- **Тест:** `long_paragraphs_are_split_before_the_model_call`,
+  `offline_mt_real_translates_long_paragraph` (584 симв. русского).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-06. Real offline-тесты гонялись за ZPS_DATA_DIR
+
+- **Компонент:** tests, S3.
+- **Исправление:** `MODEL_ENV_LOCK` во всех env-тестах.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-07. Текст в select «Переводчика» обрезан
+
+- **Компонент:** UI, S3.
+- **Исправление:** `py-0` для select/input.
+- **GUI:** `docs/acceptance-v1.4.4/v144_translator_selects.jpg`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.4-08. Batch multi-region OCR
+
+- **Компонент:** OCR UI, S2.
+- **Факт:** реализован в опубликованном v1.4.3 (выбор/перемещение/размер рамок,
+  распознавание выбранных). В 1.4.4 унаследован без изменений.
+- **Статус:** SUPERSEDED (v1.4.3).
+
+## 1.4.4-09. Отмена offline-перевода не прерывает backend
+
+- **Компонент:** offline MT UI, S3.
+- **Факт:** «Отменить» игнорирует результат, но `spawn_blocking` продолжает
+  считать.
+- **Статус:** PARTIAL.
+
+## 1.4.4-10. Windows GUI/NSIS
+
+- **Статус:** BLOCKED. Windows Rust CI отдельно; GUI/NSIS в этой среде
+  недоступны.
