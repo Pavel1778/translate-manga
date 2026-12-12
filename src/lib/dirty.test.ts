@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDirtyAfterHistory } from "./dirty";
+import { dirtyAfterEdit, isDirtyAfterHistory } from "./dirty";
 
 describe("dirty flag after history navigation", () => {
   const saved = { index: 4, signature: "items+meta" };
@@ -24,5 +24,21 @@ describe("dirty flag after history navigation", () => {
     const inserted = "items+meta+new-text";
     expect(isDirtyAfterHistory(saved, saved.index, inserted)).toBe(true);
     expect(isDirtyAfterHistory(saved, saved.index, saved.signature)).toBe(false);
+  });
+});
+
+describe("dirty flag after committing a text edit", () => {
+  const saved = { index: 4, signature: "items+meta" };
+
+  it("is clean when the editor is closed without changing anything", () => {
+    expect(dirtyAfterEdit(false, saved, saved.index, saved.signature)).toBe(false);
+  });
+
+  it("is dirty when the text actually changed", () => {
+    expect(dirtyAfterEdit(true, saved, saved.index, "items+meta+edited")).toBe(true);
+  });
+
+  it("keeps an earlier unsaved change when a no-op edit is committed", () => {
+    expect(dirtyAfterEdit(false, saved, saved.index, "items+meta+other")).toBe(true);
   });
 });
