@@ -115,7 +115,8 @@ Handoff сохранён в `docs/AGENT_HANDOFF_V1.4.1.md`; статус аге�
 | Итоговый `main` | `07a16ed467c8fc0cccda0a48e7464b562726a65c` |
 | Тег `v1.4.1` | `4f42f85` → `07a16ed` |
 | GitHub Release | https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1 |
-| CI | 48977469104 success (Windows 192 PASS/15 ignored) |
+| CI | 48977469104 (branch) and 48978281098 (main) success; Windows 192 PASS/15 ignored |
+| Post-release `main` | `329e3b5` |
 | DEB SHA256 | `7aa81cb3…dfb295` |
 | AppImage SHA256 | `b9322dd7…ae7a29` |
 

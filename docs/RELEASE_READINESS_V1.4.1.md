@@ -63,4 +63,4 @@ GUI-экспорт до файлов, качество pivot на длинных
 | `zato-pereveli-studio_1.4.1_amd64.deb` | 6 244 182 | `7aa81cb3c79b576809e50cbdb596e5e7eead126c3e0773153a1a43a483dfb295` |
 | `zato-pereveli-studio_1.4.1_amd64.AppImage` | 87 312 888 | `b9322dd7a10270067bc0231793a02dd19c3d6bddb0ead9d8d08cede86bae7a29` |
 
-CI: run 48975875245 — success (Ubuntu, Windows, frontend, config).
+CI: run 48975875245 / 48977469104 / final main 48978281098 — success.

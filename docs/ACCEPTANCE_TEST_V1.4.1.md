@@ -28,7 +28,7 @@
 | GUI: Split View | PASS |
 | GUI: фигура | PASS |
 | GUI: диалог экспорта | PARTIAL (открывается) |
-| Windows Rust CI | **PASS** — 192 PASS, 15 ignored, run 48975875245 |
+| Windows Rust CI | **PASS** — 192 PASS, 15 ignored (runs 48975875245, 48978281098) |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
 | Linux DEB | **PASS** — собран, `dpkg -i`, запущен, ZIP |
