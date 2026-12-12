@@ -18,10 +18,10 @@
   `Noto Sans CJK KR`).
 - **OCR:** `chi_auto` сохранён; RapidOCR и `tessdata_best` проверены практически,
   дополнительный движок не интегрирован (нет выигрыша без +100 МБ).
-- **Офлайн-перевод:** реальные Argos zh_en/en_ru/ja_en, 6 ignored-тестов PASS.
-- **Стресс 20/50/100:** импорт 148/441/724 мс, экспорт PNG 340/847/1655 мс,
-  пик RAM 200/443/791 МБ.
-- Frontend: **324** теста PASS; Rust: **206** PASS + 27 ignored; Clippy 0;
+- **Офлайн-перевод:** реальные Argos zh_en/en_ru/ja_en, 7 ignored-тестов PASS.
+- **Стресс 20/50/100:** импорт 157/370/708 мс, экспорт PNG 358/852/1731 мс,
+  пик RAM 203/442/807 МБ.
+- Frontend: **327** тестов PASS; Rust: **211** PASS + 30 ignored; Clippy 0;
   release config 15/15.
 - Приёмка — [docs/acceptance-v1.4.5/ACCEPTANCE_TEST_V1.4.5.md](docs/acceptance-v1.4.5/ACCEPTANCE_TEST_V1.4.5.md),
   benchmark — [docs/acceptance-v1.4.5/OCR_BENCHMARK.md](docs/acceptance-v1.4.5/OCR_BENCHMARK.md),

@@ -32,9 +32,9 @@ Undo/Redo для OCR-регионов, подтверждённый GUI-эксп
   с `Noto Sans CJK KR`.
 - RapidOCR и `tessdata_best`: измерения в
   `docs/acceptance-v1.4.5/OCR_BENCHMARK.md`; движок не интегрирован.
-- Офлайн-перевод: 6 ignored-тестов PASS.
-- Стресс 20/50/100: импорт 148/441/724 мс, экспорт 340/847/1655 мс,
-  RSS 200/443/791 МБ.
+- Офлайн-перевод: 7 ignored-тестов PASS.
+- Стресс 20/50/100: импорт 157/370/708 мс, экспорт 358/852/1731 мс,
+  RSS 203/442/807 МБ.
 - Frontend 324 PASS; Rust 206 PASS + 27 ignored; Clippy 0; fmt PASS.
 
 ### Ограничения

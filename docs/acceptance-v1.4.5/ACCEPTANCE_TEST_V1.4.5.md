@@ -67,19 +67,34 @@ file range.
 
 `ZPS_MT_MODELS=/tmp/mt-models cargo test --locked -- --ignored --nocapture offline_mt_real`
 
-**6 passed, 0 failed** (65.1 s): zh→ru, ja→ru, paragraphs, long dialogue (5
+**7 passed, 0 failed** (121.5 s): zh→ru, ja→ru, paragraphs, long dialogue (5
 paragraphs, order kept), glossary. Pivot is still literal.
 
 ## Stress tests (20 / 50 / 100 pages, release)
 
 | Pages | Import | Export PNG | Peak RSS |
 | ---: | ---: | ---: | ---: |
-| 20 | 148 ms | 340 ms | 200 MB |
-| 50 | 441 ms | 847 ms | 443 MB |
-| 100 | 724 ms | 1 655 ms | 791 MB |
+| 20 | 157 ms | 358 ms | 203 MB |
+| 50 | 370 ms | 852 ms | 442 MB |
+| 100 | 708 ms | 1 731 ms | 807 MB |
 
-Viewport tiles ~6.7 ms; thumbnails 10.9 / 27.3 / 54.3 ms. OCR 20 pages 17.3 s
-(863 ms/page), 36 regions, 4 empty pages, 0 failures.
+Viewport tiles ~6.7 ms; thumbnails 10.9 / 27.3 / 54.3 ms. OCR 20 pages 19.2 s
+(961 ms/page), 39 regions, 3 empty pages, 0 failures.
+
+## Tests
+
+| Check | Result |
+| --- | --- |
+| `npm test -- --run` | **327 passed / 44 files** |
+| `npx tsc --noEmit` | PASS |
+| `npm run build` | PASS |
+| `npm audit --audit-level=high` | 0 vulnerabilities |
+| `cargo fmt --check` | PASS |
+| `cargo clippy --all-targets -- -D warnings` | 0 warnings |
+| `cargo test --locked` | **211 passed, 0 failed, 30 ignored** |
+| real offline MT | **7 passed, 0 failed** |
+| `verify_release.py --config-only` | **15/15 PASS** |
+| real OCR title/credits/vertical | PASS |
 
 ## Not tested / blocked
 
