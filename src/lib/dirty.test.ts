@@ -19,4 +19,10 @@ describe("dirty flag after history navigation", () => {
   it("stays dirty when the document changed without a new history entry", () => {
     expect(isDirtyAfterHistory(saved, 4, "items+meta+glossary")).toBe(true);
   });
+
+  it("is clean after a cancelled fresh insert restores the saved snapshot", () => {
+    const inserted = "items+meta+new-text";
+    expect(isDirtyAfterHistory(saved, saved.index, inserted)).toBe(true);
+    expect(isDirtyAfterHistory(saved, saved.index, saved.signature)).toBe(false);
+  });
 });
