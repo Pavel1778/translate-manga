@@ -156,7 +156,7 @@ backend-поток (1.4.4-09).
 
 ## 8. Публикация
 
-- `main`: `d920394..fe39751` (push).
+- Релизный коммит `main`: `fe39751` (push `d920394..fe39751`); docs — `4816fb0`, `2e229a5`.
 - Тег `v1.4.4` → `635a87e` → `fe39751`.
 - GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
 - Ассеты скачаны и проверены `sha256sum -c` → оба OK.

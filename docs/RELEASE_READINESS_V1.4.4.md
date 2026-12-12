@@ -25,7 +25,8 @@
 
 ## Публикация
 
-- `main` = `fe39751d3725c88b043c0b68cb9581e64af35d5b` (push `d920394..fe39751`).
+- Релизный коммит `main` = `fe39751d3725c88b043c0b68cb9581e64af35d5b`
+  (push `d920394..fe39751`); последующие docs-коммиты — `4816fb0`, `2e229a5`.
 - Аннотированный тег `v1.4.4` → `635a87e` → `fe39751`.
 - GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
   (DEB, AppImage, SHA256SUMS, KNOWN_LIMITATIONS).
