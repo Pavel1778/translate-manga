@@ -77,6 +77,8 @@ export default function TranslatorPanel({
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [keyStored, setKeyStored] = useState(false);
   const lastSeedRef = useRef<number>(-1);
 
   // When the OCR panel hands over recognised text, load it into the source
@@ -103,6 +105,33 @@ export default function TranslatorPanel({
     }
   }, [state]);
 
+  // Keys belong in the OS keyring, not in WebView localStorage. Move any key
+  // saved by an older version, then show whether one is already stored.
+  useEffect(() => {
+    let cancelled = false;
+    const providerId = `mt-${state.provider}`;
+    const legacyKey = localStorage.getItem(`zps-mt-key-${state.provider}`);
+    const load = async () => {
+      if (legacyKey) {
+        try {
+          await api.aiKeySet(providerId, legacyKey);
+          localStorage.removeItem(`zps-mt-key-${state.provider}`);
+        } catch {
+          // Keyring unavailable: keep the legacy value so the key is not lost.
+        }
+      }
+      const stored = await api.aiKeyStatus(providerId).catch(() => false);
+      if (!cancelled) {
+        setKeyStored(stored);
+        setKeyDraft("");
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.provider]);
+
   const languages = languagesFor(state.provider);
   const endpoint =
     state.endpoint.trim() || DEFAULT_ENDPOINTS[state.provider];
@@ -124,7 +153,7 @@ export default function TranslatorPanel({
           : await api.mtTranslate({
               provider: state.provider,
               endpoint,
-              apiKey: localStorage.getItem(`zps-mt-key-${state.provider}`),
+              apiKey: keyDraft.trim() || undefined,
               source: state.source,
               target: state.target,
               text,
@@ -141,6 +170,9 @@ export default function TranslatorPanel({
 
   const cancel = () => {
     requestRef.current += 1;
+    if (state.provider === "offline") {
+      void api.offlineMtCancel().catch(() => undefined);
+    }
     setBusy(false);
     setError("Перевод отменён");
   };
@@ -223,16 +255,23 @@ export default function TranslatorPanel({
             className="field h-7 px-2 py-0 text-[11px]"
             type="password"
             placeholder={
-              state.provider === "deepl"
-                ? "API-ключ DeepL (хранится локально)"
+              keyStored
+                ? "Ключ сохранён в системном хранилище"
+                : state.provider === "deepl"
+                ? "API-ключ DeepL (системное хранилище)"
                 : "API-ключ (если нужен)"
             }
-            defaultValue={localStorage.getItem(`zps-mt-key-${state.provider}`) ?? ""}
+            value={keyDraft}
+            onChange={(event) => setKeyDraft(event.target.value)}
             onBlur={(event) => {
               const key = event.target.value.trim();
-              const storageKey = `zps-mt-key-${state.provider}`;
-              if (key) localStorage.setItem(storageKey, key);
-              else localStorage.removeItem(storageKey);
+              const providerId = `mt-${state.provider}`;
+              void (key ? api.aiKeySet(providerId, key) : api.aiKeyDelete(providerId))
+                .then(() => {
+                  setKeyStored(Boolean(key));
+                  setError(null);
+                })
+                .catch((cause) => setError(String(cause)));
             }}
           />
         </>

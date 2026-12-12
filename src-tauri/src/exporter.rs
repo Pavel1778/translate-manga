@@ -1,12 +1,32 @@
 use crate::psd::{rgba_from_rgb, write_psd, PsdLayer};
 use crate::render::{render_item_layer, render_items, FontCache};
 use crate::util::{luma, value_str};
-use image::{RgbImage, Rgba, RgbaImage};
+use image::{ImageEncoder, RgbImage, Rgba, RgbaImage};
 use serde_json::Value;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// Never overwrite an existing file. An export into a non-empty folder must
+/// fail with a clear message instead of destroying a previous export.
+fn create_new(path: &Path) -> Result<File, String> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                format!(
+                    "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
+                    path.display()
+                )
+            } else {
+                format!("Не удалось создать {}: {error}", path.display())
+            }
+        })
+}
+
+#[derive(Debug)]
 pub struct ExportResult {
     pub files: Vec<PathBuf>,
     pub zip_path: Option<PathBuf>,
@@ -173,8 +193,7 @@ pub fn export_chapter(
 
         let rgb = image::DynamicImage::ImageRgba8(slice).to_rgb8();
         let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        let file = File::create(&path)
-            .map_err(|error| format!("Не удалось создать {}: {error}", path.display()))?;
+        let file = create_new(&path)?;
         let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality);
         encoder
             .encode_image(&rgb)
@@ -185,8 +204,7 @@ pub fn export_chapter(
     let zip_path = if make_zip && !files.is_empty() {
         let name = sanitize_archive_name(archive_name);
         let path = out_dir.join(format!("{name}.zip"));
-        let file =
-            File::create(&path).map_err(|error| format!("Не удалось создать архив: {error}"))?;
+        let file = create_new(&path)?;
         let mut archive = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
@@ -264,12 +282,17 @@ fn encode_image(
     png: bool,
 ) -> Result<(), String> {
     if png {
-        image
-            .save_with_format(path, image::ImageFormat::Png)
+        let file = create_new(path)?;
+        image::codecs::png::PngEncoder::new(file)
+            .write_image(
+                image.as_bytes(),
+                image.width(),
+                image.height(),
+                image.color().into(),
+            )
             .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))
     } else {
-        let file = File::create(path)
-            .map_err(|error| format!("Не удалось создать {}: {error}", path.display()))?;
+        let file = create_new(path)?;
         let mut encoder =
             image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(30, 100));
         encoder
@@ -295,7 +318,7 @@ fn make_archive(
 ) -> Result<PathBuf, String> {
     let name = sanitize_archive_name(archive_name);
     let path = out_dir.join(format!("{name}.{extension}"));
-    let file = File::create(&path).map_err(|error| format!("Не удалось создать архив: {error}"))?;
+    let file = create_new(&path)?;
     let mut archive = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
@@ -521,8 +544,7 @@ fn export_mobile(
             .collect();
         render_items(&mut canvas, &adjusted, 0, &mut fonts);
         let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        let file = File::create(&path)
-            .map_err(|error| format!("Не удалось создать {}: {error}", path.display()))?;
+        let file = create_new(&path)?;
         let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality);
         encoder
             .encode_image(&image::DynamicImage::ImageRgba8(canvas).to_rgb8())

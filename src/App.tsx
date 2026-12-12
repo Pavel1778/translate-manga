@@ -774,7 +774,8 @@ export default function App() {
         ocr?: OcrRegion[];
         translations?: TranslationItem[];
       },
-      label: string
+      label: string,
+      coalesceKey?: string
     ) => {
       const beforeItems = itemsRef.current;
       const beforeGroups = groupsRef.current;
@@ -793,18 +794,42 @@ export default function App() {
         JSON.stringify(beforeOcr) === JSON.stringify(afterOcr) &&
         JSON.stringify(beforeTranslations) === JSON.stringify(afterTranslations);
       if (unchanged) return false;
-      pushHistory({
-        type: "vector",
-        before: beforeItems,
-        after: afterItems,
-        beforeGroups,
-        afterGroups,
-        beforeOcr,
-        afterOcr,
-        beforeTranslations,
-        afterTranslations,
-        label,
-      });
+      const now = Date.now();
+      const state = historyRef.current;
+      const previousEntry =
+        state.index > 0 ? state.entries[state.index - 1] : undefined;
+      const coalescing = coalesceKey
+        ? shouldCoalesce(coalesceRef.current, coalesceKey, now, previousEntry)
+        : false;
+      coalesceRef.current = coalesceKey ? { key: coalesceKey, at: now } : null;
+      if (coalescing && previousEntry && previousEntry.type === "vector") {
+        // Editing one OCR field keystroke-by-keystroke must stay a single undo
+        // step; the previous entry already holds the pre-edit snapshot.
+        const entries = state.entries.slice();
+        entries[state.index - 1] = {
+          ...previousEntry,
+          after: afterItems,
+          afterGroups,
+          afterOcr,
+          afterTranslations,
+        };
+        const updated = { entries, index: state.index };
+        historyRef.current = updated;
+        setHistory(updated);
+      } else {
+        pushHistory({
+          type: "vector",
+          before: beforeItems,
+          after: afterItems,
+          beforeGroups,
+          afterGroups,
+          beforeOcr,
+          afterOcr,
+          beforeTranslations,
+          afterTranslations,
+          label,
+        });
+      }
       itemsRef.current = afterItems;
       setItems(afterItems);
       groupsRef.current = afterGroups;
@@ -2176,6 +2201,15 @@ export default function App() {
         directory = selected;
         setExportSettings((previous) => ({ ...previous, directory }));
       }
+      const empty = await api
+        .exportDirectoryIsEmpty(directory)
+        .catch(() => true);
+      if (!empty) {
+        notify(
+          "Папка экспорта не пуста. Экспорт не перезаписывает файлы: выберите пустую папку."
+        );
+        return;
+      }
       const maxHeight = overrides?.maxHeight ?? exportRef.current.maxHeight;
       const zip = overrides?.zip ?? exportRef.current.zip;
       const settings = exportRef.current;
@@ -3161,7 +3195,7 @@ export default function App() {
       api
         .autosaveProject(itemsRef.current, layersRef.current, collectMeta())
         .then((path) => notify(`Автосохранение: ${path}`))
-        .catch((error) => console.error("Автосохранение не удалось", error));
+        .catch((error) => notify(`Автосохранение не удалось: ${String(error)}`));
     }, 3 * 60 * 1000);
     return () => clearInterval(timer);
   }, [dirty, notify]);
@@ -3273,11 +3307,9 @@ export default function App() {
             }
           : region
       );
-      ocrRegionsRef.current = next;
-      setOcrRegions(next);
-      setDirty(true);
+      commitContent({ ocr: next }, "Изменение OCR", `ocr:${id}:text`);
     },
-    []
+    [commitContent]
   );
 
   const moveRegion = useCallback((id: string, x: number, y: number, w: number, h: number) => {
@@ -3296,18 +3328,17 @@ export default function App() {
         h: height,
       };
     });
-    ocrRegionsRef.current = next;
-    setOcrRegions(next);
-    setDirty(true);
-  }, []);
+    commitContent({ ocr: next }, "Перемещение OCR-рамки");
+  }, [commitContent]);
 
-  const deleteRegion = useCallback((id: string) => {
-    const next = ocrRegionsRef.current.filter((region) => region.id !== id);
-    ocrRegionsRef.current = next;
-    setOcrRegions(next);
-    setSelectedRegionId((current) => (current === id ? null : current));
-    setDirty(true);
-  }, []);
+  const deleteRegion = useCallback(
+    (id: string) => {
+      const next = ocrRegionsRef.current.filter((region) => region.id !== id);
+      commitContent({ ocr: next }, "Удаление OCR-рамки");
+      setSelectedRegionId((current) => (current === id ? null : current));
+    },
+    [commitContent]
+  );
 
   const recognizeOcrRegions = useCallback(
     async (ids: string[]) => {
@@ -3323,6 +3354,7 @@ export default function App() {
       setOcrRegionProgress({ done: 0, total: targets.length });
       let done = 0;
       let failures = 0;
+      let next = ocrRegionsRef.current;
       try {
         for (const region of targets) {
           if (ocrRegionCancelRef.current) break;
@@ -3337,17 +3369,26 @@ export default function App() {
               rect.h,
               region.language || ocrToolLang
             );
-            updateRegion(
-              region.id,
-              result.text,
-              result.confidence,
-              region.language || ocrToolLang
+            next = next.map((entry) =>
+              entry.id === region.id
+                ? {
+                    ...entry,
+                    text: result.text,
+                    confidence: result.confidence,
+                    language: region.language || ocrToolLang,
+                  }
+                : entry
             );
           } catch {
             failures += 1;
           }
           done += 1;
           setOcrRegionProgress({ done, total: targets.length });
+        }
+        if (next !== ocrRegionsRef.current) {
+          // One undo step for a batch, and partial successes survive a failure
+          // or a cancel in the middle of the loop.
+          commitContent({ ocr: next }, "Распознавание OCR-регионов");
         }
       } finally {
         setOcrRegionBusy(false);
