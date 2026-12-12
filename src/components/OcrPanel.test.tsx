@@ -44,6 +44,7 @@ const setup = (regions: OcrRegion[]) => {
     onClean: vi.fn(),
     onClear: vi.fn(),
     onRecognizeRegions: vi.fn(),
+    onDeleteRegion: vi.fn(),
     recognizeBusy: false,
     recognizeProgress: null,
     onCancelRecognize: vi.fn(),
@@ -76,5 +77,17 @@ describe("OcrPanel cleaning", () => {
     fireEvent.click(screen.getByText("Выбрать страницу"));
     fireEvent.click(screen.getByText("Распознать (2)"));
     expect(props.onRecognizeRegions).toHaveBeenCalledWith(["a", "b"]);
+  });
+
+  it("deletes a single region without touching the image", () => {
+    const props = setup([region("a", 0)]);
+    fireEvent.click(screen.getByTitle("Удалить эту рамку (изображение не меняется)"));
+    expect(props.onDeleteRegion).toHaveBeenCalledWith("a");
+  });
+
+  it("recognizes one region from its own button", () => {
+    const props = setup([region("a", 0), region("b", 0)]);
+    fireEvent.click(screen.getAllByText("Распознать")[1]);
+    expect(props.onRecognizeRegions).toHaveBeenCalledWith(["b"]);
   });
 });
