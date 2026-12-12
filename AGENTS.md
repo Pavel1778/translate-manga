@@ -330,3 +330,27 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Тесты: frontend 306, Rust 201 + 23 ignored; Clippy 0.
 - Ограничение: Tesseract путает часть декоративных глифов (画→书/另);
   внешний OCR-движок не интегрирован.
+
+## v1.4.3 (2026-12-12, follow-up 1.4.2)
+
+- `origin/main` уже содержал опубликованный 1.4.2 (`3b7f35c`, тег `v1.4.2` →
+  `c4ca980` → `fa8e5ae`). Тег/релиз не перезаписывались; исправления выпущены
+  как 1.4.3.
+- PR #9: реальный код-фикс — `026ad7e` (не `893a158`, это docs). Cherry-picked
+  как `0332990`; dirty пересчитывается после отмены вставки.
+- `dirtyAfterEdit(changed, saved, index, signature)` — commit без правок не
+  делает документ грязным; 3 теста в `src/lib/dirty.test.ts`.
+- OCR: `text_quality_ratio` считает CJK-глифы (раньше валидный вертикальный
+  текст с conf<60 отбрасывался); page OCR использует `_vert` PSM 5, а для CJK
+  с малым объёмом текста сравнивает вертикальный и горизонтальный проходы.
+  `attempt_score` даёт вертикали ×1.1 в высокой области.
+- Offline MT: `OFFLINE_CHUNK_CHARS = 400`, абзацы отдельно, длинный абзац
+  режется по предложениям (`translate_text`/`translate_paragraph`).
+- TranslatorPanel: `py-0` для select/input — WebKitGTK обрезал строку.
+- Тесты: frontend 310; Rust 204 + 25 ignored; Clippy 0. Реальные: OCR 10
+  ignored, 82-стр. OCR, экспорт 6 форматов, save/open 800×41240, offline
+  zh→ru/абзацы/584 симв.
+- GUI (Xvfb): OCR титула, Escape→«Сохранено», commit→Undo, offline MT,
+  Split View, фигура. Скриншоты — `docs/acceptance-v1.4.3/`.
+- Открыто: batch multi-region OCR (1.4.3-09), отмена backend offline-перевода
+  (1.4.3-10), Windows GUI/NSIS (1.4.3-11).

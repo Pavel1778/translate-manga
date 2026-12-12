@@ -1029,3 +1029,125 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **Статус:** BLOCKED/PARTIAL — как в 1.4.1. Windows Rust CI проверяется,
   GUI/NSIS не запускались; updater без ключей; экспорт до файлов не
   автоматизирован.
+
+# 1.4.3 — follow-up аудит v1.4.2
+
+Дата: 2026-12-12. Ветка `feature/v1.4.2-functional-quality`, база `3b7f35c`
+(опубликован v1.4.2). Релиз 1.4.2 не перезаписывался; исправления выпущены
+как 1.4.3.
+
+## 1.4.3-01. Отмена вставки через Escape оставляла dirty=true (PR #9)
+
+- **Компонент:** dirty flag, S2.
+- **Воспроизведение:** вставка текста через `insertItemAndEdit` → inline-редактор
+  → Escape.
+- **Ожидаемо:** объект удалён, состояние «Сохранено».
+- **Факт:** объект и история откатывались, но `dirty` оставался true.
+- **Root cause:** `finishTextEdit(cancel)` восстанавливал снимок, но не
+  пересчитывал флаг, хотя `insertItemAndEdit` выставил его заранее.
+- **Исправление:** после rollback вызывается
+  `isDirtyAfterHistory(savedStateRef, historyRef.index, documentSignature())`.
+  Cherry-pick кода PR #9: исходный `026ad7e` → `0332990`. (Коммит `893a158`,
+  указанный в задании как «fix», на самом деле документационный.)
+- **Тест:** `src/lib/dirty.test.ts` — «is clean after a cancelled fresh insert…».
+- **GUI:** OCR → «Вставить на страницу» → inline-редактор → Escape → объект
+  удалён, «Сохранено» (`docs/acceptance-v1.4.3/v143_escape_clean.jpg`).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-02. Commit без изменений делал документ грязным
+
+- **Компонент:** dirty flag, S2.
+- **Воспроизведение:** открыть существующий текст, нажать «Готово»/Ctrl+Enter
+  без правок.
+- **Факт:** `setDirty(true)` вызывался даже когда `changed == false` и запись
+  истории не создавалась.
+- **Исправление:** `dirtyAfterEdit(changed, saved, index, signature)` —
+  при отсутствии изменений возвращает документ к сравнению с сохранённым
+  состоянием.
+- **Тест:** `dirty.test.ts` — 3 кейса (no-op clean, changed dirty, earlier
+  unsaved change сохраняется).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-03. Валидный вертикальный CJK отбрасывался как шум
+
+- **Компонент:** OCR page, S1.
+- **Воспроизведение:** `recognize_page_multi(vertical_chinese.png, "chi_sim_vert")`.
+- **Факт:** пустой результат; корректное `中国文字` с confidence 59 отбрасывалось.
+- **Root cause:** `text_quality_ratio` считал числитель в токенах, а знаменатель
+  в CJK-глифах: `1 good word / 4 glyphs = 0.25`.
+- **Исправление:** CJK-глиф — единица текста; quality = `(cjk + good_latin_words)
+  / (cjk + latin_words)`.
+- **Тест:** `cjk_text_quality_counts_glyphs_not_tokens`,
+  `page_ocr_reads_explicit_vertical_language`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-04. Page OCR не использовал вертикальную модель
+
+- **Компонент:** OCR page, S2.
+- **Факт:** явный `jpn_vert`/`chi_sim_vert` шёл через PSM 11 (шум), а
+  горизонтальный язык никогда не пробовал `_vert`.
+- **Исправление:** для явного вертикального языка — PSM 5; для CJK с малым
+  количеством текста/низкой уверенностью — дополнительный `_vert` PSM 5,
+  который заменяет результат только при лучшем score.
+- **Тест:** `page_ocr_detects_vertical_japanese`,
+  `page_ocr_reads_explicit_vertical_language` (реальные fixtures).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-05. Полное вертикальное чтение проигрывало частичному
+
+- **Компонент:** OCR region, S2.
+- **Факт:** `中国文字` (4 глифа, у одного confidence 0) проигрывал `中/文/字`
+  (3 глифа с высокой уверенностью).
+- **Исправление:** `attempt_score` даёт вертикальному проходу ×1.1 в высокой
+  области.
+- **Тест:** `tall_vertical_read_beats_a_partial_horizontal_read`,
+  `ocr_region_reads_vertical_chinese`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-06. Длинный offline-перевод обрезался
+
+- **Компонент:** offline MT, S1.
+- **Воспроизведение:** абзац длиннее лимита модели.
+- **Факт:** весь абзац уходил одним `translate_batch`; CTranslate2 обрезает
+  длинный вход.
+- **Исправление:** абзацы переводятся отдельно; длинный абзац режется по
+  предложениям (`OFFLINE_CHUNK_CHARS = 400`) и склеивается `join_translations`.
+- **Тест:** `long_text_is_split_into_model_sized_chunks`,
+  `long_paragraphs_are_split_before_the_model_call`,
+  `offline_mt_real_translates_long_paragraph` (584 симв. русского, без обрезки).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-07. Real offline-тесты гонялись за ZPS_DATA_DIR
+
+- **Компонент:** tests, S3.
+- **Факт:** параллельный прогон давал ложные падения.
+- **Исправление:** `MODEL_ENV_LOCK` во всех тестах, меняющих `ZPS_DATA_DIR`.
+- **Тест:** повторный параллельный и последовательный прогон — PASS.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-08. Текст в select «Переводчика» обрезан
+
+- **Компонент:** UI, S3.
+- **Факт:** в WebKitGTK `field h-7` + `py-1.5` обрезает строку по вертикали.
+- **Исправление:** `py-0` для select/input панели.
+- **GUI:** до/после — `docs/acceptance-v1.4.3/v143_translator_selects.jpg`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.3-09. Batch multi-region OCR не реализован
+
+- **Компонент:** OCR UI, S2.
+- **Факт:** есть single-region OCR и сохранение региона, но нет списка
+  областей с batch-распознаванием/переводом/вставкой.
+- **Статус:** OPEN. Не заявляется как готовая функция.
+
+## 1.4.3-10. Отмена offline-перевода не прерывает backend
+
+- **Компонент:** offline MT UI, S3.
+- **Факт:** кнопка «Отменить» игнорирует результат, но `spawn_blocking`-
+  поток продолжает считать.
+- **Статус:** PARTIAL. Требуется cancel-токен в цикле чанков.
+
+## 1.4.3-11. Windows GUI/NSIS
+
+- **Статус:** BLOCKED. Windows Rust CI проверяется, GUI/NSIS в этой среде
+  недоступны.
