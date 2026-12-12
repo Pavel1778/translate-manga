@@ -27,7 +27,8 @@
 - Формат `.zpproj` совместим с 1.0.0–1.3.2.
 - **Linux-only релиз.** Windows GUI/NSIS не проверялся; OpenRouter без
   кредитов, качество pivot на длинных текстах и updater-подпись — ограничения.
-- Релизы 1.4.0 и 1.3.2 не перезаписываются:
+- Релиз 1.4.1: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
+  (DEB, AppImage, SHA256SUMS). Релизы 1.4.0 и 1.3.2 не перезаписываются:
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.0
   · https://github.com/Pavel1778/translate-manga/releases/tag/v1.3.2
 
