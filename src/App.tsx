@@ -545,6 +545,9 @@ export default function App() {
       index: historyRef.current.index,
       signature: documentSignature(),
     };
+    // Saving ends the current coalescing transaction: a later edit must not
+    // merge into the entry that is now the saved state.
+    coalesceRef.current = null;
     setDirty(false);
   }, [documentSignature]);
 
@@ -554,6 +557,7 @@ export default function App() {
       index: historyRef.current.index,
       signature: documentSignature(),
     };
+    coalesceRef.current = null;
   }, [doc?.path, projectPath, documentSignature]);
 
   const selectedItem = useMemo(() => {
@@ -692,7 +696,7 @@ export default function App() {
    * one undo step, not fifty. A new history entry is coalesced into the previous
    * one when it touches the same item with the same label within a short window.
    */
-  const coalesceRef = useRef<{ key: string; at: number } | null>(null);
+  const coalesceRef = useRef<{ key: string; at: number; index: number } | null>(null);
 
   const pushHistory = useCallback((entry: HistoryEntry) => {
     setHistory((previous) => {
@@ -798,10 +802,19 @@ export default function App() {
       const state = historyRef.current;
       const previousEntry =
         state.index > 0 ? state.entries[state.index - 1] : undefined;
+      const entryIndex = state.index + 1;
       const coalescing = coalesceKey
-        ? shouldCoalesce(coalesceRef.current, coalesceKey, now, previousEntry)
+        ? shouldCoalesce(
+            coalesceRef.current,
+            coalesceKey,
+            now,
+            previousEntry,
+            state.index
+          )
         : false;
-      coalesceRef.current = coalesceKey ? { key: coalesceKey, at: now } : null;
+      coalesceRef.current = coalesceKey
+        ? { key: coalesceKey, at: now, index: entryIndex }
+        : null;
       if (coalescing && previousEntry && previousEntry.type === "vector") {
         // Editing one OCR field keystroke-by-keystroke must stay a single undo
         // step; the previous entry already holds the pre-edit snapshot.
@@ -1268,8 +1281,15 @@ export default function App() {
       const now = Date.now();
       const state = historyRef.current;
       const previousEntry = state.index > 0 ? state.entries[state.index - 1] : undefined;
-      const coalescing = shouldCoalesce(coalesceRef.current, key, now, previousEntry);
-      coalesceRef.current = { key, at: now };
+      const entryIndex = state.index + 1;
+      const coalescing = shouldCoalesce(
+        coalesceRef.current,
+        key,
+        now,
+        previousEntry,
+        state.index
+      );
+      coalesceRef.current = { key, at: now, index: entryIndex };
 
       if (coalescing && previousEntry && previousEntry.type === "vector") {
         // Replace the in-place state without pushing a new history entry: the
