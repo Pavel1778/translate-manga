@@ -1260,6 +1260,29 @@ mod tests {
         assert!(text.contains("你好世界"), "text={:?}", result.text);
     }
 
+    /// Real stylized title line (chapter 69, page 001).
+    #[test]
+    #[ignore]
+    fn real_chapter_region_ocr_title_line() {
+        let Ok(directory) = std::env::var("ZPS_OCR_CHAPTER") else {
+            eprintln!("ZPS_OCR_CHAPTER not set; skipped");
+            return;
+        };
+        let bytes =
+            std::fs::read(std::path::Path::new(&directory).join("001.jpg")).expect("page 001.jpg");
+        let page = image::load_from_memory(&bytes)
+            .expect("decode page 001.jpg")
+            .to_rgb8();
+        let crop = image::imageops::crop_imm(&page, 30, 165, 760, 55).to_image();
+        let result = recognize_region(&crop, "chi_sim+eng").expect("region OCR");
+        eprintln!(
+            "title line: conf={:.1} text={:?}",
+            result.confidence, result.text
+        );
+        assert!(result.text.contains("包子"), "text={:?}", result.text);
+        assert!(result.text.contains("漫画"), "text={:?}", result.text);
+    }
+
     /// Whole-page OCR on the real credits page.
     #[test]
     #[ignore]
