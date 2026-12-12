@@ -54,7 +54,7 @@ export default function OcrPanel({
   recognizeProgress,
   onCancelRecognize,
 }: Props) {
-  const [language, setLanguage] = useState("jpn+eng");
+  const [language, setLanguage] = useState("chi_auto+eng");
   const [wholeChapter, setWholeChapter] = useState(false);
   const [skipExisting, setSkipExisting] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);

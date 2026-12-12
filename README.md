@@ -6,36 +6,34 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.2 (Linux)
+## Статус релиза 1.4.3 (Linux)
 
-- **OCR:** адаптивный preprocessing (contrast/binarize/invert/upscale), выбор
-  лучшего прохода по confidence, очистка мусорных регионов страницы, реальные
-  тесты на главе 69 (баблы, credits, титул, инверсия, вертикальный CJK).
-  Мультирегион: OCR-область сохраняется как регион страницы, повторное
-  распознавание отредактированного текста требует подтверждения.
-- **Перевод:** бесплатный офлайн-сценарий с одной кнопкой установки
-  `zh→en + en→ru`; сохранение абзацев; установка старых Argos-пакетов
-  (`ja_en` без `config.json`, с `shared_vocabulary.txt`); понятное сообщение
-  вместо 400 от публичного LibreTranslate.
-- Сохранены все изменения 1.4.0/1.4.1: вертикальный CJK, CJK-склейка, целевой
-  язык, повторы, `▁`, dirty-флаг, v1.3.3 UI-исправления.
-- Clippy: **0** предупреждений.
-- Frontend: **306** тестов PASS; Rust: **201** PASS, 23 ignored. Реально
-  пройдены: OCR 20 страниц, бабл/credits/титул, вертикальный JP/CN, zh→ru,
-  ja→ru, абзацы, установка реального `ja_en`, перевод в network namespace.
-- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.2.md](docs/ACCEPTANCE_TEST_V1.4.2.md),
-  готовность — [docs/RELEASE_READINESS_V1.4.2.md](docs/RELEASE_READINESS_V1.4.2.md),
-  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.2.md](docs/DEVELOPMENT_REPORT_V1.4.2.md).
-- Формат `.zpproj` совместим с 1.0.0–1.3.2.
+- **OCR:** авто-выбор китайского письма `chi_auto` — упрощённая модель, затем
+  традиционная только при явном выигрыше. Исправлен дефект `畫→书/另`: CER
+  традиционного титула главы 69 снизился с 1.107 до 0.393, `本漫畫…免費`
+  читается правильно. Preprocessing, вертикальный CJK и очистка мусора
+  сохранены.
+- **Несколько OCR-рамок:** выбор, перетаскивание, изменение размера, удаление,
+  распознавание одной/всех выбранных рамок с прогрессом и отменой.
+- **Экспорт подтверждён реальными файлами:** PNG, JPEG, ZIP, CBZ; проверены
+  сигнатуры, порядок страниц и неизменность исходной ленты.
+- **Офлайн-перевод:** реальные Argos `zh_en` 1.9, `en_ru` 1.9, `ja_en` 1.1;
+  zh→ru, ja→ru, абзацы, длинный диалог и глоссарий PASS.
+- **Стресс-тесты 20/50/100 страниц:** импорт 153/364/704 мс, экспорт PNG
+  344/881/1702 мс, пик RAM 196/442/790 МБ.
+- Frontend: **313** тестов PASS; Rust: **206** PASS + 26 ignored; Clippy 0;
+  release config 15/15.
+- Приёмка — [docs/acceptance-v1.4.3/ACCEPTANCE_TEST_V1.4.3.md](docs/acceptance-v1.4.3/ACCEPTANCE_TEST_V1.4.3.md),
+  benchmark — [docs/acceptance-v1.4.3/OCR_BENCHMARK.md](docs/acceptance-v1.4.3/OCR_BENCHMARK.md),
+  ограничения — [releases/1.4.3/KNOWN_LIMITATIONS.md](releases/1.4.3/KNOWN_LIMITATIONS.md).
 - **Linux-only релиз.** Windows GUI/NSIS не проверялся; декоративные шрифты
-  всё ещё ограничены моделью Tesseract; GUI-экспорт до файлов и updater
-  остаются ограничениями.
-- Релиз 1.4.2: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
-  (DEB, AppImage, SHA256SUMS). Релизы 1.4.1, 1.4.0 и 1.3.2 не перезаписываются:
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.1
+  всё ещё ограничены моделью; GUI-экспорт до папки — PARTIAL; updater не
+  подписан.
+- Релизы 1.4.2 и старше не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
 
-Что нового в 1.4.2 — см. [CHANGELOG.md](CHANGELOG.md) и
-[releases/1.4.2/RELEASE_NOTES.md](releases/1.4.2/RELEASE_NOTES.md).
+Что нового в 1.4.3 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.3/RELEASE_NOTES.md](releases/1.4.3/RELEASE_NOTES.md).
 
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
