@@ -276,6 +276,20 @@ fn network_failure(provider: &str, error: &reqwest::Error) -> MtFailure {
 
 async fn translate_libretranslate(http: &Client, request: &MtRequest) -> Result<String, MtFailure> {
     let base = endpoint_or_default(&request.endpoint, "https://libretranslate.com");
+    let has_key = request
+        .api_key
+        .as_deref()
+        .map(|key| !key.trim().is_empty())
+        .unwrap_or(false);
+    // The public instance now answers 400 "get an API key" for anonymous
+    // requests. Explain the free alternative instead of showing that opaque
+    // provider error.
+    if !has_key && base.contains("libretranslate.com") {
+        return Err(MtFailure::permanent(
+            "Публичный LibreTranslate требует API-ключ. Бесплатный вариант — \
+             офлайн-модели в разделе «Переводчик» или свой сервер LibreTranslate.",
+        ));
+    }
     let source = if request.source.trim().is_empty() || request.source == "auto" {
         "auto".to_string()
     } else {

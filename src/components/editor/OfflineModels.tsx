@@ -92,6 +92,15 @@ export default function OfflineModels({ onChanged, onMessage }: Props) {
   }, []);
 
   const required = ["zh", "ja", "ko", "en"];
+  const zhEn = models.find((model) => model.fromCode === "zh" && model.toCode === "en");
+  const enRu = models.find((model) => model.fromCode === "en" && model.toCode === "ru");
+  const quickReady = Boolean(zhEn?.installed && enRu?.installed);
+  const quickSize = (zhEn?.sizeBytes ?? 0) + (enRu?.sizeBytes ?? 0);
+
+  const installChineseRussian = async () => {
+    if (zhEn && !zhEn.installed) await install(zhEn);
+    if (enRu && !enRu.installed) await install(enRu);
+  };
   const highlighted = models.filter(
     (model) => required.includes(model.fromCode) || required.includes(model.toCode)
   );
@@ -141,6 +150,24 @@ export default function OfflineModels({ onChanged, onMessage }: Props) {
         {status ? <span>{status.installedPairs.length} уст.</span> : null}
       </summary>
       <div className="mt-1 space-y-1">
+        <div className="text-[9px] text-muted">
+          Бесплатно и без API-ключа. Модели работают офлайн после загрузки.
+        </div>
+        {zhEn && enRu && !quickReady ? (
+          <button
+            className="btn h-7 w-full text-[10px]"
+            disabled={busyPair !== null}
+            onClick={() => void installChineseRussian()}
+          >
+            <Download size={12} /> Китайский → русский через англ.
+            {quickSize ? ` (${formatMb(quickSize)})` : ""}
+          </button>
+        ) : null}
+        {quickReady ? (
+          <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[9px] text-emerald-300">
+            Китайский → русский готов: zh→en + en→ru установлены.
+          </div>
+        ) : null}
         {loading && <div className="text-[10px] text-muted">Загрузка списка…</div>}
         {error && (
           <div className="rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10px] text-red-300">

@@ -554,6 +554,24 @@ fn libretranslate_reports_http_error() {
     );
 }
 
+/// The public LibreTranslate instance must not produce an opaque 400 when no
+/// key is set; the user is pointed to the free offline path.
+#[test]
+fn libretranslate_public_endpoint_without_key_is_explained() {
+    let request = crate::mt::MtRequest {
+        provider: crate::mt::MtProvider::Libretranslate,
+        endpoint: "https://libretranslate.com".into(),
+        api_key: None,
+        source: "zh".into(),
+        target: "ru".into(),
+        text: "你好".into(),
+    };
+    let error = tauri::async_runtime::block_on(crate::mt::translate_with(&test_client(), request))
+        .expect_err("public endpoint without a key must be rejected");
+    assert!(error.contains("офлайн"), "error was {error}");
+    assert!(error.contains("API-ключ"), "error was {error}");
+}
+
 /// A transient 500 must be retried and the next successful response used.
 #[test]
 fn libretranslate_retries_a_transient_server_error() {
