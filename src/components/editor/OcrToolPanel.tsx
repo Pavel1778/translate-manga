@@ -39,6 +39,7 @@ interface Props {
 // Languages the OCR tool offers, in the order they are most useful for manga.
 // `+eng` is appended when a language benefits from Latin mixed in.
 const OCR_LANGUAGES: Array<{ code: string; label: string }> = [
+  { code: "chi_auto+eng", label: "Китайский (авто: упр./трад.) + англ." },
   { code: "chi_sim+eng", label: "Китайский (упр.) + англ." },
   { code: "chi_tra+eng", label: "Китайский (трад.) + англ." },
   { code: "jpn+eng", label: "Японский + англ." },
@@ -79,7 +80,10 @@ export default function OcrToolPanel({
     const available = new Set(status?.languages ?? []);
     return OCR_LANGUAGES.map((entry) => {
       const primary = entry.code.split("+")[0];
-      const ok = available.size === 0 || available.has(primary);
+      const ok =
+        available.size === 0 ||
+        available.has(primary) ||
+        (primary === "chi_auto" && (available.has("chi_sim") || available.has("chi_tra")));
       return { ...entry, available: ok };
     });
   }, [status]);

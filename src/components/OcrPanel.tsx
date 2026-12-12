@@ -21,6 +21,7 @@ interface Props {
   onClean: (ids: string[]) => void;
   onClear: () => void;
   onRecognizeRegions: (ids: string[]) => void;
+  onDeleteRegion: (id: string) => void;
   recognizeBusy: boolean;
   recognizeProgress: { done: number; total: number } | null;
   onCancelRecognize: () => void;
@@ -48,6 +49,7 @@ export default function OcrPanel({
   onClean,
   onClear,
   onRecognizeRegions,
+  onDeleteRegion,
   recognizeBusy,
   recognizeProgress,
   onCancelRecognize,
@@ -90,11 +92,29 @@ export default function OcrPanel({
                 value={language}
                 onChange={(event) => setLanguage(event.target.value)}
               >
-                {["jpn+eng", "chi_sim+eng", "jpn", "chi_sim", "eng", "rus"].map((code) => (
-                  <option key={code} value={code} disabled={!status.languages.includes(code.split("+")[0])}>
-                    {code}
-                  </option>
-                ))}
+                {[
+                  "chi_auto+eng",
+                  "chi_sim+eng",
+                  "chi_tra+eng",
+                  "jpn+eng",
+                  "chi_auto",
+                  "chi_sim",
+                  "chi_tra",
+                  "jpn",
+                  "eng",
+                  "rus",
+                ].map((code) => {
+                  const primary = code.split("+")[0];
+                  const available =
+                    primary === "chi_auto"
+                      ? status.languages.includes("chi_sim") || status.languages.includes("chi_tra")
+                      : status.languages.includes(primary);
+                  return (
+                    <option key={code} value={code} disabled={!available}>
+                      {code}
+                    </option>
+                  );
+                })}
               </select>
               <span className="text-muted">{status.version ?? ""}</span>
             </div>
@@ -315,10 +335,30 @@ export default function OcrPanel({
                 className="btn h-6 px-1.5"
                 onClick={(event) => {
                   event.stopPropagation();
+                  onRecognizeRegions([region.id]);
+                }}
+                title="Распознать только эту рамку"
+              >
+                <FileScan size={12} /> Распознать
+              </button>
+              <button
+                className="btn h-6 px-1.5"
+                onClick={(event) => {
+                  event.stopPropagation();
                   onClean([region.id]);
                 }}
               >
                 Очистить
+              </button>
+              <button
+                className="btn h-6 px-1.5 text-rose-300"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDeleteRegion(region.id);
+                }}
+                title="Удалить эту рамку (изображение не меняется)"
+              >
+                <Trash2 size={12} />
               </button>
             </div>
           </div>
