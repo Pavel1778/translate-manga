@@ -32,7 +32,7 @@
 | GUI: inline-редактор | PASS |
 | GUI: Split View | PASS |
 | GUI: экспорт до файлов | PARTIAL (диалог) |
-| Windows Rust CI | **PASS** — 200 PASS, 23 ignored (run 48991074377) |
+| Windows Rust CI | **PASS** — 200 PASS, 23 ignored (runs 48991074377, 48991686962) |
 | Windows GUI/NSIS | BLOCKED |
 | Updater signing | BLOCKED |
 | Linux DEB/AppImage | см. раздел ниже |

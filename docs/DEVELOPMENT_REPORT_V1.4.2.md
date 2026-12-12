@@ -116,3 +116,17 @@ network namespace.
 - GUI-экспорт до файлов не автоматизирован.
 - Updater не подписан.
 - Качество pivot на длинных текстах не измерено.
+
+
+## 9. Git и публикация
+
+- Ветка `feature/v1.4.2-functional-quality` → PR #10 (merged).
+- `main` = `fa8e5ae`; аннотированный тег `v1.4.2` → `c4ca980` → `fa8e5ae`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
+- CI: 48991074377 (6e5a20a) и 48991686962 (fa8e5ae) — success; Windows
+  200 PASS, 23 ignored.
+- Ассеты: DEB 6 254 704 Б (`2e29fcec…`), AppImage 97 200 632 Б
+  (`3b3d5685…`), SHA256SUMS, KNOWN_LIMITATIONS.
+- Скачанные из релиза файлы проверены `sha256sum -c` → оба OK.
+- Release-workflow по тегу отменён до публикации, чтобы не прикладывать
+  непроверенный Windows EXE/NSIS; Linux-релиз опубликован вручную.

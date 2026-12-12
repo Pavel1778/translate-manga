@@ -2,7 +2,11 @@
 
 ## Вердикт
 
-**READY FOR REVIEW** — PR #10, CI success (Linux/Windows/frontend/config).
+**RELEASED — WITH LIMITATIONS.**
+
+Опубликован: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.2
+(тег `v1.4.2` → `c4ca980` → commit `fa8e5ae`). Теги 1.4.1 и старше не
+перезаписывались. CI fa8e5ae — success (Linux/Windows/frontend/config).
 
 ## Release Gate
 
