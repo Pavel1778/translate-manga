@@ -920,5 +920,22 @@ PARTIAL. VERIFIED ставится только после реального т
 
 ## 1.4.1-08. Windows GUI/NSIS, updater, GUI-экспорт
 
-- **Статус:** PARTIAL/BLOCKED — как в 1.4.0; Windows Rust CI PASS, GUI/NSIS
-  не запускались; updater без ключей; GUI-экспорт проверен до диалога.
+- **GUI-экспорт:** PASS в v1.4.1 agent-2: созданы `001.jpg` и `gui-chapter.zip`
+  (`docs/acceptance-v1.4.1/agent2-export-files.jpg`).
+- **Windows GUI/NSIS:** BLOCKED — GUI/NSIS не запускались, Rust CI PASS.
+- **Updater:** BLOCKED — нет production-ключей.
+
+## 1.4.1-09. Отмена новой вставки текста оставляла dirty=true
+
+- **Обнаружено:** agent-2, v1.4.1.
+- **Описание:** `insertItemAndEdit` ставит dirty=true; при `Escape`
+  `finishTextEdit(cancel=true)` восстанавливал items/OCR/переводы/группы, но
+  не пересчитывал dirty. Объект исчезал, история была чистой, статус оставался
+  «Не сохранено».
+- **Исправление:** в cancel-ветке вызывается `isDirtyAfterHistory` с текущим
+  индексом истории и подписью документа.
+- **Тест:** `src/lib/dirty.test.ts` — «cancelled fresh insert restores the
+  saved snapshot».
+- **GUI:** `agent2-cancelled-insert-clean.jpg`,
+  `agent2-ocr-insert-escape-clean.jpg`.
+- **Статус:** FIXED_VERIFIED.
