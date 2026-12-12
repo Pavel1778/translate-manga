@@ -182,3 +182,18 @@ PR #9 (`agent-2/v1.4.1: clear dirty flag on cancelled text insert`) открыт
 - Отмена offline-перевода не прерывает backend.
 - Updater не подписан.
 - AppImage >100 МБ в git не кладётся.
+
+## 9. Артефакты 1.4.3
+
+- DEB: `releases/1.4.3/zato-pereveli-studio_1.4.3_amd64.deb`,
+  4 468 696 Б, SHA256 `7b94d3d9e5980166a732dec163eb3289d1987ef5cbbbc8d2f73cf2c8e872172f`.
+- AppImage: `releases/1.4.3/zato-pereveli-studio_1.4.3_amd64.AppImage`,
+  97 200 632 Б, SHA256 `abda9532fffb5a149902e2a2923a6e1d6ab19c893906e27b066a58a5e0156d63`.
+  В git не кладётся (`.gitignore: releases/*/*.AppImage`), заливается в Release.
+- `releases/1.4.3/SHA256SUMS.txt` создан и проверен `sha256sum -c`.
+- DEB распакован (`dpkg-deb -x`), `ldd` не нашёл отсутствующих библиотек,
+  бинарник запущен под Xvfb с главой 69 (82 стр.) — версия `v1.4.3`.
+- AppImage запущен под Xvfb (`APPIMAGE_EXTRACT_AND_RUN=1`, FUSE нет) с главой
+  69 — версия `v1.4.3`, 82 стр.
+- Скриншоты запуска: `docs/acceptance-v1.4.3/v143_appimage.jpg`,
+  `v143_deb.jpg`.
