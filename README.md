@@ -49,6 +49,7 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 - **UI:** исправлена обрезка текста в select/input панели «Переводчик».
 - Frontend: **316** тестов PASS; Rust: **211** PASS + 29 ignored; Clippy 0;
   release config 15/15.
+- Релиз 1.4.4: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.4
 - Приёмка — [docs/ACCEPTANCE_TEST_V1.4.4.md](docs/ACCEPTANCE_TEST_V1.4.4.md),
   готовность — [docs/RELEASE_READINESS_V1.4.4.md](docs/RELEASE_READINESS_V1.4.4.md),
   отчёт — [docs/DEVELOPMENT_REPORT_V1.4.4.md](docs/DEVELOPMENT_REPORT_V1.4.4.md).
