@@ -196,8 +196,12 @@ export const offlineMtInstall = (fromCode: string, toCode: string, downloadUrl: 
 export const offlineMtRemove = (fromCode: string, toCode: string) =>
   invoke<void>("offline_mt_remove", { fromCode, toCode });
 
-export const offlineMtTranslate = (fromCode: string, toCode: string, text: string) =>
-  invoke<string>("offline_mt_translate", { fromCode, toCode, text });
+export const offlineMtTranslate = (
+  fromCode: string,
+  toCode: string,
+  text: string,
+  glossary: GlossaryEntry[] = []
+) => invoke<string>("offline_mt_translate", { fromCode, toCode, text, glossary });
 
 export const historyRect = (index: number) =>
   invoke<[number, number, number, number] | null>("history_rect", { index });
