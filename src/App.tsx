@@ -78,6 +78,7 @@ import {
   type AppSettings,
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
+import { isDirtyAfterHistory } from "./lib/dirty";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
 import {
   applyGlossary,
@@ -487,6 +488,7 @@ export default function App() {
   const textEditBeforeGroupsRef = useRef<ItemGroup[] | null>(null);
   const textEditOriginalRef = useRef<string>("");
   const textEditIsNewRef = useRef(false);
+  const savedStateRef = useRef<{ index: number; signature: string } | null>(null);
 
   itemsRef.current = items;
   selectionRef.current = selection;
@@ -515,6 +517,37 @@ export default function App() {
   layerListRef.current = layerList;
   activeLayerIdRef.current = activeLayerId;
   editingTextIdRef.current = editingTextId;
+
+  const documentSignature = useCallback(
+    () =>
+      JSON.stringify({
+        items: itemsRef.current,
+        groups: groupsRef.current,
+        ocr: ocrRegionsRef.current,
+        translations: translationsRef.current,
+        layers: layerListRef.current,
+        glossary: glossaryRef.current,
+        versions: versionsRef.current,
+        meta: metaRef.current,
+      }),
+    []
+  );
+
+  const markSaved = useCallback(() => {
+    savedStateRef.current = {
+      index: historyRef.current.index,
+      signature: documentSignature(),
+    };
+    setDirty(false);
+  }, [documentSignature]);
+
+  useEffect(() => {
+    if (!doc) return;
+    savedStateRef.current = {
+      index: historyRef.current.index,
+      signature: documentSignature(),
+    };
+  }, [doc?.path, projectPath, documentSignature]);
 
   const selectedItem = useMemo(() => {
     const id = selectedIds[selectedIds.length - 1];
@@ -897,11 +930,17 @@ export default function App() {
       }
       historyRef.current = result.state;
       setHistory(result.state);
-      setDirty(true);
+      setDirty(
+        isDirtyAfterHistory(
+          savedStateRef.current,
+          historyRef.current.index,
+          documentSignature()
+        )
+      );
     } catch (error) {
       notify(`Не удалось отменить действие: ${String(error)}`);
     }
-  }, [applyDocInfo, notify, refreshDocument]);
+  }, [applyDocInfo, documentSignature, notify, refreshDocument]);
 
   const redo = useCallback(async () => {
     coalesceRef.current = null;
@@ -950,11 +989,17 @@ export default function App() {
       }
       historyRef.current = result.state;
       setHistory(result.state);
-      setDirty(true);
+      setDirty(
+        isDirtyAfterHistory(
+          savedStateRef.current,
+          historyRef.current.index,
+          documentSignature()
+        )
+      );
     } catch (error) {
       notify(`Не удалось повторить действие: ${String(error)}`);
     }
-  }, [applyDocInfo, notify, refreshDocument]);
+  }, [applyDocInfo, documentSignature, notify, refreshDocument]);
 
   const deleteSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -2019,14 +2064,14 @@ export default function App() {
       );
       projectPathRef.current = saved;
       setProjectPath(saved);
-      setDirty(false);
+      markSaved();
       notify(`Проект сохранён: ${saved}`);
     } catch (error) {
       notify(`Не удалось сохранить проект: ${String(error)}`);
     } finally {
       setBusy(null);
     }
-  }, [collectMeta, notify]);
+  }, [collectMeta, markSaved, notify]);
 
   const chooseExportDirectory = useCallback(async () => {
     const selected = await openDialog({
