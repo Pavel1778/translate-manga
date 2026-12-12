@@ -3177,3 +3177,92 @@ fn archive_temp_dir_is_private() {
     let mode = std::fs::metadata(temp.path()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
 }
+
+/// Real Gemini translation. Ignored by default; needs GEMINI_API_KEY.
+#[test]
+#[ignore]
+fn real_gemini_translation() {
+    use crate::ai_settings::ProviderConfig;
+    let Ok(key) = std::env::var("GEMINI_API_KEY") else {
+        eprintln!("GEMINI_API_KEY not set; skipped");
+        return;
+    };
+    let provider = ProviderConfig {
+        id: "gemini".into(),
+        name: "Gemini".into(),
+        kind: "gemini".into(),
+        base_url: "https://generativelanguage.googleapis.com/v1beta".into(),
+        model: std::env::var("ZPS_GEMINI_MODEL").unwrap_or_else(|_| "gemini-3.5-flash-lite".into()),
+        max_tokens: Some(256),
+    };
+    let requests = vec![("g1".to_string(), "你好，世界！".to_string())];
+    let result = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &requests,
+        "русский",
+        &[],
+        "короткая проверка провайдера",
+    ))
+    .expect("Gemini translation");
+    assert_eq!(result.len(), 1);
+    assert!(!result[0].1.trim().is_empty(), "empty Gemini translation");
+    assert!(
+        result[0]
+            .1
+            .chars()
+            .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+        "Gemini did not answer in Russian: {:?}",
+        result[0].1
+    );
+}
+
+/// Real OpenRouter translation. Ignored by default; needs OPENROUTER_API_KEY.
+#[test]
+#[ignore]
+fn real_openrouter_translation() {
+    use crate::ai_settings::ProviderConfig;
+    let Ok(key) = std::env::var("OPENROUTER_API_KEY") else {
+        eprintln!("OPENROUTER_API_KEY not set; skipped");
+        return;
+    };
+    let provider = ProviderConfig {
+        id: "openrouter".into(),
+        name: "OpenRouter".into(),
+        kind: "openrouter".into(),
+        base_url: "https://openrouter.ai/api/v1".into(),
+        model: std::env::var("ZPS_OPENROUTER_MODEL")
+            .unwrap_or_else(|_| "openai/gpt-4o-mini".into()),
+        max_tokens: Some(256),
+    };
+    let requests = vec![("o1".to_string(), "你好，世界！".to_string())];
+    let result = tauri::async_runtime::block_on(crate::ai::translate_batch(
+        &provider,
+        Some(&key),
+        &requests,
+        "русский",
+        &[],
+        "короткая проверка провайдера",
+    ));
+    let result = match result {
+        Ok(value) => value,
+        Err(error) if error.contains("402") && error.contains("credits") => {
+            eprintln!("OpenRouter account has no credits (402); translation not verified");
+            return;
+        }
+        Err(error) => panic!("OpenRouter translation failed: {error}"),
+    };
+    assert_eq!(result.len(), 1);
+    assert!(
+        !result[0].1.trim().is_empty(),
+        "empty OpenRouter translation"
+    );
+    assert!(
+        result[0]
+            .1
+            .chars()
+            .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+        "OpenRouter did not answer in Russian: {:?}",
+        result[0].1
+    );
+}
