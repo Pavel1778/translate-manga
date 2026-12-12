@@ -648,9 +648,56 @@ fn translate_block(
     ))
 }
 
+/// CTranslate2 models are trained on short sequences (typically 512 tokens).
+/// A whole page or chapter sent in one call is silently truncated by the
+/// decoder, so long input is split on sentence boundaries first. The limit is
+/// conservative: CJK glyphs are roughly one token each.
+const OFFLINE_CHUNK_CHARS: usize = 400;
+
+/// Translate one paragraph, splitting it further only when it exceeds the
+/// model's safe input length.
+fn translate_paragraph<F>(text: &str, translate: &mut F) -> Result<String, String>
+where
+    F: FnMut(&str) -> Result<String, String>,
+{
+    let chunks = crate::mt::chunk_text_with_breaks(text, OFFLINE_CHUNK_CHARS);
+    if chunks.len() <= 1 {
+        return translate(text);
+    }
+    let mut translated = Vec::with_capacity(chunks.len());
+    for chunk in &chunks {
+        if chunk.text.trim().is_empty() {
+            translated.push(String::new());
+        } else {
+            translated.push(translate(&chunk.text)?);
+        }
+    }
+    Ok(crate::mt::join_translations(&chunks, &translated))
+}
+
+/// Split blank-line separated paragraphs and feed each one to `translate`.
+/// A page keeps its paragraph structure; an over-long paragraph is split on
+/// sentence boundaries because CTranslate2 silently truncates input beyond its
+/// token limit.
+fn translate_text<F>(text: &str, translate: &mut F) -> Result<String, String>
+where
+    F: FnMut(&str) -> Result<String, String>,
+{
+    if text.contains("\n\n") {
+        let mut translated = Vec::new();
+        for paragraph in text.split("\n\n") {
+            if paragraph.trim().is_empty() {
+                translated.push(String::new());
+            } else {
+                translated.push(translate_paragraph(paragraph, translate)?);
+            }
+        }
+        return Ok(translated.join("\n\n"));
+    }
+    translate_paragraph(text, translate)
+}
+
 /// Translate offline, using the English pivot when there is no direct model.
-/// Blank-line separated paragraphs are translated separately so a long page
-/// keeps its paragraph structure instead of collapsing into one run-on line.
 pub fn translate(
     cache: &TranslatorCache,
     from: &str,
@@ -663,18 +710,7 @@ pub fn translate(
     if from == to {
         return Ok(text.to_string());
     }
-    if text.contains("\n\n") {
-        let mut translated = Vec::new();
-        for paragraph in text.split("\n\n") {
-            if paragraph.trim().is_empty() {
-                translated.push(String::new());
-            } else {
-                translated.push(translate_block(cache, from, to, paragraph)?);
-            }
-        }
-        return Ok(translated.join("\n\n"));
-    }
-    translate_block(cache, from, to, text)
+    translate_text(text, &mut |chunk| translate_block(cache, from, to, chunk))
 }
 
 /// Global translator cache used by the Tauri commands.
@@ -728,7 +764,50 @@ mod tests {
     }
 
     #[test]
+    fn long_text_is_split_into_model_sized_chunks() {
+        let text = "这是一个很长的句子。".repeat(120);
+        let chunks = crate::mt::chunk_text_with_breaks(&text, OFFLINE_CHUNK_CHARS);
+        assert!(chunks.len() > 1, "long text must not be sent in one call");
+        assert!(chunks
+            .iter()
+            .all(|chunk| chunk.text.chars().count() <= OFFLINE_CHUNK_CHARS));
+        let rejoined: String = chunks.iter().map(|chunk| chunk.text.as_str()).collect();
+        assert_eq!(rejoined, text, "chunking must not drop or reorder text");
+    }
+
+    #[test]
+    fn paragraphs_are_translated_separately() {
+        // Short paragraphs must reach the model as separate calls, otherwise
+        // the decoder drops one of them; the blank line must survive.
+        let mut calls = Vec::new();
+        let out = translate_text("你好世界。\n\n这是漫画对话。", &mut |chunk| {
+            calls.push(chunk.to_string());
+            Ok(format!("[{chunk}]"))
+        })
+        .unwrap();
+        assert_eq!(calls, vec!["你好世界。", "这是漫画对话。"]);
+        assert_eq!(out, "[你好世界。]\n\n[这是漫画对话。]");
+    }
+
+    #[test]
+    fn long_paragraphs_are_split_before_the_model_call() {
+        let long = "这是一个很长的句子。".repeat(120);
+        let mut calls = Vec::new();
+        let out = translate_text(&long, &mut |chunk| {
+            calls.push(chunk.to_string());
+            Ok(chunk.to_string())
+        })
+        .unwrap();
+        assert!(calls.len() > 1, "long paragraph must be split");
+        assert!(calls
+            .iter()
+            .all(|chunk| chunk.chars().count() <= OFFLINE_CHUNK_CHARS));
+        assert_eq!(out.replace("\n\n", ""), long);
+    }
+
+    #[test]
     fn missing_model_is_a_clear_error() {
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
         let cache = Mutex::new(BTreeMap::new());
         std::env::set_var("ZPS_DATA_DIR", "/tmp/zps-mt-test-empty");
         let result = translate(&cache, "zh", "ru", "你好");
@@ -902,12 +981,43 @@ mod tests {
             eprintln!("ZPS_MT_MODELS not set; skipped");
             return;
         };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
         std::env::set_var("ZPS_DATA_DIR", &dir);
         let cache = Mutex::new(BTreeMap::new());
         let ru = translate(&cache, "zh", "ru", "你好世界。\n\n这是漫画对话。").unwrap();
         std::env::remove_var("ZPS_DATA_DIR");
         eprintln!("zh->ru paragraphs: {ru:?}");
         assert!(ru.contains("\n\n"), "paragraph break lost: {ru:?}");
+    }
+
+    /// A long paragraph must be chunked instead of silently truncated.
+    #[test]
+    #[ignore]
+    fn offline_mt_real_translates_long_paragraph() {
+        let Ok(dir) = std::env::var("ZPS_MT_MODELS") else {
+            eprintln!("ZPS_MT_MODELS not set; skipped");
+            return;
+        };
+        let _guard = MODEL_ENV_LOCK.lock().unwrap();
+        std::env::set_var("ZPS_DATA_DIR", &dir);
+        let cache = Mutex::new(BTreeMap::new());
+        let source = "这是一个很长的句子，用来检查长段落不会被截断。".repeat(20);
+        let ru = translate(&cache, "zh", "ru", &source).unwrap();
+        std::env::remove_var("ZPS_DATA_DIR");
+        let cyrillic = ru
+            .chars()
+            .filter(|c| ('\u{0400}'..='\u{04FF}').contains(c))
+            .count();
+        let sample: String = ru.chars().take(120).collect();
+        eprintln!(
+            "long zh->ru: {} chars, sample={:?}",
+            ru.chars().count(),
+            sample
+        );
+        assert!(
+            cyrillic > 50,
+            "long translation looks truncated ({cyrillic} Cyrillic chars): {ru:?}"
+        );
     }
 
     /// Install a real Argos package that omits config.json (ja_en 1.1).
