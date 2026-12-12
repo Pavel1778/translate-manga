@@ -111,6 +111,7 @@ import {
 } from "./lib/history";
 import { cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
 import { pageIndexAtViewportCenter } from "./lib/pageViewport";
+import { buildDirtySnapshot, isDirtySnapshot } from "./lib/dirtyState";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
 import { cursorStore, fpsStore } from "./lib/readouts";
@@ -340,6 +341,8 @@ export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
   const [dirty, setDirty] = useState(false);
+  const [savedTick, setSavedTick] = useState(0);
+  const savedSnapshotRef = useRef<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<
@@ -512,6 +515,66 @@ export default function App() {
   layerListRef.current = layerList;
   activeLayerIdRef.current = activeLayerId;
   editingTextIdRef.current = editingTextId;
+
+  // Dirty must describe the document relative to the last save, not merely
+  // "something happened": undo back to the saved state must clear it.
+  const documentSignature = useCallback(
+    () =>
+      buildDirtySnapshot({
+        doc: docRef.current
+          ? {
+              rev: docRef.current.rev,
+              width: docRef.current.width,
+              height: docRef.current.height,
+              pages: docRef.current.pages,
+              title: docRef.current.title,
+            }
+          : null,
+        items: itemsRef.current,
+        groups: groupsRef.current,
+        layerList: layerListRef.current,
+        layers: layersRef.current,
+        ocr: ocrRegionsRef.current,
+        translations: translationsRef.current,
+        glossary: glossaryRef.current,
+        versions: versionsRef.current,
+        meta: metaRef.current,
+      }),
+    []
+  );
+
+  const markSaved = useCallback(() => {
+    setDirty(false);
+    setSavedTick((value) => value + 1);
+  }, []);
+
+  useEffect(() => {
+    if (savedTick === 0) return;
+    savedSnapshotRef.current = documentSignature();
+    setDirty(false);
+  }, [documentSignature, savedTick]);
+
+  useEffect(() => {
+    if (!savedSnapshotRef.current) return;
+    setDirty(isDirtySnapshot(savedSnapshotRef.current, documentSignature()));
+  }, [
+    documentSignature,
+    doc,
+    items,
+    groups,
+    layerList,
+    layers,
+    ocrRegions,
+    translations,
+    glossary,
+    versions,
+    meta,
+  ]);
+
+  const refreshDirty = useCallback(() => {
+    if (!savedSnapshotRef.current) return;
+    setDirty(isDirtySnapshot(savedSnapshotRef.current, documentSignature()));
+  }, [documentSignature]);
 
   const selectedItem = useMemo(() => {
     const id = selectedIds[selectedIds.length - 1];
@@ -894,11 +957,11 @@ export default function App() {
       }
       historyRef.current = result.state;
       setHistory(result.state);
-      setDirty(true);
+      refreshDirty();
     } catch (error) {
       notify(`Не удалось отменить действие: ${String(error)}`);
     }
-  }, [applyDocInfo, notify, refreshDocument]);
+  }, [applyDocInfo, notify, refreshDocument, refreshDirty]);
 
   const redo = useCallback(async () => {
     coalesceRef.current = null;
@@ -947,11 +1010,11 @@ export default function App() {
       }
       historyRef.current = result.state;
       setHistory(result.state);
-      setDirty(true);
+      refreshDirty();
     } catch (error) {
       notify(`Не удалось повторить действие: ${String(error)}`);
     }
-  }, [applyDocInfo, notify, refreshDocument]);
+  }, [applyDocInfo, notify, refreshDocument, refreshDirty]);
 
   const deleteSelected = useCallback(() => {
     const ids = selectedIdsRef.current;
@@ -1632,14 +1695,14 @@ export default function App() {
       setCropRect(null);
       setSplitPreview(null);
       setRev(info.rev);
-      setDirty(false);
+      markSaved();
       notify("Новый документ создан");
     } catch (error) {
       notify(`Не удалось создать документ: ${String(error)}`);
     } finally {
       setBusy(null);
     }
-  }, [dirty, notify]);
+  }, [dirty, markSaved, notify]);
 
   const addLayer = useCallback(() => {
     const layer = createLayer(layerListRef.current, newId());
@@ -1807,7 +1870,7 @@ export default function App() {
         setGlossary([]);
         setVersions([]);
         setSelectedRegionId(null);
-        setDirty(false);
+        markSaved();
         setSelection(null);
         setMaskPoints([]);
         setRev(0);
@@ -1824,7 +1887,7 @@ export default function App() {
         setBusy(null);
       }
     },
-    [notify, recursiveImport]
+    [markSaved, notify, recursiveImport]
   );
 
   const selectPage = useCallback((page: PageInfo, index: number) => {
@@ -1919,7 +1982,7 @@ export default function App() {
       setHistory({ entries: [], index: 0 });
       historyRef.current = { entries: [], index: 0 };
       setRev(info.rev);
-      setDirty(false);
+      markSaved();
       setSelection(null);
       setMaskPoints([]);
       setSelectedIds([]);
@@ -1930,7 +1993,7 @@ export default function App() {
     } finally {
       setBusy(null);
     }
-  }, [notify]);
+  }, [markSaved, notify]);
 
   const saveProject = useCallback(async (forceNewPath = false) => {
     if (!docRef.current) return;
@@ -1954,14 +2017,14 @@ export default function App() {
       );
       projectPathRef.current = saved;
       setProjectPath(saved);
-      setDirty(false);
+      markSaved();
       notify(`Проект сохранён: ${saved}`);
     } catch (error) {
       notify(`Не удалось сохранить проект: ${String(error)}`);
     } finally {
       setBusy(null);
     }
-  }, [collectMeta, notify]);
+  }, [collectMeta, markSaved, notify]);
 
   const chooseExportDirectory = useCallback(async () => {
     const selected = await openDialog({
