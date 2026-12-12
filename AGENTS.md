@@ -406,3 +406,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Скриншоты — `docs/acceptance-v1.4.5/`.
 - Открыто: dirty-after-open (OPEN/NOT_TESTED), batch GUI (PARTIAL),
   Windows GUI/NSIS и IME (BLOCKED), updater signing (BLOCKED).
+- Релиз 1.4.5: `main` `519a685`, тег `v1.4.5` → `62c6e94` → `519a685`,
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5 (DEB,
+  AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
+  CI `main` run 49033709919 — success.
