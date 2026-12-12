@@ -389,7 +389,10 @@ fn weighted_score(regions: &[OcrRegion]) -> f32 {
             // Whitespace is not recognition: newlines between lines must not
             // make a horizontal pass look richer than a vertical one.
             let chars = region.text.chars().filter(|ch| !ch.is_whitespace()).count() as f32;
-            chars * (region.confidence.max(0.0) / 100.0)
+            // The additive floor keeps a correct but low-confidence glyph (a
+            // single character can score 0) from losing to a shorter pass,
+            // while confidence still dominates for longer noisy output.
+            chars * (region.confidence.max(0.0) / 100.0 + 0.2)
         })
         .sum()
 }
@@ -797,6 +800,20 @@ mod tests {
         let result = recognize_region(&image, "jpn").expect("vertical OCR must run");
         assert!(
             result.text.replace(' ', "").contains("こんにちは"),
+            "unexpected text: {:?}",
+            result.text
+        );
+    }
+
+    /// Real vertical Chinese OCR. Requires `tesseract-ocr-chi-sim-vert`.
+    #[test]
+    #[ignore]
+    fn ocr_region_reads_vertical_chinese() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/vertical_chinese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_region(&image, "chi_sim").expect("vertical OCR must run");
+        assert!(
+            result.text.replace(' ', "").contains("中国文字"),
             "unexpected text: {:?}",
             result.text
         );

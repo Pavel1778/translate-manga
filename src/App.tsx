@@ -482,6 +482,9 @@ export default function App() {
   const activeLayerIdRef = useRef(activeLayerId);
   const editingTextIdRef = useRef(editingTextId);
   const textEditBeforeRef = useRef<Item[] | null>(null);
+  const textEditBeforeTranslationsRef = useRef<TranslationItem[] | null>(null);
+  const textEditBeforeOcrRef = useRef<OcrRegion[] | null>(null);
+  const textEditBeforeGroupsRef = useRef<ItemGroup[] | null>(null);
   const textEditOriginalRef = useRef<string>("");
   const textEditIsNewRef = useRef(false);
 
@@ -1040,6 +1043,61 @@ export default function App() {
     deleteSelected();
   }, [copySelected, deleteSelected, notify]);
 
+  const beginTextEdit = useCallback(
+    (
+      item: TextItem,
+      isNew = false,
+      beforeOverride?: Item[],
+      context?: {
+        beforeTranslations?: TranslationItem[];
+        beforeOcr?: OcrRegion[];
+        beforeGroups?: ItemGroup[];
+      }
+    ) => {
+      textEditBeforeRef.current = beforeOverride ?? itemsRef.current;
+      textEditBeforeTranslationsRef.current = context?.beforeTranslations ?? null;
+      textEditBeforeOcrRef.current = context?.beforeOcr ?? null;
+      textEditBeforeGroupsRef.current = context?.beforeGroups ?? null;
+      textEditOriginalRef.current = item.text;
+      textEditIsNewRef.current = isNew;
+      editingTextIdRef.current = item.id;
+      setEditingTextId(item.id);
+      setSelectedIds([item.id]);
+      setMode("text-edit");
+    },
+    []
+  );
+
+  /**
+   * Insert a text item and open the inline editor in one step. History is
+   * recorded on commit, so cancelling a fresh insert leaves no orphan entry.
+   */
+  const insertItemAndEdit = useCallback(
+    (
+      item: TextItem,
+      options?: { translations?: TranslationItem[] }
+    ) => {
+      const beforeItems = itemsRef.current;
+      const beforeTranslations = translationsRef.current;
+      const beforeOcr = ocrRegionsRef.current;
+      const beforeGroups = groupsRef.current;
+      const nextItems = normalizeItemLayers([...beforeItems, item], layerListRef.current);
+      itemsRef.current = nextItems;
+      setItems(nextItems);
+      if (options?.translations) {
+        translationsRef.current = options.translations;
+        setTranslations(options.translations);
+      }
+      setDirty(true);
+      beginTextEdit(item, true, beforeItems, {
+        beforeTranslations,
+        beforeOcr,
+        beforeGroups,
+      });
+    },
+    [beginTextEdit]
+  );
+
   /** Create a text block with the given text on the current page. */
   const pasteTextBlock = useCallback(
     (text: string) => {
@@ -1058,11 +1116,10 @@ export default function App() {
         ...textStyleRef.current,
         layer: "text",
       };
-      updateItems([...itemsRef.current, item], "Вставка текста");
-      setSelectedIds([item.id]);
+      insertItemAndEdit(item);
       notify("Текст вставлен из буфера обмена");
     },
-    [notify, updateItems]
+    [insertItemAndEdit, notify]
   );
 
   /**
@@ -1232,19 +1289,6 @@ export default function App() {
     }
   }, []);
 
-  const beginTextEdit = useCallback(
-    (item: TextItem, isNew = false, beforeOverride?: Item[]) => {
-      textEditBeforeRef.current = beforeOverride ?? itemsRef.current;
-      textEditOriginalRef.current = item.text;
-      textEditIsNewRef.current = isNew;
-      editingTextIdRef.current = item.id;
-      setEditingTextId(item.id);
-      setSelectedIds([item.id]);
-      setMode("text-edit");
-    },
-    []
-  );
-
   const updateTextDraft = useCallback((id: string, text: string) => {
     const next = itemsRef.current.map((item) =>
       item.id === id ? ({ ...item, text } as Item) : item
@@ -1258,12 +1302,28 @@ export default function App() {
       const id = editingTextIdRef.current;
       if (!id) return;
       const before = textEditBeforeRef.current ?? itemsRef.current;
+      const beforeTranslations =
+        textEditBeforeTranslationsRef.current ?? translationsRef.current;
+      const beforeOcr = textEditBeforeOcrRef.current ?? ocrRegionsRef.current;
+      const beforeGroups = textEditBeforeGroupsRef.current ?? groupsRef.current;
       const after = itemsRef.current;
       const item = after.find((entry) => entry.id === id);
       const empty = !item || (item.kind === "text" && item.text.trim().length === 0);
       if (cancel || (textEditIsNewRef.current && empty)) {
         itemsRef.current = before;
         setItems(before);
+        if (textEditBeforeTranslationsRef.current) {
+          translationsRef.current = beforeTranslations;
+          setTranslations(beforeTranslations);
+        }
+        if (textEditBeforeOcrRef.current) {
+          ocrRegionsRef.current = beforeOcr;
+          setOcrRegions(beforeOcr);
+        }
+        if (textEditBeforeGroupsRef.current) {
+          groupsRef.current = beforeGroups;
+          setGroups(beforeGroups);
+        }
       } else {
         const final = empty ? after.filter((entry) => entry.id !== id) : after;
         const nextGroups = pruneGroups(groupsRef.current, final);
@@ -1272,17 +1332,20 @@ export default function App() {
           : translationsRef.current;
         const changed =
           JSON.stringify(before) !== JSON.stringify(final) ||
-          nextTranslations !== translationsRef.current ||
-          nextGroups !== groupsRef.current;
+          nextTranslations !== beforeTranslations ||
+          nextGroups !== beforeGroups ||
+          ocrRegionsRef.current !== beforeOcr;
         if (changed) {
           pushHistory({
             type: "vector",
             before,
             after: final,
-            beforeGroups: groupsRef.current,
+            beforeGroups,
             afterGroups: nextGroups,
-            beforeTranslations: translationsRef.current,
+            beforeTranslations,
             afterTranslations: nextTranslations,
+            beforeOcr,
+            afterOcr: ocrRegionsRef.current,
             label: textEditIsNewRef.current ? "Добавлен текст" : "Изменение текста",
           });
         }
@@ -1299,6 +1362,9 @@ export default function App() {
       editingTextIdRef.current = null;
       setEditingTextId(null);
       textEditBeforeRef.current = null;
+      textEditBeforeTranslationsRef.current = null;
+      textEditBeforeOcrRef.current = null;
+      textEditBeforeGroupsRef.current = null;
       textEditIsNewRef.current = false;
       setMode("idle");
       if (!cancel) {
@@ -1363,8 +1429,10 @@ export default function App() {
       if (next === "crop") {
         setCropRect(selectionRef.current ?? null);
       } else if (next === "ocr") {
-        // The OCR tool reuses the selection rectangle; keep whatever the user
-        // already drew instead of wiping it when they switch to OCR.
+        // Selecting OCR opens its panel and keeps the rectangle the user
+        // already drew; the tool is useless without the panel visible.
+        setCropRect(selectionRef.current ?? null);
+        setRightTab("ocr");
       } else {
         setCropRect(null);
       }
@@ -2574,11 +2642,10 @@ export default function App() {
         fontSize,
         layer: "text",
       };
-      updateItems([...itemsRef.current, item], "Вставка перевода");
-      setSelectedIds([item.id]);
+      insertItemAndEdit(item);
       setTool("select");
     },
-    [updateItems]
+    [insertItemAndEdit]
   );
 
   const sendChat = useCallback(
@@ -3115,14 +3182,10 @@ export default function App() {
           ? { ...translation, itemId: item.id, updatedAt: Date.now() }
           : translation
       );
-      commitContent(
-        { items: [...itemsRef.current, item], translations: nextTranslations },
-        "Текст из OCR"
-      );
-      setSelectedIds([item.id]);
+      insertItemAndEdit(item, { translations: nextTranslations });
       notify("Текстовый объект создан");
     },
-    [commitContent, notify]
+    [insertItemAndEdit, notify]
   );
 
   const ensureTranslations = useCallback((ids: string[]) => {
@@ -3305,13 +3368,9 @@ export default function App() {
           ? { ...value, itemId: item.id, updatedAt: Date.now() }
           : value
       );
-      commitContent(
-        { items: [...itemsRef.current, item], translations: nextTranslations },
-        "Текст из перевода"
-      );
-      setSelectedIds([item.id]);
+      insertItemAndEdit(item, { translations: nextTranslations });
     },
-    [commitContent]
+    [insertItemAndEdit]
   );
 
   const cleanRegionIds = useCallback(
