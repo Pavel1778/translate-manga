@@ -1610,3 +1610,20 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 
 - **Статус:** без изменений: Windows GUI BLOCKED, Windows/macOS IME
   NOT TESTED, updater BLOCKED.
+
+## v1.4.9 / full application audit pointer (2026-12-13)
+
+Полный объединённый реестр всех исторических пунктов теперь ведётся в
+`docs/MASTER_ISSUE_REGISTRY.md` (178 пунктов). Этот файл сохранён как
+исторический источник; старые разделы не удалялись.
+
+Новые дефекты полного аудита:
+
+- **AUDIT-01 (P0):** открытие другой главы/проекта/ZIP и New заменяли документ
+  без Save/Discard/Cancel. Исправлено `guardDirty` + `UnsavedChangesModal`.
+- **AUDIT-02 (P1):** `savedStateRef` не инициализировался после open/new с тем
+  же path. Исправлено `documentEpoch`.
+- **AUDIT-03 (P0):** recovery мог стать «saved» после Undo. Исправлено
+  `savedOnLoadRef=false`.
+
+Подробности и вердикт: `docs/FULL_APPLICATION_AUDIT_REPORT.md`.

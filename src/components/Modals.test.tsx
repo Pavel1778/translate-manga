@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ClosePromptModal, RestoreWorkspaceModal } from "./Modals";
+import { ClosePromptModal, RestoreWorkspaceModal, UnsavedChangesModal } from "./Modals";
 
 describe("RestoreWorkspaceModal", () => {
   it("restores or declines a valid workspace", () => {
@@ -79,5 +79,44 @@ describe("ClosePromptModal", () => {
     expect(
       (screen.getByText("Закрыть без сохранения") as HTMLButtonElement).disabled
     ).toBe(true);
+  });
+});
+
+describe("UnsavedChangesModal", () => {
+  it("offers save, discard and cancel before replacing a document", () => {
+    const onSave = vi.fn();
+    const onDiscard = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <UnsavedChangesModal
+        action="открыть другую главу"
+        onSave={onSave}
+        onDiscard={onDiscard}
+        onCancel={onCancel}
+      />
+    );
+    expect(screen.getByText(/открыть другую главу/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Сохранить и продолжить"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Не сохранять"));
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Отмена"));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables actions while saving", () => {
+    render(
+      <UnsavedChangesModal
+        action="открыть проект"
+        busy
+        onSave={vi.fn()}
+        onDiscard={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    expect(
+      (screen.getByText("Сохранить и продолжить") as HTMLButtonElement).disabled
+    ).toBe(true);
+    expect((screen.getByText("Не сохранять") as HTMLButtonElement).disabled).toBe(true);
   });
 });

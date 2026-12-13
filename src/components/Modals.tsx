@@ -861,3 +861,50 @@ export function RestoreWorkspaceModal({
     </Overlay>
   );
 }
+
+/** Save/discard/cancel prompt before replacing the current document. */
+export function UnsavedChangesModal({
+  action,
+  busy,
+  onSave,
+  onDiscard,
+  onCancel,
+}: {
+  action: string;
+  busy?: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Overlay onClose={onCancel} width="max-w-md">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-body">
+          <AlertTriangle size={16} className="text-amber-400" />
+          Несохранённые изменения
+        </div>
+        <button className="icon-btn h-8 w-8" title="Отмена" onClick={onCancel}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="space-y-4 p-4 text-xs text-body">
+        <p>
+          Перед тем как {action}, нужно сохранить текущие изменения. Иначе они будут
+          потеряны.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="btn" onClick={onCancel} disabled={busy}>
+            Отмена
+          </button>
+          <button className="btn" onClick={onDiscard} disabled={busy}>
+            Не сохранять
+          </button>
+          <button className="btn btn-primary" onClick={onSave} disabled={busy}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : null}
+            Сохранить и продолжить
+          </button>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
