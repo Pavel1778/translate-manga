@@ -57,7 +57,7 @@ Details and procedures: `docs/acceptance-v1.4.7/IME.md`.
 ## Stress
 
 `docs/acceptance-v1.4.7/PERFORMANCE.md`: 20/50/82/100 pages, import
-146/422/693/685 ms, export 338/843/1415/1660 ms, RSS 200/441/674/790 MB.
+146/354/578/708 ms, export 337/855/1353/1708 ms, RSS 203/452/682/807 MB.
 
 ## Blocked / not tested
 

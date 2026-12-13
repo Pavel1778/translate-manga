@@ -23,7 +23,7 @@ OCR-качество, реальная IME-композиция и безопа�
 
 ## Проверено
 
-- Frontend **321** тест PASS; Rust **222** PASS + 32 ignored; Clippy 0;
+- Frontend **322** тест PASS; Rust **225** PASS + 32 ignored; Clippy 0;
   fmt PASS; `npm audit` 0; `cargo audit` 0 vulnerabilities; config 15/15.
 - Реальный OCR: 82 страницы, title/bubble/credits/vertical, export 6 форматов,
   save/open 800×41240.

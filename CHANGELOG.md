@@ -27,11 +27,11 @@ OCR scoring, реальная IME и безопасность зависимос
 
 ### Проверено
 
-- Frontend 321 PASS; Rust 222 PASS + 32 ignored; Clippy 0; fmt PASS;
+- Frontend 322 PASS; Rust 225 PASS + 32 ignored; Clippy 0; fmt PASS;
   npm audit 0; cargo audit 0 vulnerabilities; config 15/15.
 - 82 страницы OCR, save/open, export 6 форматов; offline MT 8 PASS.
-- Стресс 20/50/82/100: импорт 146/422/693/685 мс, экспорт
-  338/843/1415/1660 мс, RSS 200/441/674/790 МБ.
+- Стресс 20/50/82/100: импорт 146/354/578/708 мс, экспорт
+  337/855/1353/1708 мс, RSS 203/452/682/807 МБ.
 
 ### Ограничения
 
