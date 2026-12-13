@@ -463,7 +463,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Windows: `.github/workflows/windows-installer.yml` собирает NSIS на
   `windows-latest`, проверяет артефакт и делает silent install/uninstall.
   GUI acceptance всё ещё BLOCKED (нет KVM/desktop).
-- Стресс 20/50/82/100: импорт 146/422/693/685 мс, экспорт PNG
-  338/843/1415/1660 мс, RSS 200/441/674/790 МБ; OCR 20 стр. 20.9 с.
-- Тесты: frontend 321, Rust 222 + 32 ignored, offline MT 8, Clippy 0,
+- Стресс 20/50/82/100: импорт 146/354/578/708 мс, экспорт PNG
+  337/855/1353/1708 мс, RSS 203/452/682/807 МБ; OCR 20 стр. 18.4 с.
+- Тесты: frontend 322, Rust 225 + 32 ignored, offline MT 8, Clippy 0,
   config 15/15; real export 82 стр. 6 форматов PASS.
