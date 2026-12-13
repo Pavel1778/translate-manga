@@ -41,7 +41,7 @@ fn image_hash(image: &RgbImage) -> u64 {
 }
 
 fn previous_original_hash(directory: &Path) -> Option<u64> {
-    let bytes = std::fs::read(directory.join("project.json")).ok()?;
+    let bytes = read_manifest(&directory.join("project.json")).ok()?;
     let manifest: Value = serde_json::from_slice(&bytes).ok()?;
     manifest
         .get("original_hash")
@@ -121,8 +121,6 @@ pub fn save_project(
         .sync_all()
         .map_err(|error| format!("Не удалось синхронизировать clean.png: {error}"))?;
     drop(clean_file);
-    std::fs::rename(&clean_temporary, &clean_path)
-        .map_err(|error| format!("Не удалось заменить clean.png: {error}"))?;
 
     let original_path = directory.join("original.jpg");
     let original_hash = image_hash(original);
@@ -142,6 +140,11 @@ pub fn save_project(
         std::fs::rename(&original_temporary, &original_path)
             .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
     }
+    // Only replace the old clean layer after every new file has been encoded:
+    // a disk-full error while encoding original.jpg must leave the previous
+    // project intact.
+    std::fs::rename(&clean_temporary, &clean_path)
+        .map_err(|error| format!("Не удалось заменить clean.png: {error}"))?;
 
     let saved_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -177,6 +180,20 @@ pub fn save_project(
 }
 
 const MAX_PROJECT_PIXELS: u64 = 250_000_000;
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
+
+fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|error| format!("Не удалось открыть project.json: {error}"))?;
+    if metadata.len() > MAX_MANIFEST_BYTES {
+        return Err(format!(
+            "project.json слишком большой: {} МБ (лимит {} МБ)",
+            metadata.len() / (1024 * 1024),
+            MAX_MANIFEST_BYTES / (1024 * 1024)
+        ));
+    }
+    std::fs::read(path).map_err(|error| format!("Не удалось прочитать project.json: {error}"))
+}
 
 fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
     let reader = image::ImageReader::open(path)
@@ -217,8 +234,7 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
             directory.display()
         ));
     }
-    let manifest_bytes = std::fs::read(&manifest_path)
-        .map_err(|error| format!("Не удалось прочитать project.json: {error}"))?;
+    let manifest_bytes = read_manifest(&manifest_path)?;
     let manifest: Value = serde_json::from_slice(&manifest_bytes)
         .map_err(|error| format!("Повреждён project.json: {error}"))?;
     if manifest
@@ -294,7 +310,7 @@ pub fn inspect(directory: &Path) -> ProjectSummary {
             items: 0,
         };
     }
-    let manifest: Value = match std::fs::read(&manifest_path)
+    let manifest: Value = match read_manifest(&manifest_path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
     {

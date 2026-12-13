@@ -108,6 +108,27 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 Что нового в 1.4.5 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.5/RELEASE_NOTES.md](releases/1.4.5/RELEASE_NOTES.md).
 
+## Статус релиза 1.4.6 (Linux)
+
+Независимый аудит v1.4.5 и hardening.
+
+- **Undo/Redo:** coalescing не может перезаписать чужую запись истории;
+  сохранение/открытие сбрасывают незавершённую транзакцию.
+- **Сохранность:** clean.png заменяется только после кодирования original.jpg;
+  `project.json` читается с лимитом 64 МБ.
+- **Экспорт:** scale из IPC ограничен 0.1–4.0 (OOM-защита); перезапись файлов
+  по-прежнему запрещена.
+- **Offline MT:** лимиты glossary payload.
+- Frontend: **322** теста PASS; Rust: **224** PASS + 31 ignored; Clippy 0;
+  config 15/15.
+- Релиз 1.4.6: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.6
+- Приёмка — [docs/ACCEPTANCE_TEST_V1.4.6.md](docs/ACCEPTANCE_TEST_V1.4.6.md),
+  готовность — [docs/RELEASE_READINESS_V1.4.6.md](docs/RELEASE_READINESS_V1.4.6.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.6.md](docs/DEVELOPMENT_REPORT_V1.4.6.md).
+
+Что нового в 1.4.6 — см. [CHANGELOG.md](CHANGELOG.md) и
+[releases/1.4.6/RELEASE_NOTES.md](releases/1.4.6/RELEASE_NOTES.md).
+
 Подробности: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md),
 [docs/V2-REPORT.md](docs/V2-REPORT.md), [docs/AUDIT-V2.md](docs/AUDIT-V2.md),
 [docs/RELEASE.md](docs/RELEASE.md), [docs/WINDOWS.md](docs/WINDOWS.md),
