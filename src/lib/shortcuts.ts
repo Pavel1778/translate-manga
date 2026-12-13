@@ -29,6 +29,14 @@ export type ShortcutId =
   | "view.zoomOut"
   | "view.grid"
   | "view.compare"
+  | "window.new"
+  | "window.page"
+  | "window.original"
+  | "window.translation"
+  | "window.close"
+  | "window.next"
+  | "window.syncZoom"
+  | "window.syncPan"
   | "help.shortcuts"
   | `tool.${Tool}`;
 
@@ -134,6 +142,16 @@ export function shortcutFor(event: KeyboardEvent): ShortcutId | null {
   if (ctrl && !event.shiftKey && key === "g") return "edit.group";
   if (ctrl && event.shiftKey && key === "l") return "view.theme";
   if (ctrl && event.shiftKey && key === "h") return "help.shortcuts";
+  // Window commands deliberately avoid Ctrl+Shift+D/G (Split View and
+  // ungroup) and every plain Ctrl shortcut used by the editor.
+  if (ctrl && event.shiftKey && key === "n") return "window.new";
+  if (ctrl && event.shiftKey && key === "p") return "window.page";
+  if (ctrl && event.shiftKey && key === "m") return "window.original";
+  if (ctrl && event.shiftKey && key === "t") return "window.translation";
+  if (ctrl && event.shiftKey && key === "w") return "window.close";
+  if (ctrl && !event.shiftKey && event.key === "Tab") return "window.next";
+  if (ctrl && event.shiftKey && key === "0") return "window.syncZoom";
+  if (ctrl && event.shiftKey && key === "9") return "window.syncPan";
   if (ctrl && (key === "=" || key === "+")) return "view.zoomIn";
   if (ctrl && key === "-") return "view.zoomOut";
   if (ctrl && key === "0") return "view.fit";
@@ -159,6 +177,14 @@ export interface ShortcutDescription {
 }
 
 export const SHORTCUT_REFERENCE: ShortcutDescription[] = [
+  { keys: "Ctrl+Shift+D", label: "Split View: оригинал и результат" },
+  { keys: "Ctrl+Shift+N", label: "Открыть сравнение в новом окне" },
+  { keys: "Ctrl+Shift+P", label: "Открыть текущую страницу в новом окне" },
+  { keys: "Ctrl+Shift+M", label: "Открыть оригинал в новом окне" },
+  { keys: "Ctrl+Shift+T", label: "Открыть перевод в новом окне" },
+  { keys: "Ctrl+Shift+W", label: "Закрыть активное дополнительное окно" },
+  { keys: "Ctrl+Tab", label: "Переключить активное окно" },
+  { keys: "Ctrl+Shift+0 / Ctrl+Shift+9", label: "Синхронизация масштаба / панорамирования" },
   { keys: "Ctrl+Z", label: "Отменить" },
   { keys: "Ctrl+Shift+Z / Ctrl+Y", label: "Повторить" },
   { keys: "Ctrl+X / Ctrl+C / Ctrl+V", label: "Вырезать / копировать / вставить" },
