@@ -397,20 +397,22 @@ fn install_archive_with_limits(
         let entry = zip
             .by_index(index)
             .map_err(|error| format!("Ошибка чтения архива: {error}"))?;
+        let raw_name = entry
+            .name()
+            .map_err(|error| format!("Ошибка имени в архиве модели: {error}"))?
+            .to_string();
         if entry
             .unix_mode()
             .map(|mode| mode & 0o170000 == 0o120000)
             .unwrap_or(false)
         {
             return Err(format!(
-                "Символическая ссылка в архиве модели: {}",
-                entry.name()
+                "Символическая ссылка в архиве модели: {raw_name}"
             ));
         }
         let Some(name) = entry.enclosed_name() else {
             return Err(format!(
-                "Небезопасный путь в архиве модели: {}",
-                entry.name()
+                "Небезопасный путь в архиве модели: {raw_name}"
             ));
         };
         let name_str = name.to_string_lossy().replace('\\', "/");

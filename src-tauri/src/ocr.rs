@@ -612,19 +612,31 @@ fn language_candidates(language: &str) -> Vec<String> {
     }
 }
 
-/// Character count weighted by confidence. A pass that hallucinates many
-/// low-confidence glyphs must not beat a clean, shorter read.
+/// Glyph count weighted by confidence and text quality. Punctuation and
+/// segmentation artifacts must not make a longer, wrong read beat a shorter one:
+/// `格 | 头 ，` used to outrank the correct vertical `抬头` only because it had
+/// four non-whitespace characters. Only alphanumeric/CJK glyphs count, scaled by
+/// the share of real glyphs in the read.
 fn weighted_score(regions: &[OcrRegion]) -> f32 {
     regions
         .iter()
         .map(|region| {
-            // Whitespace is not recognition: newlines between lines must not
-            // make a horizontal pass look richer than a vertical one.
-            let chars = region.text.chars().filter(|ch| !ch.is_whitespace()).count() as f32;
+            let mut glyphs = 0.0f32;
+            let mut total = 0.0f32;
+            for ch in region.text.chars().filter(|ch| !ch.is_whitespace()) {
+                total += 1.0;
+                if ch.is_alphanumeric() {
+                    glyphs += 1.0;
+                }
+            }
+            if total == 0.0 {
+                return 0.0;
+            }
+            let quality = glyphs / total;
             // The additive floor keeps a correct but low-confidence glyph (a
             // single character can score 0) from losing to a shorter pass,
             // while confidence still dominates for longer noisy output.
-            chars * (region.confidence.max(0.0) / 100.0 + 0.2)
+            glyphs * (region.confidence.max(0.0) / 100.0 + 0.2) * quality
         })
         .sum()
 }
@@ -1010,7 +1022,16 @@ fn pick_language_read(reads: Vec<LanguageRead>) -> Option<LanguageRead> {
         .position(|read| read.language.starts_with("chi_tra"));
     match (simplified, traditional) {
         (Some(sim), Some(tra)) => {
-            let use_traditional = reads[tra].confidence >= reads[sim].confidence + 8.0;
+            // Vertical simplified and traditional models can disagree on script
+            // while reading the same glyph count; the traditional model often
+            // reports higher confidence even on a simplified source. Keep a
+            // readable simplified read when both agree structurally instead of
+            // rewriting 中国文字 as 中國文字.
+            let same_glyphs = cjk_count(&reads[sim].regions) == cjk_count(&reads[tra].regions);
+            let simplified_is_readable =
+                reads[sim].confidence >= 50.0 && cjk_count(&reads[sim].regions) >= 2;
+            let use_traditional = reads[tra].confidence >= reads[sim].confidence + 8.0
+                && !(same_glyphs && simplified_is_readable);
             let chosen = if use_traditional { tra } else { sim };
             Some(reads.into_iter().nth(chosen).expect("chosen read"))
         }
@@ -1346,6 +1367,20 @@ mod tests {
     }
 
     #[test]
+    fn weighted_score_does_not_reward_punctuation_clutter() {
+        // `格 | 头 ，` (four non-whitespace chars) used to outrank a clean
+        // two-glyph read at the same confidence.
+        let noisy = vec![test_region("格 | 头 ，", 45.2)];
+        let clean = vec![test_region("格头", 45.2)];
+        assert!(
+            weighted_score(&clean) >= weighted_score(&noisy),
+            "clean={} noisy={}",
+            weighted_score(&clean),
+            weighted_score(&noisy)
+        );
+    }
+
+    #[test]
     fn otsu_threshold_separates_dark_and_light_pixels() {
         let mut image = RgbImage::from_pixel(10, 10, Rgb([250, 250, 250]));
         for y in 0..5 {
@@ -1653,6 +1688,19 @@ mod tests {
             "unexpected text: {:?}",
             result.text
         );
+    }
+
+    /// Auto script selection must not rewrite a readable simplified vertical
+    /// column as traditional just because chi_tra_vert is more confident.
+    #[test]
+    #[ignore]
+    fn ocr_region_reads_vertical_chinese_auto_stays_simplified() {
+        let bytes = include_bytes!("../tests/fixtures/ocr/vertical_chinese.png");
+        let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+        let result = recognize_region(&image, "chi_auto").expect("vertical auto OCR");
+        let text = result.text.replace(' ', "");
+        assert!(text.contains("中国文字"), "unexpected text: {text:?}");
+        assert!(!text.contains("中國文字"), "script was rewritten: {text:?}");
     }
 
     /// Real vertical Chinese OCR. Requires `tesseract-ocr-chi-sim-vert`.

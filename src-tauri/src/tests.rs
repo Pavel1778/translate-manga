@@ -446,7 +446,7 @@ fn export_writes_png_and_cbz_with_ordered_pages() {
     let mut names = Vec::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).unwrap();
-        names.push(entry.name().to_string());
+        names.push(entry.name().unwrap().to_string());
         let mut header = [0u8; 2];
         entry.read_exact(&mut header).unwrap();
         assert_eq!(header, [0xff, 0xd8], "CBZ entry is not JPEG");
