@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Loader2, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, RefreshCw, X } from "lucide-react";
 import { aiModels, aiTestConnection } from "../lib/api";
 import { AI_TARGET_LANGUAGES } from "../lib/mt";
 import {
@@ -749,6 +749,54 @@ export function ExportResultModal({
           </button>
           <button className="btn btn-primary" onClick={onClose}>
             Закрыть
+          </button>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
+/**
+ * Shown when the OS asks to close the editor with unsaved changes. The Rust
+ * backend prevents the close until one of these actions is chosen.
+ */
+export function ClosePromptModal({
+  busy,
+  onSave,
+  onDiscard,
+  onCancel,
+}: {
+  busy?: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Overlay onClose={onCancel} width="max-w-md">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-body">
+          <AlertTriangle size={16} className="text-amber-400" />
+          Несохранённые изменения
+        </div>
+        <button className="icon-btn h-8 w-8" title="Отмена" onClick={onCancel}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="space-y-4 p-4 text-xs text-body">
+        <p>
+          В документе есть изменения, которые ещё не сохранены. Сохранить их перед
+          закрытием?
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button className="btn" onClick={onCancel} disabled={busy}>
+            Отмена
+          </button>
+          <button className="btn" onClick={onDiscard} disabled={busy}>
+            Закрыть без сохранения
+          </button>
+          <button className="btn btn-primary" onClick={onSave} disabled={busy}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : null}
+            Сохранить и закрыть
           </button>
         </div>
       </div>
