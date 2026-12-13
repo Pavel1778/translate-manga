@@ -2,6 +2,7 @@ pub mod ai;
 pub mod ai_settings;
 pub mod archive;
 pub mod cleaner;
+pub mod documents;
 pub mod exporter;
 pub mod mt;
 pub mod ocr;
@@ -709,6 +710,7 @@ async fn save_project(
         if let Ok(mut current) = state.current_project.lock() {
             *current = Some(saved.display().to_string());
         }
+        documents::set_active_project_path(&state, Some(saved.display().to_string()));
         let _ = recovery::mark_saved(&saved);
         Ok(saved.display().to_string())
     })
@@ -768,6 +770,213 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+#[derive(Serialize)]
+struct DocSummaryDto {
+    id: String,
+    title: String,
+    active: bool,
+    project_path: Option<String>,
+    source_path: Option<String>,
+}
+
+#[derive(Serialize)]
+struct DocOpenProjectResult {
+    doc_id: String,
+    reused: bool,
+    info: Option<ProjectInfo>,
+}
+
+#[derive(Serialize)]
+struct DocOpenChapterResult {
+    doc_id: String,
+    reused: bool,
+    info: Option<ChapterInfo>,
+}
+
+#[derive(Serialize)]
+struct DocNewResult {
+    doc_id: String,
+    info: DocInfo,
+}
+
+#[tauri::command]
+fn doc_list(state: State<'_, AppState>) -> Vec<DocSummaryDto> {
+    documents::list(&state)
+        .into_iter()
+        .map(|entry| DocSummaryDto {
+            id: entry.id,
+            title: entry.title,
+            active: entry.active,
+            project_path: entry.project_path,
+            source_path: entry.source_path,
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn doc_activate(state: State<'_, AppState>, doc_id: String) -> Result<(), String> {
+    documents::activate(&state, &doc_id)
+}
+
+#[tauri::command]
+fn doc_close(state: State<'_, AppState>, doc_id: String) -> Result<(), String> {
+    documents::close(&state, &doc_id)
+}
+
+/// Restore a previously active document after a failed open so the editor never
+/// ends up with an empty live slot while a tab still exists.
+fn restore_after_failure(app: &tauri::AppHandle, previous: Option<String>) {
+    if let Some(previous) = previous {
+        let state = app.state::<AppState>();
+        let _ = documents::activate(&state, &previous);
+    }
+}
+
+/// Open a `.zpproj` as a document. If the path is already open, switch to the
+/// existing in-memory document instead of reloading (which would drop unsaved
+/// edits). `stash_active` keeps the previously live document.
+#[tauri::command]
+async fn doc_open_project(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<DocOpenProjectResult, String> {
+    let previous = {
+        let state = app.state::<AppState>();
+        if let Some(existing) = documents::find_by_path(&state, &path) {
+            if documents::active_id(&state).as_deref() != Some(existing.as_str()) {
+                documents::stash_active(&state)?;
+                documents::activate(&state, &existing)?;
+            }
+            return Ok(DocOpenProjectResult {
+                doc_id: existing,
+                reused: true,
+                info: None,
+            });
+        }
+        let previous = documents::active_id(&state);
+        documents::stash_active(&state)?;
+        previous
+    };
+    match open_project(app.clone(), path.clone()).await {
+        Ok(info) => {
+            let state = app.state::<AppState>();
+            let doc_id =
+                documents::register_active(&state, info.title.clone(), Some(path.clone()), None)?;
+            Ok(DocOpenProjectResult {
+                doc_id,
+                reused: false,
+                info: Some(info),
+            })
+        }
+        Err(error) => {
+            restore_after_failure(&app, previous);
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+async fn doc_open_chapter(
+    app: tauri::AppHandle,
+    path: String,
+    recursive: bool,
+) -> Result<DocOpenChapterResult, String> {
+    let previous = {
+        let state = app.state::<AppState>();
+        if let Some(existing) = documents::find_by_path(&state, &path) {
+            if documents::active_id(&state).as_deref() != Some(existing.as_str()) {
+                documents::stash_active(&state)?;
+                documents::activate(&state, &existing)?;
+            }
+            return Ok(DocOpenChapterResult {
+                doc_id: existing,
+                reused: true,
+                info: None,
+            });
+        }
+        let previous = documents::active_id(&state);
+        documents::stash_active(&state)?;
+        previous
+    };
+    match open_chapter(app.clone(), path.clone(), recursive).await {
+        Ok(info) => {
+            let state = app.state::<AppState>();
+            let doc_id =
+                documents::register_active(&state, info.title.clone(), None, Some(path.clone()))?;
+            Ok(DocOpenChapterResult {
+                doc_id,
+                reused: false,
+                info: Some(info),
+            })
+        }
+        Err(error) => {
+            restore_after_failure(&app, previous);
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+async fn doc_open_archive(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<DocOpenChapterResult, String> {
+    let previous = {
+        let state = app.state::<AppState>();
+        if let Some(existing) = documents::find_by_path(&state, &path) {
+            if documents::active_id(&state).as_deref() != Some(existing.as_str()) {
+                documents::stash_active(&state)?;
+                documents::activate(&state, &existing)?;
+            }
+            return Ok(DocOpenChapterResult {
+                doc_id: existing,
+                reused: true,
+                info: None,
+            });
+        }
+        let previous = documents::active_id(&state);
+        documents::stash_active(&state)?;
+        previous
+    };
+    match open_archive(app.clone(), path.clone()).await {
+        Ok(info) => {
+            let state = app.state::<AppState>();
+            let doc_id =
+                documents::register_active(&state, info.title.clone(), None, Some(path.clone()))?;
+            Ok(DocOpenChapterResult {
+                doc_id,
+                reused: false,
+                info: Some(info),
+            })
+        }
+        Err(error) => {
+            restore_after_failure(&app, previous);
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+fn doc_new_document(
+    app: tauri::AppHandle,
+    width: u32,
+    height: u32,
+) -> Result<DocNewResult, String> {
+    let state = app.state::<AppState>();
+    let previous = documents::active_id(&state);
+    documents::stash_active(&state)?;
+    match new_document(app.state::<AppState>(), width, height) {
+        Ok(info) => {
+            let doc_id = documents::register_active(&state, info.title.clone(), None, None)?;
+            Ok(DocNewResult { doc_id, info })
+        }
+        Err(error) => {
+            restore_after_failure(&app, previous);
+            Err(error)
+        }
+    }
+}
+
 #[tauri::command]
 async fn autosave_project(
     app: tauri::AppHandle,
@@ -811,6 +1020,7 @@ async fn export_chapter(
     items: Vec<Value>,
     archive_name: String,
 ) -> Result<ExportInfo, String> {
+    exporter::reset_cancel();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let guard = state.doc.lock().map_err(|_| lock_error())?;
@@ -1267,6 +1477,13 @@ fn export_directory_is_empty(path: String) -> Result<bool, String> {
     Ok(entries.filter_map(Result::ok).next().is_none())
 }
 
+/// Request cancellation of the running export. The export command checks the
+/// flag between pages and removes partially written output.
+#[tauri::command]
+fn export_cancel() {
+    exporter::request_cancel();
+}
+
 #[tauri::command]
 async fn export_chapter_v2(
     app: tauri::AppHandle,
@@ -1274,6 +1491,7 @@ async fn export_chapter_v2(
     options: exporter::ExportOptions,
     items: Vec<Value>,
 ) -> Result<ExportInfo, String> {
+    exporter::reset_cancel();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let guard = state.doc.lock().map_err(|_| lock_error())?;
@@ -1474,6 +1692,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_chapter,
             open_archive,
+            doc_open_project,
+            doc_open_chapter,
+            doc_open_archive,
+            doc_new_document,
+            doc_list,
+            doc_activate,
+            doc_close,
             startup_path,
             new_document,
             document_info,
@@ -1531,6 +1756,7 @@ pub fn run() {
             clean_regions,
             export_chapter_v2,
             export_directory_is_empty,
+            export_cancel,
             ai_translate_batch,
             mt_translate,
             offline_mt_status,

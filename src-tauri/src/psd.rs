@@ -8,7 +8,53 @@
 use image::{Rgba, RgbaImage};
 use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Removes the temp file on drop unless the write was committed, so a failed
+/// PSD export (ENOSPC, permission denied, cancel) leaves no truncated file.
+struct TempGuard {
+    tmp: PathBuf,
+    final_path: PathBuf,
+    done: bool,
+}
+
+impl TempGuard {
+    fn new(tmp: PathBuf, final_path: PathBuf) -> Self {
+        Self {
+            tmp,
+            final_path,
+            done: false,
+        }
+    }
+
+    fn commit(mut self) -> Result<(), String> {
+        std::fs::rename(&self.tmp, &self.final_path).map_err(|error| {
+            format!(
+                "Не удалось завершить запись {}: {error}",
+                self.final_path.display()
+            )
+        })?;
+        self.done = true;
+        Ok(())
+    }
+}
+
+impl Drop for TempGuard {
+    fn drop(&mut self) {
+        if !self.done {
+            let _ = std::fs::remove_file(&self.tmp);
+        }
+    }
+}
+
+fn temp_sibling(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|value| value.to_os_string())
+        .unwrap_or_default();
+    name.push(format!(".part-{}", std::process::id()));
+    path.with_file_name(name)
+}
 
 pub struct PsdLayer {
     pub name: String,
@@ -182,10 +228,18 @@ pub fn write_psd(
         records.push(0);
     }
 
+    if path.exists() {
+        return Err(format!(
+            "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
+            path.display()
+        ));
+    }
+    let tmp = temp_sibling(path);
+    let guard = TempGuard::new(tmp.clone(), path.to_path_buf());
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(path)
+        .open(&tmp)
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
                 format!(
@@ -248,6 +302,8 @@ pub fn write_psd(
         }
     }
     out.flush().map_err(|e| e.to_string())?;
+    drop(out);
+    guard.commit()?;
     Ok(())
 }
 
