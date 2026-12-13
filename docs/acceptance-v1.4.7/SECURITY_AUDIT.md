@@ -1,4 +1,4 @@
-# Security audit — v1.4.6
+# Security audit — v1.4.7
 
 ## Findings and fixes
 

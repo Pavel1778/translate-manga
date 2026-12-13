@@ -1,11 +1,11 @@
-# OCR benchmark — v1.4.6
+# OCR benchmark — v1.4.7
 
 Real chapter-69 crops and repository fixtures. References were transcribed from
 the original images. CER = Levenshtein over whitespace-stripped text / reference
 length. The benchmark is reproducible with:
 
 ```bash
-python3 scripts/ocr_benchmark.py --dir docs/acceptance-v1.4.6/ocr-benchmark
+python3 scripts/ocr_benchmark.py --dir docs/acceptance-v1.4.7/ocr-benchmark
 ```
 
 `auto` mirrors the app: Simplified first; Traditional replaces it only when it
@@ -31,7 +31,7 @@ a readable Simplified column.
 | outlined_vertical_caption.png | sim | 0.500 | 3 | 11.8 | 127 ms |
 | outlined_vertical_caption.png | **auto** | **0.500** | 3 | 11.8 | 128 ms |
 
-### What changed in v1.4.6
+### What changed in v1.4.7
 
 1. **Punctuation is no longer counted as recognized content.** A noisy
    `格 | 头 ，` read used to beat a clean shorter read because it contained four

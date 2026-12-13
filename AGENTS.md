@@ -427,7 +427,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Урок: перед релизом всегда `git fetch origin` и сверять теги/релизы; при
   коллизии не перезаписывать опубликованное, а добавлять проверки поверх.
 
-## v1.4.6 (2026-12-13, `feature/v1.4.6-ocr-platform-quality`)
+## v1.4.7 (2026-12-13, `feature/v1.4.7-ocr-platform-quality`)
 
 - OCR scoring: `weighted_score` считает только alphanumeric/CJK глифы и
   умножает на долю реальных глифов; пунктуация больше не увеличивает score.
@@ -439,7 +439,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `Result<Cow<str>>`), `serde_json` → 1.0.157; `cargo audit` 0 vulnerabilities.
 - IME: реально проверены IBus Pinyin/Hangul/Mozc под Xvfb. Hangul требует
   режим Hangul (`xdotool key Hangul`), Mozc — `Zenkaku_Hankaku`; Pinyin
-  активируется сразу. Скриншоты — `docs/acceptance-v1.4.6/v146_ime_*`.
+  активируется сразу. Скриншоты — `docs/acceptance-v1.4.7/v146_ime_*`.
 - Windows: `.github/workflows/windows-installer.yml` собирает NSIS на
   `windows-latest`, проверяет артефакт и делает silent install/uninstall.
   GUI acceptance всё ещё BLOCKED (нет KVM/desktop).

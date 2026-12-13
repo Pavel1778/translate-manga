@@ -1386,9 +1386,9 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   `v145_region_*.png`.
 - **Статус:** VERIFIED на опубликованном v1.4.5 (GUI).
 
-## v1.4.6 — OCR scoring, real IME, dependency security
+## v1.4.7 — OCR scoring, real IME, dependency security
 
-### 1.4.6-01. OCR scoring награждал пунктуационный мусор
+### 1.4.7-01. OCR scoring награждал пунктуационный мусор
 
 - **Компонент:** OCR scoring, S2.
 - **Описание:** чтение `格 | 头 ，` (4 non-whitespace символа) обгоняло более
@@ -1400,7 +1400,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   OCR-тесты title/bubble/credits/vertical PASS.
 - **Статус:** FIXED_VERIFIED.
 
-### 1.4.6-02. `chi_auto` переписывал упрощённую вертикаль в традиционную
+### 1.4.7-02. `chi_auto` переписывал упрощённую вертикаль в традиционную
 
 - **Компонент:** OCR script selection, S1.
 - **Описание:** на fixture `中国文字` `chi_tra_vert` даёт `中國文字` с conf 96.5,
@@ -1414,7 +1414,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   `real_chapter_region_ocr_title_line`; benchmark vertical CN CER 0.250→0.000.
 - **Статус:** FIXED_VERIFIED.
 
-### 1.4.6-03. Уязвимые Rust-зависимости
+### 1.4.7-03. Уязвимые Rust-зависимости
 
 - **Компонент:** security/deps, S1.
 - **Описание:** `cargo audit` нашёл 9 уязвимостей: `zip 2.6.1` (critical/high
@@ -1425,7 +1425,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   unmaintained/yanked warnings без patched-релизов.
 - **Статус:** FIXED_VERIFIED.
 
-### 1.4.6-04. Настоящая IME-композиция
+### 1.4.7-04. Настоящая IME-композиция
 
 - **Компонент:** editor/WebKitGTK, S2.
 - **Проверено:** IBus 1.5.32 под Xvfb, реальная композиция:
@@ -1434,12 +1434,12 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   - Japanese Mozc: Zenkaku → `nihongo` → **日本語**;
   - Escape отменяет preedit и оставляет редактор; Ctrl+Enter коммитит блок;
     Ctrl+Z удаляет блок.
-- **Evidence:** `docs/acceptance-v1.4.6/IME.md` и `v146_ime_*.png`.
+- **Evidence:** `docs/acceptance-v1.4.7/IME.md` и `v146_ime_*.png`.
 - **Ограничение:** только Linux/Xvfb; Windows/macOS IME NOT_TESTED. Корейский
   требует CJK-шрифт (проверено с Noto Sans CJK KR).
 - **Статус:** VERIFIED (Linux); Windows/macOS NOT_TESTED.
 
-### 1.4.6-05. Обводочная подпись `抬头`
+### 1.4.7-05. Обводочная подпись `抬头`
 
 - **Компонент:** OCR decorative, S2.
 - **Факт:** raw `chi_sim_vert` читает `7 抬头`, но pipeline вариантов выбирает
@@ -1448,7 +1448,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **Тест:** `ocr_region_reads_outlined_caption` (только non-empty).
 - **Статус:** OPEN.
 
-### 1.4.6-06. Windows GUI/NSIS
+### 1.4.7-06. Windows GUI/NSIS
 
 - **Компонент:** packaging, S2.
 - **Сделано:** добавлен workflow `windows-installer.yml`: NSIS build на
@@ -1457,7 +1457,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **Не сделано:** реальный Windows desktop GUI (нет VM/KVM) — BLOCKED.
 - **Статус:** NSIS build PENDING CI; GUI BLOCKED.
 
-### 1.4.6-07. Качество pivot-перевода
+### 1.4.7-07. Качество pivot-перевода
 
 - **Компонент:** offline MT, S2.
 - **Факт:** Argos не имеет direct `zh→ru`/`ja→ru`; доступен только pivot через
@@ -1465,7 +1465,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **Ограничение:** перевод буквальный; direct-модели требуют конвертации и
   сотен МБ. Статус PARTIAL/OPEN.
 
-### 1.4.6-08. Unmaintained/yanked зависимости
+### 1.4.7-08. Unmaintained/yanked зависимости
 
 - **Компонент:** deps, S3.
 - **Факт:** `chrono`, `paste`, `ttf-parser`, `zbus_names`, `zvariant`, yanked
@@ -1473,7 +1473,7 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **Решение:** задокументировано, не exploitable path в приложении.
 - **Статус:** ACCEPTED.
 
-### 1.4.6-09. Updater signing
+### 1.4.7-09. Updater signing
 
 - **Статус:** BLOCKED — нет production-ключа; безопасный auto-update не
   заявляется.

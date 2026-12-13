@@ -1,4 +1,4 @@
-# IME acceptance — v1.4.6
+# IME acceptance — v1.4.7
 
 Real IBus composition in WebKitGTK under Xvfb, not clipboard insertion.
 
@@ -17,30 +17,30 @@ ibus engine <engine>
 - Engine `pinyin`, selected before the app started.
 - Typed `nihao` → IBus candidate window showed `你好`, candidates 1–9.
 - Space + Enter committed **你好** into the inline editor.
-- Evidence: `v146_ime_pinyin_preedit.png`, `v146_ime_pinyin_commit.png`.
+- Evidence: `v147_ime_pinyin_preedit.png`, `v147_ime_pinyin_commit.png`.
 
 ## Korean — Hangul
 
 - Engine `hangul`. It starts in Latin mode; the Hangul mode key
   (`xdotool key Hangul`, equivalent to Alt_R) is required.
 - Typed `gksrmf` → preedit **한**, then commit → **한글**.
-- Evidence: `v146_ime_hangul_preedit.png`, `v146_ime_hangul_commit.png`.
+- Evidence: `v147_ime_hangul_preedit.png`, `v147_ime_hangul_commit.png`.
 
 ## Japanese — Mozc
 
 - Engine `mozc-jp`; press `Zenkaku_Hankaku` to enter Japanese input.
 - Typed `nihongo` → candidate window `日本語 / 日本語字幕 / 日本語訳`.
 - Space + Enter committed **日本語**.
-- Evidence: `v146_ime_mozc_preedit.png`, `v146_ime_mozc_commit.png`.
+- Evidence: `v147_ime_mozc_preedit.png`, `v147_ime_mozc_commit.png`.
 
 ## Cancel, commit, undo
 
 - Escape during composition cancels the preedit and leaves the editor open
-  (`v146_ime_escape_cancel.png`).
+  (`v147_ime_escape_cancel.png`).
 - After composing `日本語`, Ctrl+Enter commits the text block
-  (`v146_ime_block_commit.png`); the document becomes dirty.
+  (`v147_ime_block_commit.png`); the document becomes dirty.
 - Ctrl+Z removes the block and restores «Сохранено»
-  (`v146_ime_undo.png`).
+  (`v147_ime_undo.png`).
 
 ## Fonts
 

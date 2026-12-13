@@ -1,4 +1,4 @@
-# Performance and stress — v1.4.6
+# Performance and stress — v1.4.7
 
 Controlled sets: real chapter-69 pages repeated to 20/50/82/100 pages (not a
 separate manga). Release build, `page_ops_bench`.
@@ -18,7 +18,7 @@ Viewport tiles ~6.7 ms; thumbnails 10.9 / 27.3 / 54.3 ms (20/50/100).
 - 82-page real chapter (parallel ignored suite): 349 s, 188 regions, 18 empty,
   0 outside-bbox / zero-size failures. Slower because it ran concurrently with
   export and save/open tests; the isolated 20-page number is the reference.
-- v1.4.5 reference: 19.2 s / 961 ms per 20 pages. v1.4.6 is ~8 % slower in this
+- v1.4.5 reference: 19.2 s / 961 ms per 20 pages. v1.4.7 is ~8 % slower in this
   environment measurement; the scoring change adds only arithmetic, no extra
   OCR passes, so this is within environment variance.
 
