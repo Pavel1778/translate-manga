@@ -61,8 +61,11 @@ Windows/macOS IME — NOT TESTED.
 - `/dev/kvm` отсутствует, Windows desktop/VM недоступен.
 - Добавлен `.github/workflows/windows-installer.yml`: NSIS build на
   `windows-latest`, проверка `.exe`, silent install/uninstall smoke, artifact.
-- **GUI acceptance: BLOCKED.** Windows Rust CI остаётся единственной
-  автоматической Windows-проверкой.
+- Workflow **PASS** (run 49106223225): NSIS 4 745 278 байт, silent install и
+  uninstall прошли; артефакт `windows-nsis-installer`.
+- **GUI acceptance: BLOCKED.** Windows Rust CI и NSIS install-smoke —
+  единственные автоматические Windows-проверки; GUI не проверялся.
+  Подробно — `docs/acceptance-v1.4.7/WINDOWS.md`.
 
 ## F. Linux
 
@@ -128,11 +131,19 @@ OCR passes.
 ## K. Release
 
 - Версия: 1.4.7.
-- DEB: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.deb`.
-- AppImage: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.AppImage`.
+- DEB: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.deb`
+  (SHA256 `5801aa3f4774021aa8f9d1e0dae20e0e3fe2988dcae9d8ef07949c30806e055e`).
+- AppImage: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.AppImage`
+  (SHA256 `d9c8fdd7e795e954aaa94a93243e752650ebdeb0562d9bd7809919324f53a938`).
 - SHA256: `releases/1.4.7/SHA256SUMS.txt`.
-- Windows NSIS: CI workflow, artifact after manual trigger.
-- Tag/Release/HEAD: заполняется после публикации (см. финальный отчёт).
+- Tag/Release: tag `v1.4.7` на tagged HEAD, GitHub Release `v1.4.7` с DEB,
+  AppImage, SHA256SUMS, KNOWN_LIMITATIONS и release notes.
+- Linux CI `main` `ce271ba` run 49106224620 — success.
+- Windows NSIS: CI run 49106223225 — success; artifact 4 745 278 bytes;
+  silent install/uninstall smoke PASS. GUI не проверен (headless runner),
+  поэтому NSIS не прикладывается к релизу как «проверенный Windows GUI».
+  Подробно — `docs/acceptance-v1.4.7/WINDOWS.md`.
+- Скачанные release assets проверяются по SHA256 после публикации.
 
 ## L. Handoff / открытые проблемы
 
