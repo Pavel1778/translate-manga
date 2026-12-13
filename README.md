@@ -57,6 +57,28 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
 
+## Статус релиза 1.4.6 (Linux)
+
+- **OCR scoring:** пунктуация больше не считается содержимым; чистое короткое
+  чтение не проигрывает `格 | 头 ，`.
+- **chi_auto:** читаемая упрощённая вертикаль (`中国文字`) не переписывается в
+  традиционную; benchmark CER 0.250 → 0.000.
+- **IME:** реальная композиция IBus Pinyin (**你好**), Hangul (**한글**), Mozc
+  (**日本語**) в inline-редакторе; Escape/Ctrl+Enter/Ctrl+Z проверены.
+- **Безопасность:** `zip` 2.6.1 → 9.9.0, `serde_json` → 1.0.157;
+  `cargo audit` — 0 vulnerabilities (остались unmaintained/yanked warnings).
+- **Windows:** CI workflow NSIS build + silent install/uninstall smoke; GUI
+  по-прежнему BLOCKED (нет Windows desktop).
+- **Проверено:** frontend **321**; Rust **222** + 32 ignored; Clippy 0;
+  реальные 82 страницы OCR/save/open/export 6 форматов; offline MT 8 PASS;
+  стресс 20/50/82/100.
+- Приёмка — [docs/acceptance-v1.4.6/ACCEPTANCE_TEST_V1.4.6.md](docs/acceptance-v1.4.6/ACCEPTANCE_TEST_V1.4.6.md),
+  OCR — [docs/acceptance-v1.4.6/OCR_BENCHMARK.md](docs/acceptance-v1.4.6/OCR_BENCHMARK.md),
+  IME — [docs/acceptance-v1.4.6/IME.md](docs/acceptance-v1.4.6/IME.md),
+  security — [docs/acceptance-v1.4.6/SECURITY_AUDIT.md](docs/acceptance-v1.4.6/SECURITY_AUDIT.md).
+- Релизы 1.4.5 и старше не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5
+
 ## Статус релиза 1.4.5 (Linux)
 
 Аудит чувствительных компонентов и сохранности данных.

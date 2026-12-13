@@ -1385,3 +1385,95 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   создания (dirty «Сохранено») → Redo создания (dirty) —
   `v145_region_*.png`.
 - **Статус:** VERIFIED на опубликованном v1.4.5 (GUI).
+
+## v1.4.6 — OCR scoring, real IME, dependency security
+
+### 1.4.6-01. OCR scoring награждал пунктуационный мусор
+
+- **Компонент:** OCR scoring, S2.
+- **Описание:** чтение `格 | 头 ，` (4 non-whitespace символа) обгоняло более
+  чистое короткое чтение только за счёт пунктуации и разделителей.
+- **Root cause:** `weighted_score` считал все non-whitespace символы.
+- **Исправление:** считаются только alphanumeric/CJK глифы, score умножается на
+  долю реальных глифов; пунктуация больше не создаёт «длину».
+- **Тест:** `weighted_score_does_not_reward_punctuation_clutter`; реальные
+  OCR-тесты title/bubble/credits/vertical PASS.
+- **Статус:** FIXED_VERIFIED.
+
+### 1.4.6-02. `chi_auto` переписывал упрощённую вертикаль в традиционную
+
+- **Компонент:** OCR script selection, S1.
+- **Описание:** на fixture `中国文字` `chi_tra_vert` даёт `中國文字` с conf 96.5,
+  `chi_sim_vert` — `中国文字` с conf 59.2; auto выбирал традиционный вариант.
+- **Root cause:** выбор скрипта только по разнице confidence, без учёта
+  структурного совпадения и читаемости упрощённого чтения.
+- **Исправление:** если число CJK-глифов совпадает и упрощённое чтение имеет
+  conf ≥ 50 при ≥ 2 глифах, скрипт не меняется. Традиционный титул (другое
+  число глифов) по-прежнему переключается.
+- **Тест:** `ocr_region_reads_vertical_chinese_auto_stays_simplified`;
+  `real_chapter_region_ocr_title_line`; benchmark vertical CN CER 0.250→0.000.
+- **Статус:** FIXED_VERIFIED.
+
+### 1.4.6-03. Уязвимые Rust-зависимости
+
+- **Компонент:** security/deps, S1.
+- **Описание:** `cargo audit` нашёл 9 уязвимостей: `zip 2.6.1` (critical/high
+  path traversal, symlink, SUID, AES) и `serde_json 1.0.154` (validation/stack).
+- **Исправление:** direct `zip` → 9.9.0, `serde_json` → 1.0.157; API имён
+  архива адаптирован; archive/CBZ/export тесты PASS.
+- **Проверка:** `cargo audit` — **0 vulnerabilities**; остаются 11
+  unmaintained/yanked warnings без patched-релизов.
+- **Статус:** FIXED_VERIFIED.
+
+### 1.4.6-04. Настоящая IME-композиция
+
+- **Компонент:** editor/WebKitGTK, S2.
+- **Проверено:** IBus 1.5.32 под Xvfb, реальная композиция:
+  - Chinese Pinyin: `nihao` → кандидаты → **你好**;
+  - Korean Hangul: режим Hangul → `gksrmf` → **한글**;
+  - Japanese Mozc: Zenkaku → `nihongo` → **日本語**;
+  - Escape отменяет preedit и оставляет редактор; Ctrl+Enter коммитит блок;
+    Ctrl+Z удаляет блок.
+- **Evidence:** `docs/acceptance-v1.4.6/IME.md` и `v146_ime_*.png`.
+- **Ограничение:** только Linux/Xvfb; Windows/macOS IME NOT_TESTED. Корейский
+  требует CJK-шрифт (проверено с Noto Sans CJK KR).
+- **Статус:** VERIFIED (Linux); Windows/macOS NOT_TESTED.
+
+### 1.4.6-05. Обводочная подпись `抬头`
+
+- **Компонент:** OCR decorative, S2.
+- **Факт:** raw `chi_sim_vert` читает `7 抬头`, но pipeline вариантов выбирает
+  другой шумный результат (`襄记 / 把六`). 4× binary и tessdata_best не
+  исправляют уверенно.
+- **Тест:** `ocr_region_reads_outlined_caption` (только non-empty).
+- **Статус:** OPEN.
+
+### 1.4.6-06. Windows GUI/NSIS
+
+- **Компонент:** packaging, S2.
+- **Сделано:** добавлен workflow `windows-installer.yml`: NSIS build на
+  `windows-latest`, проверка артефакта, silent install/uninstall smoke,
+  upload artifact.
+- **Не сделано:** реальный Windows desktop GUI (нет VM/KVM) — BLOCKED.
+- **Статус:** NSIS build PENDING CI; GUI BLOCKED.
+
+### 1.4.6-07. Качество pivot-перевода
+
+- **Компонент:** offline MT, S2.
+- **Факт:** Argos не имеет direct `zh→ru`/`ja→ru`; доступен только pivot через
+  `en`. Реальные 8 ignored-тестов PASS, порядок/абзацы/глоссарий сохранены.
+- **Ограничение:** перевод буквальный; direct-модели требуют конвертации и
+  сотен МБ. Статус PARTIAL/OPEN.
+
+### 1.4.6-08. Unmaintained/yanked зависимости
+
+- **Компонент:** deps, S3.
+- **Факт:** `chrono`, `paste`, `ttf-parser`, `zbus_names`, `zvariant`, yanked
+  serde/pin-project-lite/owned_ttf_parser; patched-релизов нет.
+- **Решение:** задокументировано, не exploitable path в приложении.
+- **Статус:** ACCEPTED.
+
+### 1.4.6-09. Updater signing
+
+- **Статус:** BLOCKED — нет production-ключа; безопасный auto-update не
+  заявляется.

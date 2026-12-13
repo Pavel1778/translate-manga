@@ -406,14 +406,10 @@ fn install_archive_with_limits(
             .map(|mode| mode & 0o170000 == 0o120000)
             .unwrap_or(false)
         {
-            return Err(format!(
-                "Символическая ссылка в архиве модели: {raw_name}"
-            ));
+            return Err(format!("Символическая ссылка в архиве модели: {raw_name}"));
         }
         let Some(name) = entry.enclosed_name() else {
-            return Err(format!(
-                "Небезопасный путь в архиве модели: {raw_name}"
-            ));
+            return Err(format!("Небезопасный путь в архиве модели: {raw_name}"));
         };
         let name_str = name.to_string_lossy().replace('\\', "/");
         // ZIP packages often contain explicit directory entries (`ja_en/`).
