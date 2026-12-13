@@ -36,6 +36,10 @@ jobs:
 
       - name: Build NSIS bundle
         working-directory: src-tauri
+        env:
+          # ct2rs-sys builds its C++ runtime with /MT on Windows; keep
+          # sentencepiece-sys and Rust std on the same static CRT.
+          RUSTFLAGS: -C target-feature=+crt-static
         run: npx tauri build --bundles nsis
 
       - name: Verify installer artifact
