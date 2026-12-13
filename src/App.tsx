@@ -26,8 +26,10 @@ import CanvasStage, {
 import ChatPanel from "./components/ChatPanel";
 import ExportPanel, { type ExportSettings } from "./components/ExportPanel";
 import {
+  ClosePromptModal,
   ExportResultModal,
   HotkeysModal,
+  RestoreWorkspaceModal,
   SettingsModal,
 } from "./components/Modals";
 import ToolRail from "./components/ToolRail";
@@ -37,6 +39,8 @@ import OcrPanel from "./components/OcrPanel";
 import OcrToolPanel from "./components/editor/OcrToolPanel";
 import TranslationPanel from "./components/TranslationPanel";
 import SplitView from "./components/SplitView";
+import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
+import WindowsPanel from "./components/editor/WindowsPanel";
 import RecoveryModal from "./components/RecoveryModal";
 import MenuBar, { type MenuDefinition, type MenuItem } from "./components/editor/MenuBar";
 import LayersPanel from "./components/editor/LayersPanel";
@@ -88,6 +92,32 @@ import {
   type ContextLevel,
   type MangaProfile,
 } from "./lib/mangaProfiles";
+import {
+  captureWorkspace,
+  clampPageIndex,
+  deleteWorkspace,
+  loadLastWorkspaceId,
+  loadWorkspaces,
+  normalizeWindows,
+  pickRestoreOffer,
+  planWorkspaceRestore,
+  sanitizeWorkspace,
+  saveLastWorkspaceId,
+  saveWorkspaces,
+  upsertWorkspace,
+  windowTitle,
+  type ViewerKind,
+  type WindowDescriptor,
+  type WindowSnapshot,
+  type Workspace,
+  type WorkspaceView,
+} from "./lib/windowModel";
+import {
+  loadSplitLayout,
+  loadSplitSync,
+  saveSplitLayout,
+  saveSplitSync,
+} from "./lib/splitPrefs";
 import { dirtyAfterEdit, isDirtyAfterHistory } from "./lib/dirty";
 import { regionPageRect, upsertOcrRegion } from "./lib/ocrRegions";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
@@ -286,7 +316,7 @@ const newId = () =>
 const sanitizeName = (value: string) =>
   (value || "chapter").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60) || "chapter";
 
-export default function App() {
+function EditorApp() {
   const [initialSettings] = useState<AppSettings>(() => loadSettings());
   const [doc, setDoc] = useState<DocInfo | null>(null);
   const [pages, setPages] = useState<PageInfo[]>([]);
@@ -345,6 +375,28 @@ export default function App() {
   const [translateProgress, setTranslateProgress] = useState<{ done: number; total: number } | null>(null);
   const [cleanProgress, setCleanProgress] = useState<{ done: number; total: number } | null>(null);
   const [splitView, setSplitView] = useState(false);
+  const [splitKey, setSplitKey] = useState(0);
+  const [viewWindows, setViewWindows] = useState<WindowDescriptor[]>([]);
+  const [activeWindowId, setActiveWindowId] = useState("main");
+  const [windowsPanelOpen, setWindowsPanelOpen] = useState(false);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(() => loadWorkspaces());
+  const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
+  const [workspaceOfferId, setWorkspaceOfferId] = useState<string | null>(null);
+  const workspaceOfferCheckedRef = useRef(false);
+  const [closePromptOpen, setClosePromptOpen] = useState(false);
+  const [closingApp, setClosingApp] = useState(false);
+  const windowActionsRef = useRef<{
+    open: (kind: ViewerKind) => void;
+    closeActive: () => void;
+    cycle: () => void;
+    toggleSync: (key: "zoom" | "pan" | "scroll" | "page") => void;
+  }>({
+    open: () => undefined,
+    closeActive: () => undefined,
+    cycle: () => undefined,
+    toggleSync: () => undefined,
+  });
   const [pageY, setPageY] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [targetLanguage, setTargetLanguage] = useState(
@@ -374,6 +426,8 @@ export default function App() {
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<
@@ -616,6 +670,10 @@ export default function App() {
     () => sortItemsByLayer(items.filter((item) => itemIsVisible(item, layerLookup)), layerList),
     [items, layerList, layerLookup]
   );
+  const renderItemsRef = useRef(renderItems);
+  renderItemsRef.current = renderItems;
+  const viewWindowsRef = useRef(viewWindows);
+  viewWindowsRef.current = viewWindows;
   const layerOpacity = useMemo(
     () => new Map(layerList.map((layer) => [layer.id, layer.opacity])),
     [layerList]
@@ -1434,6 +1492,9 @@ export default function App() {
     );
     itemsRef.current = next;
     setItems(next);
+    // Drafts live in memory until commit; closing the window must still warn.
+    dirtyRef.current = true;
+    setDirty(true);
   }, []);
 
   const finishTextEdit = useCallback(
@@ -1539,6 +1600,8 @@ export default function App() {
       );
       itemsRef.current = next;
       setItems(next);
+      dirtyRef.current = true;
+      setDirty(true);
     },
     []
   );
@@ -1570,6 +1633,10 @@ export default function App() {
       const next = [...before, item];
       itemsRef.current = next;
       setItems(next);
+      // The new block exists even before the inline editor is committed, so a
+      // close request must see dirty and offer to save it.
+      dirtyRef.current = true;
+      setDirty(true);
       beginTextEdit(item, true, before);
     },
     [beginTextEdit]
@@ -2205,7 +2272,7 @@ export default function App() {
   }, [notify]);
 
   const saveProject = useCallback(async (forceNewPath = false) => {
-    if (!docRef.current) return;
+    if (!docRef.current) return false;
     let path = forceNewPath ? null : projectPathRef.current;
     if (!path) {
       const selected = await saveDialog({
@@ -2213,7 +2280,7 @@ export default function App() {
         filters: [{ name: "Проект «Зато Перевели»", extensions: ["zpproj"] }],
         title: "Сохранить проект",
       });
-      if (!selected) return;
+      if (!selected) return false;
       path = selected;
     }
     setBusy("Сохраняю проект…");
@@ -2228,8 +2295,10 @@ export default function App() {
       setProjectPath(saved);
       markSaved();
       notify(`Проект сохранён: ${saved}`);
+      return true;
     } catch (error) {
       notify(`Не удалось сохранить проект: ${String(error)}`);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -3194,6 +3263,30 @@ export default function App() {
         case "view.split":
           setSplitView((value) => !value);
           break;
+        case "window.new":
+          windowActionsRef.current.open("compare");
+          break;
+        case "window.page":
+          windowActionsRef.current.open("page");
+          break;
+        case "window.original":
+          windowActionsRef.current.open("original");
+          break;
+        case "window.translation":
+          windowActionsRef.current.open("translation");
+          break;
+        case "window.close":
+          windowActionsRef.current.closeActive();
+          break;
+        case "window.next":
+          windowActionsRef.current.cycle();
+          break;
+        case "window.syncZoom":
+          windowActionsRef.current.toggleSync("zoom");
+          break;
+        case "window.syncPan":
+          windowActionsRef.current.toggleSync("pan");
+          break;
         case "view.theme":
           setTheme((value) => (value === "light" ? "dark" : "light"));
           break;
@@ -3263,8 +3356,6 @@ export default function App() {
   }, [dirty, notify]);
 
   const translateAbortRef = useRef<AbortController | null>(null);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
 
   useEffect(() => {
     saveTheme(theme);
@@ -3287,6 +3378,427 @@ export default function App() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
+
+  // --- Multi-window orchestration -----------------------------------------
+  // The editor stays the single source of truth. Satellite windows receive a
+  // snapshot of the vector/OCR state and re-fetch raster tiles from the shared
+  // Rust document, so no document data is duplicated.
+  const publishSnapshotRef = useRef<() => void>(() => undefined);
+  const snapshotSeqRef = useRef(0);
+
+  const publishSnapshot = useCallback(() => {
+    const currentDoc = docRef.current;
+    if (!currentDoc) return;
+    snapshotSeqRef.current += 1;
+    const snapshot: WindowSnapshot = {
+      seq: snapshotSeqRef.current,
+      documentTitle: currentDoc.title,
+      documentPath: currentDoc.path ?? null,
+      width: currentDoc.width,
+      height: currentDoc.height,
+      pages: pagesRef.current,
+      rev: currentDoc.rev,
+      items: renderItemsRef.current,
+      ocrRegions: ocrRegionsRef.current,
+      translations: translationsRef.current,
+      versions: versionsRef.current,
+      layers: layerListRef.current,
+      meta: metaRef.current,
+      updatedAt: Date.now(),
+    };
+    api.publishWindowSnapshot(snapshot).catch(() => undefined);
+  }, []);
+  publishSnapshotRef.current = publishSnapshot;
+
+  useEffect(() => {
+    if (!doc || !viewWindowsRef.current.length) return;
+    const timer = window.setTimeout(() => publishSnapshotRef.current(), 150);
+    return () => window.clearTimeout(timer);
+  }, [doc, rev, items, ocrRegions, translations, versions, layerList, meta, pages]);
+
+  useEffect(() => {
+    api.setMainDirty(dirty).catch(() => undefined);
+  }, [dirty]);
+
+  useEffect(() => {
+    const onFocus = () => setActiveWindowId("main");
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
+  useEffect(() => {
+    api
+      .setMainTitle(doc ? windowTitle(doc.title, "editor") : "Зато Перевели Studio")
+      .catch(() => undefined);
+  }, [doc?.title]);
+
+  useEffect(() => {
+    let alive = true;
+    const stops: Array<() => void> = [];
+    api
+      .listViewWindows()
+      .then((list) => {
+        if (alive) setViewWindows(normalizeWindows(list));
+      })
+      .catch(() => undefined);
+    import("@tauri-apps/api/event")
+      .then(async ({ listen }) => {
+        const stopWindows = await listen<WindowDescriptor[]>(
+          "zps://windows-changed",
+          (event) => setViewWindows(normalizeWindows(event.payload))
+        );
+        const stopReady = await listen<{ id: string }>(VIEWER_READY_EVENT, (event) => {
+          setActiveWindowId(event.payload.id);
+          publishSnapshotRef.current();
+        });
+        const stopFocus = await listen<{ id: string }>("zps://viewer-focused", (event) => {
+          setActiveWindowId(event.payload.id);
+        });
+        const stopClose = await listen("zps://close-requested", () => {
+          if (dirtyRef.current) {
+            setClosePromptOpen(true);
+          } else {
+            void api
+              .closeMainWindow()
+              .catch((error) =>
+                setToast(`Не удалось закрыть приложение: ${String(error)}`)
+              );
+          }
+        });
+        if (!alive) {
+          stopWindows();
+          stopReady();
+          stopFocus();
+          stopClose();
+          return;
+        }
+        stops.push(stopWindows, stopReady, stopFocus, stopClose);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      stops.forEach((stop) => stop());
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .loadWorkspacesBackend()
+      .then((raw) => {
+        if (!alive || !Array.isArray(raw)) return;
+        const backend = raw
+          .map(sanitizeWorkspace)
+          .filter((value): value is Workspace => !!value);
+        if (backend.length) setWorkspaces(backend);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setWorkspacesLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const persistWorkspaces = useCallback((next: Workspace[]) => {
+    setWorkspaces(next);
+    saveWorkspaces(next);
+    api.saveWorkspacesBackend(next).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (activeWorkspaceId) saveLastWorkspaceId(activeWorkspaceId);
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    if (workspaceOfferId || workspaceOfferCheckedRef.current) return;
+    if (!workspacesLoaded || !workspaces.length) return;
+    workspaceOfferCheckedRef.current = true;
+    const offer = pickRestoreOffer(workspaces, loadLastWorkspaceId());
+    if (offer) setWorkspaceOfferId(offer.id);
+  }, [workspaces, workspaceOfferId, workspacesLoaded]);
+
+  const workspaceOffer = workspaceOfferId
+    ? workspaces.find((workspace) => workspace.id === workspaceOfferId) ?? null
+    : null;
+
+  const openViewWindow = useCallback(
+    async (kind: ViewerKind, pageIndex = activePageRef.current) => {
+      if (!docRef.current) {
+        notify("Сначала откройте главу");
+        return;
+      }
+      try {
+        const info = await api.createViewWindow({
+          kind,
+          pageIndex,
+          documentTitle: docRef.current.title,
+        });
+        setViewWindows((previous) => normalizeWindows([...previous, info]));
+        setActiveWindowId(info.id);
+        window.setTimeout(() => publishSnapshotRef.current(), 250);
+      } catch (error) {
+        notify(`Не удалось открыть окно: ${String(error)}`);
+      }
+    },
+    [notify]
+  );
+
+  const closeViewWindowById = useCallback(
+    async (id: string) => {
+      try {
+        await api.closeViewWindow(id);
+      } catch (error) {
+        notify(String(error));
+        return;
+      }
+      setViewWindows((previous) => previous.filter((window) => window.id !== id));
+      setActiveWindowId((current) => (current === id ? "main" : current));
+    },
+    [notify]
+  );
+
+  const closeAllViewWindows = useCallback(async () => {
+    try {
+      await api.closeAllViewWindows();
+    } catch (error) {
+      notify(String(error));
+      return;
+    }
+    setViewWindows([]);
+    setActiveWindowId("main");
+  }, [notify]);
+
+  const focusWindow = useCallback(
+    async (id: string) => {
+      setActiveWindowId(id);
+      try {
+        if (id === "main") await api.focusMainWindow();
+        else await api.focusViewWindow(id);
+      } catch (error) {
+        notify(String(error));
+      }
+    },
+    [notify]
+  );
+
+  const cycleWindow = useCallback(() => {
+    const ids = ["main", ...viewWindows.map((window) => window.id)];
+    const index = ids.indexOf(activeWindowId);
+    const next = ids[(index + 1) % ids.length];
+    void focusWindow(next);
+  }, [activeWindowId, focusWindow, viewWindows]);
+
+  const openWindowsPanel = useCallback(async () => {
+    try {
+      setViewWindows(normalizeWindows(await api.listViewWindows()));
+    } catch {
+      // The registry list is still usable; geometry is only a display detail.
+    }
+    setWindowsPanelOpen(true);
+  }, []);
+
+  const toggleSplitSync = useCallback(
+    (key: "zoom" | "pan" | "scroll" | "page") => {
+      const current = loadSplitSync();
+      saveSplitSync({ ...current, [key]: !current[key] });
+      setSplitKey((value) => value + 1);
+    },
+    []
+  );
+
+  windowActionsRef.current = {
+    open: (kind) => {
+      void openViewWindow(kind);
+    },
+    closeActive: () => {
+      if (activeWindowId !== "main") void closeViewWindowById(activeWindowId);
+    },
+    cycle: cycleWindow,
+    toggleSync: toggleSplitSync,
+  };
+
+  const currentWorkspaceView = useCallback((): WorkspaceView => {
+    const layout = loadSplitLayout();
+    return {
+      activePage: activePageRef.current,
+      zoom,
+      splitRatio: layout.ratio,
+      splitLayout: layout.layout,
+      splitLeftSource: layout.leftSource,
+      splitRightSource: layout.rightSource,
+      splitOpen: splitView,
+      sync: loadSplitSync(),
+    };
+  }, [splitView, zoom]);
+
+  const saveCurrentWorkspace = useCallback(async () => {
+    const document = docRef.current;
+    if (!document) {
+      notify("Сначала откройте главу");
+      return;
+    }
+    const name = window.prompt("Название рабочего пространства", document.title);
+    if (name === null) return;
+    let windows = viewWindows;
+    try {
+      windows = normalizeWindows(await api.listViewWindows());
+      setViewWindows(windows);
+    } catch {
+      // Geometry is best-effort; the in-memory descriptors are still usable.
+    }
+    const workspace = captureWorkspace(
+      name,
+      document.title,
+      document.path ?? null,
+      windows,
+      currentWorkspaceView(),
+      activeWorkspaceId &&
+        workspaces.find((entry) => entry.id === activeWorkspaceId)?.name === name.trim()
+        ? activeWorkspaceId
+        : undefined
+    );
+    const next = upsertWorkspace(workspaces, workspace);
+    persistWorkspaces(next);
+    setActiveWorkspaceId(workspace.id);
+    notify(`Рабочее пространство «${workspace.name}» сохранено`);
+  }, [
+    activeWorkspaceId,
+    currentWorkspaceView,
+    notify,
+    persistWorkspaces,
+    viewWindows,
+    workspaces,
+  ]);
+
+  const restoreWorkspaceById = useCallback(
+    async (id: string) => {
+      if (!docRef.current) {
+        notify("Сначала откройте главу");
+        return;
+      }
+      const workspace = workspaces.find((entry) => entry.id === id);
+      if (!workspace) return;
+      const plan = planWorkspaceRestore(
+        workspace,
+        docRef.current?.title ?? "",
+        docRef.current?.path ?? null
+      );
+      if (!plan.canRestore) {
+        notify(plan.reason ?? "Документ не открыт");
+        return;
+      }
+      saveSplitLayout({
+        ratio: plan.view.splitRatio,
+        mobile: false,
+        leftSource: plan.view.splitLeftSource,
+        rightSource: plan.view.splitRightSource,
+        layout: plan.view.splitLayout,
+      });
+      saveSplitSync(plan.view.sync);
+      const pageCount = pagesRef.current.length;
+      setActivePage(clampPageIndex(plan.view.activePage, pageCount));
+      setZoom(plan.view.zoom);
+      canvasRef.current?.setZoom(plan.view.zoom);
+      setSplitKey((value) => value + 1);
+      setSplitView(plan.view.splitOpen);
+      setActiveWorkspaceId(workspace.id);
+      try {
+        await api.closeAllViewWindows();
+      } catch (error) {
+        notify(`Не удалось закрыть старые окна: ${String(error)}`);
+        return;
+      }
+      const created: WindowDescriptor[] = [];
+      let failed = 0;
+      for (const window of plan.windows) {
+        try {
+          created.push(
+            await api.createViewWindow({
+              kind: window.kind as ViewerKind,
+              pageIndex: clampPageIndex(window.pageIndex, pageCount),
+              documentTitle: window.documentTitle,
+              width: window.width,
+              height: window.height,
+              x: window.x,
+              y: window.y,
+              maximized: window.maximized,
+            })
+          );
+        } catch {
+          failed += 1;
+        }
+      }
+      setViewWindows(normalizeWindows(created));
+      window.setTimeout(() => publishSnapshotRef.current(), 250);
+      if (failed) {
+        notify(
+          `Рабочее пространство «${workspace.name}»: окон ${created.length}, ошибок ${failed}`
+        );
+      } else {
+        notify(`Рабочее пространство «${workspace.name}» восстановлено`);
+      }
+    },
+    [notify, workspaces]
+  );
+
+  const renameWorkspaceById = useCallback(
+    (id: string) => {
+      const workspace = workspaces.find((entry) => entry.id === id);
+      if (!workspace) return;
+      const name = window.prompt("Новое название рабочего пространства", workspace.name);
+      if (name === null || !name.trim()) return;
+      const next = upsertWorkspace(workspaces, {
+        ...workspace,
+        name: name.trim().slice(0, 80),
+        updatedAt: Date.now(),
+      });
+      persistWorkspaces(next);
+      notify("Рабочее пространство переименовано");
+    },
+    [notify, persistWorkspaces, workspaces]
+  );
+
+  const deleteWorkspaceById = useCallback(
+    (id: string) => {
+      const next = deleteWorkspace(workspaces, id);
+      persistWorkspaces(next);
+      if (activeWorkspaceId === id) {
+        setActiveWorkspaceId(null);
+        saveLastWorkspaceId(null);
+      }
+      notify("Рабочее пространство удалено");
+    },
+    [activeWorkspaceId, notify, persistWorkspaces, workspaces]
+  );
+
+  const handleCloseSave = useCallback(async () => {
+    setClosingApp(true);
+    const saved = await saveProject();
+    setClosingApp(false);
+    if (!saved) return;
+    setClosePromptOpen(false);
+    try {
+      await api.closeMainWindow();
+    } catch (error) {
+      notify(`Не удалось закрыть приложение: ${String(error)}`);
+    }
+  }, [notify, saveProject]);
+
+  const handleCloseDiscard = useCallback(async () => {
+    setClosePromptOpen(false);
+    setClosingApp(true);
+    // The user explicitly discarded changes; do not offer them again through
+    // the crash-recovery prompt on the next launch.
+    await api.markSessionClean().catch(() => undefined);
+    try {
+      await api.closeMainWindow();
+    } catch (error) {
+      setClosingApp(false);
+      notify(`Не удалось закрыть приложение: ${String(error)}`);
+    }
+  }, [notify]);
 
   const mergeRegions = useCallback(
     (incoming: OcrRegion[], label = "OCR") => {
@@ -3904,6 +4416,11 @@ export default function App() {
     extra: Partial<MenuItem> = {}
   ): MenuItem => ({ label, action, ...extra });
   const separator: MenuItem = { separator: true };
+  const openSplit = (leftSource: string, rightSource: string) => {
+    saveSplitLayout({ ...loadSplitLayout(), leftSource, rightSource });
+    setSplitKey((value) => value + 1);
+    setSplitView(true);
+  };
   const hasDoc = !!doc;
   const textSelected = selectedItem?.kind === "text";
 
@@ -4088,6 +4605,76 @@ export default function App() {
         menuEntry("Масштаб интерфейса 100%", () => setUiScale(1), { checked: uiScale === 1 }),
         menuEntry("Масштаб интерфейса 110%", () => setUiScale(1.1), { checked: uiScale === 1.1 }),
         menuEntry("Масштаб интерфейса 125%", () => setUiScale(1.25), { checked: uiScale === 1.25 }),
+      ],
+    },
+    {
+      id: "windows",
+      label: "Окна",
+      items: [
+        menuEntry(
+          "Split View: оригинал и перевод",
+          () => openSplit("original", "current"),
+          { disabled: !hasDoc, checked: splitView }
+        ),
+        menuEntry(
+          "Split View: два варианта перевода",
+          () => openSplit("current", versions[0]?.id ?? "original"),
+          { disabled: !hasDoc }
+        ),
+        separator,
+        menuEntry("Сравнение в новом окне", () => void openViewWindow("compare"), {
+          shortcut: "Ctrl+Shift+N",
+          disabled: !hasDoc,
+        }),
+        menuEntry("Текущая страница в новом окне", () => void openViewWindow("page"), {
+          shortcut: "Ctrl+Shift+P",
+          disabled: !hasDoc,
+        }),
+        menuEntry("Оригинал в новом окне", () => void openViewWindow("original"), {
+          shortcut: "Ctrl+Shift+M",
+          disabled: !hasDoc,
+        }),
+        menuEntry("Перевод в новом окне", () => void openViewWindow("translation"), {
+          shortcut: "Ctrl+Shift+T",
+          disabled: !hasDoc,
+        }),
+        separator,
+        ...viewWindows.map((window) =>
+          menuEntry(window.title, () => void focusWindow(window.id), {
+            checked: activeWindowId === window.id,
+          })
+        ),
+        ...(viewWindows.length
+          ? [
+              separator,
+              menuEntry("Закрыть все дополнительные окна", () => void closeAllViewWindows()),
+            ]
+          : []),
+        separator,
+        menuEntry("Панель окон и рабочих пространств…", () => void openWindowsPanel()),
+        menuEntry("Сохранить рабочее пространство…", () => void saveCurrentWorkspace(), {
+          disabled: !hasDoc,
+        }),
+        ...workspaces
+          .slice(0, 6)
+          .map((workspace) =>
+            menuEntry(`Восстановить: ${workspace.name}`, () =>
+              void restoreWorkspaceById(workspace.id)
+            )
+          ),
+        separator,
+        menuEntry("Синхронизация масштаба", () => toggleSplitSync("zoom"), {
+          checked: loadSplitSync().zoom,
+          disabled: !splitView,
+        }),
+        menuEntry("Синхронизация панорамирования", () => toggleSplitSync("pan"), {
+          checked: loadSplitSync().pan,
+          disabled: !splitView,
+        }),
+        menuEntry("Синхронизация страниц", () => toggleSplitSync("page"), {
+          checked: loadSplitSync().page,
+          disabled: !splitView,
+        }),
       ],
     },
     {
@@ -4444,8 +5031,10 @@ export default function App() {
             )}
             {doc && splitView ? (
               <SplitView
+                key={splitKey}
                 doc={doc}
                 rev={rev}
+                pages={pages}
                 items={renderItems}
                 layerOpacity={layerOpacity}
                 regions={ocrRegions}
@@ -4626,6 +5215,8 @@ export default function App() {
             busy={busy}
             dirty={dirty}
             selection={selection}
+            windowCount={viewWindows.length}
+            onOpenWindows={() => void openWindowsPanel()}
             onZoom={(value) => canvasRef.current?.setZoom(value)}
             onFit={() => canvasRef.current?.fitWidth()}
           />
@@ -5075,6 +5666,53 @@ export default function App() {
         />
       )}
 
+      {windowsPanelOpen && (
+        <WindowsPanel
+          windows={viewWindows}
+          activeWindowId={activeWindowId}
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onClose={() => setWindowsPanelOpen(false)}
+          onFocus={(id) => void focusWindow(id)}
+          onCloseWindow={(id) => void closeViewWindowById(id)}
+          onCloseAll={() => void closeAllViewWindows()}
+          onOpenWindow={(kind) => void openViewWindow(kind)}
+          onSaveWorkspace={() => void saveCurrentWorkspace()}
+          onRestoreWorkspace={(id) => void restoreWorkspaceById(id)}
+          onRenameWorkspace={renameWorkspaceById}
+          onDeleteWorkspace={deleteWorkspaceById}
+        />
+      )}
+      {closePromptOpen && (
+        <ClosePromptModal
+          busy={closingApp}
+          onSave={() => void handleCloseSave()}
+          onDiscard={handleCloseDiscard}
+          onCancel={() => setClosePromptOpen(false)}
+        />
+      )}
+      {workspaceOffer &&
+        (() => {
+          const plan = planWorkspaceRestore(
+            workspaceOffer,
+            doc?.title ?? "",
+            doc?.path ?? null
+          );
+          return (
+            <RestoreWorkspaceModal
+              name={workspaceOffer.name}
+              documentTitle={workspaceOffer.documentTitle}
+              windowCount={workspaceOffer.windows.length}
+              reason={plan.canRestore ? null : plan.reason ?? "Документ не открыт"}
+              onRestore={() => {
+                const id = workspaceOffer.id;
+                setWorkspaceOfferId(null);
+                void restoreWorkspaceById(id);
+              }}
+              onDecline={() => setWorkspaceOfferId(null)}
+            />
+          );
+        })()}
       {settingsOpen && (
         <SettingsModal
           settings={aiSettings}
@@ -5135,4 +5773,15 @@ export default function App() {
       )}
     </div>
   );
+}
+
+/**
+ * A satellite window created by the Rust window manager renders the read-only
+ * viewer. The main window always renders the full editor. Keeping the switch in
+ * a tiny wrapper guarantees both variants keep a stable hook order.
+ */
+export default function App() {
+  const view = readViewParams();
+  if (view) return <WindowViewer params={view} />;
+  return <EditorApp />;
 }

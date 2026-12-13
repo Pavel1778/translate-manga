@@ -520,3 +520,89 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - GUI-проверка: release-бинарник, установленный DEB и AppImage открыли окно
   «Зато Перевели Studio» под Xvfb; скриншоты —
   `docs/acceptance-v1.4.9/`. Push, tag и GitHub Release не выполнялись.
+
+## Multi-Window UX (2026-12-13, `feature/multi-window-ux`)
+
+- База — `origin/main` v1.4.9; тег `v1.4.9` не перезаписывается, версия не
+  повышалась.
+- Архитектура: **single-writer editor + read-only satellites**. Главное окно
+  владеет `items`/`ocr`/`translations`/`versions`/`layers`/`meta` и публикует
+  снимок в Rust; спутники (`view-N`) получают его и рисуют через `ViewportPane`.
+  Растр (`AppState.doc`) общий, документ не дублируется.
+- Rust `src-tauri/src/windows.rs`: `WindowRegistry` (label `view-N`, snapshot,
+  dirty/allow_close), команды `create_view_window`, `list_view_windows`,
+  `close_view_window`, `close_all_view_windows`, `focus_view_window`,
+  `publish_window_snapshot`, `get_window_snapshot`, `set_main_dirty`,
+  `close_main_window`, `set_main_title`, `load_workspaces`, `save_workspaces`.
+  События: `zps://windows-changed`, `zps://window-snapshot`,
+  `zps://viewer-ready`, `zps://close-requested`.
+- `create_view_window` инжектит `window.__ZPS_VIEW__` через
+  `initialization_script`; `App.tsx` разделён на `App` (выбор viewer/editor) и
+  `EditorApp` (весь прежний редактор). Новые окна требуют capability
+  `"windows": ["main", "view-*"]`.
+- Frontend-модули: `lib/windowModel.ts` (типы, заголовки, sanitize, workspaces,
+  restore plan), `lib/windowSync.ts` (mirror viewport, page alignment),
+  `lib/splitPrefs.ts` (layout/sync localStorage), `components/WindowViewer.tsx`,
+  `components/editor/WindowsPanel.tsx`, `ClosePromptModal`.
+- Snapshot публикуется с debounce 150 мс по `doc/rev/items/ocr/translations/
+  versions/layers/meta`; `viewer-ready` заставляет опубликовать сразу.
+- Split View: layout `horizontal|vertical`, swap, hide pane, reset, независимые
+  страницы, sync `zoom|pan|scroll|page`, источники `original|current|version`.
+  `mirrorViewport` масштабирует pan по отношению зумов.
+- Workspaces: `Workspace` хранит документ, окна, view и sync; сохраняется в
+  `workspaces.json` (`ZPS_DATA_DIR`) и `localStorage` (`zps-workspaces`).
+  `planWorkspaceRestore` не восстанавливает чужой/закрытый документ — сообщение
+  без падения.
+- Dirty close: Rust перехватывает `CloseRequested`, при `set_main_dirty(true)`
+  не закрывает окно и шлёт `zps://close-requested`; фронтенд показывает
+  `ClosePromptModal`, затем `close_main_window`. Закрытие main закрывает
+  спутники.
+- Горячие клавиши: `Ctrl+Shift+N/P/M/T` (окна), `Ctrl+Shift+W` (закрыть),
+  `Ctrl+Tab` (цикл), `Ctrl+Shift+0/9` (sync zoom/pan). `Ctrl+Shift+D/G`
+  сохранены; Alt/AltGr игнорируются; `isTypingTarget` не тронут.
+- Тесты: frontend 377 (50 файлов), Rust 232 + 32 ignored, Clippy 0, fmt PASS.
+  Новые: `windowModel`, `windowSync`, `splitPrefs`, `shortcuts` (окна),
+  `SplitView` (layout/swap/hide/page), `WindowViewer`, `WindowsPanel`,
+  Rust `windows::tests`.
+- Ограничения: один документ на процесс (Rust `AppState`), спутники read-only,
+  два разных документа одновременно не поддерживаются, workspace требует
+  открытого документа, отдельного окна настроек нет. Подробности —
+  `docs/MULTI_WINDOW_UX.md`.
+
+## Multi-Window stabilization (2026-12-13, `feature/multi-window-ux`)
+
+- База `2b8aa8f` (v1.4.9), реализация `eb6f93c`; версия и тег не менялись.
+- Snapshot: `WindowSnapshot.seq` (монотонный). Rust `should_accept_snapshot`
+  отбрасывает устаревший publish; viewer `isNewerSnapshot` игнорирует старые
+  события и повторно запрашивает снимок по `focus`/`visibilitychange`, плюс
+  retry каждые 1.5 с до первого снимка. Публикация только при наличии спутников,
+  `items` — `renderItems` (порядок слоёв), в зависимостях добавлены `pages`.
+- Закрытие main: Rust **всегда** `prevent_close` и шлёт `zps://close-requested`;
+  frontend решает по `dirtyRef`. `saveProject` возвращает `bool`; ошибка
+  сохранения оставляет окно и диалог, показывает toast. «Закрыть без
+  сохранения» вызывает `markSessionClean` и закрывает main + спутники.
+- Geometry: `WindowInfo`/`WorkspaceWindow`/`WindowDescriptor` хранят
+  `x/y/width/height/maximized` в логических px. `create_view_window` проверяет
+  `position_is_visible` (≥96×96 px на мониторе), иначе открывает по умолчанию.
+  `list_view_windows` возвращает фактические позицию/размер/максимизацию;
+  панель и workspace используют их.
+- Workspace: `zps-last-workspace`, `RestoreWorkspaceModal` при запуске (явное
+  согласие), offer по id из актуального списка после загрузки backend,
+  `clampPageIndex`, частичный restore, лимиты 12 окон / 20 workspace в Rust.
+- Активное окно: `zps://viewer-focused` из спутника, `focus_main_window`,
+  открытие панели сначала обновляет geometry.
+- Тесты: frontend 390 (51 файл), Rust 236 + 32 ignored, Clippy 0, fmt PASS.
+  Новые: snapshot ordering/refresh/OCR в `WindowViewer.test`, geometry/clamp/
+  last-workspace в `windowModel.test`, `Modals.test`, Rust stale/position/limit/
+  legacy.
+- GUI: Xvfb+openbox; текст/фигуры/Undo/Redo/перемещение/удаление, Split View
+  рядом и сверху-снизу, workspace с geometry и авто-предложением, отсутствующий
+  документ, off-screen коррекция, dirty close (отмена/без сохранения/ошибка
+  сохранения), повторные циклы окон. Скриншоты — `docs/acceptance-multi-window/`,
+  отчёт — `docs/MULTI_WINDOW_STABILIZATION_REPORT.md`.
+- OCR GUI — PARTIAL (headless выделение дало 0 символов), AI-перевод GUI —
+  NOT TESTED; snapshot-поля покрыты тестами. Multi-Document не реализован.
+- Финальный аудит: черновики inline-текста (`createTextAt`, `updateTextDraft`,
+  `toggleTextFormat`) синхронно выставляют `dirtyRef`/`dirty`, поэтому закрытие
+  во время ввода показывает диалог; cancel пересчитывает dirty по сохранённому
+  состоянию. Отчёт — `docs/MULTI_WINDOW_FINAL_AUDIT.md`, вердикт READY TO MERGE.
