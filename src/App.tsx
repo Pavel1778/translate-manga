@@ -78,6 +78,16 @@ import {
   type AppSettings,
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
+import {
+  captureProfile,
+  contextRadius,
+  deleteProfile,
+  loadProfiles,
+  saveProfiles,
+  upsertProfile,
+  type ContextLevel,
+  type MangaProfile,
+} from "./lib/mangaProfiles";
 import { dirtyAfterEdit, isDirtyAfterHistory } from "./lib/dirty";
 import { regionPageRect, upsertOcrRegion } from "./lib/ocrRegions";
 import { DEFAULT_SHAPE_STYLE } from "./lib/shapeDefaults";
@@ -344,6 +354,22 @@ export default function App() {
   useEffect(() => {
     targetLanguageRef.current = targetLanguage;
   }, [targetLanguage]);
+  const [contextLevel, setContextLevel] = useState<ContextLevel>(
+    initialSettings.contextLevel
+  );
+  const contextLevelRef = useRef(contextLevel);
+  const [aiInstructions, setAiInstructions] = useState(
+    initialSettings.aiInstructions
+  );
+  const aiInstructionsRef = useRef(aiInstructions);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(
+    initialSettings.activeProfileId
+  );
+  const [profiles, setProfiles] = useState<MangaProfile[]>(() => loadProfiles());
+  useEffect(() => {
+    contextLevelRef.current = contextLevel;
+    aiInstructionsRef.current = aiInstructions;
+  }, [contextLevel, aiInstructions]);
   const [recovery, setRecovery] = useState<RecoveryInfo | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
@@ -434,8 +460,24 @@ export default function App() {
       theme,
       textPresets,
       targetLanguage,
+      contextLevel,
+      aiInstructions,
+      activeProfileId,
     });
-  }, [tool, brush, textStyle, showGrid, gridSize, rightTab, theme, textPresets, targetLanguage]);
+  }, [
+    tool,
+    brush,
+    textStyle,
+    showGrid,
+    gridSize,
+    rightTab,
+    theme,
+    textPresets,
+    targetLanguage,
+    contextLevel,
+    aiInstructions,
+    activeProfileId,
+  ]);
   const [provider, setProvider] = useState<ProviderConfig>(DEFAULT_PROVIDER);
   const [aiSettings, setAiSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
@@ -3540,8 +3582,10 @@ export default function App() {
                 translationContext(
                   batch,
                   ocrRegionsRef.current,
-                  docRef.current?.title ?? ""
+                  docRef.current?.title ?? "",
+                  contextRadius(contextLevelRef.current)
                 ),
+                aiInstructionsRef.current,
                 undefined
               );
               const byId = new Map(response.map((entry) => [entry.id, entry.text]));
@@ -3602,6 +3646,61 @@ export default function App() {
   const cancelTranslation = useCallback(() => {
     translateAbortRef.current?.abort();
   }, []);
+
+  const applyMangaProfile = useCallback(
+    (id: string) => {
+      const profile = profiles.find((entry) => entry.id === id);
+      if (!profile) return;
+      setTargetLanguage(profile.targetLanguage);
+      setOcrToolLang(profile.ocrLanguage);
+      setContextLevel(profile.contextLevel);
+      setAiInstructions(profile.aiInstructions);
+      setGlossary(profile.glossary.map((entry) => ({ ...entry })));
+      setTextStyle((previous) => ({ ...previous, ...profile.textStyle }));
+      setActiveProfileId(profile.id);
+      setDirty(true);
+      notify(`Профиль «${profile.name}» применён`);
+    },
+    [profiles, notify]
+  );
+
+  const saveMangaProfile = useCallback(
+    (name: string) => {
+      const existing = activeProfileId
+        ? profiles.find((entry) => entry.id === activeProfileId)
+        : undefined;
+      const trimmed = name.trim();
+      const profile = captureProfile(
+        {
+          name: trimmed,
+          ocrLanguage: ocrToolLang,
+          targetLanguage,
+          contextLevel,
+          aiInstructions,
+          glossary: glossaryRef.current,
+          textStyle: textStyleRef.current,
+        },
+        existing && existing.name === trimmed ? existing.id : undefined
+      );
+      const next = upsertProfile(profiles, profile);
+      setProfiles(next);
+      saveProfiles(next);
+      setActiveProfileId(profile.id);
+      notify(`Профиль «${profile.name}» сохранён`);
+    },
+    [activeProfileId, profiles, ocrToolLang, targetLanguage, contextLevel, aiInstructions, notify]
+  );
+
+  const removeMangaProfile = useCallback(
+    (id: string) => {
+      const next = deleteProfile(profiles, id);
+      setProfiles(next);
+      saveProfiles(next);
+      if (activeProfileId === id) setActiveProfileId(null);
+      notify("Профиль удалён");
+    },
+    [profiles, activeProfileId, notify]
+  );
 
   const updateTranslationTarget = useCallback((id: string, target: string) => {
     const next = translationsRef.current.map((translation) =>
@@ -4995,6 +5094,15 @@ export default function App() {
           onThemeChange={setTheme}
           targetLanguage={targetLanguage}
           onTargetLanguageChange={setTargetLanguage}
+          contextLevel={contextLevel}
+          onContextLevelChange={setContextLevel}
+          aiInstructions={aiInstructions}
+          onAiInstructionsChange={setAiInstructions}
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          onApplyProfile={applyMangaProfile}
+          onSaveProfile={saveMangaProfile}
+          onDeleteProfile={removeMangaProfile}
         />
       )}
       {hotkeysOpen && <HotkeysModal onClose={() => setHotkeysOpen(false)} />}

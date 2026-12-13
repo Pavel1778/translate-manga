@@ -104,6 +104,47 @@ describe("target language", () => {
   });
 });
 
+describe("translation context and profiles", () => {
+  it("defaults to medium context and no profile", () => {
+    const settings = defaultSettings();
+    expect(settings.contextLevel).toBe("medium");
+    expect(settings.aiInstructions).toBe("");
+    expect(settings.activeProfileId).toBeNull();
+  });
+
+  it("keeps valid context levels and rejects unknown ones", () => {
+    expect(migrateSettings({ contextLevel: "high" }).contextLevel).toBe("high");
+    expect(migrateSettings({ contextLevel: "off" }).contextLevel).toBe("off");
+    expect(migrateSettings({ contextLevel: "huge" }).contextLevel).toBe("medium");
+    expect(migrateSettings({ contextLevel: 3 }).contextLevel).toBe("medium");
+  });
+
+  it("clamps AI instructions to 2000 characters", () => {
+    const long = "я".repeat(2500);
+    expect(migrateSettings({ aiInstructions: long }).aiInstructions).toHaveLength(2000);
+    expect(migrateSettings({ aiInstructions: 42 }).aiInstructions).toBe("");
+  });
+
+  it("keeps a string profile id and drops empty or invalid values", () => {
+    expect(migrateSettings({ activeProfileId: "p1" }).activeProfileId).toBe("p1");
+    expect(migrateSettings({ activeProfileId: "" }).activeProfileId).toBeNull();
+    expect(migrateSettings({ activeProfileId: 7 }).activeProfileId).toBeNull();
+  });
+
+  it("round-trips context and profile settings", () => {
+    const storage = memoryStorage();
+    const settings = defaultSettings();
+    settings.contextLevel = "low";
+    settings.aiInstructions = "Держи тон мрачным";
+    settings.activeProfileId = "profile-1";
+    saveSettings(settings, storage);
+    const loaded = loadSettings(storage);
+    expect(loaded.contextLevel).toBe("low");
+    expect(loaded.aiInstructions).toBe("Держи тон мрачным");
+    expect(loaded.activeProfileId).toBe("profile-1");
+  });
+});
+
 describe("text presets", () => {
   it("restores built-in presets and keeps valid custom ones", () => {
     const migrated = migrateSettings({
