@@ -6,24 +6,24 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.8 (Linux)
+## Статус релиза 1.4.9 (Linux)
 
-- **OCR `抬头`:** узкие обводочные вертикальные подписи распознаются правильно;
-  CER 0.500 → **0.000** (app pipeline), GUI conf 57 %.
-- **Причина:** zero-confidence шум `7` в `7\n抬头`, 2× upscale придумывал
-  `襄记/把六`, горизонтальные модели резали колонку. Исправлен выбор кандидатов:
-  фильтр non-CJK шумовых слов + vertical-only для колонок ≤120×320.
-- **Регрессии:** title 0.393, bubble 0.167, credits 0.000, vertical CN/JP 0.000;
-  новые CN/JP/KR/RU/EN benchmark-случаи без ухудшений.
-- **Тесты:** frontend **322**; Rust **225** + 32 ignored; Clippy 0; cargo audit
-  0 vulnerabilities; config 15/15.
-- **Стресс 20/50/82/100:** импорт 146/357/704/717 мс, экспорт PNG
-  340/848/1355/1662 мс, RSS 207/451/667/804 МБ.
-- Приёмка — [docs/acceptance-v1.4.8/ACCEPTANCE_TEST_V1.4.8.md](docs/acceptance-v1.4.8/ACCEPTANCE_TEST_V1.4.8.md),
-  OCR — [docs/acceptance-v1.4.8/OCR_BENCHMARK.md](docs/acceptance-v1.4.8/OCR_BENCHMARK.md),
-  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.8.md](docs/DEVELOPMENT_REPORT_V1.4.8.md).
-- Релизы 1.4.7 и старше не перезаписываются:
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.7
+- **Профили манги:** язык OCR, целевой язык, уровень контекста, инструкции для
+  ИИ, глоссарий и стиль текста сохраняются одним профилем и применяются в один
+  клик из «Настроек ИИ».
+- **Уровень контекста перевода:** «Без контекста / Низкий / Средний / Высокий»
+  передают модели 0/1/2/4 соседних OCR-реплики.
+- **Инструкции для ИИ:** до 2000 символов свободного текста в системном
+  промпте AI-перевода; передаются через `ai_translate_batch`.
+- **Настройки версии 5:** старые настройки мигрируют без потери данных;
+  профили переживают перезапуск, повреждённое хранилище не роняет приложение.
+- **Тесты:** frontend **333** (45 файлов); Rust **227** + 32 ignored; Clippy 0;
+  `cargo fmt --check` PASS; production-сборка Vite успешна.
+- **Артефакты:** DEB 6,06 МиБ, AppImage 83,35 МиБ; SHA256, установка DEB и
+  запуск AppImage — [docs/RELEASE_1.4.9_AUDIT.md](docs/RELEASE_1.4.9_AUDIT.md).
+- GUI-скриншоты — `docs/acceptance-v1.4.9/`.
+- Релизы 1.4.8 и старше не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.8
 
 ## Статус релиза 1.4.3 (Linux)
 
@@ -319,6 +319,14 @@ Runtime уже установлен, на Windows 10 он скачивается
 npm ci
 npm run tauri dev                # режим разработки
 npx tauri build --bundles deb,appimage   # Debian + AppImage
+```
+
+В контейнере без `/dev/fuse` AppImage собирается по частям (нужны `patchelf`,
+`file`, `squashfs-tools`, `desktop-file-utils`):
+
+```bash
+npx tauri build --bundles deb
+bash scripts/package_appimage_container.sh
 ```
 
 Windows-установщик рекомендуется собирать на Windows-раннере:
