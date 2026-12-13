@@ -274,8 +274,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [compareDragging, setCompareDragging] = useState(false);
   const revRef = useRef(rev);
   const docKeyRef = useRef(`${doc.width}x${doc.height}`);
+  const cropRectRef = useRef<Selection | null>(cropRect);
   revRef.current = rev;
   docKeyRef.current = `${doc.width}x${doc.height}`;
+  cropRectRef.current = cropRect;
 
   useEffect(() => {
     if (!compareDragging) return;
@@ -663,7 +665,13 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
       }
     }
     cropDragRef.current = { mode: "new", start: scene };
-    setCropRect(clampRect({ x: scene.x, y: scene.y, w: 0, h: 0 }, doc.width, doc.height));
+    const initial = clampRect(
+      { x: scene.x, y: scene.y, w: 0, h: 0 },
+      doc.width,
+      doc.height
+    );
+    cropRectRef.current = initial;
+    setCropRect(initial);
   };
 
   const handleMouseDown = (event: KonvaEventObject<MouseEvent>) => {
@@ -845,28 +853,28 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (tool === "crop" || tool === "ocr") {
       const drag = cropDragRef.current;
       if (drag && setCropRect) {
+        let next: Selection;
         if (drag.mode === "new") {
-          const rect = normalizeRect(drag.start, scene);
-          setCropRect(clampRect(rect, doc.width, doc.height));
+          next = clampRect(normalizeRect(drag.start, scene), doc.width, doc.height);
         } else if (drag.mode === "move") {
           const dx = scene.x - drag.start.x;
           const dy = scene.y - drag.start.y;
-          setCropRect(
-            clampRect(
-              { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy },
-              doc.width,
-              doc.height
-            )
+          next = clampRect(
+            { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy },
+            doc.width,
+            doc.height
           );
         } else {
-          setCropRect(
-            clampRect(
-              resizeRect(drag.origin, drag.handle, scene, 8 / zoom, cropAspect || undefined),
-              doc.width,
-              doc.height
-            )
+          next = clampRect(
+            resizeRect(drag.origin, drag.handle, scene, 8 / zoom, cropAspect || undefined),
+            doc.width,
+            doc.height
           );
         }
+        // Keep the latest rectangle in a ref: mouseup can run before React
+        // re-renders, and OCR must see the selection made by this drag.
+        cropRectRef.current = next;
+        setCropRect(next);
         return;
       }
       if (cropRect) setHoverHandle(cropHandleAt(scene, cropRect, 9 / zoom));
@@ -960,8 +968,9 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     if (cropDragRef.current) {
       cropDragRef.current = null;
       setMode("idle");
-      if (tool === "ocr" && cropRect && cropRect.w >= 4 && cropRect.h >= 4) {
-        onOcrSelect?.(cropRect);
+      const rect = cropRectRef.current;
+      if (tool === "ocr" && rect && rect.w >= 4 && rect.h >= 4) {
+        onOcrSelect?.(rect);
       }
       return;
     }

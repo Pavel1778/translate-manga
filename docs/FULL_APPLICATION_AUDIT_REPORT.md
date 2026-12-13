@@ -34,14 +34,14 @@
 
 ## 4. Количество исторических пунктов
 
-В реестре **179** пунктов: 140 из KNOWN_ISSUES, 3 по v1.4.9, 18 Multi-Window
-D1–D18, 4 новых AUDIT-01…04, 17 ограничений/design-исключений.
+В реестре **180** пунктов: 140 из KNOWN_ISSUES, 3 по v1.4.9, 18 Multi-Window
+D1–D18, 5 новых AUDIT-01…05, 17 ограничений/design-исключений.
 
 ## 5. Проверено пунктов
 
-- Проверено в этом аудите (VERIFIED): **40**.
-- Исторических исправлений с текущим suite (FIXED): **80**.
-- Частично (PARTIAL): **23**.
+- Проверено в этом аудите (VERIFIED): **41**.
+- Исторических исправлений с текущим suite (FIXED): **81**.
+- Частично (PARTIAL): **22**.
 - Не проверено из-за среды/ключа (NOT TESTED): **7**.
 - Отложено (DEFERRED): **23**.
 - Открыто (OPEN): **3** (все — decorative/outlined CJK fonts).
@@ -63,6 +63,9 @@ D1–D18, 4 новых AUDIT-01…04, 17 ограничений/design-искл�
 
 **AUDIT-04 — P2: ошибка открытия диалога сохранения не показывалась.**
 Если `saveDialog` отклонялся, `saveProject` мог оставить close/open flow без результата. Теперь ошибка ловится, показывается toast и возвращается `false`; модал остаётся открытым.
+
+**AUDIT-05 — P1: первое OCR-выделение не запускало OCR.**
+`handleMouseUp` читал устаревший `cropRect` из замыкания до React-рендера, поэтому первый drag не вызывал `onOcrSelect`. Исправление: `cropRectRef` хранит последний прямоугольник; GUI подтвердил OCR 94 %, добавление региона и рамку в Original.
 
 D18 (inline text drafts dirty) из предыдущего аудита подтверждён: `createTextAt`, `updateTextDraft`, `toggleTextFormat` синхронно выставляют dirty.
 
@@ -99,11 +102,13 @@ Xvfb + openbox, чистая XDG/ZPS data:
 
 ## 9. OCR
 
-- OCR-код, регионы, preprocessing, `chi_auto`, вертикальный CJK и сохранение
-  регионов присутствуют; OCR snapshot в Multi-Window покрыт unit-тестом.
-- GUI OCR в спутнике — **PARTIAL**: headless-выделение дало 0 символов.
-- Реальные OCR-fixtures/ignored tests не перезапускались в этом аудите; ранее
-  они проходили.
+- OCR-выделение, распознавание, «В регионы» и отображение рамки в Original
+  проверены в GUI после AUDIT-05: «Page» распознан с уверенностью 94 %.
+- AI-перевод из OCR-панели не проверялся (нет ключа/модели).
+- Сохранение/повторное открытие OCR-региона покрыто существующими
+  Rust/frontend тестами; отдельный GUI save/reopen OCR не перепрогонялся.
+- Вертикальный CJK/preprocessing/`chi_auto` код и fixtures присутствуют;
+  ignored OCR-тесты в этом проходе не перезапускались.
 
 ## 10. AI translation
 
@@ -142,9 +147,9 @@ ZIP/CBZ, навигация, zoom/pan, текст и стили, фигуры/с
 **OPEN (3):** decorative/outlined CJK fonts (model-limited `抬头` class fixed в
 1.4.8, произвольные шрифты — нет).
 
-**PARTIAL (23):** pivot quality, batch multi-region GUI, GUI export, IME
-Windows/macOS, keyring/disk-error injection, alternate OCR, Multi-Window OCR GUI,
-geometry maximized caveat, snapshot payload size, etc.
+**PARTIAL (22):** pivot quality, batch multi-region GUI, GUI export, IME
+Windows/macOS, keyring/disk-error injection, alternate OCR, geometry maximized
+caveat, snapshot payload size, etc.
 
 **NOT TESTED (7):** Windows GUI/NSIS, Windows/macOS IME, реальный AI GUI,
 mixed-DPI/RSS profiling.
