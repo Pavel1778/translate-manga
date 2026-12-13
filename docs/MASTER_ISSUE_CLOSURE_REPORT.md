@@ -175,3 +175,58 @@ NOT TESTED и deferred-архитектура; они зафиксированы
   (ExportResultModal писал JPEG для PNG). Подробности —
   `docs/FUNCTIONAL_ACCEPTANCE_REPORT.md`.
 - Windows/macOS GUI и NSIS — NOT TESTED (нет окружения).
+
+
+## Final functional closure — Stage 2 (2026-12-13)
+
+- Ветка `main`; вход `4ef0a93`; локальные коммиты этого этапа — см.
+  `git log`. Push/PR/tag/release не выполнялись; `v1.4.9` не изменён.
+- Реестр: **187** пунктов (182 + 5 новых). VERIFIED **47**, FIXED **83**,
+  OPEN **4**, PARTIAL **21**, NOT TESTED **5**, DEFERRED **24**, WONTFIX **3**.
+
+### Переведено в VERIFIED
+
+- **1.4.0-10 / MW-L07 (AI-перевод):** полный GUI-сценарий AI chapter
+  translation через OCR-панель с реальным Gemini (`gemini-3.1-flash-lite`):
+  2 OCR-региона, редактирование исходника, batch-перевод, вставка текста,
+  Undo/Redo, save → reopen (File→Open и запуск с `.zpproj`), привязка
+  регион↔перевод сохранена, keyring переживает перезапуск, ошибка провайдера
+  (404) показана с сохранением прошлого перевода, восстановление после правки
+  модели, смена целевого языка (ru→en→ru). `real_gemini_translation` PASS.
+- **1.4.0-12 (экспорт из GUI):** PNG, JPEG parts, JPEG-long, ZIP, CBZ, mobile,
+  folder-only, PSD; области page/pages/chapter/range; масштаб 50 % + качество 60;
+  защита непустой папки; disk-full показывает ENOSPC. Файлы проверены
+  (`identify`, `zipfile.testzip`, заголовок PSD `8BPS`).
+- **1.3.2-05 (вертикальный CJK):** после установки `_vert` пакетов 5 ignored
+  vertical-тестов и outlined-caption PASS; multilingual и inverted fixtures PASS.
+- **MD-PLAN-01:** `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md` подготовлен.
+
+### Новые пункты
+
+- **AUDIT-08 (P2, FIXED):** запуск с путём `.zpproj` импортировал проект как
+  папку с картинками. `resolveStartupAction` + `openProjectAt`; GUI-проверено;
+  тесты `startupPath.test.ts` (+3).
+- **AUDIT-09 (P3, PARTIAL):** AI-перевод — не проверены отдельно пустой текст,
+  timeout, кнопка отмены перевода, смена Manga Profile.
+- **EXPORT-DF-01 (P3, OPEN):** при ENOSPC остаётся усечённый файл (нужна
+  атомарная запись); ошибка пользователю показывается.
+- **EXPORT-CANCEL-01 (P3, DEFERRED):** у экспорта нет отмены.
+
+### По-прежнему открыто / ограничено
+
+- Windows/macOS GUI и NSIS — NOT TESTED (в этой Linux-песочнице нет runner,
+  wine, makensis, MSVC target). CI `windows-installer.yml` существует и
+  статически проверен.
+- Декоративные/контурные CJK — OPEN (OCR прочитал `欢` как `次` на синтетике).
+- Pivot quality, mixed-DPI, RSS-профилирование — PARTIAL/DEFERRED.
+- Updater signing — DEFERRED.
+- Multi-Document — план готов, реализация DEFERRED (MW-L01).
+
+### Тесты этого цикла
+
+`tsc` PASS; `vitest` 400/400 (54 файла); `npm run build` PASS;
+`cargo test` 236 passed / 32 ignored / 0 failed; `clippy` 0; `fmt` PASS;
+`real_gemini_translation` PASS; vertical/outlined/multilingual/inverted OCR PASS.
+
+**Вердикт: READY WITH OPEN ISSUES.** Полный AI-OCR и экспортный матрикс
+проверены в GUI; платформенные (Windows/macOS) и model-limited пункты остаются.

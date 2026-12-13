@@ -39,6 +39,7 @@ import ObjectPanel from "./components/ObjectPanel";
 import OcrPanel from "./components/OcrPanel";
 import OcrToolPanel from "./components/editor/OcrToolPanel";
 import TranslationPanel from "./components/TranslationPanel";
+import { resolveStartupAction } from "./lib/startupPath";
 import SplitView from "./components/SplitView";
 import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
 import WindowsPanel from "./components/editor/WindowsPanel";
@@ -781,7 +782,11 @@ function EditorApp() {
       }
       try {
         const path = await api.startupPath();
-        if (path) await openChapterAt(path, false, /\.(zip|cbz)$/i.test(path));
+        if (path) {
+          const action = resolveStartupAction(path);
+          if (action === "project") await openProjectAt(path);
+          else await openChapterAt(path, false, action === "archive");
+        }
       } catch {
         // no startup path
       }
