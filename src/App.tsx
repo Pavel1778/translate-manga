@@ -2314,11 +2314,17 @@ function EditorApp() {
     if (!docRef.current) return false;
     let path = forceNewPath ? null : projectPathRef.current;
     if (!path) {
-      const selected = await saveDialog({
-        defaultPath: `${sanitizeName(docRef.current.title)}.zpproj`,
-        filters: [{ name: "Проект «Зато Перевели»", extensions: ["zpproj"] }],
-        title: "Сохранить проект",
-      });
+      let selected: string | null = null;
+      try {
+        selected = await saveDialog({
+          defaultPath: `${sanitizeName(docRef.current.title)}.zpproj`,
+          filters: [{ name: "Проект «Зато Перевели»", extensions: ["zpproj"] }],
+          title: "Сохранить проект",
+        });
+      } catch (error) {
+        notify(`Не удалось открыть диалог сохранения: ${String(error)}`);
+        return false;
+      }
       if (!selected) return false;
       path = selected;
     }
