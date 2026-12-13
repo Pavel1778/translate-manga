@@ -486,3 +486,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Тесты: frontend 322, Rust 225 + 32 ignored, Clippy 0, cargo audit 0
   vulnerabilities, config 15/15.
 - Новых зависимостей нет; Tesseract default/fallback сохранён.
+
+## v1.4.9 (2026-12-13, `feature/v1.4.9-multi-window-ux`)
+
+- Профили манги — `src/lib/mangaProfiles.ts`: `MangaProfile` хранит язык OCR,
+  целевой язык, `contextLevel`, `aiInstructions`, глоссарий и `textStyle`.
+  Хранилище — `localStorage` (`zps-manga-profiles`), `sanitizeProfile`
+  отбрасывает битые записи; `captureProfile` копирует глоссарий/стиль.
+- `AppSettings` версия 5: добавлены `contextLevel` (`off|low|medium|high`),
+  `aiInstructions` (≤2000) и `activeProfileId`. Старые настройки мигрируют.
+- `CONTEXT_RADIUS`: 0/1/2/4 соседних OCR-реплики; `translationContext(...,
+  contextRadius(level))` вызывается из `translateRegions` через ref, чтобы
+  не пересоздавать колбэк на каждое изменение настроек.
+- AI-перевод: `ai_translate_batch` принимает `instructions`; системный промпт
+  собирает `translation_messages` (unit-тесты в `ai.rs` проверяют инструкции,
+  глоссарий, контекст и обрезку пробелов).
+- UI: секция «Профиль манги» в «Настройках ИИ» — выбор (применяется сразу),
+  имя, «Сохранить текущие», «Удалить», уровень контекста и инструкции.
+  Применение профиля меняет глоссарий → `setDirty(true)` без записи истории
+  (как ручное редактирование глоссария в TranslatorPanel).
+- Тесты: frontend 333 (было 322), Rust 227 + 32 ignored (было 225); новых
+  зависимостей нет.

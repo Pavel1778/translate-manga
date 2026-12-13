@@ -420,6 +420,7 @@ export const aiTranslateBatch = (
   target: string,
   glossary: GlossaryEntry[],
   context: string,
+  instructions: string,
   apiKey?: string
 ) =>
   invoke<TranslateResponse[]>("ai_translate_batch", {
@@ -428,5 +429,6 @@ export const aiTranslateBatch = (
     target,
     glossary,
     context,
+    instructions,
     apiKey,
   });
