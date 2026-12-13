@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import * as api from "../lib/api";
 import type { WindowSnapshot } from "../lib/windowModel";
+import type { Item } from "../types";
 import WindowViewer, { readViewParams } from "./WindowViewer";
+
+const listeners = vi.hoisted(
+  () => ({}) as Record<string, (event: { payload: unknown }) => void>
+);
 
 vi.mock("../lib/api", () => ({
   getWindowSnapshot: vi.fn(),
@@ -11,7 +16,14 @@ vi.mock("../lib/api", () => ({
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async () => () => undefined),
+  listen: vi.fn(
+    async (event: string, callback: (event: { payload: unknown }) => void) => {
+      listeners[event] = callback;
+      return () => {
+        delete listeners[event];
+      };
+    }
+  ),
   emit: vi.fn(async () => undefined),
 }));
 
@@ -20,11 +32,15 @@ vi.mock("./ViewportPane", () => ({
     testId,
     layers,
     viewport,
+    items,
+    regions,
     onViewportChange,
   }: {
     testId?: string;
     layers: string[];
     viewport: { x: number; y: number; zoom: number };
+    items: unknown[];
+    regions?: unknown[];
     onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
   }) => (
     <div
@@ -32,6 +48,8 @@ vi.mock("./ViewportPane", () => ({
       data-layers={layers.join(",")}
       data-zoom={viewport.zoom}
       data-x={viewport.x}
+      data-items={items.length}
+      data-regions={regions?.length ?? 0}
     >
       <button
         onClick={() =>
@@ -56,6 +74,7 @@ const pages = [0, 1, 2].map((index) => ({
 }));
 
 const snapshot: WindowSnapshot = {
+  seq: 1,
   documentTitle: "Глава 69",
   documentPath: null,
   width: 800,
@@ -78,6 +97,30 @@ const params = {
   title: "Глава 69 — Сравнение",
   documentTitle: "Глава 69",
   viewer: true as const,
+};
+
+const textItem: Item = {
+  id: "t1",
+  kind: "text",
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 50,
+  rotation: 0,
+  text: "Привет",
+  fontFamily: "DejaVu Sans",
+  fontSize: 20,
+  bold: false,
+  italic: false,
+  color: "#111111",
+  strokeColor: "#ffffff",
+  strokeWidth: 0,
+  shadow: false,
+  align: "center",
+  lineSpacing: 1.2,
+  bgColor: "#ffffff",
+  bgAlpha: 0,
+  layer: "text",
 };
 
 describe("readViewParams", () => {
@@ -112,6 +155,7 @@ describe("WindowViewer", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    for (const key of Object.keys(listeners)) delete listeners[key];
     (api.getWindowSnapshot as Mock).mockResolvedValue(snapshot);
     (api.closeViewWindow as Mock).mockResolvedValue(undefined);
   });
@@ -174,6 +218,88 @@ describe("WindowViewer", () => {
       expect(
         Number(screen.getByTestId("viewer-left").getAttribute("data-zoom"))
       ).toBeCloseTo(leftBefore * 2);
+    });
+  });
+});
+
+describe("WindowViewer snapshot ordering", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    for (const key of Object.keys(listeners)) delete listeners[key];
+    (api.closeViewWindow as Mock).mockResolvedValue(undefined);
+  });
+
+  it("ignores stale events and applies newer ones", async () => {
+    (api.getWindowSnapshot as Mock).mockResolvedValue({
+      ...snapshot,
+      seq: 5,
+      items: [textItem],
+    });
+    render(<WindowViewer params={params} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("viewer-right").getAttribute("data-items")).toBe("1");
+    });
+    const listener = listeners["zps://window-snapshot"];
+    expect(listener).toBeTruthy();
+    await act(async () => {
+      listener({ payload: { ...snapshot, seq: 4, items: [] } });
+    });
+    expect(screen.getByTestId("viewer-right").getAttribute("data-items")).toBe("1");
+    await act(async () => {
+      listener({ payload: { ...snapshot, seq: 6, items: [] } });
+    });
+    expect(screen.getByTestId("viewer-right").getAttribute("data-items")).toBe("0");
+  });
+
+  it("re-requests the snapshot on focus when the first one was missed", async () => {
+    (api.getWindowSnapshot as Mock).mockResolvedValueOnce(null);
+    render(<WindowViewer params={params} />);
+    expect(await screen.findByText(/Ожидание документа/)).toBeTruthy();
+    (api.getWindowSnapshot as Mock).mockResolvedValueOnce({
+      ...snapshot,
+      seq: 2,
+      items: [textItem],
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("viewer-right").getAttribute("data-items")).toBe("1");
+    });
+  });
+});
+
+describe("WindowViewer OCR snapshot", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    for (const key of Object.keys(listeners)) delete listeners[key];
+    (api.closeViewWindow as Mock).mockResolvedValue(undefined);
+  });
+
+  it("shows OCR regions from the shared snapshot", async () => {
+    (api.getWindowSnapshot as Mock).mockResolvedValue({
+      ...snapshot,
+      seq: 3,
+      ocrRegions: [
+        {
+          id: "r1",
+          pageIndex: 0,
+          x: 10,
+          y: 10,
+          w: 100,
+          h: 40,
+          text: "Привет",
+          confidence: 90,
+          language: "eng",
+          order: 0,
+        },
+      ],
+    });
+    render(<WindowViewer params={params} />);
+    await waitFor(() => {
+      expect(screen.getByTestId("viewer-left").getAttribute("data-regions")).toBe("1");
     });
   });
 });

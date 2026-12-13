@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
+  LAST_WORKSPACE_KEY,
   MAX_WINDOWS,
   MAX_WORKSPACES,
   WORKSPACES_KEY,
   captureWorkspace,
+  clampPageIndex,
   defaultWorkspaceView,
   deleteWorkspace,
+  isNewerSnapshot,
+  loadLastWorkspaceId,
   loadWorkspaces,
   nextWindowLabel,
   normalizeWindows,
+  pickRestoreOffer,
   planWorkspaceRestore,
   removeWindow,
   sanitizeWindowDescriptor,
   sanitizeWorkspace,
+  saveLastWorkspaceId,
   saveWorkspaces,
   shortenTitle,
   upsertWindow,
   upsertWorkspace,
   windowTitle,
   type WindowDescriptor,
+  type WindowSnapshot,
 } from "./windowModel";
 
 class MemoryStorage implements Storage {
@@ -248,5 +255,79 @@ describe("window model", () => {
     const plan = planWorkspaceRestore(workspace, "Глава 70", "/tmp/ch70");
     expect(plan.canRestore).toBe(true);
     expect(plan.windows[0].kind).toBe("compare");
+  });
+});
+
+describe("window geometry and snapshot ordering", () => {
+  it("keeps finite geometry and rejects malformed coordinates", () => {
+    const fixed = sanitizeWindowDescriptor({
+      id: "view-3",
+      kind: "page",
+      x: -120.6,
+      y: 40.2,
+      width: 900,
+      height: 700,
+      maximized: true,
+    });
+    expect(fixed).toMatchObject({ x: -121, y: 40, maximized: true });
+    const bad = sanitizeWindowDescriptor({ id: "view-4", kind: "page", x: "left", y: null });
+    expect(bad?.x).toBeUndefined();
+    expect(bad?.y).toBeUndefined();
+  });
+
+  it("copies geometry into a workspace and restores it", () => {
+    const workspace = captureWorkspace(
+      "Глава",
+      "Глава",
+      null,
+      [descriptor({ id: "view-1", x: 100, y: 200, maximized: true })],
+      defaultWorkspaceView(),
+      "ws-geo"
+    );
+    expect(workspace.windows[0]).toMatchObject({ x: 100, y: 200, maximized: true });
+    const plan = planWorkspaceRestore(workspace, "Глава", null);
+    expect(plan.windows[0]).toMatchObject({ x: 100, y: 200, maximized: true });
+  });
+
+  it("orders snapshots by sequence and falls back to time", () => {
+    const base = { updatedAt: 10, seq: 2 } as WindowSnapshot;
+    expect(isNewerSnapshot(null, base)).toBe(true);
+    expect(isNewerSnapshot(base, { ...base, seq: 1 })).toBe(false);
+    expect(isNewerSnapshot(base, { ...base, seq: 3 })).toBe(true);
+    expect(isNewerSnapshot(base, { ...base, seq: 2 })).toBe(false);
+    const legacy = { ...base, seq: 0 };
+    expect(isNewerSnapshot(legacy, { ...legacy, updatedAt: 11 })).toBe(true);
+    expect(isNewerSnapshot(legacy, { ...legacy, updatedAt: 9 })).toBe(false);
+  });
+
+  it("clamps workspace pages to the current document", () => {
+    expect(clampPageIndex(5, 3)).toBe(2);
+    expect(clampPageIndex(-4, 3)).toBe(0);
+    expect(clampPageIndex(Number.NaN, 3)).toBe(0);
+    expect(clampPageIndex(1, 0)).toBe(0);
+  });
+
+  it("persists and clears the last workspace id", () => {
+    const storage = new MemoryStorage();
+    saveLastWorkspaceId("ws-1", storage);
+    expect(loadLastWorkspaceId(storage)).toBe("ws-1");
+    saveLastWorkspaceId(null, storage);
+    expect(loadLastWorkspaceId(storage)).toBeNull();
+    storage.setItem(LAST_WORKSPACE_KEY, "   ");
+    expect(loadLastWorkspaceId(storage)).toBeNull();
+  });
+
+  it("offers only an existing last workspace", () => {
+    const workspace = captureWorkspace(
+      "Глава",
+      "Глава",
+      null,
+      [],
+      defaultWorkspaceView(),
+      "ws-offer"
+    );
+    expect(pickRestoreOffer([workspace], "ws-offer")?.id).toBe("ws-offer");
+    expect(pickRestoreOffer([workspace], "missing")).toBeNull();
+    expect(pickRestoreOffer([workspace], null)).toBeNull();
   });
 });

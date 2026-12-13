@@ -13,6 +13,7 @@ import {
 } from "./windowSync";
 
 export const WORKSPACES_KEY = "zps-workspaces";
+export const LAST_WORKSPACE_KEY = "zps-last-workspace";
 export const MAX_WINDOWS = 12;
 export const MAX_WORKSPACES = 20;
 
@@ -77,10 +78,15 @@ export interface WindowDescriptor {
   title: string;
   width: number;
   height: number;
+  x?: number;
+  y?: number;
+  maximized?: boolean;
   createdAt: number;
 }
 
 export interface WindowSnapshot {
+  /** Monotonic snapshot sequence; older snapshots must never win. */
+  seq: number;
   documentTitle: string;
   documentPath: string | null;
   width: number;
@@ -101,6 +107,9 @@ export interface WorkspaceWindow {
   pageIndex: number;
   width: number;
   height: number;
+  x?: number;
+  y?: number;
+  maximized?: boolean;
 }
 
 export type SplitLayout = "horizontal" | "vertical";
@@ -160,6 +169,10 @@ export function sanitizeWindowDescriptor(raw: unknown): WindowDescriptor | null 
   const pageIndex = Math.max(0, Math.floor(finiteNumber(raw.pageIndex, 0)));
   const width = clamp(Math.round(finiteNumber(raw.width, 1100)), 320, 4000);
   const height = clamp(Math.round(finiteNumber(raw.height, 900)), 320, 4000);
+  const x =
+    typeof raw.x === "number" && Number.isFinite(raw.x) ? Math.round(raw.x) : undefined;
+  const y =
+    typeof raw.y === "number" && Number.isFinite(raw.y) ? Math.round(raw.y) : undefined;
   return {
     id: raw.id.trim().slice(0, 80),
     kind: raw.kind,
@@ -171,6 +184,9 @@ export function sanitizeWindowDescriptor(raw: unknown): WindowDescriptor | null 
         : windowTitle(documentTitle, raw.kind, pageIndex),
     width,
     height,
+    x,
+    y,
+    maximized: raw.maximized === true,
     createdAt: Math.max(0, finiteNumber(raw.createdAt, Date.now())),
   };
 }
@@ -250,6 +266,15 @@ export function sanitizeWorkspace(raw: unknown): Workspace | null {
         pageIndex: Math.max(0, Math.floor(finiteNumber(entry.pageIndex, 0))),
         width: clamp(Math.round(finiteNumber(entry.width, 1100)), 320, 4000),
         height: clamp(Math.round(finiteNumber(entry.height, 900)), 320, 4000),
+        x:
+          typeof entry.x === "number" && Number.isFinite(entry.x)
+            ? Math.round(entry.x)
+            : undefined,
+        y:
+          typeof entry.y === "number" && Number.isFinite(entry.y)
+            ? Math.round(entry.y)
+            : undefined,
+        maximized: entry.maximized === true,
       });
       if (windows.length >= MAX_WINDOWS) break;
     }
@@ -291,6 +316,9 @@ export function captureWorkspace(
       pageIndex: window.pageIndex,
       width: window.width,
       height: window.height,
+      x: window.x,
+      y: window.y,
+      maximized: window.maximized === true,
     })),
     view: sanitizeWorkspaceView(view),
     createdAt: now,
@@ -359,6 +387,9 @@ export function planWorkspaceRestore(
       documentTitle: workspace.documentTitle || currentTitle,
       width: entry.width,
       height: entry.height,
+      x: entry.x,
+      y: entry.y,
+      maximized: entry.maximized,
       createdAt: now + index,
     })
   ).filter((entry): entry is WindowDescriptor => !!entry);
@@ -395,4 +426,65 @@ export function saveWorkspaces(workspaces: Workspace[], storage?: Storage): void
   } catch {
     // Workspaces are a convenience; storage may be full or unavailable.
   }
+}
+
+/** Snapshot sequence, with a fallback for snapshots from older builds. */
+export function snapshotSequence(snapshot: WindowSnapshot | null | undefined): number {
+  if (!snapshot) return 0;
+  return Number.isFinite(snapshot.seq) ? snapshot.seq : 0;
+}
+
+/**
+ * True when `incoming` is strictly newer than `current`. Sequence wins; the
+ * timestamp is only used for legacy snapshots that have no sequence yet.
+ */
+export function isNewerSnapshot(
+  current: WindowSnapshot | null | undefined,
+  incoming: WindowSnapshot | null | undefined
+): boolean {
+  if (!incoming) return false;
+  if (!current) return true;
+  const currentSeq = snapshotSequence(current);
+  const incomingSeq = snapshotSequence(incoming);
+  if (incomingSeq !== currentSeq) return incomingSeq > currentSeq;
+  if (incomingSeq === 0) {
+    return (incoming.updatedAt || 0) > (current.updatedAt || 0);
+  }
+  return false;
+}
+
+/** Keeps a workspace page inside the document after pages were deleted. */
+export function clampPageIndex(index: number, pageCount: number): number {
+  if (!Number.isFinite(index)) return 0;
+  return Math.min(Math.max(0, Math.floor(index)), Math.max(0, pageCount - 1));
+}
+
+export function loadLastWorkspaceId(storage?: Storage): string | null {
+  try {
+    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : null);
+    const value = store?.getItem(LAST_WORKSPACE_KEY);
+    return value && value.trim() ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastWorkspaceId(id: string | null, storage?: Storage): void {
+  try {
+    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : null);
+    if (!store) return;
+    if (id) store.setItem(LAST_WORKSPACE_KEY, id);
+    else store.removeItem(LAST_WORKSPACE_KEY);
+  } catch {
+    // best-effort preference
+  }
+}
+
+/** Returns the last workspace only if it still exists. */
+export function pickRestoreOffer(
+  workspaces: Workspace[],
+  lastId: string | null
+): Workspace | null {
+  if (!lastId) return null;
+  return workspaces.find((workspace) => workspace.id === lastId) ?? null;
 }
