@@ -5,6 +5,39 @@
 
 ## [Unreleased]
 
+## [1.4.6] — 2026-12-13
+
+OCR scoring, реальная IME и безопасность зависимостей. Теги 1.4.5 и старше
+не перезаписываются.
+
+### Исправлено
+
+- OCR scoring считает только alphanumeric/CJK глифы и долю реальных глифов;
+  пунктуация больше не создаёт ложную длину.
+- `chi_auto` не переписывает читаемую упрощённую вертикаль (`中国文字`) как
+  традиционную (`中國文字`); вертикальный CN benchmark CER 0.250 → 0.000.
+- `zip` 2.6.1 → 9.9.0 и `serde_json` → 1.0.157; `cargo audit` — 0
+  vulnerabilities.
+
+### Добавлено
+
+- Реальная IME-проверка Pinyin/Hangul/Mozc и GUI-доказательства.
+- Windows NSIS build + silent install/uninstall smoke workflow.
+- OCR/translation/security/performance acceptance для v1.4.6.
+
+### Проверено
+
+- Frontend 321 PASS; Rust 222 PASS + 32 ignored; Clippy 0; fmt PASS;
+  npm audit 0; cargo audit 0 vulnerabilities; config 15/15.
+- 82 страницы OCR, save/open, export 6 форматов; offline MT 8 PASS.
+- Стресс 20/50/82/100: импорт 146/422/693/685 мс, экспорт
+  338/843/1415/1660 мс, RSS 200/441/674/790 МБ.
+
+### Ограничения
+
+- `抬头` OPEN; Windows GUI BLOCKED; Windows/macOS IME NOT_TESTED; pivot
+  буквальный; updater BLOCKED.
+
 ## [1.4.5] — 2026-12-12
 
 Аудит чувствительных компонентов: история OCR-рамок, отмена offline-перевода,

@@ -426,3 +426,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Тесты: frontend 321, Rust 221 + 31 ignored, Clippy 0, config 15/15.
 - Урок: перед релизом всегда `git fetch origin` и сверять теги/релизы; при
   коллизии не перезаписывать опубликованное, а добавлять проверки поверх.
+
+## v1.4.6 (2026-12-13, `feature/v1.4.6-ocr-platform-quality`)
+
+- OCR scoring: `weighted_score` считает только alphanumeric/CJK глифы и
+  умножает на долю реальных глифов; пунктуация больше не увеличивает score.
+  Тест `weighted_score_does_not_reward_punctuation_clutter`.
+- `chi_auto`: если число CJK-глифов у sim/tra совпадает и упрощённое чтение
+  conf ≥ 50 (≥2 глифа), скрипт не меняется. Исправляет `中国文字`→`中國文字`;
+  тест `ocr_region_reads_vertical_chinese_auto_stays_simplified`.
+- Безопасность: direct `zip` 2.6.1 → 9.9.0 (`entry.name()` теперь
+  `Result<Cow<str>>`), `serde_json` → 1.0.157; `cargo audit` 0 vulnerabilities.
+- IME: реально проверены IBus Pinyin/Hangul/Mozc под Xvfb. Hangul требует
+  режим Hangul (`xdotool key Hangul`), Mozc — `Zenkaku_Hankaku`; Pinyin
+  активируется сразу. Скриншоты — `docs/acceptance-v1.4.6/v146_ime_*`.
+- Windows: `.github/workflows/windows-installer.yml` собирает NSIS на
+  `windows-latest`, проверяет артефакт и делает silent install/uninstall.
+  GUI acceptance всё ещё BLOCKED (нет KVM/desktop).
+- Стресс 20/50/82/100: импорт 146/422/693/685 мс, экспорт PNG
+  338/843/1415/1660 мс, RSS 200/441/674/790 МБ; OCR 20 стр. 20.9 с.
+- Тесты: frontend 321, Rust 222 + 32 ignored, offline MT 8, Clippy 0,
+  config 15/15; real export 82 стр. 6 форматов PASS.
