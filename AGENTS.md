@@ -507,3 +507,16 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   (как ручное редактирование глоссария в TranslatorPanel).
 - Тесты: frontend 333 (было 322), Rust 227 + 32 ignored (было 225); новых
   зависимостей нет.
+- Релиз подготовлен, но **не опубликован**: версия 1.4.9 в `package.json`,
+  `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock`,
+  `src-tauri/tauri.conf.json`. Артефакты: DEB 6 354 194 Б
+  (`4e8a8a1b…d0c14`), AppImage 87 394 808 Б (`fdca078d…8ee21`);
+  `releases/1.4.9/SHA256SUMS.txt`, `docs/RELEASE_1.4.9_AUDIT.md`.
+- AppImage в чистой песочнице: `npx tauri build --bundles deb`, затем
+  `scripts/package_appimage_container.sh`. Нужны `patchelf`, `file`,
+  `squashfs-tools` (mksquashfs), `desktop-file-utils`, а также
+  `linuxdeploy`/`appimagetool` в `~/.cache/tauri` (скачаны из continuous
+  releases). Без `/dev/fuse` — `APPIMAGE_EXTRACT_AND_RUN=1`.
+- GUI-проверка: release-бинарник, установленный DEB и AppImage открыли окно
+  «Зато Перевели Studio» под Xvfb; скриншоты —
+  `docs/acceptance-v1.4.9/`. Push, tag и GitHub Release не выполнялись.
