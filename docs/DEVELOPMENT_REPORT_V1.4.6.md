@@ -73,6 +73,7 @@ coverage-коммит `3e0f8cb` после `c185611`; работа начата 
 | OCR CER benchmark | воспроизведён: title auto 0.393, bubble 0.167, credits 0.000 |
 | Offline MT real | 7 PASS, 0 FAIL (159,9 с) |
 | Real export 6 форматов | PASS (159,6 с) |
+| page_ops_bench 20/50/100 | импорт 165/342/696 мс, export 338/843/1743 мс, RSS 202/458/793 МБ |
 | Real save/open | PASS (24,8 / 12,6 с) |
 | `verify_release.py --config-only` | 15/15 |
 
