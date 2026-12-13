@@ -1434,6 +1434,7 @@ async fn ai_translate_batch(
     target: String,
     glossary: Vec<GlossaryEntry>,
     context: String,
+    instructions: Option<String>,
     api_key: Option<String>,
 ) -> Result<Vec<TranslateResponse>, String> {
     let pairs: Vec<(String, String)> = requests
@@ -1451,6 +1452,7 @@ async fn ai_translate_batch(
         &target,
         &terms,
         &context,
+        instructions.as_deref().unwrap_or(""),
     )
     .await?;
     Ok(translated

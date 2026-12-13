@@ -441,4 +441,11 @@ describe("translationContext", () => {
     const orphan = [translation("t9", "missing", "x", "X", "pending")];
     expect(translationContext(orphan, regions, "Chapter 1")).toBe("Chapter 1");
   });
+
+  it("sends only the requested lines when context is off", () => {
+    const context = translationContext(batch, regions, "Chapter 1", 0);
+    expect(context).toContain("three");
+    expect(context).not.toContain("two");
+    expect(context).not.toContain("five");
+  });
 });

@@ -852,6 +852,7 @@ pub async fn translate_batch(
     target: &str,
     glossary: &[(String, String)],
     context: &str,
+    instructions: &str,
 ) -> Result<Vec<(String, String)>, String> {
     let mut output = Vec::with_capacity(requests.len());
     translate_batch_into(
@@ -861,6 +862,7 @@ pub async fn translate_batch(
         target,
         glossary,
         context,
+        instructions,
         &mut output,
     )
     .await?;
@@ -875,11 +877,20 @@ fn translate_batch_into<'a>(
     target: &'a str,
     glossary: &'a [(String, String)],
     context: &'a str,
+    instructions: &'a str,
     output: &'a mut Vec<(String, String)>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
     Box::pin(async move {
-        match translate_batch_once(provider, explicit_key, requests, target, glossary, context)
-            .await
+        match translate_batch_once(
+            provider,
+            explicit_key,
+            requests,
+            target,
+            glossary,
+            context,
+            instructions,
+        )
+        .await
         {
             Ok(items) => {
                 output.extend(items);
@@ -897,6 +908,7 @@ fn translate_batch_into<'a>(
                     target,
                     glossary,
                     context,
+                    instructions,
                     output,
                 )
                 .await?;
@@ -907,6 +919,7 @@ fn translate_batch_into<'a>(
                     target,
                     glossary,
                     context,
+                    instructions,
                     output,
                 )
                 .await?;
@@ -916,18 +929,13 @@ fn translate_batch_into<'a>(
     })
 }
 
-async fn translate_batch_once(
-    provider: &ProviderConfig,
-    explicit_key: Option<&str>,
+fn translation_messages(
     requests: &[(String, String)],
     target: &str,
     glossary: &[(String, String)],
     context: &str,
-) -> Result<Vec<(String, String)>, String> {
-    require_model(provider)?;
-    if requests.is_empty() {
-        return Ok(Vec::new());
-    }
+    instructions: &str,
+) -> Vec<serde_json::Value> {
     let glossary_text = if glossary.is_empty() {
         String::new()
     } else {
@@ -952,19 +960,43 @@ async fn translate_batch_once(
             .collect::<Vec<_>>(),
     )
     .unwrap_or_else(|_| "[]".to_string());
+    let instructions_text = if instructions.trim().is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nДополнительные инструкции (обязательно соблюдать): {}",
+            instructions.trim()
+        )
+    };
     let system = format!(
         "Ты — профессиональный переводчик манги, маньхуа и вебтунов на {target}. \
          Переводи литературно, естественно, сохраняя эмоции и стиль. \
          Верни СТРОГО JSON-массив объектов вида {{\"id\": \"...\", \"text\": \"...\"}} \
-         без markdown, без пояснений и без исходного текста."
+         без markdown, без пояснений и без исходного текста.{instructions_text}"
     );
     let user = format!(
         "Переведи все элементы. Сохрани исходные id.{glossary_text}{context_text}\n\nЭлементы:\n{payload}"
     );
-    let messages = vec![
+    vec![
         json!({"role": "system", "content": system}),
         json!({"role": "user", "content": user}),
-    ];
+    ]
+}
+
+async fn translate_batch_once(
+    provider: &ProviderConfig,
+    explicit_key: Option<&str>,
+    requests: &[(String, String)],
+    target: &str,
+    glossary: &[(String, String)],
+    context: &str,
+    instructions: &str,
+) -> Result<Vec<(String, String)>, String> {
+    require_model(provider)?;
+    if requests.is_empty() {
+        return Ok(Vec::new());
+    }
+    let messages = translation_messages(requests, target, glossary, context, instructions);
     let outcome = chat_with_limit(
         provider,
         explicit_key,
@@ -1027,5 +1059,51 @@ mod tests {
         assert!(!redacted.contains("xyz987"), "{redacted}");
         assert!(redacted.contains("sk-***"), "{redacted}");
         assert!(redacted.contains("ghp_***"), "{redacted}");
+    }
+
+    fn message_text(messages: &[serde_json::Value], role: &str) -> String {
+        messages
+            .iter()
+            .find(|message| message["role"] == role)
+            .and_then(|message| message["content"].as_str())
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    #[test]
+    fn translation_prompt_carries_instructions_glossary_and_context() {
+        let requests = vec![("a".to_string(), "你好".to_string())];
+        let glossary = vec![("你好".to_string(), "Привет".to_string())];
+        let messages = translation_messages(
+            &requests,
+            "русский",
+            &glossary,
+            "Стр. 1: соседняя реплика",
+            "  Держи мрачный тон  ",
+        );
+        let system = message_text(&messages, "system");
+        let user = message_text(&messages, "user");
+        assert!(system.contains("на русский"), "{system}");
+        assert!(
+            system.contains("Дополнительные инструкции (обязательно соблюдать): Держи мрачный тон"),
+            "{system}"
+        );
+        assert!(
+            !system.contains("  Держи"),
+            "instructions must be trimmed: {system}"
+        );
+        assert!(user.contains("你好 => Привет"), "{user}");
+        assert!(
+            user.contains("Контекст главы: Стр. 1: соседняя реплика"),
+            "{user}"
+        );
+        assert!(user.contains("\"id\":\"a\""), "{user}");
+    }
+
+    #[test]
+    fn empty_instructions_are_omitted_from_the_prompt() {
+        let messages = translation_messages(&[], "русский", &[], "", "   ");
+        let system = message_text(&messages, "system");
+        assert!(!system.contains("Дополнительные инструкции"), "{system}");
     }
 }

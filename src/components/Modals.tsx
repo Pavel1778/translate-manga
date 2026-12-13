@@ -2,6 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { aiModels, aiTestConnection } from "../lib/api";
 import { AI_TARGET_LANGUAGES } from "../lib/mt";
+import {
+  CONTEXT_LABELS,
+  type ContextLevel,
+  type MangaProfile,
+} from "../lib/mangaProfiles";
 import type {
   AiSettings,
   ExportResult,
@@ -98,11 +103,29 @@ export function SettingsModal({
   onThemeChange,
   targetLanguage,
   onTargetLanguageChange,
+  contextLevel,
+  onContextLevelChange,
+  aiInstructions,
+  onAiInstructionsChange,
+  profiles,
+  activeProfileId,
+  onApplyProfile,
+  onSaveProfile,
+  onDeleteProfile,
 }: {
   theme: "dark" | "light" | "system";
   onThemeChange: (theme: "dark" | "light" | "system") => void;
   targetLanguage: string;
   onTargetLanguageChange: (code: string) => void;
+  contextLevel: ContextLevel;
+  onContextLevelChange: (level: ContextLevel) => void;
+  aiInstructions: string;
+  onAiInstructionsChange: (value: string) => void;
+  profiles: MangaProfile[];
+  activeProfileId: string | null;
+  onApplyProfile: (id: string) => void;
+  onSaveProfile: (name: string) => void;
+  onDeleteProfile: (id: string) => void;
   settings: AiSettings;
   activeProviderId: string;
   keyStatus: Record<string, boolean>;
@@ -119,6 +142,12 @@ export function SettingsModal({
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
+  const [profileName, setProfileName] = useState(activeProfile?.name ?? "");
+
+  useEffect(() => {
+    setProfileName(activeProfile?.name ?? "");
+  }, [activeProfile?.id, activeProfile?.name]);
 
   useEffect(() => {
     setDraft(settings);
@@ -281,6 +310,82 @@ export function SettingsModal({
             ))}
           </select>
           <span className="text-muted">Целевой язык AI-перевода главы</span>
+        </div>
+        <div className="space-y-2 rounded-lg border border-line bg-panel2/50 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-body">Профиль манги</span>
+            <select
+              className="field h-8 max-w-[200px] py-0"
+              value={activeProfileId ?? ""}
+              onChange={(event) => {
+                if (event.target.value) onApplyProfile(event.target.value);
+              }}
+            >
+              <option value="">Не выбран</option>
+              {profiles.map((profile) => (
+                <option key={profile.id} value={profile.id}>
+                  {profile.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className="field h-8 min-w-[150px] flex-1 py-0"
+              placeholder="Название профиля"
+              maxLength={80}
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+            />
+            <button
+              className="btn h-8"
+              disabled={!profileName.trim()}
+              onClick={() => onSaveProfile(profileName)}
+            >
+              Сохранить текущие
+            </button>
+            <button
+              className="btn h-8"
+              disabled={!activeProfileId}
+              onClick={() => activeProfileId && onDeleteProfile(activeProfileId)}
+            >
+              Удалить
+            </button>
+          </div>
+          <p className="text-muted">
+            Профиль хранит язык OCR, целевой язык, контекст, инструкции, глоссарий и стиль
+            текста. Выбор профиля применяет его сразу.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-panel2/50 px-3 py-2 text-xs">
+          <span className="font-medium text-body">Контекст перевода</span>
+          <select
+            className="field h-8 max-w-[180px] py-0"
+            value={contextLevel}
+            onChange={(event) =>
+              onContextLevelChange(event.target.value as ContextLevel)
+            }
+          >
+            {CONTEXT_LABELS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <span className="text-muted">
+            Сколько соседних реплик получает модель для связного перевода
+          </span>
+        </div>
+        <div className="space-y-1 rounded-lg border border-line bg-panel2/50 px-3 py-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-body">Инструкции для ИИ</span>
+            <span className="text-muted">{aiInstructions.length}/2000</span>
+          </div>
+          <textarea
+            className="field min-h-[64px] resize-none"
+            maxLength={2000}
+            placeholder="Например: сохраняй обращение «господин», не переводить имена кланов"
+            value={aiInstructions}
+            onChange={(event) => onAiInstructionsChange(event.target.value)}
+          />
         </div>
         <div className="grid gap-3 md:grid-cols-[210px_1fr]">
           <div className="space-y-1.5">
