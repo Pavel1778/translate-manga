@@ -397,6 +397,32 @@ fn scale_regions(regions: &mut [OcrRegion], scale: f32) {
     }
 }
 
+/// Drop zero-confidence single-glyph tokens such as the leading `7` in
+/// `7\n抬头`. A real one-character caption is kept when it is the only text;
+/// the token is removed only when another confident CJK token exists.
+fn drop_low_confidence_noise(regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
+    if regions.len() < 2 {
+        return regions;
+    }
+    let has_cjk_text = regions
+        .iter()
+        .any(|region| region.confidence > 0.0 && cjk_count(std::slice::from_ref(region)) > 0);
+    if !has_cjk_text {
+        return regions;
+    }
+    regions
+        .into_iter()
+        .filter(|region| {
+            let glyphs: Vec<char> = region
+                .text
+                .chars()
+                .filter(|ch| !ch.is_whitespace())
+                .collect();
+            !(glyphs.len() == 1 && !is_cjk(glyphs[0]) && region.confidence < 5.0)
+        })
+        .collect()
+}
+
 fn average_confidence(regions: &[OcrRegion]) -> f32 {
     if regions.is_empty() {
         return 0.0;
@@ -470,6 +496,25 @@ pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion>
 
     let mut regions: Vec<OcrRegion> = Vec::new();
     for ((block, par), mut words) in blocks {
+        // A zero-confidence single glyph (often a stray stroke/digit) must not
+        // prefix a real CJK line: `7` + `抬头`. Per-word confidence is available
+        // here; it is lost once words are joined into region text.
+        let has_cjk_text = words
+            .iter()
+            .any(|word| word.confidence > 0.0 && word.text.chars().any(is_cjk));
+        if has_cjk_text {
+            words.retain(|word| {
+                let glyphs: Vec<char> = word
+                    .text
+                    .chars()
+                    .filter(|ch| !ch.is_whitespace())
+                    .collect();
+                !(glyphs.len() == 1 && !is_cjk(glyphs[0]) && word.confidence < 5.0)
+            });
+        }
+        if words.is_empty() {
+            continue;
+        }
         words.sort_by_key(|word| (word.line, word.order));
         let mut lines: Vec<(i32, Vec<&Word>)> = Vec::new();
         for word in &words {
@@ -1053,7 +1098,14 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
     let width = region.width().max(1);
     let height = region.height().max(1);
     let tall = height as f32 > width as f32 * 1.25;
-    let variants = prepare_variants(region, true);
+    let caption_like = tall && width <= 120 && height <= 320;
+    let mut variants = prepare_variants(region, true);
+    if tall && width <= 160 && height <= 320 {
+        // Aggressive binarization and 2× upscale destroy thin outline strokes of
+        // small side captions and can invent a second pair of glyphs. Only the
+        // original image and a gentle contrast pass may compete there.
+        variants.retain(|variant| matches!(variant.name, "original" | "contrast"));
+    }
     let languages = language_candidates(language);
     let mut reads: Vec<LanguageRead> = Vec::new();
     let mut last_error: Option<String> = None;
@@ -1061,12 +1113,14 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
         let mut best: Option<(Vec<OcrRegion>, bool, f32)> = None;
         for variant in &variants {
             let mut attempts: Vec<(String, &'static str, bool)> = Vec::new();
+            let mut vertical_attempted = false;
             // Vertical models are expensive and usually benefit from the
             // original or inverted image; do not run them for every
             // preprocessing variant.
             if matches!(variant.name, "original" | "upscaled" | "inverted") {
                 if is_vertical_language(candidate) {
                     attempts.push((candidate.to_string(), "5", true));
+                    vertical_attempted = true;
                 } else if tall {
                     if let Some(vertical) = vertical_variant(candidate) {
                         if installed_languages()
@@ -1074,23 +1128,30 @@ pub fn recognize_region(region: &RgbImage, language: &str) -> Result<OcrRegionRe
                             .any(|installed| installed == vertical)
                         {
                             attempts.push((vertical.to_string(), "5", true));
+                            vertical_attempted = true;
                         }
                     }
                 }
             }
-            let psms: &[&str] = if variant.name == "original" {
-                &["6", "11", "4"]
-            } else {
-                &["6", "11"]
-            };
-            for psm in psms {
-                attempts.push((candidate.to_string(), psm, false));
+            // A narrow tall CJK column is vertical text. Horizontal models split
+            // it into wrong glyphs (抬头 -> 始/說); only fall back to them when
+            // no vertical model is installed.
+            if !(caption_like && vertical_attempted) {
+                let psms: &[&str] = if variant.name == "original" {
+                    &["6", "11", "4"]
+                } else {
+                    &["6", "11"]
+                };
+                for psm in psms {
+                    attempts.push((candidate.to_string(), psm, false));
+                }
             }
             for (attempt_language, psm, vertical) in attempts {
                 match recognize_psm(&variant.image, &attempt_language, psm) {
                     Ok(tsv) => {
                         let mut regions = parse_tsv(&tsv, 0, candidate);
                         scale_regions(&mut regions, variant.scale);
+                        let regions = drop_low_confidence_noise(regions);
                         let score = attempt_score(&regions, vertical, tall);
                         if best
                             .as_ref()
@@ -1444,7 +1505,9 @@ mod tests {
             "outlined caption: lang={} conf={:.1} text={:?}",
             result.language, result.confidence, result.text
         );
-        assert!(!result.text.trim().is_empty(), "caption was dropped");
+        let text = result.text.replace(' ', "");
+        assert!(text.contains("抬头"), "unexpected caption: {:?}", result.text);
+        assert!(!text.contains("襄"), "hallucinated glyph: {:?}", result.text);
     }
 
     fn test_region(text: &str, confidence: f32) -> OcrRegion {
