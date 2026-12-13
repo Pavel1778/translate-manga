@@ -16,8 +16,8 @@ OCR-качество, реальная IME-композиция и безопа�
 - **Безопасность:** `zip 2.6.1` → **9.9.0**, `serde_json` → **1.0.157**.
   `cargo audit`: **0 vulnerabilities** (остались unmaintained/yanked warnings
   без patched-релизов).
-- **Windows:** добавлен workflow сборки NSIS + silent install/uninstall smoke
-  на `windows-latest`.
+- **Windows:** workflow сборки NSIS + silent install/uninstall smoke
+  **PASS** на `windows-latest` (NSIS 4 745 278 байт, артефакт CI).
 - **Перевод:** реальные 8 ignored-тестов PASS, включая backend-cancel.
   Pivot остаётся буквальным; direct-моделей `zh→ru`/`ja→ru` у Argos нет.
 
@@ -34,7 +34,7 @@ OCR-качество, реальная IME-композиция и безопа�
 
 - Обводочная подпись `抬头` по-прежнему OPEN.
 - Windows GUI не проверен (нет Windows desktop/VM) — BLOCKED; NSIS
-  build/install smoke — CI workflow.
+  build/install-smoke — CI PASS.
 - IME проверена на Linux/Xvfb; Windows/macOS IME NOT_TESTED.
 - Pivot-перевод буквальный.
 - Updater не подписан — BLOCKED.
