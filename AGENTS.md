@@ -568,3 +568,37 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   два разных документа одновременно не поддерживаются, workspace требует
   открытого документа, отдельного окна настроек нет. Подробности —
   `docs/MULTI_WINDOW_UX.md`.
+
+## Multi-Window stabilization (2026-12-13, `feature/multi-window-ux`)
+
+- База `2b8aa8f` (v1.4.9), реализация `eb6f93c`; версия и тег не менялись.
+- Snapshot: `WindowSnapshot.seq` (монотонный). Rust `should_accept_snapshot`
+  отбрасывает устаревший publish; viewer `isNewerSnapshot` игнорирует старые
+  события и повторно запрашивает снимок по `focus`/`visibilitychange`, плюс
+  retry каждые 1.5 с до первого снимка. Публикация только при наличии спутников,
+  `items` — `renderItems` (порядок слоёв), в зависимостях добавлены `pages`.
+- Закрытие main: Rust **всегда** `prevent_close` и шлёт `zps://close-requested`;
+  frontend решает по `dirtyRef`. `saveProject` возвращает `bool`; ошибка
+  сохранения оставляет окно и диалог, показывает toast. «Закрыть без
+  сохранения» вызывает `markSessionClean` и закрывает main + спутники.
+- Geometry: `WindowInfo`/`WorkspaceWindow`/`WindowDescriptor` хранят
+  `x/y/width/height/maximized` в логических px. `create_view_window` проверяет
+  `position_is_visible` (≥96×96 px на мониторе), иначе открывает по умолчанию.
+  `list_view_windows` возвращает фактические позицию/размер/максимизацию;
+  панель и workspace используют их.
+- Workspace: `zps-last-workspace`, `RestoreWorkspaceModal` при запуске (явное
+  согласие), offer по id из актуального списка после загрузки backend,
+  `clampPageIndex`, частичный restore, лимиты 12 окон / 20 workspace в Rust.
+- Активное окно: `zps://viewer-focused` из спутника, `focus_main_window`,
+  открытие панели сначала обновляет geometry.
+- Тесты: frontend 390 (51 файл), Rust 236 + 32 ignored, Clippy 0, fmt PASS.
+  Новые: snapshot ordering/refresh/OCR в `WindowViewer.test`, geometry/clamp/
+  last-workspace в `windowModel.test`, `Modals.test`, Rust stale/position/limit/
+  legacy.
+- GUI: Xvfb+openbox; текст/фигуры/Undo/Redo/перемещение/удаление, Split View
+  рядом и сверху-снизу, workspace с geometry и авто-предложением, отсутствующий
+  документ, off-screen коррекция, dirty close (отмена/без сохранения/ошибка
+  сохранения), повторные циклы окон. Скриншоты — `docs/acceptance-multi-window/`,
+  отчёт — `docs/MULTI_WINDOW_STABILIZATION_REPORT.md`.
+- OCR GUI — PARTIAL (headless выделение дало 0 символов), AI-перевод GUI —
+  NOT TESTED; snapshot-поля покрыты тестами. Multi-Document не реализован.

@@ -44,8 +44,13 @@
   `Ctrl+Shift+M` (оригинал), `Ctrl+Shift+T` (перевод), `Ctrl+Shift+W`
   (закрыть окно), `Ctrl+Tab` (переключить), `Ctrl+Shift+0/9` (sync
   масштаба/панорамирования). `Ctrl+Shift+D` и `Ctrl+Shift+G` не изменены.
+- **Надёжность:** снимки версионируются, окно само перезапрашивает состояние;
+  geometry окон сохраняется и корректируется, если монитор отключён; при запуске
+  предлагается восстановить последний workspace; закрытие с несохранёнными
+  изменениями ждёт решения, ошибка сохранения не закрывает окно.
 - Подробности, архитектура и ограничения —
-  [docs/MULTI_WINDOW_UX.md](docs/MULTI_WINDOW_UX.md).
+  [docs/MULTI_WINDOW_UX.md](docs/MULTI_WINDOW_UX.md), отчёт стабилизации —
+  [docs/MULTI_WINDOW_STABILIZATION_REPORT.md](docs/MULTI_WINDOW_STABILIZATION_REPORT.md).
 
 ## Статус релиза 1.4.3 (Linux)
 

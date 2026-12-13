@@ -15,7 +15,9 @@ import {
   X,
 } from "lucide-react";
 import * as api from "../lib/api";
+import { sortItemsByLayer } from "../lib/layers";
 import {
+  isNewerSnapshot,
   isWindowKind,
   type SplitLayout,
   type ViewerKind,
@@ -30,11 +32,12 @@ import {
   sanitizeSyncPrefs,
   type SyncPrefs,
 } from "../lib/windowSync";
-import type { DocInfo, Item, Viewport } from "../types";
+import type { DocInfo, Item, Layer, Viewport } from "../types";
 import ViewportPane from "./ViewportPane";
 
 export const SNAPSHOT_EVENT = "zps://window-snapshot";
 export const VIEWER_READY_EVENT = "zps://viewer-ready";
+export const VIEWER_FOCUSED_EVENT = "zps://viewer-focused";
 const SYNC_KEY = "zps-viewer-sync";
 const LAYOUT_KEY = "zps-viewer-layout";
 
@@ -104,15 +107,19 @@ const buildDoc = (snapshot: WindowSnapshot): DocInfo => ({
   pages_info: snapshot.pages,
 });
 
-function visibleItems(snapshot: WindowSnapshot): Item[] {
+function visibleItemsFrom(items: Item[], layers: Layer[]): Item[] {
   const hiddenLayers = new Set(
-    snapshot.layers.filter((layer) => layer.visible === false).map((layer) => layer.id)
+    layers.filter((layer) => layer.visible === false).map((layer) => layer.id)
   );
-  return snapshot.items.filter(
+  return items.filter(
     (item) =>
       item.visible !== false &&
       (!item.layerId || !hiddenLayers.has(item.layerId))
   );
+}
+
+function visibleItems(snapshot: WindowSnapshot): Item[] {
+  return visibleItemsFrom(snapshot.items, snapshot.layers);
 }
 
 export default function WindowViewer({ params }: { params: ViewParams }) {
@@ -133,6 +140,10 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
   const [rightSource, setRightSource] = useState<string>("current");
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef(false);
+  const snapshotRef = useRef<WindowSnapshot | null>(null);
+  const emitRef = useRef<
+    ((event: string, payload?: unknown) => Promise<void>) | null
+  >(null);
 
   const compare = params.kind === "compare";
   const showLeft = compare && hidden !== "left";
@@ -146,21 +157,35 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
     }
   }, [layout, ratio, sync]);
 
-  useEffect(() => {
-    let alive = true;
-    let unlisten: (() => void) | undefined;
+  const applySnapshot = useCallback((incoming: WindowSnapshot | null) => {
+    if (!incoming) return;
+    const current = snapshotRef.current;
+    if (!isNewerSnapshot(current, incoming)) return;
+    snapshotRef.current = incoming;
+    setError(null);
+    setSnapshot(incoming);
+  }, []);
+
+  const refresh = useCallback(() => {
     api
       .getWindowSnapshot()
       .then((value) => {
-        if (alive && value) setSnapshot(value);
+        if (value) applySnapshot(value);
       })
-      .catch((reason) => {
-        if (alive) setError(String(reason));
-      });
+      .catch((reason) => setError(String(reason)));
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    let retry = 0;
+    refresh();
     import("@tauri-apps/api/event")
       .then(({ listen, emit }) => {
+        if (!alive) return;
+        emitRef.current = emit;
         listen<WindowSnapshot>(SNAPSHOT_EVENT, (event) => {
-          if (alive) setSnapshot(event.payload);
+          if (alive) applySnapshot(event.payload);
         })
           .then((stop) => {
             if (!alive) {
@@ -171,13 +196,28 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
           })
           .catch(() => undefined);
         emit(VIEWER_READY_EVENT, { id: params.id }).catch(() => undefined);
+        retry = window.setInterval(() => {
+          if (!snapshotRef.current) refresh();
+        }, 1500);
       })
       .catch(() => undefined);
+    const onFocus = () => {
+      refresh();
+      emitRef.current?.(VIEWER_FOCUSED_EVENT, { id: params.id }).catch(() => undefined);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onFocus();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       unlisten?.();
+      window.clearInterval(retry);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [params.id]);
+  }, [applySnapshot, params.id, refresh]);
 
   const doc = useMemo(() => (snapshot ? buildDoc(snapshot) : null), [snapshot]);
   const items = useMemo(() => (snapshot ? visibleItems(snapshot) : []), [snapshot]);
@@ -190,8 +230,13 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
     (source: string): Item[] => {
       if (!snapshot) return [];
       if (source === "original") return [];
-      if (source === "current") return items;
-      return snapshot.versions.find((version) => version.id === source)?.items ?? [];
+      if (source === "current") return sortItemsByLayer(items, snapshot.layers);
+      const version = snapshot.versions.find((entry) => entry.id === source);
+      if (!version) return [];
+      return sortItemsByLayer(
+        visibleItemsFrom(version.items, snapshot.layers),
+        snapshot.layers
+      );
     },
     [items, snapshot]
   );
