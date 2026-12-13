@@ -37,6 +37,51 @@ export const documentInfo = () => invoke<DocInfo>("document_info");
 export const newDocument = (width = 1200, height = 1600) =>
   invoke<DocInfo>("new_document", { width, height });
 
+// ---- Multi-document registry (see src-tauri/src/documents.rs) ----
+
+export interface DocSummary {
+  id: string;
+  title: string;
+  active: boolean;
+  project_path: string | null;
+  source_path: string | null;
+}
+
+export interface DocOpenProjectResult {
+  doc_id: string;
+  reused: boolean;
+  info: ProjectInfo | null;
+}
+
+export interface DocOpenChapterResult {
+  doc_id: string;
+  reused: boolean;
+  info: ChapterInfo | null;
+}
+
+export interface DocNewResult {
+  doc_id: string;
+  info: DocInfo;
+}
+
+export const docList = () => invoke<DocSummary[]>("doc_list");
+
+export const docActivate = (docId: string) => invoke<void>("doc_activate", { docId });
+
+export const docClose = (docId: string) => invoke<void>("doc_close", { docId });
+
+export const docOpenProject = (path: string) =>
+  invoke<DocOpenProjectResult>("doc_open_project", { path });
+
+export const docOpenChapter = (path: string, recursive = false) =>
+  invoke<DocOpenChapterResult>("doc_open_chapter", { path, recursive });
+
+export const docOpenArchive = (path: string) =>
+  invoke<DocOpenChapterResult>("doc_open_archive", { path });
+
+export const docNewDocument = (width = 1200, height = 1600) =>
+  invoke<DocNewResult>("doc_new_document", { width, height });
+
 export const getPixel = (x: number, y: number, layer: string) =>
   invoke<[number, number, number]>("get_pixel", { x, y, layer });
 
@@ -213,6 +258,8 @@ export const offlineMtCancel = () => invoke<void>("offline_mt_cancel");
 
 export const exportDirectoryIsEmpty = (path: string) =>
   invoke<boolean>("export_directory_is_empty", { path });
+
+export const exportCancel = () => invoke<void>("export_cancel");
 
 export const historyRect = (index: number) =>
   invoke<[number, number, number, number] | null>("history_rect", { index });
