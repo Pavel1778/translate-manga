@@ -38,6 +38,7 @@ interface Props {
   setSettings: (settings: ExportSettings) => void;
   onChooseDirectory: () => void;
   onExport: () => void;
+  onCancel?: () => void;
   busy: boolean;
   pageCount: number;
   activePage: number;
@@ -48,6 +49,7 @@ export default function ExportPanel({
   setSettings,
   onChooseDirectory,
   onExport,
+  onCancel,
   busy,
   pageCount,
   activePage,
@@ -234,6 +236,11 @@ export default function ExportPanel({
             ? "Экспортировать по страницам"
             : "Экспортировать главу"}
         </button>
+        {busy && onCancel && (
+          <button className="btn w-full text-rose-300" onClick={onCancel}>
+            Отменить экспорт
+          </button>
+        )}
 
         {settings.format !== "psd" && (
           <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">

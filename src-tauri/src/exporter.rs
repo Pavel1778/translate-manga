@@ -3,27 +3,66 @@ use crate::render::{render_item_layer, render_items, FontCache};
 use crate::util::{luma, value_str};
 use image::{ImageEncoder, RgbImage, Rgba, RgbaImage};
 use serde_json::Value;
-use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Never overwrite an existing file. An export into a non-empty folder must
-/// fail with a clear message instead of destroying a previous export.
-fn create_new(path: &Path) -> Result<File, String> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|error| {
-            if error.kind() == std::io::ErrorKind::AlreadyExists {
-                format!(
-                    "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
-                    path.display()
-                )
-            } else {
-                format!("Не удалось создать {}: {error}", path.display())
-            }
-        })
+/// Cooperative cancellation for the currently running export. Only one export
+/// runs at a time, so a single process-wide flag is enough.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+pub fn reset_cancel() {
+    CANCEL.store(false, Ordering::SeqCst);
+}
+
+pub fn request_cancel() {
+    CANCEL.store(true, Ordering::SeqCst);
+}
+
+fn cancelled() -> bool {
+    CANCEL.load(Ordering::SeqCst)
+}
+
+/// Stop the export if cancellation was requested, removing any files already
+/// written in this run so a cancelled export leaves no partial output.
+fn guard_cancel(files: &[PathBuf], is_cancelled: bool) -> Result<(), String> {
+    if is_cancelled {
+        for file in files {
+            let _ = std::fs::remove_file(file);
+        }
+        Err("Экспорт отменён".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// Sibling temp path used for atomic writes: a file is fully encoded there and
+/// only renamed onto the final path once complete, so a failed export (ENOSPC,
+/// permission denied, cancel) never leaves a truncated file that looks valid.
+fn temp_sibling(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|value| value.to_os_string())
+        .unwrap_or_default();
+    name.push(format!(".part-{}", std::process::id()));
+    path.with_file_name(name)
+}
+
+fn finalize_temp(tmp: &Path, final_path: &Path) -> Result<(), String> {
+    std::fs::rename(tmp, final_path).map_err(|error| {
+        let _ = std::fs::remove_file(tmp);
+        format!(
+            "Не удалось завершить запись {}: {error}",
+            final_path.display()
+        )
+    })
+}
+
+fn exists_error(path: &Path) -> String {
+    format!(
+        "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
+        path.display()
+    )
 }
 
 #[derive(Debug)]
@@ -176,6 +215,7 @@ pub fn export_chapter(
     let mut files: Vec<PathBuf> = Vec::new();
 
     for (index, pair) in cuts.windows(2).enumerate() {
+        guard_cancel(&files, cancelled())?;
         let (top, bottom) = (pair[0], pair[1]);
         let slice_height = bottom - top;
         if slice_height == 0 {
@@ -193,40 +233,12 @@ pub fn export_chapter(
 
         let rgb = image::DynamicImage::ImageRgba8(slice).to_rgb8();
         let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        let file = create_new(&path)?;
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality);
-        encoder
-            .encode_image(&rgb)
-            .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))?;
+        encode_image(&image::DynamicImage::ImageRgb8(rgb), &path, quality, false)?;
         files.push(path);
     }
 
     let zip_path = if make_zip && !files.is_empty() {
-        let name = sanitize_archive_name(archive_name);
-        let path = out_dir.join(format!("{name}.zip"));
-        let file = create_new(&path)?;
-        let mut archive = zip::ZipWriter::new(file);
-        let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
-        for file_path in &files {
-            let file_name = file_path
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("page.jpg");
-            archive
-                .start_file(file_name, options)
-                .map_err(|error| format!("Ошибка архива: {error}"))?;
-            let bytes = std::fs::read(file_path).map_err(|error| {
-                format!("Не удалось прочитать {}: {error}", file_path.display())
-            })?;
-            archive
-                .write_all(&bytes)
-                .map_err(|error| format!("Ошибка записи архива: {error}"))?;
-        }
-        archive
-            .finish()
-            .map_err(|error| format!("Не удалось завершить архив: {error}"))?;
-        Some(path)
+        Some(make_archive(&files, out_dir, archive_name, "zip")?)
     } else {
         None
     };
@@ -281,23 +293,37 @@ fn encode_image(
     quality: u8,
     png: bool,
 ) -> Result<(), String> {
-    if png {
-        let file = create_new(path)?;
-        image::codecs::png::PngEncoder::new(file)
-            .write_image(
-                image.as_bytes(),
-                image.width(),
-                image.height(),
-                image.color().into(),
-            )
-            .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))
-    } else {
-        let file = create_new(path)?;
-        let mut encoder =
-            image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(30, 100));
-        encoder
-            .encode_image(image)
-            .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))
+    if path.exists() {
+        return Err(exists_error(path));
+    }
+    let tmp = temp_sibling(path);
+    let result = (|| -> Result<(), String> {
+        let file = std::fs::File::create(&tmp)
+            .map_err(|error| format!("Не удалось создать {}: {error}", tmp.display()))?;
+        if png {
+            image::codecs::png::PngEncoder::new(file)
+                .write_image(
+                    image.as_bytes(),
+                    image.width(),
+                    image.height(),
+                    image.color().into(),
+                )
+                .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))?;
+            Ok(())
+        } else {
+            let mut encoder =
+                image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(30, 100));
+            encoder
+                .encode_image(image)
+                .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))
+        }
+    })();
+    match result {
+        Ok(()) => finalize_temp(&tmp, path),
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(error)
+        }
     }
 }
 
@@ -324,28 +350,46 @@ fn make_archive(
 ) -> Result<PathBuf, String> {
     let name = sanitize_archive_name(archive_name);
     let path = out_dir.join(format!("{name}.{extension}"));
-    let file = create_new(&path)?;
-    let mut archive = zip::ZipWriter::new(file);
-    let options = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-    for file_path in files {
-        let file_name = file_path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("page.jpg");
-        archive
-            .start_file(file_name, options)
-            .map_err(|error| format!("Ошибка архива: {error}"))?;
-        let bytes = std::fs::read(file_path)
-            .map_err(|error| format!("Не удалось прочитать {}: {error}", file_path.display()))?;
-        archive
-            .write_all(&bytes)
-            .map_err(|error| format!("Ошибка записи архива: {error}"))?;
+    if path.exists() {
+        return Err(exists_error(&path));
     }
-    archive
-        .finish()
-        .map_err(|error| format!("Не удалось завершить архив: {error}"))?;
-    Ok(path)
+    let tmp = temp_sibling(&path);
+    let result = (|| -> Result<(), String> {
+        let file = std::fs::File::create(&tmp)
+            .map_err(|error| format!("Не удалось создать {}: {error}", tmp.display()))?;
+        let mut archive = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for file_path in files {
+            let file_name = file_path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("page.jpg");
+            archive
+                .start_file(file_name, options)
+                .map_err(|error| format!("Ошибка архива: {error}"))?;
+            let bytes = std::fs::read(file_path).map_err(|error| {
+                format!("Не удалось прочитать {}: {error}", file_path.display())
+            })?;
+            archive
+                .write_all(&bytes)
+                .map_err(|error| format!("Ошибка записи архива: {error}"))?;
+        }
+        archive
+            .finish()
+            .map_err(|error| format!("Не удалось завершить архив: {error}"))?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {
+            finalize_temp(&tmp, &path)?;
+            Ok(path)
+        }
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(error)
+        }
+    }
 }
 
 pub fn export_chapter_v2(
@@ -395,6 +439,7 @@ pub fn export_chapter_v2(
     let extension = if png { "png" } else { "jpg" };
 
     for (index, pair) in cuts.windows(2).enumerate() {
+        guard_cancel(&files, cancelled())?;
         let (top, bottom) = (pair[0], pair[1]);
         let slice_height = bottom - top;
         if slice_height == 0 {
@@ -512,6 +557,7 @@ fn export_mobile(
     let mut fonts = FontCache::new();
 
     for (index, pair) in cuts.windows(2).enumerate() {
+        guard_cancel(&files, cancelled())?;
         let (top, bottom) = (pair[0], pair[1]);
         let slice_height = bottom - top;
         if slice_height == 0 {
@@ -550,11 +596,12 @@ fn export_mobile(
             .collect();
         render_items(&mut canvas, &adjusted, 0, &mut fonts);
         let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        let file = create_new(&path)?;
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality);
-        encoder
-            .encode_image(&image::DynamicImage::ImageRgba8(canvas).to_rgb8())
-            .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))?;
+        encode_image(
+            &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
+            &path,
+            quality,
+            false,
+        )?;
         files.push(path);
     }
 
@@ -657,6 +704,7 @@ pub fn export_psd_pages(
     let mut cuts: Vec<u32> = vec![0];
 
     for (index, (y, height, width)) in pages.iter().enumerate() {
+        guard_cancel(&files, cancelled())?;
         let top = (*y).min(image.height().saturating_sub(1));
         let height = (*height).min(image.height().saturating_sub(top)).max(1);
         let page_width = (*width).min(image.width()).max(1);
@@ -733,6 +781,7 @@ pub fn export_pages(
     let mut cuts: Vec<u32> = vec![0];
 
     for (index, (y, height, width)) in pages.iter().enumerate() {
+        guard_cancel(&files, cancelled())?;
         let top = (*y).min(image.height().saturating_sub(1));
         let height = (*height).min(image.height().saturating_sub(top)).max(1);
         let page_width = (*width).min(image.width()).max(1);
@@ -916,6 +965,58 @@ mod psd_export_tests {
         assert_eq!(result.files.len(), 1);
         let bytes = std::fs::read(&result.files[0]).expect("read psd");
         assert_eq!(&bytes[0..4], b"8BPS");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn encode_image_is_atomic_and_leaves_no_temp_files() {
+        let dir = std::env::temp_dir().join(format!("zps-atomic-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = image::DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([9, 8, 7])));
+        let path = dir.join("page.jpg");
+        encode_image(&image, &path, 85, false).expect("encode");
+        assert!(path.exists());
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[0..2], &[0xFF, 0xD8], "valid JPEG magic");
+        // No leftover temp files that look like a second output.
+        let leftovers = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().contains(".part-"))
+            .count();
+        assert_eq!(leftovers, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn encode_image_refuses_to_overwrite_existing_file() {
+        let dir = std::env::temp_dir().join(format!("zps-noclobber-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("page.jpg");
+        std::fs::write(&path, b"ORIGINAL").unwrap();
+        let image = image::DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([1, 1, 1])));
+        let error = encode_image(&image, &path, 85, false).expect_err("must refuse");
+        assert!(error.contains("уже существует"));
+        assert_eq!(std::fs::read(&path).unwrap(), b"ORIGINAL");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cancel_guard_removes_partial_output_only_when_cancelled() {
+        let dir = std::env::temp_dir().join(format!("zps-cancel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("001.jpg");
+        std::fs::write(&file, b"partial").unwrap();
+        // Not cancelled: file is kept.
+        assert!(guard_cancel(std::slice::from_ref(&file), false).is_ok());
+        assert!(file.exists());
+        // Cancelled: file is removed and an error is returned.
+        let error = guard_cancel(std::slice::from_ref(&file), true).expect_err("cancelled");
+        assert!(error.contains("отменён"));
+        assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

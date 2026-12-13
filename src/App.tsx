@@ -40,6 +40,8 @@ import OcrPanel from "./components/OcrPanel";
 import OcrToolPanel from "./components/editor/OcrToolPanel";
 import TranslationPanel from "./components/TranslationPanel";
 import { resolveStartupAction } from "./lib/startupPath";
+import DocumentTabs from "./components/DocumentTabs";
+import { removeTab, nextActiveTab, upsertTab, type DocTab } from "./lib/docTabs";
 import SplitView from "./components/SplitView";
 import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
 import WindowsPanel from "./components/editor/WindowsPanel";
@@ -211,6 +213,28 @@ import {
 } from "./types";
 
 const AGENT_KEY = "zps-agent-mode";
+
+/** Vector/OCR/translation slice of the editor that belongs to one document. */
+interface EditorSnapshot {
+  items: Item[];
+  groups: ItemGroup[];
+  layerList: Layer[];
+  activeLayerId: string;
+  ocr: OcrRegion[];
+  translations: TranslationItem[];
+  glossary: GlossaryEntry[];
+  versions: ProjectVersion[];
+  meta: Record<string, unknown>;
+  layers: LayersState;
+  history: HistoryState;
+  projectPath: string | null;
+  activePage: number;
+  pageY: number | null;
+  selection: Selection | null;
+  selectedIds: string[];
+  dirty: boolean;
+  saved: { index: number; signature: string } | null;
+}
 
 const DEFAULT_PROVIDER: ProviderConfig = {
   id: "ollama",
@@ -605,6 +629,9 @@ function EditorApp() {
   const textEditOriginalRef = useRef<string>("");
   const textEditIsNewRef = useRef(false);
   const savedStateRef = useRef<{ index: number; signature: string } | null>(null);
+  /** Set while a document switch is restoring per-document state, so the
+   *  document effect must not overwrite the restored saved signature. */
+  const restoringDocRef = useRef(false);
 
   itemsRef.current = items;
   selectionRef.current = selection;
@@ -662,6 +689,12 @@ function EditorApp() {
 
   useEffect(() => {
     if (!doc) return;
+    if (restoringDocRef.current) {
+      // A document switch restored the saved signature for this document.
+      restoringDocRef.current = false;
+      coalesceRef.current = null;
+      return;
+    }
     // A new/open document starts from a clean saved signature. Recovered
     // autosave is intentionally dirty until the user saves it, so its saved
     // reference stays null: undoing an edit must not make recovery look saved.
@@ -820,6 +853,192 @@ function EditorApp() {
    * one when it touches the same item with the same label within a short window.
    */
   const coalesceRef = useRef<{ key: string; at: number; index: number } | null>(null);
+
+  // ---- Multi-document tabs (see src-tauri/src/documents.rs) ----
+  const [docId, setDocId] = useState<string>("main");
+  const [docTabs, setDocTabs] = useState<DocTab[]>([]);
+  const [tabCloseConfirm, setTabCloseConfirm] = useState<{ id: string; title: string } | null>(
+    null
+  );
+  const docIdRef = useRef(docId);
+  docIdRef.current = docId;
+  const docTabsRef = useRef(docTabs);
+  docTabsRef.current = docTabs;
+  const kindByIdRef = useRef<Map<string, DocTab["kind"]>>(new Map());
+  const snapshotsRef = useRef<Map<string, EditorSnapshot>>(new Map());
+  // Forward reference to guardDirty (declared later); keeps requestCloseDoc
+  // above it in the component without a use-before-init dependency array.
+  const guardDirtyRef = useRef<(action: string, run: () => void | Promise<void>) => void>(
+    () => {}
+  );
+
+  const captureSnapshot = useCallback(
+    (): EditorSnapshot => ({
+      items: itemsRef.current,
+      groups: groupsRef.current,
+      layerList: layerListRef.current,
+      activeLayerId: activeLayerIdRef.current,
+      ocr: ocrRegionsRef.current,
+      translations: translationsRef.current,
+      glossary: glossaryRef.current,
+      versions: versionsRef.current,
+      meta: metaRef.current,
+      layers: layersRef.current,
+      history: historyRef.current,
+      projectPath: projectPathRef.current,
+      activePage: activePageRef.current,
+      pageY: pageY,
+      selection: selectionRef.current,
+      selectedIds: selectedIdsRef.current,
+      dirty: dirtyRef.current,
+      saved: savedStateRef.current,
+    }),
+    [pageY]
+  );
+
+  const applySnapshot = useCallback((snap: EditorSnapshot) => {
+    restoringDocRef.current = true;
+    setItems(snap.items);
+    itemsRef.current = snap.items;
+    setGroups(snap.groups);
+    groupsRef.current = snap.groups;
+    setLayerList(snap.layerList);
+    layerListRef.current = snap.layerList;
+    setActiveLayerId(snap.activeLayerId);
+    activeLayerIdRef.current = snap.activeLayerId;
+    setOcrRegions(snap.ocr);
+    ocrRegionsRef.current = snap.ocr;
+    setTranslations(snap.translations);
+    translationsRef.current = snap.translations;
+    setGlossary(snap.glossary);
+    glossaryRef.current = snap.glossary;
+    setVersions(snap.versions);
+    versionsRef.current = snap.versions;
+    setMeta(snap.meta);
+    metaRef.current = snap.meta;
+    setLayers(snap.layers);
+    layersRef.current = snap.layers;
+    setHistory(snap.history);
+    historyRef.current = snap.history;
+    setProjectPath(snap.projectPath);
+    projectPathRef.current = snap.projectPath;
+    setActivePage(snap.activePage);
+    activePageRef.current = snap.activePage;
+    setPageY(snap.pageY);
+    setSelection(snap.selection);
+    selectionRef.current = snap.selection;
+    setSelectedIds(snap.selectedIds);
+    selectedIdsRef.current = snap.selectedIds;
+    savedStateRef.current = snap.saved;
+    setDirty(snap.dirty);
+    dirtyRef.current = snap.dirty;
+    setDocumentEpoch((value) => value + 1);
+  }, []);
+
+  const syncActiveDocInfo = useCallback(async () => {
+    const info = await api.documentInfo();
+    docRef.current = info;
+    setDoc(info);
+    const pageInfos = info.pages_info ?? [];
+    setPages(pageInfos);
+    pagesRef.current = pageInfos;
+    setRev(info.rev);
+    return info;
+  }, []);
+
+  const registerDocumentTab = useCallback(
+    (id: string, title: string, kind: DocTab["kind"]) => {
+      kindByIdRef.current.set(id, kind);
+      setDocTabs((previous) => upsertTab(previous, { id, title, kind, dirty: false }));
+      setDocId(id);
+    },
+    []
+  );
+
+  /** Capture the live editor's vector state into its tab before it is replaced. */
+  const stashCurrentDocSnapshot = useCallback(() => {
+    if (!docRef.current) return;
+    const id = docIdRef.current;
+    const title = docRef.current.title;
+    const kind = kindByIdRef.current.get(id) ?? "chapter";
+    const snap = captureSnapshot();
+    snapshotsRef.current.set(id, snap);
+    setDocTabs((previous) => upsertTab(previous, { id, title, kind, dirty: snap.dirty }));
+  }, [captureSnapshot]);
+
+  /** Sync the frontend to the document the backend just activated. */
+  const adoptActiveDoc = useCallback(
+    async (id: string) => {
+      await syncActiveDocInfo();
+      const snap = snapshotsRef.current.get(id);
+      if (snap) applySnapshot(snap);
+      setDocId(id);
+    },
+    [syncActiveDocInfo, applySnapshot]
+  );
+
+  const switchToDoc = useCallback(
+    async (id: string) => {
+      if (id === docIdRef.current) return;
+      stashCurrentDocSnapshot();
+      try {
+        await api.docActivate(id);
+        await adoptActiveDoc(id);
+      } catch (error) {
+        notify(`Не удалось переключить документ: ${String(error)}`);
+      }
+    },
+    [stashCurrentDocSnapshot, adoptActiveDoc, notify]
+  );
+
+  const finishCloseDoc = useCallback(
+    async (id: string) => {
+      try {
+        await api.docClose(id);
+      } catch (error) {
+        notify(`Не удалось закрыть документ: ${String(error)}`);
+        return;
+      }
+      snapshotsRef.current.delete(id);
+      kindByIdRef.current.delete(id);
+      setDocTabs((previous) => removeTab(previous, id));
+      if (id !== docIdRef.current) return;
+      // Backend already activated another document (or none). Follow its choice.
+      const list = await api.docList().catch(() => []);
+      const active = list.find((entry) => entry.active);
+      if (active) {
+        await adoptActiveDoc(active.id);
+      } else {
+        docRef.current = null;
+        setDoc(null);
+        setPages([]);
+        pagesRef.current = [];
+        setDocId("main");
+        setDirty(false);
+        dirtyRef.current = false;
+      }
+    },
+    [adoptActiveDoc, notify]
+  );
+
+  const requestCloseDoc = useCallback(
+    (id: string) => {
+      const tab = docTabsRef.current.find((entry) => entry.id === id);
+      const isActive = id === docIdRef.current;
+      const isDirty = isActive ? dirtyRef.current : Boolean(tab?.dirty);
+      if (!isDirty) {
+        void finishCloseDoc(id);
+        return;
+      }
+      if (isActive) {
+        guardDirtyRef.current("закрыть документ", () => finishCloseDoc(id));
+      } else {
+        setTabCloseConfirm({ id, title: tab?.title ?? "Документ" });
+      }
+    },
+    [finishCloseDoc]
+  );
+
 
   const pushHistory = useCallback((entry: HistoryEntry) => {
     setHistory((previous) => {
@@ -1973,11 +2192,14 @@ function EditorApp() {
     },
     []
   );
+  guardDirtyRef.current = guardDirty;
 
   const createNewProject = useCallback(async () => {
     setBusy("Создаю документ…");
     try {
-      const info = await api.newDocument(1200, 1600);
+      stashCurrentDocSnapshot();
+      const result = await api.docNewDocument(1200, 1600);
+      const info = result.info;
       docRef.current = info;
       setDoc(info);
       setPages(info.pages_info ?? []);
@@ -2005,17 +2227,19 @@ function EditorApp() {
       savedOnLoadRef.current = true;
       setDocumentEpoch((value) => value + 1);
       setDirty(false);
+      registerDocumentTab(result.doc_id, info.title, "new");
       notify("Новый документ создан");
     } catch (error) {
       notify(`Не удалось создать документ: ${String(error)}`);
     } finally {
       setBusy(null);
     }
-  }, [notify]);
+  }, [notify, stashCurrentDocSnapshot, registerDocumentTab]);
 
   const newProject = useCallback(() => {
-    guardDirty("создать новый проект", createNewProject);
-  }, [createNewProject, guardDirty]);
+    // Opening a new document keeps the current one as a tab, so no guard.
+    void createNewProject();
+  }, [createNewProject]);
 
   const addLayer = useCallback(() => {
     const layer = createLayer(layerListRef.current, newId());
@@ -2149,7 +2373,15 @@ function EditorApp() {
     async (path: string, recursive = recursiveImport, archive = false) => {
       setBusy(archive ? "Распаковываю архив…" : "Импортирую страницы…");
       try {
-        const info = archive ? await api.openArchive(path) : await api.openChapter(path, recursive);
+        stashCurrentDocSnapshot();
+        const result = archive
+          ? await api.docOpenArchive(path)
+          : await api.docOpenChapter(path, recursive);
+        if (result.reused) {
+          await adoptActiveDoc(result.doc_id);
+          return;
+        }
+        const info = result.info as NonNullable<typeof result.info>;
         const docInfo: DocInfo = {
           width: info.width,
           height: info.height,
@@ -2191,6 +2423,7 @@ function EditorApp() {
         setRev(0);
         setSelectedIds([]);
         setCompareMode(false);
+        registerDocumentTab(result.doc_id, info.title, archive ? "archive" : "chapter");
         const failed = info.errors?.length ?? 0;
         const warned = info.warnings?.length ?? 0;
         notify(
@@ -2202,7 +2435,7 @@ function EditorApp() {
         setBusy(null);
       }
     },
-    [notify, recursiveImport]
+    [notify, recursiveImport, stashCurrentDocSnapshot, adoptActiveDoc, registerDocumentTab]
   );
 
   const selectPage = useCallback((page: PageInfo, index: number) => {
@@ -2218,8 +2451,8 @@ function EditorApp() {
       title: "Открыть папку с главой",
     });
     if (typeof selected !== "string") return;
-    guardDirty("открыть главу", () => openChapterAt(selected));
-  }, [guardDirty, openChapterAt]);
+    void openChapterAt(selected);
+  }, [openChapterAt]);
 
   const openArchive = useCallback(async () => {
     const selected = await openDialog({
@@ -2233,14 +2466,21 @@ function EditorApp() {
       notify("Выберите архив .zip или .cbz");
       return;
     }
-    guardDirty("импортировать архив", () => openChapterAt(selected, false, true));
-  }, [guardDirty, notify, openChapterAt]);
+    void openChapterAt(selected, false, true);
+  }, [notify, openChapterAt]);
 
   const openProjectAt = useCallback(
     async (selected: string) => {
       setBusy("Открываю проект…");
       try {
-        const info = await api.openProject(selected);
+        stashCurrentDocSnapshot();
+        const result = await api.docOpenProject(selected);
+        if (result.reused) {
+          await adoptActiveDoc(result.doc_id);
+          notify("Документ уже открыт — переключился на него");
+          return;
+        }
+        const info = result.info as NonNullable<typeof result.info>;
         const docInfo: DocInfo = {
           width: info.width,
           height: info.height,
@@ -2299,6 +2539,7 @@ function EditorApp() {
         setMaskPoints([]);
         setSelectedIds([]);
         setCompareMode(false);
+        registerDocumentTab(result.doc_id, info.title, "project");
         notify(`Проект открыт: ${info.title}`);
       } catch (error) {
         notify(`Не удалось открыть проект: ${String(error)}`);
@@ -2306,7 +2547,7 @@ function EditorApp() {
         setBusy(null);
       }
     },
-    [notify]
+    [notify, stashCurrentDocSnapshot, adoptActiveDoc, registerDocumentTab]
   );
 
   const openProject = useCallback(async () => {
@@ -2316,8 +2557,8 @@ function EditorApp() {
       title: "Открыть проект .zpproj (выберите папку проекта)",
     });
     if (typeof selected !== "string") return;
-    guardDirty("открыть проект", () => openProjectAt(selected));
-  }, [guardDirty, openProjectAt]);
+    void openProjectAt(selected);
+  }, [openProjectAt]);
 
   const saveProject = useCallback(async (forceNewPath = false) => {
     if (!docRef.current) return false;
@@ -2445,7 +2686,8 @@ function EditorApp() {
             : `Страница ${pageIndex + 1} экспортирована: ${result.pages} файл(ов)`
         );
       } catch (error) {
-        notify(`Ошибка экспорта: ${String(error)}`);
+        const text = String(error);
+        notify(text.includes("отменён") ? "Экспорт отменён" : `Ошибка экспорта: ${text}`);
       } finally {
         setBusy(null);
       }
@@ -5055,6 +5297,13 @@ function EditorApp() {
         dirty={dirty}
       />
 
+      <DocumentTabs
+        tabs={docTabs.map((tab) => (tab.id === docId ? { ...tab, dirty } : tab))}
+        activeId={docId}
+        onSelect={(id) => void switchToDoc(id)}
+        onClose={requestCloseDoc}
+      />
+
       <div className="flex min-h-0 flex-1">
         <ToolRail
           tool={tool}
@@ -5691,6 +5940,7 @@ function EditorApp() {
                       setSettings={setExportSettings}
                       onChooseDirectory={chooseExportDirectory}
                       onExport={() => void runExport()}
+                      onCancel={() => void api.exportCancel()}
                       busy={!!busy}
                       pageCount={pages.length}
                       activePage={activePage}
@@ -5851,6 +6101,32 @@ function EditorApp() {
           onDiscard={() => void discardRecovery()}
           onClose={() => setRecovery(null)}
         />
+      )}
+      {tabCloseConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-[380px] rounded-xl border border-line bg-panel p-4 text-body shadow-2xl">
+            <div className="mb-2 text-sm font-semibold">Закрыть документ?</div>
+            <p className="mb-4 text-xs leading-relaxed text-muted">
+              «{tabCloseConfirm.title}» содержит несохранённые изменения. Откройте его,
+              чтобы сохранить, или закройте без сохранения.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button className="btn" onClick={() => setTabCloseConfirm(null)}>
+                Отмена
+              </button>
+              <button
+                className="btn text-rose-300"
+                onClick={() => {
+                  const id = tabCloseConfirm.id;
+                  setTabCloseConfirm(null);
+                  void finishCloseDoc(id);
+                }}
+              >
+                Закрыть без сохранения
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {toast && (
         <div className="pointer-events-none fixed bottom-14 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-line bg-panel px-4 py-2 text-xs text-body shadow-2xl">
