@@ -467,3 +467,22 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   337/855/1353/1708 мс, RSS 203/452/682/807 МБ; OCR 20 стр. 18.4 с.
 - Тесты: frontend 322, Rust 225 + 32 ignored, offline MT 8, Clippy 0,
   config 15/15; real export 82 стр. 6 форматов PASS.
+
+## v1.4.8 (2026-12-13, `feature/v1.4.8-ocr-quality`)
+
+- Главный дефект `抬头`: не порог confidence, а выбор кандидатов. Original
+  `chi_sim_vert` читал `7\n抬头` (у `7` conf 0); 2× upscale придумывал
+  `襄记/把六` и выигрывал; horizontal резал колонку.
+- Исправление: в `parse_tsv` удаляются zero-confidence однобуквенные **не-CJK**
+  слова при наличии CJK (одиночный `国` сохраняется); для узких высоких колонок
+  (≤120×320) `recognize_region` запускает только vertical-модель и только
+  original/contrast. `ocr_region_reads_outlined_caption` теперь требует `抬头`.
+- Benchmark 11 случаев: `抬头` CER 0.500→0.000; title 0.393, bubble 0.167,
+  credits 0.000, vertical CN/JP 0.000, CN/JP/KR 0.000, RU 0.158, EN 0.038.
+- GUI: рамка на стр. 004 дала `抬\n头`, conf 57 %, 1515 мс
+  (`docs/acceptance-v1.4.8/v148_caption_gui.png`).
+- Стресс 20/50/82/100: импорт 146/357/704/717 мс, экспорт PNG
+  340/848/1355/1662 мс, RSS 207/451/667/804 МБ; OCR 20 стр. 18.7 с.
+- Тесты: frontend 322, Rust 225 + 32 ignored, Clippy 0, cargo audit 0
+  vulnerabilities, config 15/15.
+- Новых зависимостей нет; Tesseract default/fallback сохранён.

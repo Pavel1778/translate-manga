@@ -5,6 +5,31 @@
 
 ## [Unreleased]
 
+## [1.4.8] — 2026-12-13
+
+OCR-качество узких обводочных вертикальных CJK-подписей.
+
+### Исправлено
+
+- `抬头`: CER 0.500 → 0.000. Zero-confidence не-CJK шумовые слова (`7`)
+  удаляются при сборке TSV, одиночные CJK-глифы сохраняются.
+- Узкие высокие колонки (≤120×320) читаются только вертикальной моделью по
+  original/contrast; upscale/binarize больше не изобретают `襄记/把六`.
+
+### Проверено
+
+- Frontend 322 PASS; Rust 225 PASS + 32 ignored; Clippy 0; fmt PASS;
+  npm audit 0; cargo audit 0 vulnerabilities; config 15/15.
+- OCR benchmark 11 случаев; title 0.393, bubble 0.167, credits 0.000,
+  vertical CN/JP 0.000; реальные 82 страницы/page OCR PASS.
+- Стресс 20/50/82/100: импорт 146/357/704/717 мс, экспорт
+  340/848/1355/1662 мс, RSS 207/451/667/804 МБ.
+
+### Ограничения
+
+- Windows GUI BLOCKED; Windows/macOS IME NOT TESTED; updater BLOCKED;
+  произвольные декоративные шрифты model-limited; pivot буквальный.
+
 ## [1.4.7] — 2026-12-13
 
 OCR scoring, реальная IME и безопасность зависимостей. Теги 1.4.5 и старше

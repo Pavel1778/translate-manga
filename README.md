@@ -6,6 +6,25 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
+## Статус релиза 1.4.8 (Linux)
+
+- **OCR `抬头`:** узкие обводочные вертикальные подписи распознаются правильно;
+  CER 0.500 → **0.000** (app pipeline), GUI conf 57 %.
+- **Причина:** zero-confidence шум `7` в `7\n抬头`, 2× upscale придумывал
+  `襄记/把六`, горизонтальные модели резали колонку. Исправлен выбор кандидатов:
+  фильтр non-CJK шумовых слов + vertical-only для колонок ≤120×320.
+- **Регрессии:** title 0.393, bubble 0.167, credits 0.000, vertical CN/JP 0.000;
+  новые CN/JP/KR/RU/EN benchmark-случаи без ухудшений.
+- **Тесты:** frontend **322**; Rust **225** + 32 ignored; Clippy 0; cargo audit
+  0 vulnerabilities; config 15/15.
+- **Стресс 20/50/82/100:** импорт 146/357/704/717 мс, экспорт PNG
+  340/848/1355/1662 мс, RSS 207/451/667/804 МБ.
+- Приёмка — [docs/acceptance-v1.4.8/ACCEPTANCE_TEST_V1.4.8.md](docs/acceptance-v1.4.8/ACCEPTANCE_TEST_V1.4.8.md),
+  OCR — [docs/acceptance-v1.4.8/OCR_BENCHMARK.md](docs/acceptance-v1.4.8/OCR_BENCHMARK.md),
+  отчёт — [docs/DEVELOPMENT_REPORT_V1.4.8.md](docs/DEVELOPMENT_REPORT_V1.4.8.md).
+- Релизы 1.4.7 и старше не перезаписываются:
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.7
+
 ## Статус релиза 1.4.3 (Linux)
 
 - **OCR:** авто-выбор китайского письма `chi_auto` — упрощённая модель, затем

@@ -102,8 +102,8 @@ def cjk_count(text: str) -> int:
 
 
 def run_auto(image: Path, kind: str, vertical: bool) -> tuple[str, float, float]:
-    if kind == "jpn":
-        language = "jpn_vert" if vertical else "jpn"
+    if kind in {"jpn", "kor", "rus", "eng"}:
+        language = f"{kind}_vert" if vertical and kind == "jpn" else kind
         text, confidence, _, elapsed = run_language(image, language, vertical)
         return text, confidence, elapsed
     sim_language = "chi_sim_vert" if vertical else "chi_sim+eng"
@@ -171,11 +171,14 @@ def main() -> int:
             kind = entry.get("language", "chi")
             print(f"=== {name} ===")
             print(f"reference : {expected}")
-            for mode in ("sim", "tra", "auto", "auto+prep"):
+            for mode in (("sim", "tra", "auto", "auto+prep") if kind == "chi" else ("sim", "auto")):
                 if mode == "sim":
-                    language = "jpn_vert" if (kind == "jpn" and vertical) else (
-                        "jpn" if kind == "jpn" else ("chi_sim_vert" if vertical else "chi_sim+eng")
-                    )
+                    if kind == "jpn":
+                        language = "jpn_vert" if vertical else "jpn"
+                    elif kind == "chi":
+                        language = "chi_sim_vert" if vertical else "chi_sim+eng"
+                    else:
+                        language = kind
                     text, confidence, _, elapsed = run_language(image, language, vertical)
                 elif mode == "tra":
                     language = "chi_tra_vert" if vertical else "chi_tra+eng"

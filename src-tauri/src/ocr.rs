@@ -504,11 +504,8 @@ pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion>
             .any(|word| word.confidence > 0.0 && word.text.chars().any(is_cjk));
         if has_cjk_text {
             words.retain(|word| {
-                let glyphs: Vec<char> = word
-                    .text
-                    .chars()
-                    .filter(|ch| !ch.is_whitespace())
-                    .collect();
+                let glyphs: Vec<char> =
+                    word.text.chars().filter(|ch| !ch.is_whitespace()).collect();
                 !(glyphs.len() == 1 && !is_cjk(glyphs[0]) && word.confidence < 5.0)
             });
         }
@@ -1506,8 +1503,16 @@ mod tests {
             result.language, result.confidence, result.text
         );
         let text = result.text.replace(' ', "");
-        assert!(text.contains("抬头"), "unexpected caption: {:?}", result.text);
-        assert!(!text.contains("襄"), "hallucinated glyph: {:?}", result.text);
+        assert!(
+            text.contains("抬头"),
+            "unexpected caption: {:?}",
+            result.text
+        );
+        assert!(
+            !text.contains("襄"),
+            "hallucinated glyph: {:?}",
+            result.text
+        );
     }
 
     fn test_region(text: &str, confidence: f32) -> OcrRegion {

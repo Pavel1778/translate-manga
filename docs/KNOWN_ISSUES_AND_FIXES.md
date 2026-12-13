@@ -1569,3 +1569,44 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 
 - **Статус:** BLOCKED — нет production-ключа; безопасный auto-update не
   заявляется.
+
+## v1.4.8 — OCR caption candidate selection
+
+### 1.4.8-01. Обводочная подпись `抬头`
+
+- **Компонент:** OCR candidate selection, S1.
+- **Исходное:** v1.4.7 app выдавал `格/头` или `襄记/把六`; CER 0.500.
+- **Root cause:** `chi_sim_vert` original читал `7\n抬头`, где `7` имел conf 0;
+  2× upscale придумывал `襄记/把六` и выигрывал по weighted score; горизонтальные
+  модели резали вертикальную колонку в `格 | 头 ，` / `始 說`.
+- **Исправление:**
+  1. при сборке TSV удаляются zero-confidence однобуквенные **не-CJK** слова
+     (шум `7`), одиночные CJK-глифы (`国`) сохраняются;
+  2. узкие высокие колонки (≤120×320) читаются только вертикальной моделью и
+     только по original/contrast; horizontal — fallback без vertical-модели.
+- **Тест:** `ocr_region_reads_outlined_caption` требует `抬头` и отсутствие `襄`.
+- **Доказательство:** benchmark `docs/acceptance-v1.4.8/OCR_BENCHMARK.md`
+  (CER 0.500→0.000), GUI `docs/acceptance-v1.4.8/v148_caption_gui.png`
+  (`抬头`, conf 57 %, 1515 мс).
+- **Статус:** FIXED_VERIFIED.
+
+### 1.4.8-02. Регрессии обычного OCR
+
+- **Проверено:** traditional title 0.393, bubble 0.167, credits 0.000,
+  vertical CN/JP 0.000; `real_chapter_region_ocr` 3 PASS,
+  `real_chapter_page_ocr` 2 PASS, inverted fixture PASS.
+- **Дополнительно:** новые benchmark-случаи CN/JP/KR/RU/EN: 0.000/0.000/0.000/
+  0.158/0.038 (RU/EN — единичные Latin/пунктуационные ошибки).
+- **Статус:** FIXED_VERIFIED (no regressions).
+
+### 1.4.8-03. Произвольные декоративные шрифты
+
+- **Факт:** исправлен конкретный класс узких вертикальных подписей; другие
+  стилизованные глифы остаются model-limited. Внешний CJK-backend не
+  добавлен — нет измеримого выигрыша при приемлемой стоимости.
+- **Статус:** PARTIAL / OPEN.
+
+### 1.4.8-04. Windows GUI / IME / updater
+
+- **Статус:** без изменений: Windows GUI BLOCKED, Windows/macOS IME
+  NOT TESTED, updater BLOCKED.
