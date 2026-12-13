@@ -606,3 +606,21 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `toggleTextFormat`) синхронно выставляют `dirtyRef`/`dirty`, поэтому закрытие
   во время ввода показывает диалог; cancel пересчитывает dirty по сохранённому
   состоянию. Отчёт — `docs/MULTI_WINDOW_FINAL_AUDIT.md`, вердикт READY TO MERGE.
+
+## Full application audit (2026-12-13, `main` 597fe1d)
+
+- Единый реестр: `docs/MASTER_ISSUE_REGISTRY.md` (178 пунктов: 140 из
+  `KNOWN_ISSUES_AND_FIXES.md`, 3 v1.4.9, 18 Multi-Window, 3 новых, 17
+  ограничений). Полный отчёт — `docs/FULL_APPLICATION_AUDIT_REPORT.md`.
+- Новые исправления: AUDIT-01 (`guardDirty` + `UnsavedChangesModal` для
+  New/Open folder/ZIP/Open project), AUDIT-02 (`documentEpoch` для
+  savedStateRef после open/new с тем же path), AUDIT-03 (recovery
+  `savedOnLoadRef=false`, Undo не делает recovery «saved»).
+- Dirty-черновики inline-текста (D18) выставляют `dirtyRef`/`dirty`
+  синхронно; закрытие во время ввода показывает диалог.
+- Тесты: frontend 392, Rust 236 + 32 ignored, Clippy 0, fmt PASS.
+- GUI: грязный `Ctrl+N` показывает `UnsavedChangesModal`; текст/фигура/
+  Split View/workspace/geometry/dirty close проверены. OCR GUI PARTIAL
+  (headless выделение), AI GUI NOT TESTED (нет ключа), Windows/macOS NOT TESTED.
+- Вердикт: READY WITH OPEN ISSUES. Открытые — decorative CJK, pivot quality,
+  платформенные/OCR/AI GUI ограничения; Multi-Document не реализован.
