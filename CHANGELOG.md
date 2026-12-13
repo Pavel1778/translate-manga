@@ -5,7 +5,7 @@
 
 ## [Unreleased]
 
-## [1.4.6] — 2026-12-13
+## [1.4.7] — 2026-12-13
 
 OCR scoring, реальная IME и безопасность зависимостей. Теги 1.4.5 и старше
 не перезаписываются.
@@ -23,7 +23,7 @@ OCR scoring, реальная IME и безопасность зависимос
 
 - Реальная IME-проверка Pinyin/Hangul/Mozc и GUI-доказательства.
 - Windows NSIS build + silent install/uninstall smoke workflow.
-- OCR/translation/security/performance acceptance для v1.4.6.
+- OCR/translation/security/performance acceptance для v1.4.7.
 
 ### Проверено
 

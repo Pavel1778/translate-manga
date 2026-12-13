@@ -57,7 +57,7 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 Что нового в 1.4.4 — см. [CHANGELOG.md](CHANGELOG.md) и
 [releases/1.4.4/RELEASE_NOTES.md](releases/1.4.4/RELEASE_NOTES.md).
 
-## Статус релиза 1.4.6 (Linux)
+## Статус релиза 1.4.7 (Linux)
 
 - **OCR scoring:** пунктуация больше не считается содержимым; чистое короткое
   чтение не проигрывает `格 | 头 ，`.
@@ -72,10 +72,10 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
 - **Проверено:** frontend **321**; Rust **222** + 32 ignored; Clippy 0;
   реальные 82 страницы OCR/save/open/export 6 форматов; offline MT 8 PASS;
   стресс 20/50/82/100.
-- Приёмка — [docs/acceptance-v1.4.6/ACCEPTANCE_TEST_V1.4.6.md](docs/acceptance-v1.4.6/ACCEPTANCE_TEST_V1.4.6.md),
-  OCR — [docs/acceptance-v1.4.6/OCR_BENCHMARK.md](docs/acceptance-v1.4.6/OCR_BENCHMARK.md),
-  IME — [docs/acceptance-v1.4.6/IME.md](docs/acceptance-v1.4.6/IME.md),
-  security — [docs/acceptance-v1.4.6/SECURITY_AUDIT.md](docs/acceptance-v1.4.6/SECURITY_AUDIT.md).
+- Приёмка — [docs/acceptance-v1.4.7/ACCEPTANCE_TEST_V1.4.7.md](docs/acceptance-v1.4.7/ACCEPTANCE_TEST_V1.4.7.md),
+  OCR — [docs/acceptance-v1.4.7/OCR_BENCHMARK.md](docs/acceptance-v1.4.7/OCR_BENCHMARK.md),
+  IME — [docs/acceptance-v1.4.7/IME.md](docs/acceptance-v1.4.7/IME.md),
+  security — [docs/acceptance-v1.4.7/SECURITY_AUDIT.md](docs/acceptance-v1.4.7/SECURITY_AUDIT.md).
 - Релизы 1.4.5 и старше не перезаписываются:
   https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.5
 
