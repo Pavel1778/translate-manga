@@ -31,6 +31,7 @@ import {
   HotkeysModal,
   RestoreWorkspaceModal,
   SettingsModal,
+  UnsavedChangesModal,
 } from "./components/Modals";
 import ToolRail from "./components/ToolRail";
 import ToolsPanel from "./components/ToolsPanel";
@@ -428,6 +429,13 @@ function EditorApp() {
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const [documentEpoch, setDocumentEpoch] = useState(0);
+  const savedOnLoadRef = useRef(true);
+  const [pendingUnsaved, setPendingUnsaved] = useState<{
+    action: string;
+    run: () => void | Promise<void>;
+  } | null>(null);
+  const [unsavedBusy, setUnsavedBusy] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<
@@ -649,12 +657,18 @@ function EditorApp() {
 
   useEffect(() => {
     if (!doc) return;
-    savedStateRef.current = {
-      index: historyRef.current.index,
-      signature: documentSignature(),
-    };
+    // A new/open document starts from a clean saved signature. Recovered
+    // autosave is intentionally dirty until the user saves it, so its saved
+    // reference stays null: undoing an edit must not make recovery look saved.
+    savedStateRef.current = savedOnLoadRef.current
+      ? {
+          index: historyRef.current.index,
+          signature: documentSignature(),
+        }
+      : null;
+    savedOnLoadRef.current = true;
     coalesceRef.current = null;
-  }, [doc?.path, projectPath, documentSignature]);
+  }, [documentEpoch, documentSignature]);
 
   const selectedItem = useMemo(() => {
     const id = selectedIds[selectedIds.length - 1];
@@ -1940,10 +1954,18 @@ function EditorApp() {
     [pages.length, runPageOp]
   );
 
-  const newProject = useCallback(async () => {
-    if (dirty && !window.confirm("Текущие изменения не сохранены. Создать новый проект?")) {
-      return;
-    }
+  const guardDirty = useCallback(
+    (action: string, run: () => void | Promise<void>) => {
+      if (!dirtyRef.current) {
+        void run();
+        return;
+      }
+      setPendingUnsaved({ action, run });
+    },
+    []
+  );
+
+  const createNewProject = useCallback(async () => {
     setBusy("Создаю документ…");
     try {
       const info = await api.newDocument(1200, 1600);
@@ -1971,6 +1993,8 @@ function EditorApp() {
       setCropRect(null);
       setSplitPreview(null);
       setRev(info.rev);
+      savedOnLoadRef.current = true;
+      setDocumentEpoch((value) => value + 1);
       setDirty(false);
       notify("Новый документ создан");
     } catch (error) {
@@ -1978,7 +2002,11 @@ function EditorApp() {
     } finally {
       setBusy(null);
     }
-  }, [dirty, notify]);
+  }, [notify]);
+
+  const newProject = useCallback(() => {
+    guardDirty("создать новый проект", createNewProject);
+  }, [createNewProject, guardDirty]);
 
   const addLayer = useCallback(() => {
     const layer = createLayer(layerListRef.current, newId());
@@ -2146,6 +2174,8 @@ function EditorApp() {
         setGlossary([]);
         setVersions([]);
         setSelectedRegionId(null);
+        savedOnLoadRef.current = true;
+        setDocumentEpoch((value) => value + 1);
         setDirty(false);
         setSelection(null);
         setMaskPoints([]);
@@ -2179,8 +2209,8 @@ function EditorApp() {
       title: "Открыть папку с главой",
     });
     if (typeof selected !== "string") return;
-    await openChapterAt(selected);
-  }, [openChapterAt]);
+    guardDirty("открыть главу", () => openChapterAt(selected));
+  }, [guardDirty, openChapterAt]);
 
   const openArchive = useCallback(async () => {
     const selected = await openDialog({
@@ -2194,8 +2224,81 @@ function EditorApp() {
       notify("Выберите архив .zip или .cbz");
       return;
     }
-    await openChapterAt(selected, false, true);
-  }, [notify, openChapterAt]);
+    guardDirty("импортировать архив", () => openChapterAt(selected, false, true));
+  }, [guardDirty, notify, openChapterAt]);
+
+  const openProjectAt = useCallback(
+    async (selected: string) => {
+      setBusy("Открываю проект…");
+      try {
+        const info = await api.openProject(selected);
+        const docInfo: DocInfo = {
+          width: info.width,
+          height: info.height,
+          rev: info.rev,
+          title: info.title,
+          pages: info.pages,
+          path: info.path,
+        };
+        docRef.current = docInfo;
+        setDoc(docInfo);
+        setPages([]);
+        setActivePage(0);
+        setImportErrors([]);
+        setImportWarnings([]);
+        const loadedMetaForLayers = (info.meta ?? {}) as Record<string, unknown>;
+        const loadedLayerList = normalizeLayers(loadedMetaForLayers.layers);
+        const migratedItems = migrateItems(info.items ?? [], loadedLayerList);
+        setItems(migratedItems);
+        itemsRef.current = migratedItems;
+        setLayerList(loadedLayerList);
+        setActiveLayerId(pickActiveLayer(loadedLayerList, loadedMetaForLayers.active_layer));
+        setPages(info.pages_info ?? []);
+        const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
+        setLayers({
+          original: loadedLayers.original ?? true,
+          clean: loadedLayers.clean ?? true,
+          shapes: loadedLayers.shapes ?? true,
+          text: loadedLayers.text ?? true,
+        });
+        setMeta(info.meta ?? {});
+        const loadedMeta = (info.meta ?? {}) as Record<string, unknown>;
+        setGroups(Array.isArray(loadedMeta.groups) ? (loadedMeta.groups as ItemGroup[]) : []);
+        setOcrRegions(
+          Array.isArray(loadedMeta.ocr_regions) ? (loadedMeta.ocr_regions as OcrRegion[]) : []
+        );
+        setTranslations(
+          Array.isArray(loadedMeta.translations)
+            ? (loadedMeta.translations as TranslationItem[])
+            : []
+        );
+        setGlossary(
+          Array.isArray(loadedMeta.glossary) ? (loadedMeta.glossary as GlossaryEntry[]) : []
+        );
+        setVersions(
+          Array.isArray(loadedMeta.versions) ? (loadedMeta.versions as ProjectVersion[]) : []
+        );
+        setSelectedRegionId(null);
+        setProjectPath(info.path);
+        setHistory({ entries: [], index: 0 });
+        historyRef.current = { entries: [], index: 0 };
+        setRev(info.rev);
+        savedOnLoadRef.current = true;
+        setDocumentEpoch((value) => value + 1);
+        setDirty(false);
+        setSelection(null);
+        setMaskPoints([]);
+        setSelectedIds([]);
+        setCompareMode(false);
+        notify(`Проект открыт: ${info.title}`);
+      } catch (error) {
+        notify(`Не удалось открыть проект: ${String(error)}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [notify]
+  );
 
   const openProject = useCallback(async () => {
     const selected = await openDialog({
@@ -2204,72 +2307,8 @@ function EditorApp() {
       title: "Открыть проект .zpproj (выберите папку проекта)",
     });
     if (typeof selected !== "string") return;
-    setBusy("Открываю проект…");
-    try {
-      const info = await api.openProject(selected);
-      const docInfo: DocInfo = {
-        width: info.width,
-        height: info.height,
-        rev: info.rev,
-        title: info.title,
-        pages: info.pages,
-        path: info.path,
-      };
-      docRef.current = docInfo;
-      setDoc(docInfo);
-      setPages([]);
-      setActivePage(0);
-      setImportErrors([]);
-      setImportWarnings([]);
-      const loadedMetaForLayers = (info.meta ?? {}) as Record<string, unknown>;
-      const loadedLayerList = normalizeLayers(loadedMetaForLayers.layers);
-      const migratedItems = migrateItems(info.items ?? [], loadedLayerList);
-      setItems(migratedItems);
-      itemsRef.current = migratedItems;
-      setLayerList(loadedLayerList);
-      setActiveLayerId(pickActiveLayer(loadedLayerList, loadedMetaForLayers.active_layer));
-      setPages(info.pages_info ?? []);
-      const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
-      setLayers({
-        original: loadedLayers.original ?? true,
-        clean: loadedLayers.clean ?? true,
-        shapes: loadedLayers.shapes ?? true,
-        text: loadedLayers.text ?? true,
-      });
-      setMeta(info.meta ?? {});
-      const loadedMeta = (info.meta ?? {}) as Record<string, unknown>;
-      setGroups(Array.isArray(loadedMeta.groups) ? (loadedMeta.groups as ItemGroup[]) : []);
-      setOcrRegions(
-        Array.isArray(loadedMeta.ocr_regions) ? (loadedMeta.ocr_regions as OcrRegion[]) : []
-      );
-      setTranslations(
-        Array.isArray(loadedMeta.translations)
-          ? (loadedMeta.translations as TranslationItem[])
-          : []
-      );
-      setGlossary(
-        Array.isArray(loadedMeta.glossary) ? (loadedMeta.glossary as GlossaryEntry[]) : []
-      );
-      setVersions(
-        Array.isArray(loadedMeta.versions) ? (loadedMeta.versions as ProjectVersion[]) : []
-      );
-      setSelectedRegionId(null);
-      setProjectPath(info.path);
-      setHistory({ entries: [], index: 0 });
-      historyRef.current = { entries: [], index: 0 };
-      setRev(info.rev);
-      setDirty(false);
-      setSelection(null);
-      setMaskPoints([]);
-      setSelectedIds([]);
-      setCompareMode(false);
-      notify(`Проект открыт: ${info.title}`);
-    } catch (error) {
-      notify(`Не удалось открыть проект: ${String(error)}`);
-    } finally {
-      setBusy(null);
-    }
-  }, [notify]);
+    guardDirty("открыть проект", () => openProjectAt(selected));
+  }, [guardDirty, openProjectAt]);
 
   const saveProject = useCallback(async (forceNewPath = false) => {
     if (!docRef.current) return false;
@@ -3800,6 +3839,27 @@ function EditorApp() {
     }
   }, [notify]);
 
+  const handleUnsavedSave = useCallback(async () => {
+    if (!pendingUnsaved) return;
+    setUnsavedBusy(true);
+    const saved = await saveProject();
+    setUnsavedBusy(false);
+    if (!saved) return;
+    const action = pendingUnsaved;
+    setPendingUnsaved(null);
+    await action.run();
+  }, [pendingUnsaved, saveProject]);
+
+  const handleUnsavedDiscard = useCallback(async () => {
+    const action = pendingUnsaved;
+    setPendingUnsaved(null);
+    if (action) await action.run();
+  }, [pendingUnsaved]);
+
+  const handleUnsavedCancel = useCallback(() => {
+    setPendingUnsaved(null);
+  }, []);
+
   const mergeRegions = useCallback(
     (incoming: OcrRegion[], label = "OCR") => {
       const map = new Map(ocrRegionsRef.current.map((region) => [region.id, region]));
@@ -4369,6 +4429,8 @@ function EditorApp() {
       setHistory({ entries: [], index: 0 });
       historyRef.current = { entries: [], index: 0 };
       setRev(info.rev);
+      savedOnLoadRef.current = false;
+      setDocumentEpoch((value) => value + 1);
       setDirty(true);
       setSelectedIds([]);
       setSelectedRegionId(null);
@@ -5689,6 +5751,15 @@ function EditorApp() {
           onSave={() => void handleCloseSave()}
           onDiscard={handleCloseDiscard}
           onCancel={() => setClosePromptOpen(false)}
+        />
+      )}
+      {pendingUnsaved && (
+        <UnsavedChangesModal
+          action={pendingUnsaved.action}
+          busy={unsavedBusy}
+          onSave={() => void handleUnsavedSave()}
+          onDiscard={() => void handleUnsavedDiscard()}
+          onCancel={handleUnsavedCancel}
         />
       )}
       {workspaceOffer &&
