@@ -136,3 +136,85 @@ Windows/macOS GUI, AI chapter-translation GUI, часть export-формато�
 pivot/декоративные CJK остаются PARTIAL/NOT TESTED/DEFERRED. Критических
 P0/P1 дефектов не обнаружено; оставшиеся ограничения зафиксированы в
 `docs/MASTER_ISSUE_REGISTRY.md`.
+
+
+---
+
+# Functional acceptance — Stage 2 (2026-12-13)
+
+Дополнение к отчёту выше. Вход `4ef0a93`; версия 1.4.9; push/tag/release не
+выполнялись.
+
+## A. AI chapter translation через OCR-панель (реальный GUI, Gemini)
+
+Провайдер: Google Gemini, модель `gemini-3.1-flash-lite`, ключ в Linux
+secret-service keyring (`gnome-keyring` + `dbus-run-session`). Ключ не выводился.
+
+Фактически пройдено:
+
+1. Открыт документ (3 страницы 800×1200).
+2. Инструмент OCR → рамка по тексту → авто-OCR: `你好，世界` (91 %, 610×175).
+3. Ручная правка исходника в панели (`!`), счётчик 5→6 симв.
+4. «В регионы» → OCR-регион добавлен (dirty), рамка на холсте.
+5. Второй регион: рамка по `欢迎来到漫画` → OCR → «В регионы» (Регионов: 2).
+6. Перевод из OCR-панели (per-region «Перевести») → реальный Gemini:
+   - `你好，世界!` → `Привет, мир!`
+   - `次迎来到漫画` → `Добро пожаловать в мир манги`
+   (2 записи, разные `regionId`, без дублей; исходник сохранён).
+7. «В текст» → текстовый блок на странице; commit «Готово».
+8. Ctrl+Z / Ctrl+Shift+Z — блок убирается/возвращается.
+9. Сохранение проекта; `project.json`: 2 `ocr_regions`, 2 `translations`,
+   `regionId`↔`itemId` на месте.
+10. Закрытие и повторное открытие: через File → «Открыть проект», а также
+    запуском приложения с путём `.zpproj`.
+11. После переоткрытия текст `Привет, мир!`, оба перевода и привязка к
+    регионам на месте; keyring-ключ распознан («Ключ сохранён в системном
+    хранилище»).
+12. Ошибка провайдера: модель `gemini-nonexistent-model-xyz` →
+    статус «ошибка», сообщение «Модель или endpoint не найдены (404)», прошлый
+    перевод сохранён. Возврат модели → повторный запрос → «переведено».
+13. Смена целевого языка ru→en: регион 1 → `Hello, world!`; возврат ru →
+    `Привет, мир!`.
+
+Не проверены отдельно (AUDIT-09, PARTIAL): пустой текст, сетевой timeout
+(отличать от 404), кнопка отмены перевода, смена Manga Profile.
+
+## B. Export Matrix (GUI, файлы проверены)
+
+| Scenario | Expected | Actual | GUI | Result |
+| --- | --- | --- | --- | --- |
+| Chapter + JPEG+ZIP | jpg + zip | `001.jpg` 800×3600 + `ch1.zip` (валиден, `001.jpg`) | да | PASS |
+| Pages + CBZ | 3 стр. | `001..003.jpg` 800×1200 + `ch1.cbz` (порядок, валиден) | да | PASS |
+| Page + PNG | 1 png | `001.png` 800×1200 | да | PASS |
+| Chapter + JPEG-long | 1 файл | `ch1.jpg` 800×3600 | да | PASS |
+| Range 2–3 + JPEG parts, scale 50 %, q60 | 2 файла 400×600 | `002.jpg`/`003.jpg` 400×600, порядок и содержимое верны | да | PASS |
+| Pages + PSD | PSD по страницам | `001..003.psd` `8BPS` 800×1200 RGBA | да | PASS |
+| Chapter + mobile | уменьш. ширина | `001.jpg` 720×3240 + zip | да | PASS |
+| Chapter + folder-only | без архива | `001.jpg`, .zip нет | да | PASS |
+| Non-empty dir | отказ | toast, файлы не перезаписаны | да | PASS |
+| Disk-full (tmpfs 256K) | ошибка | «Ошибка экспорта: No space left on device (os error 28)» | да | PASS (усечённый файл остаётся — EXPORT-DF-01) |
+
+Не проверено: отмена экспорта (нет кнопки, EXPORT-CANCEL-01), права-запрещённый
+каталог (покрыт disk-full), очень большие главы (кроме прежних замеров).
+
+## C. OCR quality (ignored, fixtures)
+
+После установки `tesseract-ocr-*-vert`: `ocr_region_reads_vertical_japanese`,
+`..._vertical_chinese`, `..._vertical_chinese_auto_stays_simplified`,
+`page_ocr_detects_vertical_japanese`, `page_ocr_reads_explicit_vertical_language`
+— PASS; outlined caption, multilingual, inverted — PASS. На синтетике OCR
+прочитал `欢` как `次` (декоративный/контурный глиф) — модель-ограничение
+(OPEN 1.4.6-10).
+
+## D. Windows/NSIS
+
+Не выполнялось. В песочнице нет Windows runner, wine, makensis и MSVC target.
+`windows-installer.yml` (windows-latest, nsis, silent install/uninstall smoke)
+существует и статически проверен. Windows GUI — NOT TESTED.
+
+## E. Тесты
+
+`tsc` PASS; `vitest` 400/400; `npm run build` PASS; `cargo test` 236 passed /
+32 ignored; `clippy` 0; `fmt` PASS; `real_gemini_translation` PASS.
+
+**Вердикт: READY WITH OPEN ISSUES.**
