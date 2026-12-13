@@ -8,9 +8,10 @@ import {
   mergeTextPresets,
   type TextPreset,
 } from "./textPresets";
+import { isContextLevel, type ContextLevel } from "./mangaProfiles";
 
 export const SETTINGS_KEY = "zps-app-settings";
-export const SETTINGS_VERSION = 4;
+export const SETTINGS_VERSION = 5;
 
 export interface PanelSettings {
   rightTab: string;
@@ -29,6 +30,12 @@ export interface AppSettings {
   textPresets: TextPreset[];
   /** Language the AI chapter translator produces (ISO code). */
   targetLanguage: string;
+  /** Neighbouring dialogue passed to the AI translator. */
+  contextLevel: ContextLevel;
+  /** Extra translation instructions from the active manga profile. */
+  aiInstructions: string;
+  /** Last applied manga profile (profile data itself lives in localStorage). */
+  activeProfileId: string | null;
 }
 
 export const DEFAULT_BRUSH: BrushSettings = {
@@ -56,6 +63,9 @@ export const defaultSettings = (): AppSettings => ({
   theme: "dark",
   textPresets: BUILTIN_TEXT_PRESETS.map(clonePreset),
   targetLanguage: "ru",
+  contextLevel: "medium",
+  aiInstructions: "",
+  activeProfileId: null,
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -145,6 +155,17 @@ export function migrateSettings(raw: unknown): AppSettings {
     targetLanguage: isAiTargetCode(String(raw.targetLanguage ?? ""))
       ? String(raw.targetLanguage)
       : base.targetLanguage,
+    contextLevel: isContextLevel(raw.contextLevel)
+      ? raw.contextLevel
+      : base.contextLevel,
+    aiInstructions:
+      typeof raw.aiInstructions === "string"
+        ? raw.aiInstructions.slice(0, 2000)
+        : base.aiInstructions,
+    activeProfileId:
+      typeof raw.activeProfileId === "string" && raw.activeProfileId
+        ? raw.activeProfileId
+        : null,
   };
 }
 
