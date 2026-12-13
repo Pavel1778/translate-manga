@@ -1,4 +1,4 @@
-# Translation benchmark — v1.4.6
+# Translation benchmark — v1.4.7
 
 ## Available free offline models
 

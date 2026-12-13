@@ -1,16 +1,16 @@
-# Отчёт о разработке v1.4.6
+# Отчёт о разработке v1.4.7
 
 Дата: 2026-12-13. База: опубликованный v1.4.5 (`519a685`) + verification commit
-`3e0f8cb`. Ветка: `feature/v1.4.6-ocr-platform-quality`.
+`3e0f8cb`. Ветка: `feature/v1.4.7-ocr-platform-quality`.
 
 ## A. Git
 
 - Repository: `https://github.com/Pavel1778/translate-manga`
 - Исходный HEAD/`origin/main`: `3e0f8cb` (v1.4.5 + verification coverage)
-- Проверка коллизии: `v1.4.6` не была занята; releases v1.4.0–v1.4.5 сохранены.
-- Backup: `/tmp/backup-v1.4.6-pre.bundle` (`--all`), tag
-  `backup/v1.4.6-base` → `3e0f8cb`.
-- Ветка работы: `feature/v1.4.6-ocr-platform-quality`.
+- Проверка коллизии: `v1.4.7` не была занята; releases v1.4.0–v1.4.5 сохранены.
+- Backup: `/tmp/backup-v1.4.7-pre.bundle` (`--all`), tag
+  `backup/v1.4.7-base` → `3e0f8cb`.
+- Ветка работы: `feature/v1.4.7-ocr-platform-quality`.
 - Теги 1.4.5 и старше не перезаписывались; force push не использовался.
 
 ## B. OCR
@@ -27,7 +27,7 @@
    одинаковое число CJK-глифов и упрощённое чтение читаемо (conf ≥ 50, ≥2
    глифа). `中国文字` остаётся упрощённым; `中國文字` больше не выбирается.
 
-Benchmark: `docs/acceptance-v1.4.6/OCR_BENCHMARK.md`.
+Benchmark: `docs/acceptance-v1.4.7/OCR_BENCHMARK.md`.
 CER: title 1.107 (sim) → 0.393 (auto); bubble 0.167; credits 0.000; vertical
 JP 0.000; vertical CN 0.250 → **0.000**; outlined caption 0.500 (OPEN).
 
@@ -40,7 +40,7 @@ JP 0.000; vertical CN 0.250 → **0.000**; outlined caption 0.500 (OPEN).
 - Реальные 8 ignored-тестов PASS (174 с): zh→ru, ja→ru, абзацы, длинный
   диалог, глоссарий, backend-cancel.
 - Качество: смысл/порядок/абзацы сохранены, но формулировки буквальные.
-  `docs/acceptance-v1.4.6/TRANSLATION_BENCHMARK.md`.
+  `docs/acceptance-v1.4.7/TRANSLATION_BENCHMARK.md`.
 - Direct-модели не добавлены: требуют конвертации CTranslate2 и сотен МБ.
 
 ## D. IME
@@ -53,7 +53,7 @@ JP 0.000; vertical CN 0.250 → **0.000**; outlined caption 0.500 (OPEN).
 - Escape отменяет preedit, Ctrl+Enter коммитит блок, Ctrl+Z удаляет;
 - корейский требует CJK-шрифт; с Noto Sans CJK KR отображается корректно.
 
-Evidence: `docs/acceptance-v1.4.6/IME.md`, `v146_ime_*.png`.
+Evidence: `docs/acceptance-v1.4.7/IME.md`, `v147_ime_*.png`.
 Windows/macOS IME — NOT TESTED.
 
 ## E. Windows
@@ -66,11 +66,11 @@ Windows/macOS IME — NOT TESTED.
 
 ## F. Linux
 
-- DEB 1.4.6 установлен и запущен под Xvfb; ZIP-импорт 20 страниц.
-- AppImage 1.4.6 запущен под Xvfb.
+- DEB 1.4.7 установлен и запущен под Xvfb; ZIP-импорт 20 страниц.
+- AppImage 1.4.7 запущен под Xvfb.
 - GUI export: 20 JPEG + ZIP с 20 записями в порядке.
-- Evidence: `v146_deb_launch.png`, `v146_appimage_launch.png`,
-  `v146_gui_export_20_pages.png`, `v146_launch.png`.
+- Evidence: `v147_deb_launch.png`, `v147_appimage_launch.png`,
+  `v147_gui_export_20_pages.png`, `v147_launch.png`.
 
 ## G. Security
 
@@ -80,7 +80,7 @@ Windows/macOS IME — NOT TESTED.
 - `npm audit --audit-level=high`: 0.
 - Secret scan/config: 15/15 PASS.
 - Updater signing: BLOCKED.
-- Подробно: `docs/acceptance-v1.4.6/SECURITY_AUDIT.md`.
+- Подробно: `docs/acceptance-v1.4.7/SECURITY_AUDIT.md`.
 
 ## H. Data integrity
 
@@ -93,7 +93,7 @@ Windows/macOS IME — NOT TESTED.
 
 ## I. Performance
 
-`docs/acceptance-v1.4.6/PERFORMANCE.md`:
+`docs/acceptance-v1.4.7/PERFORMANCE.md`:
 
 | Pages | Import | PNG export | Peak RSS |
 | ---: | ---: | ---: | ---: |
@@ -127,10 +127,10 @@ extra OCR passes, so this is within variance.
 
 ## K. Release
 
-- Версия: 1.4.6.
-- DEB: `releases/1.4.6/zato-pereveli-studio_1.4.6_amd64.deb`.
-- AppImage: `releases/1.4.6/zato-pereveli-studio_1.4.6_amd64.AppImage`.
-- SHA256: `releases/1.4.6/SHA256SUMS.txt`.
+- Версия: 1.4.7.
+- DEB: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.deb`.
+- AppImage: `releases/1.4.7/zato-pereveli-studio_1.4.7_amd64.AppImage`.
+- SHA256: `releases/1.4.7/SHA256SUMS.txt`.
 - Windows NSIS: CI workflow, artifact after manual trigger.
 - Tag/Release/HEAD: заполняется после публикации (см. финальный отчёт).
 
