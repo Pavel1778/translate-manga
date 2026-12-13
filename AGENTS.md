@@ -625,3 +625,27 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Windows/macOS NOT TESTED. OCR selection fixed via cropRectRef (AUDIT-05).
 - Вердикт: READY WITH OPEN ISSUES. Открытые — decorative CJK, pivot quality,
   платформенные/OCR/AI GUI ограничения; Multi-Document не реализован.
+
+
+## Stage 2 final functional closure (2026-12-13)
+
+- Вход `4ef0a93`; версия 1.4.9; push/tag/release не выполнялись.
+- AI chapter translation через OCR-панель проверен в реальном GUI: Gemini
+  `gemini-3.1-flash-lite`, keyring, 2 региона, batch, error 404 + recovery,
+  смена языка, save/reopen (File→Open и запуск с `.zpproj`), персистентность
+  регион↔перевод. Подробности — `docs/FINAL_RELEASE_CANDIDATE_REPORT.md`.
+- Исправление: стартовый путь `.zpproj` теперь открывается как проект
+  (`lib/startupPath.ts::resolveStartupAction` + `openProjectAt`), а не как папка
+  с картинками. Тесты `startupPath.test.ts`.
+- Export matrix в GUI: PNG/JPEG/JPEG-long/ZIP/CBZ/mobile/folder/PSD; page/pages/
+  chapter/range; scale+quality; non-empty guard; disk-full показывает ENOSPC
+  (но оставляет усечённый файл — EXPORT-DF-01). Отмены экспорта нет
+  (EXPORT-CANCEL-01).
+- Вертикальный/контурный CJK OCR: для ignored-тестов нужны пакеты
+  `tesseract-ocr-jpn-vert`, `-chi-sim-vert`, `-chi-tra-vert`, `-kor-vert`;
+  без них vertical-тесты падают (не регрессия кода).
+- Windows/NSIS GUI в песочнице недоступны (нет runner/wine/makensis/MSVC);
+  CI `windows-installer.yml` только статически проверен.
+- Multi-Document: план — `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md`.
+- Тесты: tsc PASS, vitest 400/54, cargo 236+32 ignored, clippy 0, fmt PASS,
+  real Gemini PASS. Реестр: 187 пунктов.

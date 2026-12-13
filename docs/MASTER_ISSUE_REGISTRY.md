@@ -41,7 +41,7 @@
 | 1.3.2-02 | P1 | Безопасность распаковки архивов | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.3.2-03 | P1 | Zip-bomb в offline_mt.rs | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.3.2-04 | P1 | Регрессия Ctrl+Shift+D / Ctrl+Shift+G | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
-| 1.3.2-05 | P2 | Вертикальный CJK OCR | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. | Закрыто вертикальным OCR в 1.4.x; текущие vertical OCR тесты PASS. |
+| 1.3.2-05 | P2 | Вертикальный CJK OCR | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | 2026-12-13 повтор: установлены `_vert` пакеты; 5 ignored vertical-тестов PASS (jpn/chi_sim auto), outlined caption PASS. | synthetic fixtures; реальные главы — см. real_chapter_* ignored. |
 | 1.3.2-06 | P2 | Качество pivot-перевода | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Pivot-перевод работоспособен, литературное качество не гарантировано. |
 | 1.3.2-07 | P2 | Остаточные clippy warnings | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. | Текущий clippy 0 warnings. |
 | 1.3.2-08 | P2 | Windows GUI и установщик | KNOWN_ISSUES_AND_FIXES.md | NOT TESTED | Не проверено в текущей среде. | Windows GUI/NSIS в этой среде недоступны; Rust CI отдельно. |
@@ -62,9 +62,9 @@
 | 1.4.0-07 | P2 | Остаточные Clippy warnings | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-08 | P2 | Жёсткая версия `v1.3.2` в интерфейсе | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-09 | P2 | Windows GUI/NSIS | KNOWN_ISSUES_AND_FIXES.md | NOT TESTED | Не проверено в текущей среде. | Windows GUI/NSIS недоступны. |
-| 1.4.0-10 | P1 | AI LLM-провайдеры | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | GUI: Gemini chat real PASS, keyring PASS; Rust real_gemini_translation PASS. OpenRouter 402/blocked; chapter translation GUI не завершён. |  |
+| 1.4.0-10 | P1 | AI LLM-провайдеры | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | GUI: полный chapter-translation через OCR-панель → Gemini `gemini-3.1-flash-lite` PASS (2 региона, batch, insert, undo/redo, save/reopen, keyring, error 404 + recovery, смена языка). Rust `real_gemini_translation` PASS. | OpenRouter 402/blocked, Anthropic не проверялся — вне Gemini. |
 | 1.4.0-11 | P2 | Updater signing | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Updater signing отсутствует. |
-| 1.4.0-12 | P2 | Полный экспорт из GUI | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | GUI: page PNG, chapter ZIP, pages CBZ + non-empty guard PASS; JPEG long/range/PSD не перепрогонялись. |  |
+| 1.4.0-12 | P2 | Полный экспорт из GUI | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | GUI 2026-12-13: PNG, JPEG parts, JPEG-long, ZIP, CBZ, mobile, folder-only, PSD; page/pages/chapter/range; scale 50% + quality 60; non-empty guard; disk-full surfaced. Файлы проверены (identify/zip/PSD header). | Отмена экспорта не поддерживается — см. EXPORT-CANCEL-01. |
 | 1.4.0-13 | P2 | Качество pivot на длинных текстах | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Длинный pivot проверен ограниченно. |
 | 1.4.0-14 | P2 | Dirty-флаг не сбрасывается после Undo до сохранённого состояния | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-15 | P2 | Постоянная установка Disk Guard | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Disk Guard daemon в песочнице без systemd. |
@@ -176,13 +176,13 @@
 | LIM-04 | P3 | Пользовательская настройка горячих клавиш не реализована | AGENTS.md | DEFERRED | Есть централизованная карта и справочник. | Backlog. |
 | LIM-05 | P3 | Произвольный поворот изображения (не 90/180/270) | AGENTS.md | DEFERRED | Не реализован. | Backlog. |
 | LIM-06 | P3 | PSD-текст растровый, не редактируется в Photoshop | AGENTS.md | PARTIAL | Экспорт PSD работает, текст растеризуется. | Ограничение формата. |
-| MW-L01 | P1 | Multi-Document (разные главы одновременно) | MULTI_WINDOW_FINAL_AUDIT | DEFERRED | Один документ на процесс; архитектурный план в отчёте. | Следующий крупный этап. |
+| MW-L01 | P1 | Multi-Document (разные главы одновременно) | MULTI_WINDOW_FINAL_AUDIT | DEFERRED | Один документ на процесс; план — `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md` (MD-PLAN-01). | Следующий крупный этап; не начинать без плана. |
 | MW-L02 | P2 | Спутники read-only, редактирование только в main | MULTI_WINDOW_UX.md | WONTFIX | Осознанная single-writer модель для защиты данных. | Не менять без CRDT/OT. |
 | MW-L03 | P3 | Отдельного окна настроек нет | MULTI_WINDOW_UX.md | WONTFIX | Модальное окно настроек уже покрывает сценарий. | — |
 | MW-L04 | P2 | Позиция/maximized geometry восстанавливается частично | MULTI_WINDOW_STABILIZATION_REPORT | PARTIAL | x/y/maximized сохраняются; позиция до максимизации Tauri не отдаёт. | Документировано. |
 | MW-L05 | P3 | Окна не восстанавливаются автоматически после перезапуска | MULTI_WINDOW_UX.md | DEFERRED | Есть auto-offer workspace с согласием пользователя. | Backlog. |
 | MW-L06 | P1 | OCR GUI в спутнике проверен | MULTI_WINDOW_FINAL_AUDIT | VERIFIED | GUI: выделение, распознавание (94 %), «В регионы», рамка в Original. | AI-перевод из OCR-панели не проверен. |
-| MW-L07 | P2 | AI-перевод GUI | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | GUI chat Gemini + real Gemini batch PASS; chapter-translation GUI через OCR-панель не завершён. |  |
+| MW-L07 | P2 | AI-перевод GUI | MULTI_WINDOW_FINAL_AUDIT | VERIFIED | GUI 2026-12-13: OCR-панель → Gemini chapter translation завершён (2 региона, batch, error/recovery), сохранение/переоткрытие сохраняет переводы и привязку. | Остаётся: пустой текст, timeout, отмена перевода — см. AUDIT-09. |
 | MW-L08 | P2 | Windows/macOS GUI не проверены | MULTI_WINDOW_FINAL_AUDIT | NOT TESTED | Нет окружения; Linux GUI проверен. | Отдельный этап. |
 | MW-L09 | P3 | Формальное RSS/heap-профилирование и mixed-DPI не проведены | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | Повторные циклы окон прошли; профилировщик и mixed-DPI недоступны. | Backlog. |
 | MW-L10 | P2 | Workspace восстанавливается только для открытого документа | MULTI_WINDOW_UX.md | PARTIAL | При отсутствии документа показывается причина, окна не открываются. | Осознанное ограничение. |
@@ -195,6 +195,16 @@
 | AUDIT-06 | P2 | Режим агента был доступен для Gemini и давал ошибку | этот аудит | FIXED | supportsAgentMode + disabled checkbox; ChatPanel tests | final-ai-chat-response2.png |
 | AUDIT-07 | P3 | ExportResultModal писал «JPEG» для PNG-экспорта | этот аудит | FIXED | Формат-нейтральный текст + test | final-export-page-png.png |
 
+| AUDIT-08 | P2 | Запуск приложения с путём `.zpproj` открывал проект как папку с картинками | этот аудит | FIXED | Стартовый путь всегда шёл в `openChapterAt`; теперь `resolveStartupAction` распознаёт `.zpproj` и вызывает `openProjectAt`. GUI: запуск с `.zpproj` → 3 стр., перевод на месте (не 2 стр. из clean/original). Тесты `startupPath.test.ts`. | v1.4.9 startup-fix.png |
+
+| AUDIT-09 | P3 | AI-перевод: часть граничных сценариев не проверена в GUI отдельно | этот аудит | PARTIAL | Проверены: ошибка провайдера (404), повторный запрос/восстановление, смена целевого языка, 2 региона batch, отсутствие дублей. Не проверены отдельно: пустой текст, timeout (отличать от 404), кнопка отмены перевода, смена Manga Profile. | |
+
+| EXPORT-DF-01 | P3 | При нехватке места на диске остаётся усечённый файл экспорта | этот аудит | OPEN | tmpfs 256K + PSD → ошибка ENOSPC показана корректно, но `001.psd` остаётся усечённым (262144 Б). Нужна атомарная запись (tmp+rename) для всех форматов; риск затрагивает экспорт. | Низкая severity; ошибка пользователю показана. |
+
+| EXPORT-CANCEL-01 | P3 | У экспорта нет кнопки отмены | ExportPanel | DEFERRED | Долгая выгрузка не отменяется (только OCR/AI имеют cancel). Не блокирует. | Backlog. |
+
+| MD-PLAN-01 | P2 | Multi-Document: архитектурный план | этот аудит | VERIFIED | `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md`: текущее состояние, точки изменения, целевая архитектура, потоки, миграция, совместимость, этапы, риски, тесты. Реализация не выполнялась. | |
+
 ## Сводка
 
-Всего пунктов: **182**. DEFERRED: **23**, FIXED: **82**, NOT TESTED: **5**, OPEN: **3**, PARTIAL: **23**, VERIFIED: **43**, WONTFIX: **3**.
+Всего пунктов: **187**. VERIFIED: **47**, FIXED: **83**, OPEN: **4**, PARTIAL: **21**, NOT TESTED: **5**, DEFERRED: **24**, WONTFIX: **3**.
