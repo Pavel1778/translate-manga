@@ -162,3 +162,16 @@ window.
 Оставшиеся пункты — model-limited OCR-шрифты, pivot quality, платформенные
 NOT TESTED и deferred-архитектура; они зафиксированы и не блокируют дальнейшую
 работу, но должны быть закрыты до следующего релизного кандидата.
+
+## Functional acceptance addendum (2026-12-13)
+
+- После AI/export acceptance реестр: **182** пункта; VERIFIED **43**, FIXED **82**,
+  OPEN **3**, PARTIAL **23**, NOT TESTED **5**, DEFERRED **23**, WONTFIX **3**.
+- AI: реальный Gemini chat GUI и `real_gemini_translation` PASS; keyring
+  secret-service VERIFIED. AI chapter-translation GUI — PARTIAL.
+- Export GUI: page PNG, chapter ZIP, pages CBZ, non-empty guard — PASS;
+  JPEG-long/range/PSD/cancel — PARTIAL.
+- Новые исправления: AUDIT-06 (agent mode для Gemini) и AUDIT-07
+  (ExportResultModal писал JPEG для PNG). Подробности —
+  `docs/FUNCTIONAL_ACCEPTANCE_REPORT.md`.
+- Windows/macOS GUI и NSIS — NOT TESTED (нет окружения).

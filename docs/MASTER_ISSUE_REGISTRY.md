@@ -62,9 +62,9 @@
 | 1.4.0-07 | P2 | Остаточные Clippy warnings | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-08 | P2 | Жёсткая версия `v1.3.2` в интерфейсе | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-09 | P2 | Windows GUI/NSIS | KNOWN_ISSUES_AND_FIXES.md | NOT TESTED | Не проверено в текущей среде. | Windows GUI/NSIS недоступны. |
-| 1.4.0-10 | P2 | AI LLM-провайдеры | KNOWN_ISSUES_AND_FIXES.md | NOT TESTED | Не проверено в текущей среде. | Нет API-ключа для реальной проверки AI-провайдеров. |
+| 1.4.0-10 | P1 | AI LLM-провайдеры | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | GUI: Gemini chat real PASS, keyring PASS; Rust real_gemini_translation PASS. OpenRouter 402/blocked; chapter translation GUI не завершён. |  |
 | 1.4.0-11 | P2 | Updater signing | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Updater signing отсутствует. |
-| 1.4.0-12 | P2 | Полный экспорт из GUI | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Форматы покрыты Rust-тестами; полный GUI-экспорт не перепрогонялся. |
+| 1.4.0-12 | P2 | Полный экспорт из GUI | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | GUI: page PNG, chapter ZIP, pages CBZ + non-empty guard PASS; JPEG long/range/PSD не перепрогонялись. |  |
 | 1.4.0-13 | P2 | Качество pivot на длинных текстах | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Длинный pivot проверен ограниченно. |
 | 1.4.0-14 | P2 | Dirty-флаг не сбрасывается после Undo до сохранённого состояния | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.0-15 | P2 | Постоянная установка Disk Guard | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Disk Guard daemon в песочнице без systemd. |
@@ -90,7 +90,7 @@
 | 1.4.3-01 | P2 | Традиционный китайский распознавался упрощённой моделью | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.3-02 | P2 | Несколько OCR-рамок: перемещение, размер, удаление | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.3-03 | P2 | Альтернативный OCR-движок (RapidOCR/PaddleOCR/ONNX) | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Альтернативный OCR исследован, не интегрирован. |
-| 1.4.3-04 | P2 | GUI-экспорт до реальных файлов | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
+| 1.4.3-04 | P2 | GUI-экспорт до реальных файлов | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | GUI создал 001.png 800×1200, ZIP с 001.jpg 800×3600 и CBZ 001–003.jpg; файлы открыты. |  |
 | 1.4.3-05 | P2 | Стресс-тест 50/100 страниц | KNOWN_ISSUES_AND_FIXES.md | FIXED | Исторический фикс; код и тесты присутствуют, suite PASS; отдельный сценарий не перепрогонялся. |  |
 | 1.4.3-06 | P2 | Качество длинного pivot-перевода | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Качество длинного pivot не гарантировано. |
 | 1.4.3-07 | P2 | Полная изоляция сети для offline-перевода | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Полная сетевая изоляция в песочнице не проверена. |
@@ -110,8 +110,8 @@
 | 1.4.5-02 | P1 | Batch OCR: история на каждый регион, потеря частичных результатов | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
 | 1.4.5-03 | P1 | Отмена offline-перевода не останавливала backend | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
 | 1.4.5-04 | P1 | Долгий cancel из-за крупного чанка | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
-| 1.4.5-05 | P1 | Ключи MT-провайдеров в localStorage | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Keyring-среда в песочнице не проверена. |
-| 1.4.5-06 | P1 | Экспорт молча перезаписывал файлы | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
+| 1.4.5-05 | P1 | Ключи MT-провайдеров в localStorage | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Linux secret-service keyring: ключ Gemini сохранён и использован приложением; в localStorage не найден. |  |
+| 1.4.5-06 | P1 | Экспорт молча перезаписывал файлы | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | GUI в непустую папку: toast, экспорт не выполнен, файлы не перезаписаны. |  |
 | 1.4.5-07 | P1 | Ошибка автосохранения была не видна | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Инъекция ошибки диска не проводилась. |
 | 1.4.5-08 | P1 | Offline MT IPC: path traversal / SSRF / размер текста | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
 | 1.4.5-09 | P1 | HTTP 402 и redaction | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
@@ -182,7 +182,7 @@
 | MW-L04 | P2 | Позиция/maximized geometry восстанавливается частично | MULTI_WINDOW_STABILIZATION_REPORT | PARTIAL | x/y/maximized сохраняются; позиция до максимизации Tauri не отдаёт. | Документировано. |
 | MW-L05 | P3 | Окна не восстанавливаются автоматически после перезапуска | MULTI_WINDOW_UX.md | DEFERRED | Есть auto-offer workspace с согласием пользователя. | Backlog. |
 | MW-L06 | P1 | OCR GUI в спутнике проверен | MULTI_WINDOW_FINAL_AUDIT | VERIFIED | GUI: выделение, распознавание (94 %), «В регионы», рамка в Original. | AI-перевод из OCR-панели не проверен. |
-| MW-L07 | P2 | AI-перевод GUI не проверен | MULTI_WINDOW_FINAL_AUDIT | NOT TESTED | Нет ключа/модели. | Проверить с реальным ключом. |
+| MW-L07 | P2 | AI-перевод GUI | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | GUI chat Gemini + real Gemini batch PASS; chapter-translation GUI через OCR-панель не завершён. |  |
 | MW-L08 | P2 | Windows/macOS GUI не проверены | MULTI_WINDOW_FINAL_AUDIT | NOT TESTED | Нет окружения; Linux GUI проверен. | Отдельный этап. |
 | MW-L09 | P3 | Формальное RSS/heap-профилирование и mixed-DPI не проведены | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | Повторные циклы окон прошли; профилировщик и mixed-DPI недоступны. | Backlog. |
 | MW-L10 | P2 | Workspace восстанавливается только для открытого документа | MULTI_WINDOW_UX.md | PARTIAL | При отсутствии документа показывается причина, окна не открываются. | Осознанное ограничение. |
@@ -192,6 +192,9 @@
 
 | AUDIT-05 | P1 | Первое OCR-выделение не запускало OCR из-за устаревшего cropRect в mouseup | этот аудит | FIXED | cropRectRef в CanvasStage; GUI: выделение → OCR 94 % → регион → спутник | final-ocr-fixed.png, final-ocr-region-satellite.png |
 
+| AUDIT-06 | P2 | Режим агента был доступен для Gemini и давал ошибку | этот аудит | FIXED | supportsAgentMode + disabled checkbox; ChatPanel tests | final-ai-chat-response2.png |
+| AUDIT-07 | P3 | ExportResultModal писал «JPEG» для PNG-экспорта | этот аудит | FIXED | Формат-нейтральный текст + test | final-export-page-png.png |
+
 ## Сводка
 
-Всего пунктов: **180**. DEFERRED: **23**, FIXED: **81**, NOT TESTED: **7**, OPEN: **3**, PARTIAL: **22**, VERIFIED: **41**, WONTFIX: **3**.
+Всего пунктов: **182**. DEFERRED: **23**, FIXED: **82**, NOT TESTED: **5**, OPEN: **3**, PARTIAL: **23**, VERIFIED: **43**, WONTFIX: **3**.
