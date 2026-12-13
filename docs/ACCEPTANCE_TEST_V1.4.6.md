@@ -22,8 +22,8 @@
 - Offline MT: 7 PASS (pivot, абзацы, glossary, длинный диалог, cancel).
 - Export 6 форматов, 82 стр. — PASS (159,6 с).
 - Save/open 800×41240 — PASS (24,8 / 12,6 с).
-- page_ops_bench 20/50/100: импорт 207/568/912 мс, export PNG
-  342/853/1713 мс, RSS 198/455/793 МБ.
+- page_ops_bench 20/50/100: импорт 165/342/696 мс, export PNG
+  338/843/1743 мс, RSS 202/458/793 МБ.
 
 ## GUI
 
