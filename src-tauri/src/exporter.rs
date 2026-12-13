@@ -302,7 +302,13 @@ fn encode_image(
 }
 
 fn scaled(image: image::DynamicImage, scale: f32) -> image::DynamicImage {
-    if (scale - 1.0).abs() < 0.001 || scale <= 0.0 {
+    if !scale.is_finite() || scale <= 0.0 {
+        return image;
+    }
+    // The scale comes over IPC; an extreme value would allocate an enormous
+    // image and can OOM the process.
+    let scale = scale.clamp(0.1, 4.0);
+    if (scale - 1.0).abs() < 0.001 {
         return image;
     }
     let width = ((image.width() as f32 * scale).round() as u32).max(1);

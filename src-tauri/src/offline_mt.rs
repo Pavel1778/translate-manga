@@ -68,6 +68,29 @@ pub fn validate_download_url(url: &str) -> Result<(), String> {
 }
 
 pub const MAX_TRANSLATE_CHARS: usize = 500_000;
+pub const MAX_GLOSSARY_TERMS: usize = 1000;
+pub const MAX_GLOSSARY_TERM_CHARS: usize = 200;
+
+pub fn validate_glossary_text(glossary: &[(String, String)]) -> Result<(), String> {
+    if glossary.len() > MAX_GLOSSARY_TERMS {
+        return Err(format!(
+            "Слишком много терминов глоссария: {} (лимит {})",
+            glossary.len(),
+            MAX_GLOSSARY_TERMS
+        ));
+    }
+    for (source, target) in glossary {
+        if source.chars().count() > MAX_GLOSSARY_TERM_CHARS
+            || target.chars().count() > MAX_GLOSSARY_TERM_CHARS
+        {
+            return Err(format!(
+                "Термин глоссария длиннее {} символов",
+                MAX_GLOSSARY_TERM_CHARS
+            ));
+        }
+    }
+    Ok(())
+}
 
 pub fn validate_translate_text(text: &str) -> Result<(), String> {
     if text.chars().count() > MAX_TRANSLATE_CHARS {
@@ -841,6 +864,8 @@ pub fn translate_with_glossary(
     if glossary.is_empty() {
         return translate(cache, from, to, text);
     }
+    validate_translate_text(text)?;
+    validate_glossary_text(glossary)?;
     let (protected, replacements) = protect_terms(text, glossary);
     let translated = translate(cache, from, to, &protected)?;
     Ok(restore_terms(&translated, &replacements))
@@ -880,6 +905,17 @@ mod tests {
         assert!(validate_download_url("http://argos-net.com/x").is_err());
         assert!(validate_download_url("https://127.0.0.1/x").is_err());
         assert!(validate_download_url("file:///etc/passwd").is_err());
+    }
+
+    #[test]
+    fn oversized_glossary_is_rejected() {
+        let glossary: Vec<(String, String)> = (0..=MAX_GLOSSARY_TERMS)
+            .map(|index| (format!("s{index}"), format!("t{index}")))
+            .collect();
+        assert!(validate_glossary_text(&glossary).is_err());
+        assert!(validate_glossary_text(&[("a".into(), "b".into())]).is_ok());
+        let long = vec![("x".repeat(MAX_GLOSSARY_TERM_CHARS + 1), "y".into())];
+        assert!(validate_glossary_text(&long).is_err());
     }
 
     #[test]
