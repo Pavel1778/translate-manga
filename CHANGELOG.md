@@ -3,7 +3,7 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Unreleased]
+## [1.4.9] — 2026-12-13
 
 ### Добавлено
 
@@ -21,6 +21,14 @@
 - `AppSettings` версия 5; старые настройки мигрируют без потери данных.
 - `ai_translate_batch` принимает `instructions`; сборка промпта вынесена в
   `translation_messages` и покрыта unit-тестами.
+
+### Проверено
+
+- Frontend 333 PASS (45 файлов); Rust 227 PASS + 32 ignored; Clippy 0;
+  `cargo fmt --check` PASS; production-сборка Vite успешна.
+- DEB и AppImage 1.4.9 собраны; DEB установлен, окно открылось под Xvfb;
+  AppImage запущен через `APPIMAGE_EXTRACT_AND_RUN=1`.
+- Артефакты и SHA256 — `docs/RELEASE_1.4.9_AUDIT.md`.
 
 ## [1.4.8] — 2026-12-13
 
