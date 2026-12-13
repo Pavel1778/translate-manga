@@ -1626,4 +1626,6 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **AUDIT-03 (P0):** recovery мог стать «saved» после Undo. Исправлено
   `savedOnLoadRef=false`.
 
+- **AUDIT-05 (P1):** первое OCR-выделение не вызывало onOcrSelect из-за
+  устаревшего cropRect в mouseup; исправлено cropRectRef.
 Подробности и вердикт: `docs/FULL_APPLICATION_AUDIT_REPORT.md`.

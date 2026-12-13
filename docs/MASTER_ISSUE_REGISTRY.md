@@ -181,7 +181,7 @@
 | MW-L03 | P3 | Отдельного окна настроек нет | MULTI_WINDOW_UX.md | WONTFIX | Модальное окно настроек уже покрывает сценарий. | — |
 | MW-L04 | P2 | Позиция/maximized geometry восстанавливается частично | MULTI_WINDOW_STABILIZATION_REPORT | PARTIAL | x/y/maximized сохраняются; позиция до максимизации Tauri не отдаёт. | Документировано. |
 | MW-L05 | P3 | Окна не восстанавливаются автоматически после перезапуска | MULTI_WINDOW_UX.md | DEFERRED | Есть auto-offer workspace с согласием пользователя. | Backlog. |
-| MW-L06 | P2 | OCR GUI в спутнике проверен частично | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | Headless-выделение дало 0 символов; snapshot OCR покрыт unit-тестом. | Проверить в desktop GUI. |
+| MW-L06 | P1 | OCR GUI в спутнике проверен | MULTI_WINDOW_FINAL_AUDIT | VERIFIED | GUI: выделение, распознавание (94 %), «В регионы», рамка в Original. | AI-перевод из OCR-панели не проверен. |
 | MW-L07 | P2 | AI-перевод GUI не проверен | MULTI_WINDOW_FINAL_AUDIT | NOT TESTED | Нет ключа/модели. | Проверить с реальным ключом. |
 | MW-L08 | P2 | Windows/macOS GUI не проверены | MULTI_WINDOW_FINAL_AUDIT | NOT TESTED | Нет окружения; Linux GUI проверен. | Отдельный этап. |
 | MW-L09 | P3 | Формальное RSS/heap-профилирование и mixed-DPI не проведены | MULTI_WINDOW_FINAL_AUDIT | PARTIAL | Повторные циклы окон прошли; профилировщик и mixed-DPI недоступны. | Backlog. |
@@ -190,6 +190,8 @@
 
 | AUDIT-04 | P2 | Ошибка открытия диалога сохранения не показывалась и оставляла flow без результата | этот аудит | FIXED | saveProject ловит ошибку dialog и возвращает false; close/open modal остаётся | Коммит этого аудита. |
 
+| AUDIT-05 | P1 | Первое OCR-выделение не запускало OCR из-за устаревшего cropRect в mouseup | этот аудит | FIXED | cropRectRef в CanvasStage; GUI: выделение → OCR 94 % → регион → спутник | final-ocr-fixed.png, final-ocr-region-satellite.png |
+
 ## Сводка
 
-Всего пунктов: **179**. DEFERRED: **23**, FIXED: **80**, NOT TESTED: **7**, OPEN: **3**, PARTIAL: **23**, VERIFIED: **40**, WONTFIX: **3**.
+Всего пунктов: **180**. DEFERRED: **23**, FIXED: **81**, NOT TESTED: **7**, OPEN: **3**, PARTIAL: **22**, VERIFIED: **41**, WONTFIX: **3**.
