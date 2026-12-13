@@ -92,3 +92,14 @@ save/open, export — запускаются с env (см. отчёт).
 - Dirty-after-open — OPEN; нужен GUI-тест с изоляцией кликов.
 - Outlined/decorative CJK — OPEN; RapidOCR/tessdata_best не оправдали
   интеграцию.
+
+## F. Release (заполнено)
+
+- `main`: `3e0f8cb..9438937`.
+- Тег: `v1.4.6` → `f4b53c0` → `9438937`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.6
+- DEB 4 481 052 Б (`fd9308ea…`), AppImage 97 212 920 Б (`a5019421…`).
+- Ассеты скачаны и проверены `sha256sum -c` → OK.
+- CI `main` run `49043497202`: Linux, Windows, frontend, config — success.
+- DEB и AppImage запущены под Xvfb (v1.4.6, 82 стр.).
+- Статус: **RELEASED — WITH LIMITATIONS**.
