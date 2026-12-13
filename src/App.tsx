@@ -83,6 +83,7 @@ import {
   type AppSettings,
 } from "./lib/settings";
 import { aiTargetPrompt } from "./lib/mt";
+import { supportsAgentMode } from "./lib/agentMode";
 import {
   captureProfile,
   contextRadius,
@@ -546,6 +547,9 @@ function EditorApp() {
   const [agentMode, setAgentMode] = useState(
     () => localStorage.getItem(AGENT_KEY) !== "0"
   );
+  useEffect(() => {
+    if (agentMode && !supportsAgentMode(provider.kind)) setAgentMode(false);
+  }, [agentMode, provider.kind]);
   const [fonts, setFonts] = useState<string[]>(["DejaVu Sans"]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatBusy, setChatBusy] = useState(false);

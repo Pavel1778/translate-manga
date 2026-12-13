@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bot, Send, Settings2, Sparkles, Trash2, User } from "lucide-react";
 import type { ChatMessage, ProviderConfig } from "../types";
+import { supportsAgentMode } from "../lib/agentMode";
 
 interface Props {
   messages: ChatMessage[];
@@ -26,6 +27,7 @@ export default function ChatPanel({
   status,
 }: Props) {
   const [text, setText] = useState("");
+  const agentSupported = supportsAgentMode(provider.kind);
 
   const send = () => {
     const value = text.trim();
@@ -56,14 +58,21 @@ export default function ChatPanel({
         </div>
       </div>
 
-      <label className="flex items-center gap-2 border-b border-line px-3 py-2 text-[11px] text-muted">
+      <label
+        className={`flex items-center gap-2 border-b border-line px-3 py-2 text-[11px] text-muted ${
+          agentSupported ? "" : "opacity-60"
+        }`}
+      >
         <input
           type="checkbox"
-          checked={agentMode}
+          checked={agentSupported && agentMode}
+          disabled={!agentSupported}
           onChange={(event) => setAgentMode(event.target.checked)}
           className="accent-[#7c9cff]"
         />
-        Режим агента: ИИ может обрезать, переводить, вставлять текст и экспортировать
+        {agentSupported
+          ? "Режим агента: ИИ может обрезать, переводить, вставлять текст и экспортировать"
+          : `Режим агента недоступен для ${provider.name}: доступен только чат`}
       </label>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">

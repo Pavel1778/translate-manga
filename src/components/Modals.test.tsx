@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ClosePromptModal, RestoreWorkspaceModal, UnsavedChangesModal } from "./Modals";
+import { ClosePromptModal, ExportResultModal, RestoreWorkspaceModal, UnsavedChangesModal } from "./Modals";
 
 describe("RestoreWorkspaceModal", () => {
   it("restores or declines a valid workspace", () => {
@@ -118,5 +118,19 @@ describe("UnsavedChangesModal", () => {
       (screen.getByText("Сохранить и продолжить") as HTMLButtonElement).disabled
     ).toBe(true);
     expect((screen.getByText("Не сохранять") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("ExportResultModal", () => {
+  it("does not claim JPEG for non-JPEG exports", () => {
+    render(
+      <ExportResultModal
+        result={{ files: ["/tmp/001.png"], zip_path: null, pages: 1, cuts: [] }}
+        onOpenFolder={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/формат и качество/)).toBeTruthy();
+    expect(screen.queryByText(/JPEG с заданным/)).toBeNull();
   });
 });

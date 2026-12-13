@@ -177,3 +177,13 @@ settings window.
 пункты — известные model-limited OCR-шрифты, pivot quality и платформенные
 NOT TESTED, зафиксированные в реестре; они не блокируют интеграцию, но должны
 быть закрыты до следующего релизного кандидата.
+
+## Functional acceptance addendum (2026-12-13)
+
+После AI/OCR/export acceptance реестр содержит **182** пункта: VERIFIED **43**,
+FIXED **82**, OPEN **3**, PARTIAL **23**, NOT TESTED **5**, DEFERRED **23**,
+WONTFIX **3**. Реальный Gemini chat GUI и `real_gemini_translation` PASS;
+OCR selection/region GUI PASS; GUI export page PNG, chapter ZIP, pages CBZ и
+non-empty guard PASS. Windows/macOS GUI, AI chapter-translation GUI и часть
+export-форматов остаются PARTIAL/NOT TESTED. Подробности —
+`docs/FUNCTIONAL_ACCEPTANCE_REPORT.md`.

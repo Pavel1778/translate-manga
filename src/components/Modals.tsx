@@ -727,7 +727,7 @@ export function ExportResultModal({
           {result.pages} {plural(result.pages, "страница", "страницы", "страниц")}
         </div>
         <div className="text-xs text-muted">
-          Нарезка по пробелам между кадрами · JPEG с заданным качеством
+          Нарезка по пробелам между кадрами · формат и качество — из настроек экспорта
         </div>
         {result.zip_path && (
           <div className="rounded-lg border border-line bg-field p-3 text-xs">
