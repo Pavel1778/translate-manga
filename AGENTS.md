@@ -442,3 +442,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   offline MT 7 PASS, export 6 форматов 159,6 с, save/open 24,8/12,6 с.
 - Открыто: dirty-after-open, batch GUI, Windows GUI/NSIS, IME, outlined `抬头`,
   updater signing, cargo audit.
+- Релиз 1.4.6: `main` `9438937`, тег `v1.4.6` → `f4b53c0` → `9438937`,
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.6
+  (DEB, AppImage, SHA256SUMS, KNOWN_LIMITATIONS; скачанные ассеты проверены).
+  CI run 49043497202 — success.

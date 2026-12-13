@@ -11,3 +11,13 @@
 - DEB и AppImage запущены под Xvfb, версия v1.4.6, 82 страницы
   (`v146_deb.jpg`, `v146_appimage.jpg`).
 - CI: см. итоговый отчёт.
+
+## Публикация
+
+- `main` = `9438937c45a9597adcd959f8b1dfafb740cf111a`.
+- Аннотированный тег `v1.4.6` → `f4b53c0` → `9438937`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.6
+- CI `main` run `49043497202`: Rust ubuntu, Rust windows-latest, frontend,
+  release config — success.
+- Ассеты скачаны обратно и проверены `sha256sum -c` → DEB и AppImage OK.
+- DEB и AppImage запущены под Xvfb (v1.4.6, 82 стр.).

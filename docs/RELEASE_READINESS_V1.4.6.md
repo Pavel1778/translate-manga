@@ -12,3 +12,12 @@
   batch GUI — PARTIAL; dirty-after-open и outlined `抬头` — OPEN.
 
 Статус: **READY FOR REVIEW** до сборки/публикации артефактов.
+
+## Публикация
+
+- `main` = `9438937c45a9597adcd959f8b1dfafb740cf111a`.
+- Тег `v1.4.6` → `f4b53c0` → `9438937`.
+- GitHub Release: https://github.com/Pavel1778/translate-manga/releases/tag/v1.4.6
+- CI run `49043497202` — success (Linux, Windows, frontend, config).
+- Скачанные ассеты проверены `sha256sum -c`.
+- Статус: **RELEASED — WITH LIMITATIONS**.
