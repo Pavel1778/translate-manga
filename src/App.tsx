@@ -426,6 +426,8 @@ function EditorApp() {
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<
@@ -1490,6 +1492,9 @@ function EditorApp() {
     );
     itemsRef.current = next;
     setItems(next);
+    // Drafts live in memory until commit; closing the window must still warn.
+    dirtyRef.current = true;
+    setDirty(true);
   }, []);
 
   const finishTextEdit = useCallback(
@@ -1595,6 +1600,8 @@ function EditorApp() {
       );
       itemsRef.current = next;
       setItems(next);
+      dirtyRef.current = true;
+      setDirty(true);
     },
     []
   );
@@ -1626,6 +1633,10 @@ function EditorApp() {
       const next = [...before, item];
       itemsRef.current = next;
       setItems(next);
+      // The new block exists even before the inline editor is committed, so a
+      // close request must see dirty and offer to save it.
+      dirtyRef.current = true;
+      setDirty(true);
       beginTextEdit(item, true, before);
     },
     [beginTextEdit]
@@ -3345,8 +3356,6 @@ function EditorApp() {
   }, [dirty, notify]);
 
   const translateAbortRef = useRef<AbortController | null>(null);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
 
   useEffect(() => {
     saveTheme(theme);

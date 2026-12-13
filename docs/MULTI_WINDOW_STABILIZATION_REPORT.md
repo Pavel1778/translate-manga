@@ -42,6 +42,7 @@ capability и GUI под Xvfb + openbox.
 | D15 | Лимиты окон/workspace не применялись в Rust | проверки были только в TS | `MAX_VIEW_WINDOWS`, `MAX_WORKSPACES` в Rust + тесты |
 | D16 | Панель показывала старую geometry | использовалось состояние без обновления | `openWindowsPanel` сначала читает `list_view_windows` |
 | D17 | Старые payload без geometry | новые поля обязательны для serde | `#[serde(default)]` + тест обратной совместимости |
+| D18 | Черновик inline-текста не помечал документ изменённым | `createTextAt`/`updateTextDraft`/`toggleTextFormat` не вызывали dirty | `dirtyRef.current = true` + `setDirty(true)`; cancel пересчитывает dirty |
 
 ## 3. Межоконная синхронизация
 
