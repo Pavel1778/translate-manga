@@ -1544,6 +1544,7 @@ pub fn run() {
             windows::close_view_window,
             windows::close_all_view_windows,
             windows::focus_view_window,
+            windows::focus_main_window,
             windows::publish_window_snapshot,
             windows::get_window_snapshot,
             windows::set_main_dirty,

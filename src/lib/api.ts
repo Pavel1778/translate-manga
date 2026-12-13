@@ -445,6 +445,9 @@ export interface CreateViewWindowInput {
   documentTitle: string;
   width?: number;
   height?: number;
+  x?: number;
+  y?: number;
+  maximized?: boolean;
 }
 
 export const createViewWindow = (input: CreateViewWindowInput) =>
@@ -461,6 +464,8 @@ export const closeAllViewWindows = () =>
 
 export const focusViewWindow = (label: string) =>
   invoke<void>("focus_view_window", { label });
+
+export const focusMainWindow = () => invoke<void>("focus_main_window");
 
 export const publishWindowSnapshot = (snapshot: WindowSnapshot) =>
   invoke<void>("publish_window_snapshot", { snapshot });
