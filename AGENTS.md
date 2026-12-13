@@ -602,3 +602,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   отчёт — `docs/MULTI_WINDOW_STABILIZATION_REPORT.md`.
 - OCR GUI — PARTIAL (headless выделение дало 0 символов), AI-перевод GUI —
   NOT TESTED; snapshot-поля покрыты тестами. Multi-Document не реализован.
+- Финальный аудит: черновики inline-текста (`createTextAt`, `updateTextDraft`,
+  `toggleTextFormat`) синхронно выставляют `dirtyRef`/`dirty`, поэтому закрытие
+  во время ввода показывает диалог; cancel пересчитывает dirty по сохранённому
+  состоянию. Отчёт — `docs/MULTI_WINDOW_FINAL_AUDIT.md`, вердикт READY TO MERGE.
