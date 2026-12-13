@@ -627,6 +627,28 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   платформенные/OCR/AI GUI ограничения; Multi-Document не реализован.
 
 
+## Stage 3 (2026-12-13, `main`)
+
+- Multi-Document: Rust `documents.rs` (active-slot swap) + команды `doc_*`;
+  frontend вкладки (`DocumentTabs`, `lib/docTabs.ts`) с per-`docId` снимками
+  vector/OCR/переводов/истории/dirty. Открытие второго документа не заменяет
+  первый; повторное открытие пути переключает на существующий. Живой документ —
+  в `AppState.doc`, остальные в реестре.
+- Export: атомарная запись (temp+rename) в `exporter.rs` и `psd.rs`
+  (`TempGuard`); отмена (`export_cancel` + `exporter::request_cancel`) с очисткой
+  частичного вывода. GUI: disk-full без файлов, cancel 24-стр. PSD → 0 файлов.
+- Manga Profile → `ai_translate_batch` → `ai::translation_messages`: подтверждено
+  тестами (`mangaProfiles.test.ts`, `ai.rs` prompt tests).
+- Ограничения: спутники только для активного документа (MD-L01);
+  autosave/recovery/workspace однодокументные (MD-L02/L03); Windows/macOS GUI —
+  NOT TESTED.
+- Тесты: frontend 408/56, Rust 244 + 32 ignored, clippy 0, fmt PASS. Реестр: 193.
+- Отчёты: `docs/STAGE3_IMPLEMENTATION_REPORT.md`,
+  `docs/MULTI_DOCUMENT_IMPLEMENTATION_REPORT.md`,
+  `docs/EXPORT_RELIABILITY_REPORT.md`, `docs/AI_OCR_WORKFLOW_REPORT.md`,
+  `docs/PLATFORM_COMPATIBILITY_REPORT.md`; скриншоты `docs/acceptance-stage3/`.
+
+
 ## Stage 2 final functional closure (2026-12-13)
 
 - Вход `4ef0a93`; версия 1.4.9; push/tag/release не выполнялись.

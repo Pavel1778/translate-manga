@@ -199,12 +199,24 @@
 
 | AUDIT-09 | P3 | AI-перевод: часть граничных сценариев не проверена в GUI отдельно | этот аудит | PARTIAL | Проверены: ошибка провайдера (404), повторный запрос/восстановление, смена целевого языка, 2 региона batch, отсутствие дублей. Не проверены отдельно: пустой текст, timeout (отличать от 404), кнопка отмены перевода, смена Manga Profile. | |
 
-| EXPORT-DF-01 | P3 | При нехватке места на диске остаётся усечённый файл экспорта | этот аудит | OPEN | tmpfs 256K + PSD → ошибка ENOSPC показана корректно, но `001.psd` остаётся усечённым (262144 Б). Нужна атомарная запись (tmp+rename) для всех форматов; риск затрагивает экспорт. | Низкая severity; ошибка пользователю показана. |
+| EXPORT-DF-01 | P3 | При нехватке места на диске остаётся усечённый файл экспорта | этот аудит | FIXED | Атомарная запись (temp+rename) в exporter.rs для JPEG/PNG/ZIP/CBZ и в psd.rs (TempGuard). GUI tmpfs 256K: ошибка ENOSPC показана, файлов не осталось. Тесты `encode_image_is_atomic_and_leaves_no_temp_files`, `cancel_guard_removes_partial_output_only_when_cancelled`. | v3-stage3 |
 
-| EXPORT-CANCEL-01 | P3 | У экспорта нет кнопки отмены | ExportPanel | DEFERRED | Долгая выгрузка не отменяется (только OCR/AI имеют cancel). Не блокирует. | Backlog. |
+| EXPORT-CANCEL-01 | P3 | У экспорта нет кнопки отмены | ExportPanel | FIXED | `exporter::request_cancel` + команда `export_cancel` + кнопка «Отменить экспорт». Проверки по страницам удаляют частичный вывод. GUI: 24-стр. PSD, отмена → toast «Экспорт отменён», 0 файлов, UI разблокирован. | v3-stage3 |
 
 | MD-PLAN-01 | P2 | Multi-Document: архитектурный план | этот аудит | VERIFIED | `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md`: текущее состояние, точки изменения, целевая архитектура, потоки, миграция, совместимость, этапы, риски, тесты. Реализация не выполнялась. | |
 
+| MD-01 | P1 | Multi-Document: реестр документов в Rust | этот аудит | VERIFIED | `src-tauri/src/documents.rs` (active-slot swap), команды `doc_open_project/chapter/archive`, `doc_new_document`, `doc_list/activate/close`; 5 unit-тестов. GUI: два документа одновременно. | Живой документ — в `AppState.doc`; остальные в реестре. |
+
+| MD-02 | P1 | Multi-Document: вкладки документов | этот аудит | VERIFIED | `DocumentTabs` + `lib/docTabs.ts` (тесты), dirty-индикатор, закрытие с защитой. GUI: 2 вкладки, переключение. | Длинные названия усекаются. |
+
+| MD-03 | P1 | Multi-Document: изоляция состояния и Undo/Redo | этот аудит | VERIFIED | Снимки vector/OCR/переводов/истории/dirty на `docId`; сохранённая сигнатура восстанавливается. GUI: правка в A не меняет B, независимые Undo/Redo и dirty. | Растр/история — в Rust Document. |
+
+| MD-L01 | P2 | Спутники привязаны к активному документу | этот аудит | PARTIAL | Read-only спутники продолжают работать для активного документа; у неактивного сохраняется только JS-состояние. | Расширить на `docId`-спутники — следующий этап. |
+
+| MD-L02 | P2 | Autosave/recovery остаются однодокументными | этот аудит | DEFERRED | `autosave.zpproj`/`session.json` — один на процесс. | Нужен per-doc autosave. |
+
+| MD-L03 | P3 | Workspace восстанавливает один документ | этот аудит | DEFERRED | `workspaces.json` описывает один документ. | Backlog. |
+
 ## Сводка
 
-Всего пунктов: **187**. VERIFIED: **47**, FIXED: **83**, OPEN: **4**, PARTIAL: **21**, NOT TESTED: **5**, DEFERRED: **24**, WONTFIX: **3**.
+Всего пунктов: **193**. VERIFIED: **50**, FIXED: **85**, OPEN: **3**, PARTIAL: **22**, NOT TESTED: **5**, DEFERRED: **25**, WONTFIX: **3**.
