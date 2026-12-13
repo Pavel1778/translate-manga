@@ -93,6 +93,14 @@ def run_language(image: Path, language: str, vertical: bool) -> tuple[str, float
     return best[0], best[1], best[2], (time.perf_counter() - started) * 1000
 
 
+def cjk_count(text: str) -> int:
+    return sum(
+        1
+        for ch in text
+        if 0x4E00 <= ord(ch) <= 0x9FFF or 0x3400 <= ord(ch) <= 0x4DBF
+    )
+
+
 def run_auto(image: Path, kind: str, vertical: bool) -> tuple[str, float, float]:
     if kind == "jpn":
         language = "jpn_vert" if vertical else "jpn"
@@ -101,12 +109,15 @@ def run_auto(image: Path, kind: str, vertical: bool) -> tuple[str, float, float]
     sim_language = "chi_sim_vert" if vertical else "chi_sim+eng"
     sim_text, sim_conf, _, sim_ms = run_language(image, sim_language, vertical)
     # A very confident Simplified read is kept; otherwise Traditional replaces
-    # it only when it is clearly better (8+ points).
+    # it only when it is clearly better (8+ points) and does not merely rewrite
+    # the same glyph count on a readable Simplified column.
     if sim_conf >= 90.0:
         return sim_text, sim_conf, sim_ms
     tra_language = "chi_tra_vert" if vertical else "chi_tra+eng"
     tra_text, tra_conf, _, tra_ms = run_language(image, tra_language, vertical)
-    if tra_conf >= sim_conf + 8.0:
+    same_glyphs = cjk_count(sim_text) == cjk_count(tra_text)
+    simplified_readable = sim_conf >= 50.0 and cjk_count(sim_text) >= 2
+    if tra_conf >= sim_conf + 8.0 and not (same_glyphs and simplified_readable):
         return tra_text, tra_conf, tra_ms
     return sim_text, sim_conf, sim_ms
 
