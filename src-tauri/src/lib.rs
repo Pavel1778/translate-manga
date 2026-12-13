@@ -15,6 +15,7 @@ mod secrets;
 pub mod state;
 pub mod stitcher;
 pub mod util;
+pub mod windows;
 
 #[cfg(test)]
 mod tests;
@@ -1468,6 +1469,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::default())
+        .manage(windows::WindowRegistry::default())
+        .on_window_event(windows::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             open_chapter,
             open_archive,
@@ -1535,7 +1538,20 @@ pub fn run() {
             offline_mt_install,
             offline_mt_remove,
             offline_mt_translate,
-            offline_mt_cancel
+            offline_mt_cancel,
+            windows::create_view_window,
+            windows::list_view_windows,
+            windows::close_view_window,
+            windows::close_all_view_windows,
+            windows::focus_view_window,
+            windows::focus_main_window,
+            windows::publish_window_snapshot,
+            windows::get_window_snapshot,
+            windows::set_main_dirty,
+            windows::close_main_window,
+            windows::set_main_title,
+            windows::load_workspaces,
+            windows::save_workspaces
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска приложения «Зато Перевели Studio»");

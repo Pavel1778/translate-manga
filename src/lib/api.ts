@@ -17,6 +17,12 @@ import type {
   ProviderConfig,
   RecoveryInfo,
 } from "../types";
+import type {
+  ViewerKind,
+  WindowDescriptor,
+  WindowSnapshot,
+  Workspace,
+} from "./windowModel";
 
 export const openChapter = (path: string, recursive = false) =>
   invoke<ChapterInfo>("open_chapter", { path, recursive });
@@ -432,3 +438,51 @@ export const aiTranslateBatch = (
     instructions,
     apiKey,
   });
+
+export interface CreateViewWindowInput {
+  kind: ViewerKind;
+  pageIndex: number;
+  documentTitle: string;
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
+  maximized?: boolean;
+}
+
+export const createViewWindow = (input: CreateViewWindowInput) =>
+  invoke<WindowDescriptor>("create_view_window", { ...input });
+
+export const listViewWindows = () =>
+  invoke<WindowDescriptor[]>("list_view_windows");
+
+export const closeViewWindow = (label: string) =>
+  invoke<void>("close_view_window", { label });
+
+export const closeAllViewWindows = () =>
+  invoke<void>("close_all_view_windows");
+
+export const focusViewWindow = (label: string) =>
+  invoke<void>("focus_view_window", { label });
+
+export const focusMainWindow = () => invoke<void>("focus_main_window");
+
+export const publishWindowSnapshot = (snapshot: WindowSnapshot) =>
+  invoke<void>("publish_window_snapshot", { snapshot });
+
+export const getWindowSnapshot = () =>
+  invoke<WindowSnapshot | null>("get_window_snapshot");
+
+export const setMainDirty = (dirty: boolean) =>
+  invoke<void>("set_main_dirty", { dirty });
+
+export const closeMainWindow = () => invoke<void>("close_main_window");
+
+export const setMainTitle = (title: string) =>
+  invoke<void>("set_main_title", { title });
+
+export const loadWorkspacesBackend = () =>
+  invoke<unknown[]>("load_workspaces");
+
+export const saveWorkspacesBackend = (workspaces: Workspace[]) =>
+  invoke<void>("save_workspaces", { workspaces });

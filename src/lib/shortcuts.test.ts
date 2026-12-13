@@ -208,3 +208,32 @@ describe("AltGr and Alt combinations", () => {
     expect(shortcutFor(event({ key: "t", altKey: true }))).toBeNull();
   });
 });
+
+describe("multi-window shortcuts", () => {
+  it("maps window commands without stealing editor shortcuts", () => {
+    expect(shortcutFor(key("n", { ctrlKey: true, shiftKey: true }))).toBe("window.new");
+    expect(shortcutFor(key("p", { ctrlKey: true, shiftKey: true }))).toBe("window.page");
+    expect(shortcutFor(key("m", { ctrlKey: true, shiftKey: true }))).toBe("window.original");
+    expect(shortcutFor(key("t", { ctrlKey: true, shiftKey: true }))).toBe("window.translation");
+    expect(shortcutFor(key("w", { ctrlKey: true, shiftKey: true }))).toBe("window.close");
+    expect(shortcutFor(key("0", { ctrlKey: true, shiftKey: true }))).toBe("window.syncZoom");
+    expect(shortcutFor(key("9", { ctrlKey: true, shiftKey: true }))).toBe("window.syncPan");
+  });
+
+  it("keeps Ctrl+Shift+D and Ctrl+Shift+G for the editor", () => {
+    expect(shortcutFor(key("d", { ctrlKey: true, shiftKey: true }))).toBe("view.split");
+    expect(shortcutFor(key("g", { ctrlKey: true, shiftKey: true }))).toBe("edit.ungroup");
+    expect(shortcutFor(key("n", { ctrlKey: true }))).toBe("file.new");
+    expect(shortcutFor(key("0", { ctrlKey: true }))).toBe("view.fit");
+  });
+
+  it("cycles windows with Ctrl+Tab only without Shift", () => {
+    expect(shortcutFor(key("Tab", { ctrlKey: true }))).toBe("window.next");
+    expect(shortcutFor(key("Tab", { ctrlKey: true, shiftKey: true }))).toBeNull();
+  });
+
+  it("never treats Alt-based window combinations as commands", () => {
+    expect(shortcutFor(key("n", { ctrlKey: true, altKey: true }))).toBeNull();
+    expect(shortcutFor(key("p", { ctrlKey: true, altKey: true }))).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DocInfo } from "../types";
+import type { DocInfo, PageInfo } from "../types";
 import SplitView from "./SplitView";
 
 vi.mock("./ViewportPane", () => ({
@@ -216,5 +216,108 @@ describe("SplitView", () => {
       target: { value: "current" },
     });
     expect(screen.getByTestId("split-left").getAttribute("data-layers")).toBe("clean");
+  });
+});
+
+const pages: PageInfo[] = [0, 1, 2].map((index) => ({
+  index,
+  name: `00${index + 1}.png`,
+  path: `/tmp/00${index + 1}.png`,
+  width: 800,
+  height: 1200,
+  y: index * 1200,
+  format: "png",
+  extension_mismatch: false,
+}));
+
+const renderWithPages = () =>
+  render(
+    <SplitView
+      doc={doc}
+      rev={0}
+      items={[]}
+      regions={[]}
+      versions={[]}
+      selectedIds={[]}
+      pages={pages}
+      onSelectIds={vi.fn()}
+      onMoveItems={vi.fn()}
+      onTransformItem={vi.fn()}
+      onEditText={vi.fn()}
+      pageY={null}
+      onClose={vi.fn()}
+    />
+  );
+
+describe("SplitView layout and page sync", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("switches between side-by-side and stacked layouts", () => {
+    const { container } = renderWithPages();
+    expect(
+      screen.getByTitle("Перетащите, чтобы изменить ширину панелей").getAttribute("aria-orientation")
+    ).toBe("vertical");
+    fireEvent.click(screen.getByTitle("Расположить сверху и снизу"));
+    expect(
+      screen.getByTitle("Перетащите, чтобы изменить ширину панелей").getAttribute("aria-orientation")
+    ).toBe("horizontal");
+    expect(JSON.parse(localStorage.getItem("zps-split-layout") ?? "{}").layout).toBe(
+      "vertical"
+    );
+    expect(container.querySelector(".flex-col")).toBeTruthy();
+  });
+
+  it("swaps sources and hides a pane without losing the other one", () => {
+    renderWithPages();
+    const left = screen.getByTitle("Что показывать в левой панели") as HTMLSelectElement;
+    const right = screen.getByTitle("Что показывать в правой панели") as HTMLSelectElement;
+    fireEvent.change(left, { target: { value: "current" } });
+    fireEvent.change(right, { target: { value: "original" } });
+    fireEvent.click(screen.getByTitle("Поменять панели местами"));
+    expect(
+      (screen.getByTitle("Что показывать в левой панели") as HTMLSelectElement).value
+    ).toBe("original");
+    expect(
+      (screen.getByTitle("Что показывать в правой панели") as HTMLSelectElement).value
+    ).toBe("current");
+
+    fireEvent.click(screen.getByTitle("Скрыть левую панель"));
+    expect(screen.queryByTestId("split-left")).toBeNull();
+    expect(screen.getByTestId("split-right")).toBeTruthy();
+    fireEvent.click(screen.getByTitle("Показать левую панель"));
+    expect(screen.getByTestId("split-left")).toBeTruthy();
+  });
+
+  it("syncs pages by default and allows independent pages", () => {
+    renderWithPages();
+    const leftPage = screen.getByTitle("Страница левой панели") as HTMLSelectElement;
+    const rightPage = screen.getByTitle("Страница правой панели") as HTMLSelectElement;
+    fireEvent.change(leftPage, { target: { value: "2" } });
+    expect((screen.getByTitle("Страница правой панели") as HTMLSelectElement).value).toBe(
+      "2"
+    );
+
+    fireEvent.click(screen.getByTitle("Синхронизация страниц"));
+    expect(JSON.parse(localStorage.getItem("zps-split-sync") ?? "{}").page).toBe(false);
+    fireEvent.change(screen.getByTitle("Страница левой панели"), {
+      target: { value: "1" },
+    });
+    expect((screen.getByTitle("Страница правой панели") as HTMLSelectElement).value).toBe(
+      "2"
+    );
+  });
+
+  it("resets the layout to defaults", () => {
+    renderWithPages();
+    fireEvent.click(screen.getByTitle("Расположить сверху и снизу"));
+    fireEvent.click(screen.getByTitle("Сбросить компоновку"));
+    expect(JSON.parse(localStorage.getItem("zps-split-layout") ?? "{}").layout).toBe(
+      "horizontal"
+    );
+    expect(
+      screen.getByTitle("Перетащите, чтобы изменить ширину панелей").getAttribute("aria-orientation")
+    ).toBe("vertical");
   });
 });

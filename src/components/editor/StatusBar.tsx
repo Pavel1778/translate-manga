@@ -1,4 +1,4 @@
-import { Circle, Loader2 } from "lucide-react";
+import { Circle, Loader2, PanelsTopLeft } from "lucide-react";
 import type { DocInfo, InteractionMode, PageInfo, Selection, Tool } from "../../types";
 import { cursorStore, fpsStore } from "../../lib/readouts";
 import { TOOL_LABELS } from "../../types";
@@ -13,6 +13,8 @@ interface Props {
   busy: string | null;
   dirty: boolean;
   selection: Selection | null;
+  windowCount?: number;
+  onOpenWindows?: () => void;
   onZoom: (value: number) => void;
   onFit: () => void;
 }
@@ -27,6 +29,8 @@ export default function StatusBar({
   busy,
   dirty,
   selection,
+  windowCount = 0,
+  onOpenWindows,
   onZoom,
   onFit,
 }: Props) {
@@ -62,6 +66,15 @@ export default function StatusBar({
       </span>
 
       <span className="ml-auto flex items-center gap-2">
+        {onOpenWindows && (
+          <button
+            className="flex items-center gap-1 rounded border border-line bg-panel2 px-1.5 py-0.5 text-[10px] text-muted hover:text-body"
+            title="Окна и рабочие пространства"
+            onClick={onOpenWindows}
+          >
+            <PanelsTopLeft size={11} /> Окна: {windowCount + 1}
+          </button>
+        )}
         {busy ? (
           <span className="flex items-center gap-1 text-accent">
             <Loader2 size={11} className="animate-spin" /> {busy}
