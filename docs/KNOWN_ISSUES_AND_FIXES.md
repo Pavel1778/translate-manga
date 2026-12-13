@@ -1386,6 +1386,98 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
   `v145_region_*.png`.
 - **Статус:** VERIFIED на опубликованном v1.4.5 (GUI).
 
+# 1.4.6 — независимый аудит и hardening
+
+Дата: 2026-12-12. База: v1.4.5 (`519a685`) + coverage addendum (`3e0f8cb`).
+Ветка `feature/v1.4.6-full-audit`.
+
+## 1.4.6-01. Coalescing могла влить правку в чужую запись истории
+
+- **Компонент:** Undo/Redo, P1.
+- **Факт:** `shouldCoalesce` проверял только ключ/время/тип записи. Если между
+  двумя быстрыми правками одного свойства добавлялась другая запись истории
+  (например, перемещение фигуры), вторая правка могла перезаписать `after`
+  чужой записи; Undo терял изменение или откатывал не то.
+- **Исправление:** `CoalesceMark.index`; слияние разрешено только при
+  совпадении `history.index`. `markSaved`/открытие документа сбрасывают mark.
+- **Тест:** `src/lib/coalesce.test.ts` — 6 кейсов, включая «another entry was
+  pushed».
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.6-02. clean.png заменялся до кодирования original.jpg
+
+- **Компонент:** data integrity, P1.
+- **Факт:** `save_project` писал clean.png и переименовывал его до JPEG-encode
+  оригинала. Ошибка диска/кодирования оставляла новый clean со старым
+  original/project.json.
+- **Исправление:** оба слоя сначала кодируются во временные файлы; clean.png
+  заменяется только после успешного кодирования оригинала и manifest —
+  последним. Backup уже создаётся до записи.
+- **Проверка:** save/open real 82 стр.; unit roundtrip/temp-file tests.
+- **Статус:** FIXED_TESTED_PARTIALLY (без инъекции disk-full).
+
+## 1.4.6-03. Неограниченное чтение project.json
+
+- **Компонент:** security/robustness, P2.
+- **Исправление:** `MAX_MANIFEST_BYTES = 64 МБ`; `load_project`, `inspect` и
+  `previous_original_hash` используют `read_manifest`.
+- **Тест:** `oversized_project_manifest_is_rejected` (sparse 65 МБ).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.6-04. Export scale из IPC мог вызвать OOM
+
+- **Компонент:** export/security, P1.
+- **Исправление:** `scaled` клампит scale к 0.1–4.0 и отбрасывает
+  non-finite/<=0.
+- **Тест:** `export_scale_is_clamped_to_a_safe_range` (scale=100 → ≤4×).
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.6-05. Неограниченный glossary payload offline MT
+
+- **Компонент:** IPC/offline MT, P2.
+- **Исправление:** `MAX_GLOSSARY_TERMS = 1000`,
+  `MAX_GLOSSARY_TERM_CHARS = 200`, проверка до `protect_terms`.
+- **Тест:** `oversized_glossary_is_rejected`.
+- **Статус:** FIXED_VERIFIED.
+
+## 1.4.6-06. Dirty после открытия проекта
+
+- **Компонент:** dirty flag, P2.
+- **Факт:** единичное наблюдение в v1.4.5, чистый повтор не воспроизвёл;
+  вероятен click-through после нативного диалога.
+- **Статус:** OPEN / NOT_TESTED. Нужен GUI-тест с изоляцией кликов.
+
+## 1.4.6-07. Batch multi-region OCR/cancel GUI
+
+- **Компонент:** OCR UI, P2.
+- **Факт:** backend/unit и partial-result код есть, полный GUI-сценарий
+  batch/cancel не пройден.
+- **Статус:** PARTIAL.
+
+## 1.4.6-08. Windows GUI/NSIS
+
+- **Статус:** BLOCKED. Windows Rust CI проходит; GUI/NSIS не запускались.
+
+## 1.4.6-09. IME composition
+
+- **Статус:** BLOCKED. Нет IME-среды; Unicode покрыт unit/сохранением.
+
+## 1.4.6-10. Decorative / outlined CJK
+
+- **Факт:** `抬头` читается как `格/头`; RapidOCR и tessdata_best не решают.
+- **Fixture/тест:** `outlined_vertical_caption.png`,
+  `ocr_region_reads_outlined_caption` (ignored).
+- **Статус:** OPEN.
+
+## 1.4.6-11. Updater signing
+
+- **Статус:** BLOCKED. Production-ключ не настроен, безопасным не заявляется.
+
+## 1.4.6-12. Rust dependency audit
+
+- **Факт:** `cargo audit` отсутствует в окружении; npm audit — 0.
+- **Статус:** BLOCKED для cargo-audit; версии зафиксированы `Cargo.lock`.
+
 ## v1.4.7 — OCR scoring, real IME, dependency security
 
 ### 1.4.7-01. OCR scoring награждал пунктуационный мусор
