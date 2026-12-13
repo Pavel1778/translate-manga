@@ -188,6 +188,8 @@
 | MW-L10 | P2 | Workspace восстанавливается только для открытого документа | MULTI_WINDOW_UX.md | PARTIAL | При отсутствии документа показывается причина, окна не открываются. | Осознанное ограничение. |
 | MW-L11 | P3 | Snapshot передаёт полный vector/OCR/translation payload | MULTI_WINDOW_UX.md | PARTIAL | Debounce и публикация только при спутниках; большие главы требуют замера. | Оптимизировать при необходимости. |
 
+| AUDIT-04 | P2 | Ошибка открытия диалога сохранения не показывалась и оставляла flow без результата | этот аудит | FIXED | saveProject ловит ошибку dialog и возвращает false; close/open modal остаётся | Коммит этого аудита. |
+
 ## Сводка
 
-Всего пунктов: **178**. DEFERRED: **23**, FIXED: **79**, NOT TESTED: **7**, OPEN: **3**, PARTIAL: **23**, VERIFIED: **40**, WONTFIX: **3**.
+Всего пунктов: **179**. DEFERRED: **23**, FIXED: **80**, NOT TESTED: **7**, OPEN: **3**, PARTIAL: **23**, VERIFIED: **40**, WONTFIX: **3**.
