@@ -609,7 +609,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 ## Full application audit (2026-12-13, `main` 597fe1d)
 
-- Единый реестр: `docs/MASTER_ISSUE_REGISTRY.md` (180 пунктов: 140 из
+- Единый реестр: `docs/MASTER_ISSUE_REGISTRY.md` (182 пункта: 140 из
   `KNOWN_ISSUES_AND_FIXES.md`, 3 v1.4.9, 18 Multi-Window, 3 новых, 17
   ограничений). Полный отчёт — `docs/FULL_APPLICATION_AUDIT_REPORT.md`.
 - Новые исправления: AUDIT-01 (`guardDirty` + `UnsavedChangesModal` для

@@ -1628,4 +1628,6 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 
 - **AUDIT-05 (P1):** первое OCR-выделение не вызывало onOcrSelect из-за
   устаревшего cropRect в mouseup; исправлено cropRectRef.
+- **AUDIT-06 (P2):** режим агента был доступен для Gemini и давал ошибку.
+- **AUDIT-07 (P3):** ExportResultModal называл PNG «JPEG».
 Подробности и вердикт: `docs/FULL_APPLICATION_AUDIT_REPORT.md`.
