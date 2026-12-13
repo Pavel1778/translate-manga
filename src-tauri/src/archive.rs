@@ -249,14 +249,17 @@ pub(crate) fn extract_images(
         if entry.is_dir() {
             continue;
         }
+        let raw_name = entry
+            .name()
+            .map_err(|error| format!("Ошибка имени в архиве: {error}"))?
+            .to_string();
         if is_symlink(&entry) {
             return Err(format!(
-                "Символические ссылки в архиве запрещены: {}",
-                entry.name()
+                "Символические ссылки в архиве запрещены: {raw_name}"
             ));
         }
 
-        let relative = safe_relative_path(entry.name())?;
+        let relative = safe_relative_path(&raw_name)?;
         if is_system_entry(&relative) {
             continue;
         }
