@@ -69,7 +69,7 @@ Follow-up к опубликованному 1.4.3; тег 1.4.3 не перез�
   `cargo audit` — 0 vulnerabilities (остались unmaintained/yanked warnings).
 - **Windows:** CI workflow NSIS build + silent install/uninstall smoke; GUI
   по-прежнему BLOCKED (нет Windows desktop).
-- **Проверено:** frontend **321**; Rust **222** + 32 ignored; Clippy 0;
+- **Проверено:** frontend **322**; Rust **225** + 32 ignored; Clippy 0;
   реальные 82 страницы OCR/save/open/export 6 форматов; offline MT 8 PASS;
   стресс 20/50/82/100.
 - Приёмка — [docs/acceptance-v1.4.7/ACCEPTANCE_TEST_V1.4.7.md](docs/acceptance-v1.4.7/ACCEPTANCE_TEST_V1.4.7.md),

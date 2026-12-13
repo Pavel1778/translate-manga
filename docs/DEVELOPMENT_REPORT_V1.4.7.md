@@ -84,7 +84,7 @@ Windows/macOS IME — NOT TESTED.
 
 ## H. Data integrity
 
-- 82-page project save/open: save 24.9 с, open 12.4 с, 800×41 240, 1 item,
+- 82-page project save/open: save 29.1 с, open 12.6 с, 800×41 240, 1 item,
   6 meta keys.
 - Export 6 formats (82 pages): jpg-parts 48.9 с, jpg-long 47.2 с, png 28.5 с,
   zip 53.8 с, cbz 44.1 с, folder 27.7 с; Unicode archive names.
@@ -97,26 +97,26 @@ Windows/macOS IME — NOT TESTED.
 
 | Pages | Import | PNG export | Peak RSS |
 | ---: | ---: | ---: | ---: |
-| 20 | 146 ms | 338 ms | 200 MB |
-| 50 | 422 ms | 843 ms | 441 MB |
-| 82 | 693 ms | 1 415 ms | 674 MB |
-| 100 | 685 ms | 1 660 ms | 790 MB |
+| 20 | 146 ms | 337 ms | 203 MB |
+| 50 | 354 ms | 855 ms | 452 MB |
+| 82 | 578 ms | 1 353 ms | 682 MB |
+| 100 | 708 ms | 1 708 ms | 807 MB |
 
-OCR 20 pages: 20.9 s, 1 043 ms/page, 39 regions, 3 empty, 0 failures.
-Compared with v1.4.5 (19.2 s): ~8 % slower in this environment; scoring adds no
-extra OCR passes, so this is within variance.
+OCR 20 pages: 18.4 s, 921 ms/page, 39 regions, 3 empty, 0 failures.
+Compared with v1.4.5 (19.2 s), v1.4.7 is slightly faster; scoring adds no extra
+OCR passes.
 
 ## J. Tests
 
 | Check | Result |
 | --- | --- |
-| `npm test -- --run` | **321 passed / 44 files** |
+| `npm test -- --run` | **322 passed / 44 files** |
 | `npx tsc --noEmit` | PASS |
 | `npm run build` | PASS |
 | `npm audit --audit-level=high` | 0 vulnerabilities |
 | `cargo fmt --check` | PASS |
 | `cargo clippy --all-targets -- -D warnings` | 0 warnings |
-| `cargo test --locked` | **222 passed, 0 failed, 32 ignored** |
+| `cargo test --locked` | **225 passed, 0 failed, 32 ignored** |
 | `cargo audit` | **0 vulnerabilities**, 11 warnings |
 | `verify_release.py --config-only` | **15/15 PASS** |
 | real OCR 82 pages | PASS (188 regions, 18 empty, 0 failures) |
