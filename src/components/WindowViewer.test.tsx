@@ -1,0 +1,179 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
+import * as api from "../lib/api";
+import type { WindowSnapshot } from "../lib/windowModel";
+import WindowViewer, { readViewParams } from "./WindowViewer";
+
+vi.mock("../lib/api", () => ({
+  getWindowSnapshot: vi.fn(),
+  closeViewWindow: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => undefined),
+  emit: vi.fn(async () => undefined),
+}));
+
+vi.mock("./ViewportPane", () => ({
+  default: ({
+    testId,
+    layers,
+    viewport,
+    onViewportChange,
+  }: {
+    testId?: string;
+    layers: string[];
+    viewport: { x: number; y: number; zoom: number };
+    onViewportChange: (next: { x: number; y: number; zoom: number }) => void;
+  }) => (
+    <div
+      data-testid={testId}
+      data-layers={layers.join(",")}
+      data-zoom={viewport.zoom}
+      data-x={viewport.x}
+    >
+      <button
+        onClick={() =>
+          onViewportChange({ ...viewport, zoom: viewport.zoom * 2, x: viewport.x + 10 })
+        }
+      >
+        zoom-{testId}
+      </button>
+    </div>
+  ),
+}));
+
+const pages = [0, 1, 2].map((index) => ({
+  index,
+  name: `00${index + 1}.png`,
+  path: `/tmp/00${index + 1}.png`,
+  width: 800,
+  height: 1200,
+  y: index * 1200,
+  format: "png",
+  extension_mismatch: false,
+}));
+
+const snapshot: WindowSnapshot = {
+  documentTitle: "Глава 69",
+  documentPath: null,
+  width: 800,
+  height: 3600,
+  pages,
+  rev: 3,
+  items: [],
+  ocrRegions: [],
+  translations: [],
+  versions: [{ id: "v1", name: "Версия 1", items: [], createdAt: 1 }],
+  layers: [{ id: "text", name: "Текст", visible: true, locked: false, opacity: 1 }],
+  meta: {},
+  updatedAt: 1,
+};
+
+const params = {
+  id: "view-1",
+  kind: "compare" as const,
+  pageIndex: 1,
+  title: "Глава 69 — Сравнение",
+  documentTitle: "Глава 69",
+  viewer: true as const,
+};
+
+describe("readViewParams", () => {
+  it("rejects missing, editor and malformed payloads", () => {
+    expect(readViewParams(null)).toBeNull();
+    expect(readViewParams({ viewer: false, kind: "compare" })).toBeNull();
+    expect(readViewParams({ viewer: true, kind: "editor", id: "view-1" })).toBeNull();
+    expect(readViewParams({ viewer: true, kind: "warp", id: "view-1" })).toBeNull();
+    expect(readViewParams({ viewer: true, kind: "compare", id: "" })).toBeNull();
+  });
+
+  it("normalizes a valid payload", () => {
+    expect(
+      readViewParams({
+        viewer: true,
+        kind: "original",
+        id: "view-2",
+        pageIndex: -3,
+      })
+    ).toEqual({
+      viewer: true,
+      kind: "original",
+      id: "view-2",
+      pageIndex: 0,
+      title: "Просмотр",
+      documentTitle: "Документ",
+    });
+  });
+});
+
+describe("WindowViewer", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    (api.getWindowSnapshot as Mock).mockResolvedValue(snapshot);
+    (api.closeViewWindow as Mock).mockResolvedValue(undefined);
+  });
+
+  it("renders both comparison panes from the shared snapshot", async () => {
+    render(<WindowViewer params={params} />);
+    expect(await screen.findByTestId("viewer-left")).toBeTruthy();
+    expect(screen.getByTestId("viewer-left").getAttribute("data-layers")).toBe("original");
+    expect(screen.getByTestId("viewer-right").getAttribute("data-layers")).toBe("clean");
+  });
+
+  it("shows a waiting state until the editor publishes a snapshot", async () => {
+    (api.getWindowSnapshot as Mock).mockResolvedValue(null);
+    render(<WindowViewer params={params} />);
+    expect(await screen.findByText(/Ожидание документа/)).toBeTruthy();
+  });
+
+  it("closes through the backend registry", async () => {
+    render(<WindowViewer params={params} />);
+    await screen.findByTestId("viewer-left");
+    fireEvent.click(screen.getByTitle("Закрыть окно"));
+    expect(api.closeViewWindow).toHaveBeenCalledWith("view-1");
+  });
+
+  it("switches layout and persists it", async () => {
+    render(<WindowViewer params={params} />);
+    await screen.findByTestId("viewer-left");
+    fireEvent.click(screen.getByTitle("Расположить сверху и снизу"));
+    expect(
+      screen
+        .getByTitle("Перетащите, чтобы изменить размер панелей")
+        .getAttribute("aria-orientation")
+    ).toBe("horizontal");
+    expect(JSON.parse(localStorage.getItem("zps-viewer-layout") ?? "{}").layout).toBe(
+      "vertical"
+    );
+  });
+
+  it("toggles zoom synchronization independently", async () => {
+    render(<WindowViewer params={params} />);
+    await screen.findByTestId("viewer-left");
+    fireEvent.click(screen.getByTitle("Синхронизация масштаба"));
+    expect(JSON.parse(localStorage.getItem("zps-viewer-layout") ?? "{}").sync.zoom).toBe(
+      false
+    );
+    fireEvent.click(screen.getByTitle("Синхронизация прокрутки"));
+    expect(JSON.parse(localStorage.getItem("zps-viewer-layout") ?? "{}").sync.scroll).toBe(
+      false
+    );
+  });
+
+  it("mirrors zoom between panes while sync is on", async () => {
+    render(<WindowViewer params={params} />);
+    await screen.findByTestId("viewer-left");
+    const leftBefore = Number(
+      screen.getByTestId("viewer-left").getAttribute("data-zoom")
+    );
+    fireEvent.click(screen.getByText("zoom-viewer-right"));
+    await waitFor(() => {
+      expect(
+        Number(screen.getByTestId("viewer-left").getAttribute("data-zoom"))
+      ).toBeCloseTo(leftBefore * 2);
+    });
+  });
+});
