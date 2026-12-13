@@ -2032,6 +2032,7 @@ fn real_ai_translation_batches() {
         "русский",
         &glossary,
         "Сянься, боевые искусства, клан Линь",
+        "",
     ))
     .expect("first batch");
     let second_result = tauri::async_runtime::block_on(crate::ai::translate_batch(
@@ -2041,6 +2042,7 @@ fn real_ai_translation_batches() {
         "русский",
         &glossary,
         "Сянься, боевые искусства, клан Линь",
+        "",
     ))
     .expect("second batch");
     let elapsed = started.elapsed().as_millis();
@@ -2072,6 +2074,7 @@ fn real_ai_translation_batches() {
         &first[..1],
         "русский",
         &[],
+        "",
         "",
     ));
     assert!(failure.is_err(), "invalid model must fail");
@@ -3422,6 +3425,7 @@ fn real_gemini_translation() {
         "русский",
         &[],
         "короткая проверка провайдера",
+        "",
     ))
     .expect("Gemini translation");
     assert_eq!(result.len(), 1);
@@ -3462,6 +3466,7 @@ fn real_openrouter_translation() {
         "русский",
         &[],
         "короткая проверка провайдера",
+        "",
     ));
     let result = match result {
         Ok(value) => value,
