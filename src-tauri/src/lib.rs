@@ -192,6 +192,18 @@ fn startup_path(state: State<'_, AppState>) -> Option<String> {
         .and_then(|mut guard| guard.take())
 }
 
+/// All paths the app was launched with (drained once). Used to open several
+/// documents deterministically (multi-file "open with" / acceptance launches).
+#[tauri::command]
+fn startup_paths(state: State<'_, AppState>) -> Vec<String> {
+    state
+        .startup_paths
+        .lock()
+        .ok()
+        .map(|mut guard| std::mem::take(&mut *guard))
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 fn new_document(state: State<'_, AppState>, width: u32, height: u32) -> Result<DocInfo, String> {
     let width = width.clamp(100, 20_000);
@@ -746,6 +758,10 @@ async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo
         );
         document.clean = loaded.clean;
         document.ensure_pages();
+        // Projects saved before page metadata existed have no page_infos in the
+        // manifest; return the page table the document actually uses so the UI
+        // does not open them with zero pages.
+        let page_infos = document.page_infos.clone();
         let rev = document.rev();
         let pages = document.pages;
         *guard = Some(document);
@@ -1857,6 +1873,7 @@ pub fn run() {
             save_document_session,
             load_document_session,
             startup_path,
+            startup_paths,
             new_document,
             document_info,
             get_tile,

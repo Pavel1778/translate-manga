@@ -464,6 +464,8 @@ impl Document {
 pub struct AppState {
     pub doc: Mutex<Option<Document>>,
     pub startup_path: Mutex<Option<String>>,
+    /// All startup paths (multi-file "open with" / acceptance launches).
+    pub startup_paths: Mutex<Vec<String>>,
     pub current_project: Mutex<Option<String>>,
     pub ocr_cancel: AtomicBool,
     /// Registry of the other open documents (see `crate::documents`).
@@ -472,9 +474,15 @@ pub struct AppState {
 
 impl Default for AppState {
     fn default() -> Self {
+        let all: Vec<String> = std::env::args()
+            .skip(1)
+            .filter(|value| !value.trim().is_empty())
+            .collect();
+        let first = all.first().cloned();
         Self {
             doc: Mutex::new(None),
-            startup_path: Mutex::new(std::env::args().nth(1)),
+            startup_path: Mutex::new(first),
+            startup_paths: Mutex::new(all),
             current_project: Mutex::new(None),
             ocr_cancel: AtomicBool::new(false),
             multi: crate::documents::MultiDocs::default(),

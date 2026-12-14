@@ -32,6 +32,8 @@ export const openArchive = (path: string) =>
 
 export const startupPath = () => invoke<string | null>("startup_path");
 
+export const startupPaths = () => invoke<string[]>("startup_paths");
+
 export const documentInfo = () => invoke<DocInfo>("document_info");
 
 export const newDocument = (width = 1200, height = 1600) =>
@@ -94,6 +96,7 @@ export interface SessionDoc {
   order: number;
   clean: boolean;
   updatedAt: number;
+  workspace?: unknown;
 }
 
 export interface DocRecovery {
@@ -111,6 +114,7 @@ export interface DocRecovery {
   width: number | null;
   height: number | null;
   items: number;
+  workspace?: unknown;
 }
 
 export const docAutosave = (
@@ -135,6 +139,16 @@ export const docRecover = (docId: string) => invoke<ProjectInfo>("doc_recover", 
 
 export const docDiscardAutosave = (docId: string) =>
   invoke<void>("doc_discard_autosave", { docId });
+
+export interface RegistryStats {
+  open: number;
+  live: number;
+  residentInactive: number;
+  evicted: number;
+  maxResidentInactive: number;
+}
+
+export const docRegistryStats = () => invoke<RegistryStats>("doc_registry_stats");
 
 export const getPixel = (x: number, y: number, layer: string) =>
   invoke<[number, number, number]>("get_pixel", { x, y, layer });
