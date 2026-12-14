@@ -222,7 +222,7 @@
 | MD-SAVE-ISO-01 | P1 | Независимое сохранение документов | этот аудит | VERIFIED | Каждый docId имеет свой project path (восстанавливается при activate); `save_project` пишет активный документ, `doc_autosave`/`save_inactive_to` — конкретный. `save_project` обновляет только совпадающий session entry. | Saving A не меняет B. |
 | AI-ISO-01 | P1 | Изоляция AI/OCR-запросов по docId | этот аудит | FIXED | `lib/aiIsolation.ts` (RequestContext + planRequestApply), встроено в translateRegions и OCR; результат применяется только к исходному docId/epoch и неизменённым регионам. 7 unit-тестов. | GUI race не воспроизводился детерминированно. |
 | AI-ISO-02 | P2 | Отклонение результата закрытого/переключённого документа | этот аудит | FIXED | planRequestApply → doc-closed/doc-switched/epoch-changed/duplicate; частично устаревшие регионы отбрасываются. Unit-тесты. | |
-| MEM-LRU-01 | P2 | Ограничение резидентных документов (LRU) | этот аудит | VERIFIED | `MAX_RESIDENT_INACTIVE=6`; выгружаются только чистые документы с существующим project path, растры восстанавливаются из проекта при activate. Нет выгрузки несохранённых. Тест безопасности (не выгружает unknown/dirty). | activate() теперь вызывает evict_locked; GUI 8 проектов: resident 6, evicted 1; переключение на выгруженный документ рендерит raster (reload из проекта). |
+| MEM-LRU-01 | P2 | Ограничение резидентных документов (LRU) | этот аудит | PARTIAL | `MAX_RESIDENT_INACTIVE=6`; выгружаются только чистые документы с существующим project path, растры восстанавливаются из проекта при activate. Нет выгрузки несохранённых. Тест безопасности (не выгружает unknown/dirty). | Eviction доказана в GUI (resident 7→6, evicted 0→1) после фикса EVICT-SWITCH-01; reload именно выгруженного документа отдельно не изолирован (переключение на документы рендерится, но выгруженный id не идентифицирован). |
 | MEM-PROF-01 | P3 | Инструментация памяти реестра | этот аудит | VERIFIED | `doc_registry_stats` → open/live/residentInactive/evicted/maxResidentInactive; unit-тест. | Формальный RSS/heap профилировщик недоступен. |
 
 | PROD-REC-01 | P1 | Бесконечная рекурсия при очистке autosave-каталога (stack overflow) | этот аудит | FIXED | `recovery::remove_dir_if_present` рекурсивно вызывал себя для `<name>.backup` → неограниченная рекурсия; любой save вызывал stack overflow в тестах. Заменено на однократное удаление каталога и его `.backup`. `cargo test` 245 passed. | Обнаружено существующими save-тестами. |
@@ -240,4 +240,4 @@
 
 ## Сводка
 
-Всего пунктов: **209**. VERIFIED: **56**, FIXED: **93**, OPEN: **4**, PARTIAL: **25**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
+Всего пунктов: **209**. VERIFIED: **55**, FIXED: **93**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
