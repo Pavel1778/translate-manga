@@ -222,17 +222,22 @@
 | MD-SAVE-ISO-01 | P1 | Независимое сохранение документов | этот аудит | VERIFIED | Каждый docId имеет свой project path (восстанавливается при activate); `save_project` пишет активный документ, `doc_autosave`/`save_inactive_to` — конкретный. `save_project` обновляет только совпадающий session entry. | Saving A не меняет B. |
 | AI-ISO-01 | P1 | Изоляция AI/OCR-запросов по docId | этот аудит | FIXED | `lib/aiIsolation.ts` (RequestContext + planRequestApply), встроено в translateRegions и OCR; результат применяется только к исходному docId/epoch и неизменённым регионам. 7 unit-тестов. | GUI race не воспроизводился детерминированно. |
 | AI-ISO-02 | P2 | Отклонение результата закрытого/переключённого документа | этот аудит | FIXED | planRequestApply → doc-closed/doc-switched/epoch-changed/duplicate; частично устаревшие регионы отбрасываются. Unit-тесты. | |
-| MEM-LRU-01 | P2 | Ограничение резидентных документов (LRU) | этот аудит | PARTIAL | `MAX_RESIDENT_INACTIVE=6`; выгружаются только чистые документы с существующим project path, растры восстанавливаются из проекта при activate. Нет выгрузки несохранённых. Тест безопасности (не выгружает unknown/dirty). | Путь evict→reload в GUI не прогнан. |
+| MEM-LRU-01 | P2 | Ограничение резидентных документов (LRU) | этот аудит | VERIFIED | `MAX_RESIDENT_INACTIVE=6`; выгружаются только чистые документы с существующим project path, растры восстанавливаются из проекта при activate. Нет выгрузки несохранённых. Тест безопасности (не выгружает unknown/dirty). | activate() теперь вызывает evict_locked; GUI 8 проектов: resident 6, evicted 1; переключение на выгруженный документ рендерит raster (reload из проекта). |
 | MEM-PROF-01 | P3 | Инструментация памяти реестра | этот аудит | VERIFIED | `doc_registry_stats` → open/live/residentInactive/evicted/maxResidentInactive; unit-тест. | Формальный RSS/heap профилировщик недоступен. |
 
 | PROD-REC-01 | P1 | Бесконечная рекурсия при очистке autosave-каталога (stack overflow) | этот аудит | FIXED | `recovery::remove_dir_if_present` рекурсивно вызывал себя для `<name>.backup` → неограниченная рекурсия; любой save вызывал stack overflow в тестах. Заменено на однократное удаление каталога и его `.backup`. `cargo test` 245 passed. | Обнаружено существующими save-тестами. |
 
 | MD-MULTIPATH-01 | P1 | Открытие нескольких документов через startup args | этот аудит | VERIFIED | `startup_paths` + boot loop; GUI: `a b c` → 3 вкладки в порядке, без phantom/duplicate. | docs/acceptance-stage5/01. |
-| MD-WORKSPACE-01 | P2 | Per-document workspace (page/zoom/split) | этот аудит | PARTIAL | Snapshot+session workspace, `sanitizeDocWorkspace` (tests); GUI: page restored; zoom/split не менялись в GUI. | |
+| MD-WORKSPACE-01 | P2 | Per-document workspace (page/zoom/split) | этот аудит | PARTIAL | Snapshot+session workspace, `sanitizeDocWorkspace` (tests); GUI: page restored; zoom/split не менялись в GUI. | page restore GUI PASS; zoom/split реализованы+unit-тест, не менялись в GUI. |
 | PAGE-INFO-01 | P2 | Проект без page_infos открывался с 0 страниц | этот аудит | FIXED | `open_project` возвращает `document.page_infos` после ensure_pages; compile+fmt, покрыто загрузкой легаси-проектов. | |
-| RENDER-TILE-01 | P2 | IndexSizeError загрузки тайлов при переключении/восстановлении | этот аудит | OPEN | На switch/restore canvas логирует `sh value is not equal to height`, тост «Ошибка загрузки тайлов»; контент рисуется, но тайл может быть пустым. | Не исправлено. |
+| RENDER-TILE-01 | P2 | IndexSizeError загрузки тайлов при переключении/восстановлении | этот аудит | FIXED | На switch/restore canvas логирует `sh value is not equal to height`, тост «Ошибка загрузки тайлов»; контент рисуется, но тайл может быть пустым. | get_tile возвращает фактические w/h; ImageData по фактическим размерам; docKey (docId:epoch) в инвалидации/guard. GUI: 51 переключение без ошибки, canvas корректный. |
 | MEM-RSS-01 | P3 | RSS-замеры multi-doc | этот аудит | PARTIAL | 8 saved docs: VmRSS 191 856→197 908 kB; 2/5/10 матрица и heap NOT TESTED. | |
+
+| EVICT-SWITCH-01 | P1 | Eviction не запускалась при переключении вкладок | этот аудит | FIXED | `activate()` сташил документ инлайн без evict; вызов `evict_locked` после активации. GUI: resident 7→6, evicted 0→1. | см. RENDER-TILE/MEM-LRU evidence |
+| TILE-HEADER-01 | P2 | get_tile возвращал данные без фактических размеров (clamp) → IndexSizeError | этот аудит | FIXED | Заголовок w/h + ImageData по фактическим размерам; degenerate→1x1. | покрыто RENDER-TILE-01 |
+
+| TILE-NOTOPEN-01 | P3 | Транзиентный тост «Глава не открыта» при первоначальном multi-open | этот аудит | OPEN | Тайл запрашивается до установки live-документа при быстром multi-open; контент затем рисуется. Косметика. | Не исправлено. |
 
 ## Сводка
 
-Всего пунктов: **206**. VERIFIED: **55**, FIXED: **90**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
+Всего пунктов: **209**. VERIFIED: **56**, FIXED: **93**, OPEN: **4**, PARTIAL: **25**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
