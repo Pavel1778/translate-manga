@@ -42,6 +42,7 @@ import TranslationPanel from "./components/TranslationPanel";
 import { resolveStartupAction } from "./lib/startupPath";
 import DocumentTabs from "./components/DocumentTabs";
 import { removeTab, nextActiveTab, upsertTab, type DocTab } from "./lib/docTabs";
+import { makeRequestContext, planRequestApply } from "./lib/aiIsolation";
 import SplitView from "./components/SplitView";
 import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
 import WindowsPanel from "./components/editor/WindowsPanel";
@@ -190,6 +191,7 @@ import {
   type LayersState,
   type PageInfo,
   type ProviderConfig,
+  type ProjectInfo,
   type AiSettings,
   type Selection,
   type ShapeItem,
@@ -450,6 +452,7 @@ function EditorApp() {
     aiInstructionsRef.current = aiInstructions;
   }, [contextLevel, aiInstructions]);
   const [recovery, setRecovery] = useState<RecoveryInfo | null>(null);
+  const [pendingRecovery, setPendingRecovery] = useState<api.DocRecovery[] | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown>>({});
   const [dirty, setDirty] = useState(false);
@@ -805,6 +808,16 @@ function EditorApp() {
   useEffect(() => {
     const boot = async () => {
       try {
+        const pending = await api.docRecoveryList();
+        const recoverable = pending.filter((entry) => entry.valid);
+        if (recoverable.length) {
+          setPendingRecovery(pending);
+          return;
+        }
+      } catch {
+        // multi-document recovery check must not block startup
+      }
+      try {
         const info = await api.recoveryStatus();
         if (info.pending) {
           setRecovery(info);
@@ -862,6 +875,12 @@ function EditorApp() {
   );
   const docIdRef = useRef(docId);
   docIdRef.current = docId;
+  /** Current document generation; bumped on open/new/switch so stale AI results
+   *  from a previous generation are rejected. */
+  const documentEpochRef = useRef(0);
+  documentEpochRef.current = documentEpoch;
+  /** Request ids already applied, to reject duplicate application. */
+  const appliedRequestsRef = useRef<Set<string>>(new Set());
   const docTabsRef = useRef(docTabs);
   docTabsRef.current = docTabs;
   const kindByIdRef = useRef<Map<string, DocTab["kind"]>>(new Map());
@@ -871,6 +890,10 @@ function EditorApp() {
   const guardDirtyRef = useRef<(action: string, run: () => void | Promise<void>) => void>(
     () => {}
   );
+  // Forward reference to autosaveDirtyDocs (defined later) so switchToDoc can
+  // flush the outgoing document before switching.
+  const autosaveDirtyRef = useRef<() => Promise<void>>(async () => {});
+  const persistSessionRef = useRef<() => void>(() => {});
 
   const captureSnapshot = useCallback(
     (): EditorSnapshot => ({
@@ -982,6 +1005,9 @@ function EditorApp() {
       if (id === docIdRef.current) return;
       stashCurrentDocSnapshot();
       try {
+        // Flush the outgoing document's autosave before switching so an
+        // unsaved document survives a later crash even if it is not active.
+        await autosaveDirtyRef.current();
         await api.docActivate(id);
         await adoptActiveDoc(id);
       } catch (error) {
@@ -1001,6 +1027,9 @@ function EditorApp() {
       }
       snapshotsRef.current.delete(id);
       kindByIdRef.current.delete(id);
+      // Closing discards this document's recovery snapshot (whether it was
+      // saved or the user chose "close without saving").
+      void api.docDiscardAutosave(id).catch(() => undefined);
       setDocTabs((previous) => removeTab(previous, id));
       if (id !== docIdRef.current) return;
       // Backend already activated another document (or none). Follow its choice.
@@ -2033,6 +2062,8 @@ function EditorApp() {
       }
       setOcrToolBusy(true);
       setOcrToolError(null);
+      const originDocId = docIdRef.current;
+      const originEpoch = documentEpochRef.current;
       try {
         const result = await api.ocrRegion(
           target.pageIndex,
@@ -2042,6 +2073,10 @@ function EditorApp() {
           Math.round(target.h),
           language
         );
+        if (docIdRef.current !== originDocId || documentEpochRef.current !== originEpoch) {
+          notify("Распознавание отменено: документ переключён");
+          return;
+        }
         setOcrToolResult(result);
         setOcrToolText(result.text);
         if (result.empty) {
@@ -2369,6 +2404,89 @@ function EditorApp() {
     []
   );
 
+  // ---- Per-document autosave and multi-document session ----
+  const metaFromSnapshot = useCallback(
+    (snap: EditorSnapshot, title: string) =>
+      buildProjectMeta({
+        base: snap.meta,
+        title,
+        pages: [],
+        groups: snap.groups,
+        layers: snap.layerList,
+        activeLayer: snap.activeLayerId,
+        ocrRegions: snap.ocr,
+        translations: snap.translations,
+        glossary: snap.glossary,
+        versions: snap.versions,
+      }),
+    []
+  );
+
+  const buildSessionDocs = useCallback((): api.SessionDoc[] => {
+    const activeId = docIdRef.current;
+    return docTabsRef.current.map((tab, order) => {
+      const isActive = tab.id === activeId;
+      const snap = snapshotsRef.current.get(tab.id);
+      return {
+        docId: tab.id,
+        title: tab.title,
+        kind: tab.kind,
+        projectPath: isActive ? projectPathRef.current : (snap?.projectPath ?? null),
+        sourcePath: null,
+        active: isActive,
+        order,
+        clean: isActive ? !dirtyRef.current : !tab.dirty,
+        updatedAt: Date.now(),
+      };
+    });
+  }, []);
+
+  const persistSession = useCallback(() => {
+    const docs = buildSessionDocs();
+    if (!docs.length) return;
+    void api.saveDocumentSession(docs).catch(() => undefined);
+  }, [buildSessionDocs]);
+  persistSessionRef.current = persistSession;
+
+  /** Autosave every dirty document (active from refs, inactive from snapshots). */
+  const autosaveDirtyDocs = useCallback(async () => {
+    const activeId = docIdRef.current;
+    for (const tab of docTabsRef.current) {
+      const isActive = tab.id === activeId;
+      const isDirty = isActive ? dirtyRef.current : Boolean(tab.dirty);
+      if (!isDirty) continue;
+      try {
+        if (isActive) {
+          await api.docAutosave(
+            tab.id,
+            docRef.current?.title ?? tab.title,
+            tab.kind,
+            projectPathRef.current,
+            itemsRef.current,
+            layersRef.current,
+            collectMeta()
+          );
+        } else {
+          const snap = snapshotsRef.current.get(tab.id);
+          if (!snap) continue;
+          await api.docAutosave(
+            tab.id,
+            tab.title,
+            tab.kind,
+            snap.projectPath,
+            snap.items,
+            snap.layers,
+            metaFromSnapshot(snap, tab.title)
+          );
+        }
+      } catch {
+        // Keep autosaving the other documents even if one fails.
+      }
+    }
+    persistSession();
+  }, [collectMeta, metaFromSnapshot, persistSession]);
+  autosaveDirtyRef.current = autosaveDirtyDocs;
+
   const openChapterAt = useCallback(
     async (path: string, recursive = recursiveImport, archive = false) => {
       setBusy(archive ? "Распаковываю архив…" : "Импортирую страницы…");
@@ -2550,6 +2668,117 @@ function EditorApp() {
     [notify, stashCurrentDocSnapshot, adoptActiveDoc, registerDocumentTab]
   );
 
+  /** Apply a recovered ProjectInfo into the editor and register its tab. */
+  const adoptRecoveredProject = useCallback(
+    (docIdValue: string, info: ProjectInfo, kind: DocTab["kind"]) => {
+      const docInfo: DocInfo = {
+        width: info.width,
+        height: info.height,
+        rev: info.rev,
+        title: info.title,
+        pages: info.pages,
+        path: info.path,
+      };
+      docRef.current = docInfo;
+      setDoc(docInfo);
+      const loadedMeta = (info.meta ?? {}) as Record<string, unknown>;
+      const loadedLayerList = normalizeLayers(loadedMeta.layers);
+      const migratedItems = migrateItems(info.items ?? [], loadedLayerList);
+      setItems(migratedItems);
+      itemsRef.current = migratedItems;
+      setLayerList(loadedLayerList);
+      layerListRef.current = loadedLayerList;
+      setActiveLayerId(pickActiveLayer(loadedLayerList, loadedMeta.active_layer));
+      setPages(info.pages_info ?? []);
+      pagesRef.current = info.pages_info ?? [];
+      const loadedLayers = info.layers ?? ({} as Partial<LayersState>);
+      setLayers({
+        original: loadedLayers.original ?? true,
+        clean: loadedLayers.clean ?? true,
+        shapes: loadedLayers.shapes ?? true,
+        text: loadedLayers.text ?? true,
+      });
+      setMeta(info.meta ?? {});
+      metaRef.current = info.meta ?? {};
+      setGroups(Array.isArray(loadedMeta.groups) ? (loadedMeta.groups as ItemGroup[]) : []);
+      setOcrRegions(
+        Array.isArray(loadedMeta.ocr_regions) ? (loadedMeta.ocr_regions as OcrRegion[]) : []
+      );
+      setTranslations(
+        Array.isArray(loadedMeta.translations)
+          ? (loadedMeta.translations as TranslationItem[])
+          : []
+      );
+      setGlossary(
+        Array.isArray(loadedMeta.glossary) ? (loadedMeta.glossary as GlossaryEntry[]) : []
+      );
+      setVersions(
+        Array.isArray(loadedMeta.versions) ? (loadedMeta.versions as ProjectVersion[]) : []
+      );
+      setSelectedRegionId(null);
+      const path = info.path ? info.path : null;
+      setProjectPath(path);
+      projectPathRef.current = path;
+      setHistory({ entries: [], index: 0 });
+      historyRef.current = { entries: [], index: 0 };
+      setRev(info.rev);
+      // Recovered content is unsaved by definition.
+      savedOnLoadRef.current = false;
+      savedStateRef.current = null;
+      setDocumentEpoch((value) => value + 1);
+      setDirty(true);
+      dirtyRef.current = true;
+      setSelection(null);
+      setMaskPoints([]);
+      setSelectedIds([]);
+      setCompareMode(false);
+      registerDocumentTab(docIdValue, info.title, kind);
+    },
+    [registerDocumentTab]
+  );
+
+  const restorePendingRecovery = useCallback(async () => {
+    const entries = pendingRecovery ?? [];
+    setPendingRecovery(null);
+    setBusy("Восстанавливаю документы…");
+    const activeEntry = entries.find((entry) => entry.active);
+    let restored = 0;
+    try {
+      for (const entry of entries) {
+        if (!entry.valid) {
+          await api.docDiscardAutosave(entry.docId).catch(() => undefined);
+          continue;
+        }
+        stashCurrentDocSnapshot();
+        try {
+          const info = await api.docRecover(entry.docId);
+          const kind = (entry.kind || "project") as DocTab["kind"];
+          adoptRecoveredProject(entry.docId, info, kind);
+          restored += 1;
+        } catch (error) {
+          notify(`Не удалось восстановить «${entry.title}»: ${String(error)}`);
+        }
+      }
+      if (activeEntry && restored > 0 && docIdRef.current !== activeEntry.docId) {
+        await switchToDoc(activeEntry.docId);
+      }
+      notify(`Восстановлено документов: ${restored}`);
+    } finally {
+      setBusy(null);
+    }
+  }, [pendingRecovery, stashCurrentDocSnapshot, adoptRecoveredProject, switchToDoc, notify]);
+
+  const discardPendingRecovery = useCallback(async () => {
+    const entries = pendingRecovery ?? [];
+    setPendingRecovery(null);
+    for (const entry of entries) {
+      await api.docDiscardAutosave(entry.docId).catch(() => undefined);
+    }
+    notify("Восстановление отклонено");
+  }, [pendingRecovery, notify]);
+
+
+
   const openProject = useCallback(async () => {
     const selected = await openDialog({
       directory: true,
@@ -2589,6 +2818,9 @@ function EditorApp() {
       projectPathRef.current = saved;
       setProjectPath(saved);
       markSaved();
+      // The main file now holds this document; drop its recovery snapshot.
+      void api.docDiscardAutosave(docIdRef.current).catch(() => undefined);
+      persistSessionRef.current();
       notify(`Проект сохранён: ${saved}`);
       return true;
     } catch (error) {
@@ -3641,15 +3873,18 @@ function EditorApp() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      const currentDoc = docRef.current;
-      if (!currentDoc || !dirty) return;
-      api
-        .autosaveProject(itemsRef.current, layersRef.current, collectMeta())
-        .then((path) => notify(`Автосохранение: ${path}`))
-        .catch((error) => notify(`Автосохранение не удалось: ${String(error)}`));
+      void autosaveDirtyDocs();
     }, 3 * 60 * 1000);
     return () => clearInterval(timer);
-  }, [dirty, notify]);
+  }, [autosaveDirtyDocs]);
+
+  // Persist the multi-document session whenever the tab set, active tab or
+  // dirty state changes (debounced), so a crash still restores the workspace.
+  useEffect(() => {
+    if (!docTabs.length) return;
+    const timer = setTimeout(() => persistSession(), 600);
+    return () => clearTimeout(timer);
+  }, [docTabs, docId, dirty, persistSession]);
 
   const translateAbortRef = useRef<AbortController | null>(null);
 
@@ -4241,6 +4476,8 @@ function EditorApp() {
         return;
       }
       ocrRegionCancelRef.current = false;
+      const originDocId = docIdRef.current;
+      const originEpoch = documentEpochRef.current;
       setOcrRegionBusy(true);
       setOcrRegionProgress({ done: 0, total: targets.length });
       let done = 0;
@@ -4277,6 +4514,12 @@ function EditorApp() {
           setOcrRegionProgress({ done, total: targets.length });
         }
         if (next !== ocrRegionsRef.current) {
+          // Drop the batch if the user switched or reopened the document while
+          // OCR was running — the result belongs to the document it started in.
+          if (docIdRef.current !== originDocId || documentEpochRef.current !== originEpoch) {
+            notify("Распознавание отменено: документ переключён");
+            return;
+          }
           // One undo step for a batch, and partial successes survive a failure
           // or a cancel in the middle of the loop.
           commitContent({ ocr: next }, "Распознавание OCR-регионов");
@@ -4390,6 +4633,18 @@ function EditorApp() {
       }
       const controller = new AbortController();
       translateAbortRef.current = controller;
+      // Capture the immutable request context: the result must be applied to
+      // this document/regions only, never to whatever is active on completion.
+      const requestId = newId();
+      const originRegions = ocrRegionsRef.current.filter((region) =>
+        pending.some((translation) => translation.regionId === region.id)
+      );
+      const requestContext = makeRequestContext(
+        docIdRef.current,
+        documentEpochRef.current,
+        requestId,
+        originRegions
+      );
       setTranslateBusy(true);
       setTranslateProgress({ done: 0, total: pending.length });
       try {
@@ -4437,7 +4692,25 @@ function EditorApp() {
           if (result.value) byId.set(id, result.value);
           else if (result.error) errors.set(id, result.error);
         });
+        const plan = planRequestApply(
+          requestContext,
+          {
+            docId: docIdRef.current,
+            docEpoch: documentEpochRef.current,
+            exists: true,
+          },
+          ocrRegionsRef.current,
+          appliedRequestsRef.current
+        );
+        if (!plan.apply) {
+          notify("Перевод отменён: документ переключён или закрыт");
+          return;
+        }
+        appliedRequestsRef.current.add(requestId);
+        const valid = new Set(plan.validRegionIds);
         const nextTranslations = translationsRef.current.map((translation) => {
+          const regionId = translation.regionId ?? "";
+          if (!valid.has(regionId)) return translation;
           if (byId.has(translation.id)) {
             return {
               ...translation,
@@ -4459,6 +4732,13 @@ function EditorApp() {
           }
           return translation;
         });
+        const appliedCount = pending.filter(
+          (translation) => translation.regionId && valid.has(translation.regionId)
+        ).length;
+        if (appliedCount === 0) {
+          notify("Перевод отменён: исходный текст изменился");
+          return;
+        }
         commitContent({ translations: nextTranslations }, "Перевод");
         notify(
           `Переведено: ${byId.size} из ${pending.length}${errors.size ? `, ошибок: ${errors.size}` : ""}`
@@ -6101,6 +6381,35 @@ function EditorApp() {
           onDiscard={() => void discardRecovery()}
           onClose={() => setRecovery(null)}
         />
+      )}
+      {pendingRecovery && pendingRecovery.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-[460px] rounded-xl border border-line bg-panel p-4 text-body shadow-2xl">
+            <div className="mb-2 text-sm font-semibold">Восстановить сессию?</div>
+            <p className="mb-3 text-xs leading-relaxed text-muted">
+              Найдены несохранённые документы прошлой сессии. Восстановить их как
+              вкладки? Восстановленные документы остаются несохранёнными.
+            </p>
+            <ul className="mb-3 max-h-48 space-y-1 overflow-y-auto text-xs">
+              {pendingRecovery.map((entry) => (
+                <li key={entry.docId} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{entry.title || entry.docId}</span>
+                  <span className={entry.valid ? "text-muted" : "text-rose-300"}>
+                    {entry.valid ? `${entry.items} объект(ов)` : "повреждён"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button className="btn" onClick={() => void discardPendingRecovery()}>
+                Отклонить
+              </button>
+              <button className="btn btn-primary" onClick={() => void restorePendingRecovery()}>
+                Восстановить
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {tabCloseConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
