@@ -679,3 +679,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   (`lib/aiIsolation.ts`); bounded clean-only document eviction + `doc_registry_stats`.
 - Fixed PROD-REC-01 (infinite recursion in autosave cleanup).
 - Tests: frontend 415/57, Rust 245 + 32 ignored, clippy 0, fmt PASS. Registry: 201.
+
+## Self-verification system (2026-12-14)
+
+- Одна команда: `bash scripts/verify_all.sh` (`--no-gui`, `--fast`). Сама ставит
+  build/GUI зависимости (песочница сбрасывает apt-пакеты).
+  Слои: tsc, vitest, build, cargo test (включая `src-tauri/tests/selftest.rs`),
+  clippy, fmt, затем `scripts/gui_smoke.sh` (Xvfb + multi-path + скриншот).
+- `selftest.rs`: матрица экспорта (jpg/png/zip/cbz/jpg-long/mobile/psd, магия,
+  число страниц), roundtrip проекта, autosave/recovery.
+- Тайлы: Rust `pages::tile_payload_rgba` и TS `lib/tileCodec.ts` с unit-тестами
+  (регрессия RENDER-TILE-01).
+- GUI-ошибки: `window.onerror`/`unhandledrejection`/`console.error` → команда
+  `append_gui_log` → `<ZPS_DATA_DIR>/gui-errors.log`; gui_smoke падает на
+  IndexSizeError/некорректном тайле и пустом скриншоте.
+- Документация: `docs/VERIFICATION_SYSTEM.md`. Harness уже выявляет LT-001
+  («Глава не открыта» при быстром multi-open).
