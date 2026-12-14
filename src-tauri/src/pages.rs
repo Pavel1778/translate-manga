@@ -1119,6 +1119,25 @@ pub fn crop_imm_rgba(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Vec<u8
     out
 }
 
+/// One viewport tile as `[width_le, height_le, RGBA…]`.
+///
+/// The requested `w/h` may exceed the live document (and the active document can
+/// change between the frontend request and this call), so the payload carries
+/// the *actual* clamped size. The frontend must build `ImageData` from these
+/// dimensions; using the requested size caused `IndexSizeError` (RENDER-TILE-01).
+pub fn tile_payload_rgba(image: &RgbImage, x: i32, y: i32, w: u32, h: u32) -> Vec<u8> {
+    let x0 = x.clamp(0, image.width() as i32) as u32;
+    let y0 = y.clamp(0, image.height() as i32) as u32;
+    let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
+    let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
+    let bytes = crop_imm_rgba(image, x0, y0, width, height);
+    let mut payload = Vec::with_capacity(bytes.len() + 8);
+    payload.extend_from_slice(&width.to_le_bytes());
+    payload.extend_from_slice(&height.to_le_bytes());
+    payload.extend_from_slice(&bytes);
+    payload
+}
+
 /// Thumbnail of one page as `[width_le, height_le, RGBA…]`, matching the payload
 /// the frontend already parses.
 ///
@@ -1524,5 +1543,36 @@ mod tests {
         assert_eq!(out.dimensions(), (10, 30));
         assert_eq!(pages[0].height, 15);
         assert_eq!(pages[1].y, 15);
+    }
+
+    #[test]
+    fn tile_payload_carries_actual_dimensions() {
+        let image = RgbImage::from_pixel(100, 60, image::Rgb([1, 2, 3]));
+        // Requested tile matches the image: header 100x60, 4 bytes per pixel.
+        let payload = tile_payload_rgba(&image, 0, 0, 100, 60);
+        let w = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+        let h = u32::from_le_bytes(payload[4..8].try_into().unwrap());
+        assert_eq!((w, h), (100, 60));
+        assert_eq!(payload.len(), 8 + 100 * 60 * 4);
+        assert_eq!(payload[8..12], [1, 2, 3, 255]);
+    }
+
+    #[test]
+    fn tile_payload_clamps_oversized_and_out_of_bounds_requests() {
+        let image = RgbImage::from_pixel(50, 40, image::Rgb([9, 9, 9]));
+        // Ask for a huge tile near the top-left: clamped to the image size.
+        let payload = tile_payload_rgba(&image, 0, 0, 4096, 4096);
+        let w = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+        let h = u32::from_le_bytes(payload[4..8].try_into().unwrap());
+        assert_eq!((w, h), (50, 40));
+        assert_eq!(payload.len(), 8 + 50 * 40 * 4);
+
+        // Offset beyond the image: x/y clamped, degenerate size becomes 1x1 so
+        // the frontend never gets a zero-sized tile.
+        let payload = tile_payload_rgba(&image, 5000, 5000, 64, 64);
+        let w = u32::from_le_bytes(payload[0..4].try_into().unwrap());
+        let h = u32::from_le_bytes(payload[4..8].try_into().unwrap());
+        assert_eq!((w, h), (1, 1));
+        assert_eq!(payload.len(), 8 + 4);
     }
 }

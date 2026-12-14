@@ -10,7 +10,7 @@ pub mod offline_mt;
 pub mod pages;
 pub mod project;
 pub mod psd;
-mod recovery;
+pub mod recovery;
 pub mod render;
 mod secrets;
 pub mod state;
@@ -194,6 +194,33 @@ fn startup_path(state: State<'_, AppState>) -> Option<String> {
 
 /// All paths the app was launched with (drained once). Used to open several
 /// documents deterministically (multi-file "open with" / acceptance launches).
+/// Append a frontend runtime error to `<data>/gui-errors.log` so headless GUI
+/// acceptance can detect canvas/tile failures that never reach stderr. Bounded
+/// to ~1 MB (rotated by truncation). Never receives secrets.
+#[tauri::command]
+fn append_gui_log(message: String) {
+    use std::io::Write;
+    let Ok(base) = crate::project::autosave_path() else {
+        return;
+    };
+    let Some(dir) = base.parent() else {
+        return;
+    };
+    let path = dir.join("gui-errors.log");
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > 1_000_000 {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
 #[tauri::command]
 fn startup_paths(state: State<'_, AppState>) -> Vec<String> {
     state
@@ -253,20 +280,13 @@ fn get_tile(
     } else {
         &doc.clean
     };
-    let x0 = x.clamp(0, image.width() as i32) as u32;
-    let y0 = y.clamp(0, image.height() as i32) as u32;
-    let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
-    let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
-    let bytes = pages::crop_imm_rgba(image, x0, y0, width, height);
     // Prefix the actual pixel dimensions: the requested size may be clamped to
     // the live document bounds (and the active document can change between the
     // request and this call), so the frontend must build an ImageData with the
     // real size instead of the requested one.
-    let mut payload = Vec::with_capacity(bytes.len() + 8);
-    payload.extend_from_slice(&width.to_le_bytes());
-    payload.extend_from_slice(&height.to_le_bytes());
-    payload.extend_from_slice(&bytes);
-    Ok(tauri::ipc::Response::new(payload))
+    Ok(tauri::ipc::Response::new(pages::tile_payload_rgba(
+        image, x, y, w, h,
+    )))
 }
 
 #[tauri::command]
@@ -1882,6 +1902,7 @@ pub fn run() {
             load_document_session,
             startup_path,
             startup_paths,
+            append_gui_log,
             new_document,
             document_info,
             get_tile,
