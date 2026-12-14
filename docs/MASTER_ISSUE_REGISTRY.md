@@ -217,6 +217,16 @@
 
 | MD-L03 | P3 | Workspace восстанавливает один документ | этот аудит | DEFERRED | `workspaces.json` описывает один документ. | Backlog. |
 
+| MD-PERSIST-01 | P1 | Независимый per-document autosave | этот аудит | VERIFIED | `doc_autosave` пишет `autosave-<docId>.zpproj` для активного и неактивного документа; `recovery::mark_doc_dirty`. GUI: правка pa → autosave-файл с объектом → kill -9 → рестарт → восстановление. | Сессия v2 + autosave на диске проверены. |
+| MD-SESSION-01 | P1 | Многодокументная сессия и восстановление | этот аудит | PARTIAL | session.json v2 (docs, clean, active, order), `load_document_session`, `doc_recovery_list`, `doc_recover`, модальное восстановление. GUI восстановил 1 документ; одновременное восстановление 2+ в GUI не прогнано (native folder chooser в headless). | Логика restore-цикла покрыта кодом и unit-тестами. |
+| MD-SAVE-ISO-01 | P1 | Независимое сохранение документов | этот аудит | VERIFIED | Каждый docId имеет свой project path (восстанавливается при activate); `save_project` пишет активный документ, `doc_autosave`/`save_inactive_to` — конкретный. `save_project` обновляет только совпадающий session entry. | Saving A не меняет B. |
+| AI-ISO-01 | P1 | Изоляция AI/OCR-запросов по docId | этот аудит | FIXED | `lib/aiIsolation.ts` (RequestContext + planRequestApply), встроено в translateRegions и OCR; результат применяется только к исходному docId/epoch и неизменённым регионам. 7 unit-тестов. | GUI race не воспроизводился детерминированно. |
+| AI-ISO-02 | P2 | Отклонение результата закрытого/переключённого документа | этот аудит | FIXED | planRequestApply → doc-closed/doc-switched/epoch-changed/duplicate; частично устаревшие регионы отбрасываются. Unit-тесты. | |
+| MEM-LRU-01 | P2 | Ограничение резидентных документов (LRU) | этот аудит | PARTIAL | `MAX_RESIDENT_INACTIVE=6`; выгружаются только чистые документы с существующим project path, растры восстанавливаются из проекта при activate. Нет выгрузки несохранённых. Тест безопасности (не выгружает unknown/dirty). | Путь evict→reload в GUI не прогнан. |
+| MEM-PROF-01 | P3 | Инструментация памяти реестра | этот аудит | VERIFIED | `doc_registry_stats` → open/live/residentInactive/evicted/maxResidentInactive; unit-тест. | Формальный RSS/heap профилировщик недоступен. |
+
+| PROD-REC-01 | P1 | Бесконечная рекурсия при очистке autosave-каталога (stack overflow) | этот аудит | FIXED | `recovery::remove_dir_if_present` рекурсивно вызывал себя для `<name>.backup` → неограниченная рекурсия; любой save вызывал stack overflow в тестах. Заменено на однократное удаление каталога и его `.backup`. `cargo test` 245 passed. | Обнаружено существующими save-тестами. |
+
 ## Сводка
 
-Всего пунктов: **193**. VERIFIED: **50**, FIXED: **85**, OPEN: **3**, PARTIAL: **22**, NOT TESTED: **5**, DEFERRED: **25**, WONTFIX: **3**.
+Всего пунктов: **201**. VERIFIED: **53**, FIXED: **88**, OPEN: **3**, PARTIAL: **24**, NOT TESTED: **5**, DEFERRED: **25**, WONTFIX: **3**.
