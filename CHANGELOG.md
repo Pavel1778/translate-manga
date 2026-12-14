@@ -3,6 +3,38 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.5.0] - 2026-12-14
+
+### Добавлено
+
+- **Многодокументный редактор:** несколько глав/проектов одновременно в вкладках;
+  открытие второго документа не заменяет первый.
+- **Независимое состояние документа:** у каждого `docId` свои items, OCR-регионы,
+  переводы, глоссарий, версии, история Undo/Redo, dirty-флаг и view-workspace.
+- **Отдельный autosave на документ** (`autosave-<docId>.zpproj`) и сессия v2
+  (`session.json`) с восстановлением нескольких документов после сбоя.
+- **Открытие нескольких документов через аргументы запуска** (`app a b c`).
+- **Изоляция AI/OCR-запросов по документу** (RequestContext).
+- **Ограничение резидентных документов** (<=6 неактивных; чистые сохранённые
+  выгружаются, растр восстанавливается из проекта) и `doc_registry_stats`.
+
+### Исправлено
+
+- RENDER-TILE-01 (IndexSizeError + смешение тайлов одного размера).
+- EVICT-SWITCH-01 (LRU-выгрузка при переключении вкладок).
+- PAGE-INFO-01 (проект без page_infos открывался с 0 страниц).
+- PROD-REC-01 (рекурсия очистки autosave, stack overflow при сохранении).
+- Атомарная запись и отмена экспорта.
+
+### Известные ограничения (Known Issues)
+
+- AI isolation GUI race — PARTIAL; LRU reload именно выгруженного — PARTIAL;
+  workspace zoom/split GUI — PARTIAL.
+- Документный lifecycle, export during switching, OCR→AI→save→export — NOT
+  TESTED/PARTIAL; полная RSS/heap матрица — PARTIAL/NOT TESTED.
+- Windows/macOS GUI и NSIS — NOT TESTED; updater signing — DEFERRED.
+- TILE-NOTOPEN-01 (косметический тост) — OPEN.
+
 ## [Unreleased]
 
 ### Добавлено
