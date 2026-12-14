@@ -213,12 +213,12 @@
 
 | MD-L01 | P2 | Спутники привязаны к активному документу | этот аудит | PARTIAL | Read-only спутники продолжают работать для активного документа; у неактивного сохраняется только JS-состояние. | Расширить на `docId`-спутники — следующий этап. |
 
-| MD-L02 | P2 | Autosave/recovery остаются однодокументными | этот аудит | DEFERRED | `autosave.zpproj`/`session.json` — один на процесс. | Нужен per-doc autosave. |
+| MD-L02 | P2 | Autosave/recovery остаются однодокументными | этот аудит | FIXED | `autosave.zpproj`/`session.json` — один на процесс. | Per-document autosave + recovery implemented (Stage 4) and GUI-restored for 3 docs. |
 
-| MD-L03 | P3 | Workspace восстанавливает один документ | этот аудит | DEFERRED | `workspaces.json` описывает один документ. | Backlog. |
+| MD-L03 | P3 | Workspace восстанавливает один документ | этот аудит | PARTIAL | `workspaces.json` описывает один документ. | Per-document view workspace (page/zoom/split/compare) added to session; workspaces.json still single-doc. |
 
 | MD-PERSIST-01 | P1 | Независимый per-document autosave | этот аудит | VERIFIED | `doc_autosave` пишет `autosave-<docId>.zpproj` для активного и неактивного документа; `recovery::mark_doc_dirty`. GUI: правка pa → autosave-файл с объектом → kill -9 → рестарт → восстановление. | Сессия v2 + autosave на диске проверены. |
-| MD-SESSION-01 | P1 | Многодокументная сессия и восстановление | этот аудит | PARTIAL | session.json v2 (docs, clean, active, order), `load_document_session`, `doc_recovery_list`, `doc_recover`, модальное восстановление. GUI восстановил 1 документ; одновременное восстановление 2+ в GUI не прогнано (native folder chooser в headless). | Логика restore-цикла покрыта кодом и unit-тестами. |
+| MD-SESSION-01 | P1 | Многодокументная сессия и восстановление | этот аудит | VERIFIED | session.json v2 (docs, clean, active, order), `load_document_session`, `doc_recovery_list`, `doc_recover`, модальное восстановление. GUI восстановил 1 документ; одновременное восстановление 2+ в GUI не прогнано (native folder chooser в headless). | GUI: 3 dirty docs restored after kill -9 (a/b/c with TXT-A/B/C, page restored). |
 | MD-SAVE-ISO-01 | P1 | Независимое сохранение документов | этот аудит | VERIFIED | Каждый docId имеет свой project path (восстанавливается при activate); `save_project` пишет активный документ, `doc_autosave`/`save_inactive_to` — конкретный. `save_project` обновляет только совпадающий session entry. | Saving A не меняет B. |
 | AI-ISO-01 | P1 | Изоляция AI/OCR-запросов по docId | этот аудит | FIXED | `lib/aiIsolation.ts` (RequestContext + planRequestApply), встроено в translateRegions и OCR; результат применяется только к исходному docId/epoch и неизменённым регионам. 7 unit-тестов. | GUI race не воспроизводился детерминированно. |
 | AI-ISO-02 | P2 | Отклонение результата закрытого/переключённого документа | этот аудит | FIXED | planRequestApply → doc-closed/doc-switched/epoch-changed/duplicate; частично устаревшие регионы отбрасываются. Unit-тесты. | |
@@ -227,6 +227,12 @@
 
 | PROD-REC-01 | P1 | Бесконечная рекурсия при очистке autosave-каталога (stack overflow) | этот аудит | FIXED | `recovery::remove_dir_if_present` рекурсивно вызывал себя для `<name>.backup` → неограниченная рекурсия; любой save вызывал stack overflow в тестах. Заменено на однократное удаление каталога и его `.backup`. `cargo test` 245 passed. | Обнаружено существующими save-тестами. |
 
+| MD-MULTIPATH-01 | P1 | Открытие нескольких документов через startup args | этот аудит | VERIFIED | `startup_paths` + boot loop; GUI: `a b c` → 3 вкладки в порядке, без phantom/duplicate. | docs/acceptance-stage5/01. |
+| MD-WORKSPACE-01 | P2 | Per-document workspace (page/zoom/split) | этот аудит | PARTIAL | Snapshot+session workspace, `sanitizeDocWorkspace` (tests); GUI: page restored; zoom/split не менялись в GUI. | |
+| PAGE-INFO-01 | P2 | Проект без page_infos открывался с 0 страниц | этот аудит | FIXED | `open_project` возвращает `document.page_infos` после ensure_pages; compile+fmt, покрыто загрузкой легаси-проектов. | |
+| RENDER-TILE-01 | P2 | IndexSizeError загрузки тайлов при переключении/восстановлении | этот аудит | OPEN | На switch/restore canvas логирует `sh value is not equal to height`, тост «Ошибка загрузки тайлов»; контент рисуется, но тайл может быть пустым. | Не исправлено. |
+| MEM-RSS-01 | P3 | RSS-замеры multi-doc | этот аудит | PARTIAL | 8 saved docs: VmRSS 191 856→197 908 kB; 2/5/10 матрица и heap NOT TESTED. | |
+
 ## Сводка
 
-Всего пунктов: **201**. VERIFIED: **53**, FIXED: **88**, OPEN: **3**, PARTIAL: **24**, NOT TESTED: **5**, DEFERRED: **25**, WONTFIX: **3**.
+Всего пунктов: **206**. VERIFIED: **55**, FIXED: **90**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
