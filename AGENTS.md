@@ -671,3 +671,11 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Multi-Document: план — `docs/MULTI_DOCUMENT_ARCHITECTURE_PLAN.md`.
 - Тесты: tsc PASS, vitest 400/54, cargo 236+32 ignored, clippy 0, fmt PASS,
   real Gemini PASS. Реестр: 187 пунктов.
+
+## Stage 4 (2026-12-14, `main`)
+
+- Per-document autosave (`autosave-<docId>.zpproj`), session v2 (`session.json` docs[]),
+  multi-document crash recovery modal + `doc_recover`; AI request isolation
+  (`lib/aiIsolation.ts`); bounded clean-only document eviction + `doc_registry_stats`.
+- Fixed PROD-REC-01 (infinite recursion in autosave cleanup).
+- Tests: frontend 415/57, Rust 245 + 32 ignored, clippy 0, fmt PASS. Registry: 201.
