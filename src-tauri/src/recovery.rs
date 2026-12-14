@@ -27,6 +27,10 @@ pub struct SessionDoc {
     pub clean: bool,
     #[serde(default)]
     pub updated_at: u64,
+    /// Opaque per-document workspace (page/zoom/scroll/split/compare), owned by
+    /// the frontend and restored with the document.
+    #[serde(default)]
+    pub workspace: Option<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
@@ -79,6 +83,8 @@ pub struct DocRecovery {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub items: usize,
+    /// Per-document workspace to restore with this document.
+    pub workspace: Option<serde_json::Value>,
 }
 
 fn directory() -> Result<PathBuf, String> {
@@ -180,6 +186,7 @@ pub fn mark_doc_dirty(doc_id: &str, title: &str, kind: &str, project_path: Optio
             order,
             clean: false,
             updated_at: now(),
+            workspace: None,
         });
     }
     let _ = write_multi(&session);
@@ -200,6 +207,9 @@ pub fn save_session(mut docs: Vec<SessionDoc>) -> Result<(), String> {
             }
             if doc.source_path.is_none() {
                 doc.source_path = prev.source_path.clone();
+            }
+            if doc.workspace.is_none() {
+                doc.workspace = prev.workspace.clone();
             }
         }
     }
@@ -291,6 +301,7 @@ pub fn recovery_list() -> Vec<DocRecovery> {
             width: summary.width,
             height: summary.height,
             items: summary.items,
+            workspace: doc.workspace.clone(),
         });
     }
     // Legacy single-document autosave (pre-Multi-Document builds).
@@ -312,6 +323,7 @@ pub fn recovery_list() -> Vec<DocRecovery> {
                 width: summary.width,
                 height: summary.height,
                 items: summary.items,
+                workspace: None,
             });
         }
     }

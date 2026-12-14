@@ -43,6 +43,7 @@ import { resolveStartupAction } from "./lib/startupPath";
 import DocumentTabs from "./components/DocumentTabs";
 import { removeTab, nextActiveTab, upsertTab, type DocTab } from "./lib/docTabs";
 import { makeRequestContext, planRequestApply } from "./lib/aiIsolation";
+import { sanitizeDocWorkspace } from "./lib/docWorkspace";
 import SplitView from "./components/SplitView";
 import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
 import WindowsPanel from "./components/editor/WindowsPanel";
@@ -234,6 +235,9 @@ interface EditorSnapshot {
   pageY: number | null;
   selection: Selection | null;
   selectedIds: string[];
+  zoom: number;
+  splitView: boolean;
+  compareMode: boolean;
   dirty: boolean;
   saved: { index: number; signature: string } | null;
 }
@@ -458,6 +462,10 @@ function EditorApp() {
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // Workspace state mirrors used to persist per-document view state.
+  const zoomRef = useRef(1);
+  const splitViewRef = useRef(false);
+  const compareModeRef = useRef(false);
   const [documentEpoch, setDocumentEpoch] = useState(0);
   const savedOnLoadRef = useRef(true);
   const [pendingUnsaved, setPendingUnsaved] = useState<{
@@ -663,6 +671,9 @@ function EditorApp() {
   layerListRef.current = layerList;
   activeLayerIdRef.current = activeLayerId;
   editingTextIdRef.current = editingTextId;
+  zoomRef.current = zoom;
+  splitViewRef.current = splitView;
+  compareModeRef.current = compareMode;
 
   const documentSignature = useCallback(
     () =>
@@ -827,14 +838,21 @@ function EditorApp() {
         // recovery check must not block startup
       }
       try {
-        const path = await api.startupPath();
-        if (path) {
-          const action = resolveStartupAction(path);
-          if (action === "project") await openProjectAt(path);
-          else await openChapterAt(path, false, action === "archive");
+        const paths = await api.startupPaths();
+        for (const path of paths) {
+          try {
+            const action = resolveStartupAction(path);
+            if (action === "project") await openProjectAt(path);
+            else await openChapterAt(path, false, action === "archive");
+            // Let React flush state/refs before the next open so per-document
+            // snapshots are captured under the correct docId.
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          } catch (error) {
+            notify(`Не удалось открыть ${path}: ${String(error)}`);
+          }
         }
       } catch {
-        // no startup path
+        // no startup paths
       }
     };
     void boot();
@@ -913,6 +931,9 @@ function EditorApp() {
       pageY: pageY,
       selection: selectionRef.current,
       selectedIds: selectedIdsRef.current,
+      zoom: zoomRef.current,
+      splitView: splitViewRef.current,
+      compareMode: compareModeRef.current,
       dirty: dirtyRef.current,
       saved: savedStateRef.current,
     }),
@@ -952,6 +973,13 @@ function EditorApp() {
     selectionRef.current = snap.selection;
     setSelectedIds(snap.selectedIds);
     selectedIdsRef.current = snap.selectedIds;
+    setZoom(snap.zoom);
+    zoomRef.current = snap.zoom;
+    canvasRef.current?.setZoom(snap.zoom);
+    setSplitView(snap.splitView);
+    splitViewRef.current = snap.splitView;
+    setCompareMode(snap.compareMode);
+    compareModeRef.current = snap.compareMode;
     savedStateRef.current = snap.saved;
     setDirty(snap.dirty);
     dirtyRef.current = snap.dirty;
@@ -973,6 +1001,9 @@ function EditorApp() {
     (id: string, title: string, kind: DocTab["kind"]) => {
       kindByIdRef.current.set(id, kind);
       setDocTabs((previous) => upsertTab(previous, { id, title, kind, dirty: false }));
+      // Update the ref synchronously so a following open/switch in the same
+      // tick (multi-path startup) captures the snapshot under the right id.
+      docIdRef.current = id;
       setDocId(id);
     },
     []
@@ -982,6 +1013,8 @@ function EditorApp() {
   const stashCurrentDocSnapshot = useCallback(() => {
     if (!docRef.current) return;
     const id = docIdRef.current;
+    // Never create a phantom tab before any document id is assigned.
+    if (id === "main") return;
     const title = docRef.current.title;
     const kind = kindByIdRef.current.get(id) ?? "chapter";
     const snap = captureSnapshot();
@@ -995,6 +1028,7 @@ function EditorApp() {
       await syncActiveDocInfo();
       const snap = snapshotsRef.current.get(id);
       if (snap) applySnapshot(snap);
+      docIdRef.current = id;
       setDocId(id);
     },
     [syncActiveDocInfo, applySnapshot]
@@ -1010,6 +1044,14 @@ function EditorApp() {
         await autosaveDirtyRef.current();
         await api.docActivate(id);
         await adoptActiveDoc(id);
+        api
+          .docRegistryStats()
+          .then((stats) =>
+            notify(
+              `Память: открыто ${stats.open}, резидентно ${stats.residentInactive}, выгружено ${stats.evicted}`
+            )
+          )
+          .catch(() => undefined);
       } catch (error) {
         notify(`Не удалось переключить документ: ${String(error)}`);
       }
@@ -2427,6 +2469,23 @@ function EditorApp() {
     return docTabsRef.current.map((tab, order) => {
       const isActive = tab.id === activeId;
       const snap = snapshotsRef.current.get(tab.id);
+      const workspace = isActive
+        ? {
+            page: activePageRef.current,
+            pageY,
+            zoom: zoomRef.current,
+            splitView: splitViewRef.current,
+            compareMode: compareModeRef.current,
+          }
+        : snap
+        ? {
+            page: snap.activePage,
+            pageY: snap.pageY,
+            zoom: snap.zoom,
+            splitView: snap.splitView,
+            compareMode: snap.compareMode,
+          }
+        : undefined;
       return {
         docId: tab.id,
         title: tab.title,
@@ -2437,9 +2496,10 @@ function EditorApp() {
         order,
         clean: isActive ? !dirtyRef.current : !tab.dirty,
         updatedAt: Date.now(),
+        workspace,
       };
     });
-  }, []);
+  }, [pageY]);
 
   const persistSession = useCallback(() => {
     const docs = buildSessionDocs();
@@ -2737,6 +2797,21 @@ function EditorApp() {
     [registerDocumentTab]
   );
 
+  const applyWorkspace = useCallback((workspace: unknown) => {
+    const w = sanitizeDocWorkspace(workspace);
+    if (!w) return;
+    setActivePage(w.page);
+    activePageRef.current = w.page;
+    if (w.pageY !== null) setPageY(w.pageY);
+    setZoom(w.zoom);
+    zoomRef.current = w.zoom;
+    canvasRef.current?.setZoom(w.zoom);
+    setSplitView(w.splitView);
+    splitViewRef.current = w.splitView;
+    setCompareMode(w.compareMode);
+    compareModeRef.current = w.compareMode;
+  }, []);
+
   const restorePendingRecovery = useCallback(async () => {
     const entries = pendingRecovery ?? [];
     setPendingRecovery(null);
@@ -2754,6 +2829,7 @@ function EditorApp() {
           const info = await api.docRecover(entry.docId);
           const kind = (entry.kind || "project") as DocTab["kind"];
           adoptRecoveredProject(entry.docId, info, kind);
+          applyWorkspace(entry.workspace);
           restored += 1;
         } catch (error) {
           notify(`Не удалось восстановить «${entry.title}»: ${String(error)}`);
