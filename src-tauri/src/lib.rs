@@ -258,7 +258,15 @@ fn get_tile(
     let width = w.min(4096).min(image.width().saturating_sub(x0)).max(1);
     let height = h.min(4096).min(image.height().saturating_sub(y0)).max(1);
     let bytes = pages::crop_imm_rgba(image, x0, y0, width, height);
-    Ok(tauri::ipc::Response::new(bytes))
+    // Prefix the actual pixel dimensions: the requested size may be clamped to
+    // the live document bounds (and the active document can change between the
+    // request and this call), so the frontend must build an ImageData with the
+    // real size instead of the requested one.
+    let mut payload = Vec::with_capacity(bytes.len() + 8);
+    payload.extend_from_slice(&width.to_le_bytes());
+    payload.extend_from_slice(&height.to_le_bytes());
+    payload.extend_from_slice(&bytes);
+    Ok(tauri::ipc::Response::new(payload))
 }
 
 #[tauri::command]

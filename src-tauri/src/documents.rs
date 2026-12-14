@@ -208,6 +208,10 @@ pub fn activate(state: &AppState, id: &str) -> Result<(), String> {
         .ok_or_else(|| "Документ уже закрыт".to_string())?;
     *doc_lock(state)? = Some(document);
     guard.active = Some(id.to_string());
+    // Keep the number of raster-resident inactive documents bounded. The target
+    // is now live, so it cannot be evicted here; only clean, save-backed
+    // inactive documents are evicted.
+    evict_locked(&mut guard);
     let project_path = guard.meta.get(id).and_then(|m| m.project_path.clone());
     drop(guard);
     if let Ok(mut current) = state.current_project.lock() {
