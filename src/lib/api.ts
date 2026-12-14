@@ -82,6 +82,60 @@ export const docOpenArchive = (path: string) =>
 export const docNewDocument = (width = 1200, height = 1600) =>
   invoke<DocNewResult>("doc_new_document", { width, height });
 
+// ---- Per-document autosave and multi-document session ----
+
+export interface SessionDoc {
+  docId: string;
+  title: string;
+  kind: string;
+  projectPath: string | null;
+  sourcePath: string | null;
+  active: boolean;
+  order: number;
+  clean: boolean;
+  updatedAt: number;
+}
+
+export interface DocRecovery {
+  docId: string;
+  title: string;
+  kind: string;
+  projectPath: string | null;
+  sourcePath: string | null;
+  active: boolean;
+  order: number;
+  legacy: boolean;
+  valid: boolean;
+  reason: string | null;
+  savedAt: number | null;
+  width: number | null;
+  height: number | null;
+  items: number;
+}
+
+export const docAutosave = (
+  docId: string,
+  title: string,
+  kind: string,
+  projectPath: string | null,
+  items: unknown[],
+  layers: unknown,
+  meta: unknown
+) =>
+  invoke<string>("doc_autosave", { docId, title, kind, projectPath, items, layers, meta });
+
+export const saveDocumentSession = (docs: SessionDoc[]) =>
+  invoke<void>("save_document_session", { docs });
+
+export const loadDocumentSession = () => invoke<SessionDoc[]>("load_document_session");
+
+export const docRecoveryList = () => invoke<DocRecovery[]>("doc_recovery_list");
+
+export const docRecover = (docId: string) => invoke<ProjectInfo>("doc_recover", { docId });
+
+export const docDiscardAutosave = (docId: string) =>
+  invoke<void>("doc_discard_autosave", { docId });
+
 export const getPixel = (x: number, y: number, layer: string) =>
   invoke<[number, number, number]>("get_pixel", { x, y, layer });
 

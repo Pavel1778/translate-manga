@@ -800,6 +800,11 @@ struct DocNewResult {
 }
 
 #[tauri::command]
+fn doc_registry_stats(state: State<'_, AppState>) -> documents::RegistryStats {
+    documents::stats(&state)
+}
+
+#[tauri::command]
 fn doc_list(state: State<'_, AppState>) -> Vec<DocSummaryDto> {
     documents::list(&state)
         .into_iter()
@@ -860,8 +865,13 @@ async fn doc_open_project(
     match open_project(app.clone(), path.clone()).await {
         Ok(info) => {
             let state = app.state::<AppState>();
-            let doc_id =
-                documents::register_active(&state, info.title.clone(), Some(path.clone()), None)?;
+            let doc_id = documents::register_active(
+                &state,
+                info.title.clone(),
+                "project".into(),
+                Some(path.clone()),
+                None,
+            )?;
             Ok(DocOpenProjectResult {
                 doc_id,
                 reused: false,
@@ -901,8 +911,13 @@ async fn doc_open_chapter(
     match open_chapter(app.clone(), path.clone(), recursive).await {
         Ok(info) => {
             let state = app.state::<AppState>();
-            let doc_id =
-                documents::register_active(&state, info.title.clone(), None, Some(path.clone()))?;
+            let doc_id = documents::register_active(
+                &state,
+                info.title.clone(),
+                "chapter".into(),
+                None,
+                Some(path.clone()),
+            )?;
             Ok(DocOpenChapterResult {
                 doc_id,
                 reused: false,
@@ -941,8 +956,13 @@ async fn doc_open_archive(
     match open_archive(app.clone(), path.clone()).await {
         Ok(info) => {
             let state = app.state::<AppState>();
-            let doc_id =
-                documents::register_active(&state, info.title.clone(), None, Some(path.clone()))?;
+            let doc_id = documents::register_active(
+                &state,
+                info.title.clone(),
+                "chapter".into(),
+                None,
+                Some(path.clone()),
+            )?;
             Ok(DocOpenChapterResult {
                 doc_id,
                 reused: false,
@@ -967,7 +987,8 @@ fn doc_new_document(
     documents::stash_active(&state)?;
     match new_document(app.state::<AppState>(), width, height) {
         Ok(info) => {
-            let doc_id = documents::register_active(&state, info.title.clone(), None, None)?;
+            let doc_id =
+                documents::register_active(&state, info.title.clone(), "new".into(), None, None)?;
             Ok(DocNewResult { doc_id, info })
         }
         Err(error) => {
@@ -975,6 +996,135 @@ fn doc_new_document(
             Err(error)
         }
     }
+}
+
+/// Per-document autosave. Works for the active document and for a stashed
+/// (inactive) one, so every dirty document can be recovered independently and
+/// one document's autosave never overwrites another's.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn doc_autosave(
+    app: tauri::AppHandle,
+    doc_id: String,
+    title: String,
+    kind: String,
+    project_path: Option<String>,
+    items: Vec<Value>,
+    layers: Value,
+    meta: Value,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let path = crate::project::autosave_path_for(&doc_id)?;
+        let active = documents::active_id(&state);
+        if active.as_deref() == Some(doc_id.as_str()) {
+            let guard = state.doc.lock().map_err(|_| lock_error())?;
+            let doc = guard.as_ref().ok_or_else(not_open)?;
+            let mut meta = meta;
+            if let Some(object) = meta.as_object_mut() {
+                object.insert(
+                    "page_infos".into(),
+                    serde_json::to_value(&doc.page_infos).unwrap_or(Value::Null),
+                );
+            }
+            crate::project::save_project(&path, &doc.clean, &doc.original, &items, &layers, &meta)?;
+        } else {
+            documents::save_inactive_to(&state, &doc_id, &path, meta, &items, &layers)?;
+        }
+        recovery::mark_doc_dirty(&doc_id, &title, &kind, project_path.as_deref());
+        Ok(path.display().to_string())
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn save_document_session(docs: Vec<recovery::SessionDoc>) -> Result<(), String> {
+    recovery::save_session(docs)
+}
+
+#[tauri::command]
+fn load_document_session() -> Vec<recovery::SessionDoc> {
+    recovery::load_session_docs()
+}
+
+#[tauri::command]
+fn doc_recovery_list() -> Vec<recovery::DocRecovery> {
+    recovery::recovery_list()
+}
+
+#[tauri::command]
+async fn doc_recover(app: tauri::AppHandle, doc_id: String) -> Result<ProjectInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        if documents::exists(&state, &doc_id) {
+            return Err("Документ уже открыт".to_string());
+        }
+        let loaded = recovery::recover_doc(&doc_id)?;
+        let title = loaded
+            .meta
+            .get("title")
+            .and_then(|value| value.as_str())
+            .unwrap_or("Восстановленный проект")
+            .to_string();
+        let width = loaded.clean.width();
+        let height = loaded.clean.height();
+        let page_infos: Vec<stitcher::PageInfo> = loaded
+            .meta
+            .get("page_infos")
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .unwrap_or_default();
+        let sessions = recovery::load_session_docs();
+        let entry = sessions.iter().find(|doc| doc.doc_id == doc_id);
+        let project_path = entry.and_then(|doc| doc.project_path.clone());
+        let source_path = entry.and_then(|doc| doc.source_path.clone());
+        let kind = entry
+            .map(|doc| doc.kind.clone())
+            .unwrap_or_else(|| "project".to_string());
+        documents::stash_active(&state)?;
+        let mut document = Document::new(
+            loaded.original,
+            title.clone(),
+            project_path.as_ref().map(PathBuf::from),
+            0,
+            page_infos.clone(),
+        );
+        document.clean = loaded.clean;
+        document.ensure_pages();
+        let rev = document.rev();
+        let pages = document.pages;
+        *state.doc.lock().map_err(|_| lock_error())? = Some(document);
+        if let Ok(mut current) = state.current_project.lock() {
+            *current = project_path.clone();
+        }
+        documents::insert_active_with_id(
+            &state,
+            &doc_id,
+            title.clone(),
+            kind,
+            project_path.clone(),
+            source_path,
+        )?;
+        Ok(ProjectInfo {
+            width,
+            height,
+            rev,
+            title,
+            pages,
+            path: project_path.unwrap_or_default(),
+            items: loaded.items,
+            layers: loaded.layers,
+            meta: loaded.meta,
+            pages_info: page_infos,
+        })
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+#[tauri::command]
+fn doc_discard_autosave(doc_id: String) -> Result<(), String> {
+    recovery::discard_doc(&doc_id)
 }
 
 #[tauri::command]
@@ -1697,8 +1847,15 @@ pub fn run() {
             doc_open_archive,
             doc_new_document,
             doc_list,
+            doc_registry_stats,
             doc_activate,
             doc_close,
+            doc_autosave,
+            doc_recovery_list,
+            doc_recover,
+            doc_discard_autosave,
+            save_document_session,
+            load_document_session,
             startup_path,
             new_document,
             document_info,

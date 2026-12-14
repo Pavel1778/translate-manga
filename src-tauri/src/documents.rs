@@ -26,6 +26,7 @@ pub struct DocMeta {
     pub title: String,
     pub project_path: Option<String>,
     pub source_path: Option<String>,
+    pub kind: String,
 }
 
 #[derive(Default)]
@@ -33,9 +34,45 @@ struct MultiState {
     active: Option<DocId>,
     /// Inactive documents (the active one lives in `AppState::doc`).
     inactive: HashMap<DocId, Document>,
+    /// Documents whose raster was evicted (clean, saved ones) and is reloaded
+    /// from the project on activation.
+    evicted: std::collections::HashSet<DocId>,
     meta: HashMap<DocId, DocMeta>,
     order: Vec<DocId>,
     counter: u64,
+}
+
+/// How many inactive documents may stay raster-resident at once. Only clean,
+/// save-backed documents are evicted, so unsaved work is never dropped.
+const MAX_RESIDENT_INACTIVE: usize = 6;
+
+/// Evict the oldest clean, saved inactive documents until the resident count is
+/// within budget. Never evicts a document that is not clean or has no project.
+fn evict_locked(guard: &mut MultiState) {
+    while guard.inactive.len() > MAX_RESIDENT_INACTIVE {
+        let candidate = guard.order.iter().find_map(|id| {
+            let meta = guard.meta.get(id)?;
+            let project_path = meta.project_path.as_ref()?;
+            if !std::path::Path::new(project_path).is_dir() {
+                return None;
+            }
+            if crate::recovery::doc_clean_flag(id) != Some(true) {
+                return None;
+            }
+            if guard.inactive.contains_key(id) && !guard.evicted.contains(id) {
+                Some(id.clone())
+            } else {
+                None
+            }
+        });
+        match candidate {
+            Some(id) => {
+                guard.inactive.remove(&id);
+                guard.evicted.insert(id);
+            }
+            None => break,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -75,6 +112,7 @@ fn normalize_path(value: &str) -> String {
 pub fn register_active(
     state: &AppState,
     title: String,
+    kind: String,
     project_path: Option<String>,
     source_path: Option<String>,
 ) -> Result<DocId, String> {
@@ -87,6 +125,7 @@ pub fn register_active(
             title,
             project_path,
             source_path,
+            kind,
         },
     );
     guard.order.push(id.clone());
@@ -106,6 +145,8 @@ pub fn stash_active(state: &AppState) -> Result<(), String> {
     if let Some(document) = live.take() {
         guard.inactive.insert(active, document);
     }
+    drop(live);
+    evict_locked(&mut guard);
     Ok(())
 }
 
@@ -120,6 +161,38 @@ pub fn activate(state: &AppState, id: &str) -> Result<(), String> {
     }
     if !guard.meta.contains_key(id) {
         return Err("Документ не найден".to_string());
+    }
+    // If the raster was evicted (clean, saved document), reload it from the
+    // project on disk. Vector/OCR/translation state is restored by the frontend
+    // from its per-document snapshot.
+    if !guard.inactive.contains_key(id) && guard.evicted.contains(id) {
+        let path = guard
+            .meta
+            .get(id)
+            .and_then(|meta| meta.project_path.clone())
+            .ok_or_else(|| "Не удалось восстановить документ: нет пути проекта".to_string())?;
+        let loaded = crate::project::load_project(std::path::Path::new(&path))?;
+        let title = guard
+            .meta
+            .get(id)
+            .map(|meta| meta.title.clone())
+            .unwrap_or_default();
+        let page_infos: Vec<crate::stitcher::PageInfo> = loaded
+            .meta
+            .get("page_infos")
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .unwrap_or_default();
+        let mut document = Document::new(
+            loaded.original,
+            title,
+            Some(std::path::PathBuf::from(&path)),
+            0,
+            page_infos,
+        );
+        document.clean = loaded.clean;
+        document.ensure_pages();
+        guard.inactive.insert(id.to_string(), document);
+        guard.evicted.remove(id);
     }
     // Stash current live document.
     if let Some(current) = guard.active.clone() {
@@ -160,6 +233,7 @@ pub fn close(state: &AppState, id: &str) -> Result<(), String> {
         guard.inactive.remove(id);
     }
     guard.meta.remove(id);
+    guard.evicted.remove(id);
     guard.order.retain(|entry| entry != id);
     let next = if was_active {
         guard.order.last().cloned()
@@ -184,6 +258,90 @@ pub fn active_id(state: &AppState) -> Option<DocId> {
     lock(&state.multi)
         .ok()
         .and_then(|guard| guard.active.clone())
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegistryStats {
+    pub open: usize,
+    pub live: usize,
+    pub resident_inactive: usize,
+    pub evicted: usize,
+    pub max_resident_inactive: usize,
+}
+
+/// Instrumentation for memory profiling: how many documents are open, how many
+/// rasters are resident vs evicted.
+pub fn stats(state: &AppState) -> RegistryStats {
+    let Ok(guard) = lock(&state.multi) else {
+        return RegistryStats::default();
+    };
+    RegistryStats {
+        open: guard.meta.len(),
+        live: guard.active.as_ref().map(|_| 1).unwrap_or(0),
+        resident_inactive: guard.inactive.len(),
+        evicted: guard.evicted.len(),
+        max_resident_inactive: MAX_RESIDENT_INACTIVE,
+    }
+}
+
+/// Whether a document id is currently open (active or stashed).
+pub fn exists(state: &AppState, id: &str) -> bool {
+    lock(&state.multi)
+        .map(|guard| guard.meta.contains_key(id))
+        .unwrap_or(false)
+}
+
+/// Register the live document under an explicit id (used by recovery so a
+/// restored document keeps its stable `docId` from the saved session).
+pub fn insert_active_with_id(
+    state: &AppState,
+    id: &str,
+    title: String,
+    kind: String,
+    project_path: Option<String>,
+    source_path: Option<String>,
+) -> Result<(), String> {
+    let mut guard = lock(&state.multi)?;
+    guard.meta.insert(
+        id.to_string(),
+        DocMeta {
+            id: id.to_string(),
+            title,
+            project_path,
+            source_path,
+            kind,
+        },
+    );
+    if !guard.order.iter().any(|entry| entry == id) {
+        guard.order.push(id.to_string());
+    }
+    guard.active = Some(id.to_string());
+    Ok(())
+}
+
+/// Serialize a stashed (inactive) document to a project directory. Used by the
+/// per-document autosave so an unsaved background document can be recovered.
+pub fn save_inactive_to(
+    state: &AppState,
+    doc_id: &str,
+    path: &std::path::Path,
+    mut meta: serde_json::Value,
+    items: &[serde_json::Value],
+    layers: &serde_json::Value,
+) -> Result<(), String> {
+    let guard = lock(&state.multi)?;
+    let doc = guard
+        .inactive
+        .get(doc_id)
+        .ok_or_else(|| "Документ неактивен или закрыт".to_string())?;
+    if let Some(object) = meta.as_object_mut() {
+        object.insert(
+            "page_infos".into(),
+            serde_json::to_value(&doc.page_infos).unwrap_or(serde_json::Value::Null),
+        );
+    }
+    crate::project::save_project(path, &doc.clean, &doc.original, items, layers, &meta).map(|_| ())
 }
 
 /// Update the stored project path (after "Save As") for the active document.
@@ -279,7 +437,14 @@ mod tests {
                 stash_active(&state).unwrap();
             }
             *state.doc.lock().unwrap() = Some(doc(title));
-            register_active(&state, title.to_string(), Some(format!("/{id}")), None).unwrap();
+            register_active(
+                &state,
+                title.to_string(),
+                "chapter".into(),
+                Some(format!("/{id}")),
+                None,
+            )
+            .unwrap();
         }
         // Leave every document inactive so `activate` exercises the swap path.
         stash_active(&state).unwrap();
@@ -290,7 +455,14 @@ mod tests {
     fn register_and_list_keeps_stable_ids() {
         let state = AppState::default();
         *state.doc.lock().unwrap() = Some(doc("A"));
-        let a = register_active(&state, "A".into(), Some("/a".into()), None).unwrap();
+        let a = register_active(
+            &state,
+            "A".into(),
+            "project".into(),
+            Some("/a".into()),
+            None,
+        )
+        .unwrap();
         let a2 = find_by_path(&state, "/a").unwrap();
         assert_eq!(a, a2);
         let ids: Vec<_> = list(&state).into_iter().map(|d| d.id).collect();
@@ -369,5 +541,25 @@ mod tests {
         let state = AppState::default();
         assert!(activate(&state, "nope").is_err());
         assert!(close(&state, "nope").is_err());
+    }
+
+    #[test]
+    fn never_evicts_documents_without_a_saved_clean_state() {
+        // Many open documents, but no session says they are clean, so the
+        // memory policy must keep them all resident (never drop unsaved work).
+        let state = new_state_with(&[
+            ("a", "A"),
+            ("b", "B"),
+            ("c", "C"),
+            ("d", "D"),
+            ("e", "E"),
+            ("f", "F"),
+            ("g", "G"),
+            ("h", "H"),
+        ]);
+        let stats = stats(&state);
+        assert_eq!(stats.open, 8);
+        assert_eq!(stats.evicted, 0, "unknown/clean state must not be evicted");
+        assert_eq!(stats.resident_inactive, 8);
     }
 }

@@ -288,6 +288,33 @@ pub fn autosave_path() -> Result<PathBuf, String> {
     Ok(directory.join("autosave.zpproj"))
 }
 
+/// Per-document autosave directory (`autosave-<docId>.zpproj`). Each open
+/// document keeps its own recovery snapshot so one document's autosave never
+/// overwrites another's.
+pub fn autosave_path_for(doc_id: &str) -> Result<PathBuf, String> {
+    let safe: String = doc_id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let safe = if safe.is_empty() {
+        "doc".to_string()
+    } else {
+        safe
+    };
+    let base = autosave_path()?;
+    let directory = base
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "Не удалось определить каталог автосохранения".to_string())?;
+    Ok(directory.join(format!("autosave-{safe}.zpproj")))
+}
+
 pub fn inspect(directory: &Path) -> ProjectSummary {
     let manifest_path = directory.join("project.json");
     if !directory.is_dir() {
