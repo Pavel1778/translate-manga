@@ -438,8 +438,29 @@ export async function getTile(
     layer,
   });
   const bytes =
-    raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(raw);
-  return new ImageData(new Uint8ClampedArray(bytes), w, h);
+    raw instanceof ArrayBuffer ? new Uint8Array(raw) : Uint8Array.from(raw);
+  if (bytes.byteLength < 8) {
+    throw new Error("Некорректный ответ тайла: нет заголовка размера");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const actualW = view.getUint32(0, true);
+  const actualH = view.getUint32(4, true);
+  const pixels = new Uint8ClampedArray(
+    bytes.buffer,
+    bytes.byteOffset + 8,
+    bytes.byteLength - 8
+  );
+  if (actualW === 0 || actualH === 0) {
+    // Degenerate tile (document changed to a smaller one mid-flight): return a
+    // 1x1 transparent tile instead of throwing IndexSizeError.
+    return new ImageData(1, 1);
+  }
+  if (pixels.byteLength !== actualW * actualH * 4) {
+    throw new Error(
+      `Некорректный тайл: ${pixels.byteLength} байт для ${actualW}x${actualH}`
+    );
+  }
+  return new ImageData(pixels, actualW, actualH);
 }
 
 export interface ThumbnailData {

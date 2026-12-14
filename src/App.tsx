@@ -5752,6 +5752,7 @@ function EditorApp() {
                 ref={canvasRef}
                 doc={doc}
                 rev={rev}
+                docKey={`${docId}:${documentEpoch}`}
                 items={items}
                 renderItems={renderItems}
                 selectableItems={selectableItems}

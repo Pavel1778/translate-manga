@@ -21,6 +21,8 @@ export function useTiles(options: {
   zoom: number;
   size: { width: number; height: number };
   layers: string[];
+  /** Stable per-document identity so same-size documents do not share tiles. */
+  docKey?: string;
 }) {
   const { doc, rev, pan, zoom, size } = options;
   const layersKey = options.layers.join(",");
@@ -29,20 +31,21 @@ export function useTiles(options: {
   const visibleTilesRef = useRef<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const identity = options.docKey ?? `${doc.width}x${doc.height}`;
   const revRef = useRef(rev);
-  const docKeyRef = useRef(`${doc.width}x${doc.height}`);
+  const docKeyRef = useRef(identity);
   revRef.current = rev;
-  docKeyRef.current = `${doc.width}x${doc.height}`;
+  docKeyRef.current = identity;
 
   useEffect(() => {
     cache.current.clear();
     loading.current.clear();
     setTick((value) => value + 1);
-  }, [doc.width, doc.height, rev]);
+  }, [doc.width, doc.height, rev, identity]);
 
   useEffect(() => {
     const requestRev = rev;
-    const requestDocKey = `${doc.width}x${doc.height}`;
+    const requestDocKey = identity;
     const left = Math.max(0, Math.floor(-pan.x / zoom / TILE));
     const top = Math.max(0, Math.floor(-pan.y / zoom / TILE));
     const right = Math.min(
@@ -81,8 +84,8 @@ export function useTiles(options: {
                 return;
               }
               const canvas = document.createElement("canvas");
-              canvas.width = w;
-              canvas.height = h;
+              canvas.width = data.width;
+              canvas.height = data.height;
               canvas.getContext("2d")?.putImageData(data, 0, 0);
               cache.current.set(key, canvas);
             } catch (loadError) {
@@ -123,6 +126,7 @@ export function useTiles(options: {
     size.width,
     size.height,
     layersKey,
+    identity,
   ]);
 
   return { tiles: cache.current, tick, error };

@@ -92,6 +92,9 @@ export interface SplitPreview {
 interface Props {
   doc: DocInfo;
   rev: number;
+  /** Stable per-document identity (docId:epoch) so two same-size documents do
+   *  not share cached tiles after a switch. */
+  docKey?: string;
   items: Item[];
   tool: Tool;
   brush: BrushSettings;
@@ -171,6 +174,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   {
     doc,
     rev,
+    docKey,
     items,
     tool,
     brush,
@@ -272,11 +276,12 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
   const [tileError, setTileError] = useState<string | null>(null);
   const [compareRatio, setCompareRatio] = useState(0.5);
   const [compareDragging, setCompareDragging] = useState(false);
+  const identity = docKey ?? `${doc.width}x${doc.height}`;
   const revRef = useRef(rev);
-  const docKeyRef = useRef(`${doc.width}x${doc.height}`);
+  const docKeyRef = useRef(identity);
   const cropRectRef = useRef<Selection | null>(cropRect);
   revRef.current = rev;
-  docKeyRef.current = `${doc.width}x${doc.height}`;
+  docKeyRef.current = identity;
   cropRectRef.current = cropRect;
 
   useEffect(() => {
@@ -500,11 +505,11 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
 
   useEffect(() => {
     invalidateTiles(null);
-  }, [doc.width, doc.height, rev, invalidateTiles]);
+  }, [doc.width, doc.height, rev, identity, invalidateTiles]);
 
   useEffect(() => {
     const requestRev = rev;
-    const requestDocKey = `${doc.width}x${doc.height}`;
+    const requestDocKey = identity;
     const left = Math.max(0, Math.floor(-pan.x / zoom / TILE));
     const top = Math.max(0, Math.floor(-pan.y / zoom / TILE));
     const right = Math.min(
@@ -550,8 +555,10 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
                 return;
               }
               const canvas = document.createElement("canvas");
-              canvas.width = w;
-              canvas.height = h;
+              // Use the actual tile size: the backend may clamp it to the live
+              // document, so the requested w/h can differ.
+              canvas.width = data.width;
+              canvas.height = data.height;
               canvas.getContext("2d")?.putImageData(data, 0, 0);
               tilesRef.current.set(key, canvas);
             } catch (error) {
@@ -600,6 +607,7 @@ const CanvasStage = forwardRef<CanvasHandle, Props>(function CanvasStage(
     layers.original,
     layers.clean,
     compare,
+    identity,
     // `invalidateTiles` bumps this after dropping specific tiles; without it the
     // effect would not re-run and the dropped tiles would stay blank.
     tileTick,
