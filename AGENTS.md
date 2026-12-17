@@ -679,3 +679,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   (`lib/aiIsolation.ts`); bounded clean-only document eviction + `doc_registry_stats`.
 - Fixed PROD-REC-01 (infinite recursion in autosave cleanup).
 - Tests: frontend 415/57, Rust 245 + 32 ignored, clippy 0, fmt PASS. Registry: 201.
+
+## Branch consolidation (2026-12-17, `main` fd8c4c2 / v1.5.0)
+
+- Все ветки, кроме `main`, удалены на GitHub и локально. Перед удалением
+  проверено: `feature/v1.4.1-integration`, `feature/v1.4.2-functional-quality`,
+  `feature/v1.4.9-multi-window-ux` полностью содержатся в `main`.
+- `agent-2/v1.4.1-functional` и `feature/v1.4.1-functional-completion` —
+  работа эпохи 1.4.1; её поведение уже реализовано в `main` иначе
+  (`lib/dirty.ts`, `setRightTab("ocr")`, фикстуры vertical CJK, real
+  Gemini/OpenRouter тесты). Merge не выполнялся, чтобы не откатить
+  `package.json`/`AGENTS.md`/`CHANGELOG.md` к 1.4.1.
+- Типы этих двух веток сохранены тегами `archive/agent-2-v1.4.1-functional`
+  и `archive/v1.4.1-functional-completion`; полный bundle —
+  `/workspace/backups/translate-manga-pre-branch-cleanup-20261217.bundle`.
+- Версия не повышалась: `main` = `v1.5.0` (`fd8c4c2`), релиз v1.5.0 уже
+  опубликован; новых изменений кода нет.
