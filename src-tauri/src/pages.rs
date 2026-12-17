@@ -382,6 +382,10 @@ pub fn crop_page(
 /// the page shrinks by the rectangle's height, and other pages keep their
 /// pixels. Width is preserved (the region is removed as a full-width band of
 /// `h` rows starting at `y`), so the remaining content keeps its geometry.
+///
+/// When the band covers the whole page, the gesture is an explicit "delete this
+/// page": delegate to `delete_page` instead of refusing it. The old error made
+/// the crop tool dead-end for the most natural full-page selection.
 pub fn delete_page_region(
     image: &RgbImage,
     infos: &[PageInfo],
@@ -403,7 +407,7 @@ pub fn delete_page_region(
     let y = y.min(page_height.saturating_sub(1));
     let h = h.min(page_height - y).max(1);
     if h >= page_height {
-        return Err("Нельзя удалить всю страницу целиком — используйте «Удалить страницу»".into());
+        return delete_page(image, infos, index);
     }
     check_size(page_width, page_height - h)?;
 

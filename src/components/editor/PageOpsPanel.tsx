@@ -19,8 +19,8 @@ interface Props {
   setCropRect: (rect: Selection | null) => void;
   cropAspect: number;
   setCropAspect: (value: number) => void;
-  onApplyCrop: () => void;
   onApplySelectionCrop: () => void;
+  onDeleteSelection: () => void;
   onClearSelection?: () => void;
   onSplit: (orientation: "horizontal" | "vertical", position: number, gap: number) => void;
   onSplitLine: (x1: number, y1: number, x2: number, y2: number, gap: number) => void;
@@ -113,8 +113,8 @@ export default function PageOpsPanel({
   setCropRect,
   cropAspect,
   setCropAspect,
-  onApplyCrop,
   onApplySelectionCrop,
+  onDeleteSelection,
   onClearSelection,
   onSplit,
   onSplitLine,
@@ -204,17 +204,18 @@ export default function PageOpsPanel({
           <button
             className="btn btn-primary h-7 flex-1 text-[10px]"
             disabled={!cropRect || busy}
-            onClick={onApplyCrop}
+            onClick={onApplySelectionCrop}
+            title="Оставить только выделенную область активной страницы"
           >
-            Применить обрезку
+            Оставить выделенное
           </button>
           <button
             className="btn h-7 px-2 text-[10px]"
             disabled={busy || !cropRect || cropRect.w < 4 || cropRect.h < 4}
-            onClick={onApplySelectionCrop}
-            title="Оставить только выделенную область активной страницы (R)"
+            onClick={onDeleteSelection}
+            title="Удалить выделенную полосу; если выделена вся страница — удалить страницу"
           >
-            Оставить выделенное
+            Удалить выделенное
           </button>
         </div>
         <button

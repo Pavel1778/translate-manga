@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropTargetForRect, pagesIntersecting, pagesLostByCrop, shouldResetSelectionOnPageChange } from "./pageCrop";
+import { coversWholePage, cropTargetForRect, pagesIntersecting, pagesLostByCrop, shouldResetSelectionOnPageChange } from "./pageCrop";
 import type { PageInfo } from "../types";
 
 const page = (index: number, y: number, height: number): PageInfo => ({
@@ -57,12 +57,24 @@ describe("cropTargetForRect", () => {
   });
 
   it("clamps a rectangle that starts outside the strip", () => {
+    // Only the part inside the page counts: -50..150 horizontally and
+    // -40..260 vertically.
     expect(cropTargetForRect(pages, 0, { x: -50, y: -40, w: 200, h: 300 })).toEqual({
       pageIndex: 0,
       x: 0,
       y: 0,
-      w: 200,
-      h: 300,
+      w: 150,
+      h: 260,
+    });
+  });
+
+  it("maps a full-page selection to the whole page", () => {
+    expect(cropTargetForRect(pages, 1, { x: 0, y: 800, w: 800, h: 800 })).toEqual({
+      pageIndex: 1,
+      x: 0,
+      y: 0,
+      w: 800,
+      h: 800,
     });
   });
 
@@ -94,11 +106,11 @@ describe("cropTargetForRect", () => {
     expect(cropTargetForRect(pages, 0, { x: 0, y: 700, w: 800, h: 200 })?.pageIndex).toBe(0);
   });
 
-  it("falls back to the active page and clamps when the rectangle misses every page", () => {
-    const target = cropTargetForRect(pages, 2, { x: 10, y: 5000, w: 100, h: 100 });
-    expect(target?.pageIndex).toBe(2);
-    // y is clamped into page 2 rather than left far below it.
-    expect(target).toEqual({ pageIndex: 2, x: 10, y: 799, w: 100, h: 1 });
+  it("returns null when the rectangle misses every page", () => {
+    // Below the last page and to the right of the strip: no page should be
+    // cropped to a 1-pixel sliver.
+    expect(cropTargetForRect(pages, 2, { x: 10, y: 5000, w: 100, h: 100 })).toBeNull();
+    expect(cropTargetForRect(pages, 0, { x: 1000, y: 10, w: 100, h: 100 })).toBeNull();
   });
 
   it("never returns a zero-size crop", () => {
@@ -142,6 +154,29 @@ describe("cropTargetForRect", () => {
 
   it("returns null without pages", () => {
     expect(cropTargetForRect([], 0, { x: 0, y: 0, w: 10, h: 10 })).toBeNull();
+  });
+});
+
+describe("coversWholePage", () => {
+  const pages = [page(0, 0, 800), page(1, 800, 800)];
+
+  it("recognises a selection that covers the whole page", () => {
+    const target = cropTargetForRect(pages, 1, { x: 0, y: 800, w: 800, h: 800 });
+    expect(target).not.toBeNull();
+    expect(coversWholePage(target!, pages[1])).toBe(true);
+  });
+
+  it("recognises a selection that overshoots the page on every side", () => {
+    const target = cropTargetForRect(pages, 0, { x: -50, y: -50, w: 900, h: 900 });
+    expect(target).not.toBeNull();
+    expect(coversWholePage(target!, pages[0])).toBe(true);
+  });
+
+  it("does not treat a partial selection as the whole page", () => {
+    const target = cropTargetForRect(pages, 0, { x: 0, y: 0, w: 800, h: 799 });
+    expect(coversWholePage(target!, pages[0])).toBe(false);
+    const narrower = cropTargetForRect(pages, 0, { x: 0, y: 0, w: 799, h: 800 });
+    expect(coversWholePage(narrower!, pages[0])).toBe(false);
   });
 });
 
