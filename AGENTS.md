@@ -695,3 +695,25 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `/workspace/backups/translate-manga-pre-branch-cleanup-20261217.bundle`.
 - Версия не повышалась: `main` = `v1.5.0` (`fd8c4c2`), релиз v1.5.0 уже
   опубликован; новых изменений кода нет.
+
+## Crop: удаление всей страницы (2026-12-17, `main` после v1.5.0)
+
+- Дефект CROP-FULLPAGE-01: выделение всей страницы + «Удалить выделенное»
+  давало ошибку «Нельзя удалить всю страницу целиком». Инструмент обрезки
+  выглядел нерабочим.
+- `pages::delete_page_region` при `h >= page_height` теперь делегирует в
+  `delete_page`; frontend (`applyDeleteSelection`) при `coversWholePage`
+  вызывает `api.deletePage`. Документ из одной страницы удалить нельзя —
+  показывается понятное сообщение.
+- `lib/pageCrop.ts::cropTargetForRect` считает пересечение рамки со страницей
+  (а не сырые `w/h`) и возвращает `null`, если рамка не пересекает страницы.
+  Раньше промах давал кроп 1×1 на активной странице.
+- Тесты: Rust `delete_page_region_on_a_whole_page_deletes_that_page`,
+  `delete_page_region_whole_page_at_the_end_keeps_the_first_page`,
+  `delete_page_region_rejects_deleting_the_only_page`; frontend
+  `pageCrop.test.ts` (+`coversWholePage`).
+- GUI (Xvfb): полное выделение → «Удалить выделенное» → страниц 3→2,
+  Ctrl+Z → 3; частичная рамка → «Оставить выделенное» 400×600→250×300;
+  полоса 340×150 → страница 600→450, число страниц не меняется.
+  Скриншоты — `docs/acceptance-v1.5.1/`.
+- Подробности: `docs/CROP_FULL_PAGE_FIX.md`; реестр — CROP-FULLPAGE-01.

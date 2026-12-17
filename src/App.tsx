@@ -158,7 +158,7 @@ import {
   redoHistoryState,
   undoHistoryState,
 } from "./lib/history";
-import { cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
+import { coversWholePage, cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
 import { pageIndexAtViewportCenter } from "./lib/pageViewport";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
@@ -2059,15 +2059,6 @@ function EditorApp() {
     [notify, pages, runPageOp]
   );
 
-  const applyCrop = useCallback(() => {
-    const rect = activeCropRect();
-    if (!rect) {
-      notify("Задайте область обрезки на холсте");
-      return;
-    }
-    applyCropRect(rect, "Обрезка области");
-  }, [activeCropRect, applyCropRect, notify]);
-
   const applySelectionCrop = useCallback(() => {
     const rect = activeCropRect();
     if (!rect) {
@@ -2087,6 +2078,15 @@ function EditorApp() {
     const target = cropTargetForRect(pages, activePageRef.current, rect);
     if (!target) {
       notify("Не удалось определить страницу для удаления области");
+      return;
+    }
+    const page = pages[target.pageIndex];
+    if (page && coversWholePage(target, page)) {
+      if (pages.length < 2) {
+        notify("Нельзя удалить единственную страницу");
+        return;
+      }
+      void runPageOp("Удаление страницы", () => api.deletePage(target.pageIndex));
       return;
     }
     void runPageOp("Удаление выделенной области", () =>
@@ -6040,8 +6040,8 @@ function EditorApp() {
                         setCropRect={setCropRect}
                         cropAspect={cropAspect}
                         setCropAspect={setCropAspect}
-                        onApplyCrop={applyCrop}
                         onApplySelectionCrop={applySelectionCrop}
+                        onDeleteSelection={applyDeleteSelection}
                         onClearSelection={() => {
                           setCropRect(null);
                           setSelection(null);

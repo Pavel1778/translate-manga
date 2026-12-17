@@ -2889,7 +2889,64 @@ fn delete_page_region_removes_the_selection_and_keeps_the_rest() {
 }
 
 #[test]
-fn delete_page_region_rejects_deleting_the_whole_page() {
+fn delete_page_region_on_a_whole_page_deletes_that_page() {
+    // Selecting an entire page is an explicit "remove this page". It used to
+    // fail with "Нельзя удалить всю страницу целиком", which made the crop tool
+    // a dead end. The page table and the strip must both drop the page.
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let mut image = RgbImage::from_pixel(100, 200, Rgb([200, 0, 0]));
+    for y in 100..200 {
+        for x in 0..100 {
+            image.put_pixel(x, y, Rgb([0, 0, 200]));
+        }
+    }
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (out, infos) = pages::delete_page_region(&image, &pages, 0, 0, 0, 100, 100).unwrap();
+
+    assert_eq!(out.height(), 100, "only the second page survives");
+    assert_eq!(infos.len(), 1);
+    assert_eq!((infos[0].index, infos[0].y, infos[0].height), (0, 0, 100));
+    assert_eq!(out.get_pixel(50, 0).0, [0, 0, 200]);
+    assert_eq!(out.get_pixel(50, 99).0, [0, 0, 200]);
+}
+
+#[test]
+fn delete_page_region_whole_page_at_the_end_keeps_the_first_page() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let mut image = RgbImage::from_pixel(100, 200, Rgb([200, 0, 0]));
+    for y in 100..200 {
+        for x in 0..100 {
+            image.put_pixel(x, y, Rgb([0, 0, 200]));
+        }
+    }
+    let pages = vec![page(0, 0), page(1, 100)];
+    let (out, infos) = pages::delete_page_region(&image, &pages, 1, 0, 0, 100, 100).unwrap();
+
+    assert_eq!(out.height(), 100);
+    assert_eq!(infos.len(), 1);
+    assert_eq!(out.get_pixel(50, 50).0, [200, 0, 0]);
+}
+
+#[test]
+fn delete_page_region_rejects_deleting_the_only_page() {
     let page = |index: usize, y: u32| stitcher::PageInfo {
         index,
         name: format!("{:03}.jpg", index + 1),
@@ -2904,6 +2961,7 @@ fn delete_page_region_rejects_deleting_the_whole_page() {
     let pages = vec![page(0, 0)];
     let result = pages::delete_page_region(&image, &pages, 0, 0, 0, 100, 100);
     assert!(result.is_err());
+    assert!(result.unwrap_err().contains("единственную страницу"));
 }
 
 #[test]
