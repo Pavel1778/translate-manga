@@ -72,13 +72,40 @@ export function cropTargetForRect(
   const page = pages[pageIndex];
   if (!page) return null;
 
-  const localX = Math.max(0, rect.x);
-  const localY = Math.max(0, rect.y - page.y);
-  const x = Math.min(Math.round(localX), Math.max(0, page.width - 1));
-  const y = Math.min(Math.round(localY), Math.max(0, page.height - 1));
-  const w = Math.max(1, Math.min(Math.round(rect.w), page.width - x));
-  const h = Math.max(1, Math.min(Math.round(rect.h), page.height - y));
+  // Pages are stored left-aligned at x = 0. Use the intersection of the
+  // selection and the page, not the raw rectangle size: a drag that starts left
+  // of or above the page must not keep pixels the user never selected.
+  const pageLeft = 0;
+  const pageTop = page.y;
+  const left = Math.max(rect.x, pageLeft);
+  const top = Math.max(rect.y, pageTop);
+  const right = Math.min(rect.x + rect.w, pageLeft + page.width);
+  const bottom = Math.min(rect.y + rect.h, pageTop + page.height);
+  if (right <= left || bottom <= top) {
+    // The rectangle misses every page (e.g. coordinates typed outside the
+    // strip). A 1-pixel crop of an unrelated page is never the intent.
+    return null;
+  }
+
+  const x = Math.min(Math.round(left - pageLeft), Math.max(0, page.width - 1));
+  const y = Math.min(Math.round(top - pageTop), Math.max(0, page.height - 1));
+  const w = Math.max(1, Math.min(Math.round(right - pageLeft), page.width) - x);
+  const h = Math.max(1, Math.min(Math.round(bottom - pageTop), page.height) - y);
   return { pageIndex, x, y, w, h };
+}
+
+/**
+ * True when the page-local crop target covers the entire page. The delete-crop
+ * mode uses this to turn "delete the whole page" into a real page deletion
+ * instead of calling the region delete with an impossible band height.
+ */
+export function coversWholePage(target: CropTarget, page: PageInfo): boolean {
+  return (
+    target.x === 0 &&
+    target.y === 0 &&
+    target.w >= page.width &&
+    target.h >= page.height
+  );
 }
 
 /**

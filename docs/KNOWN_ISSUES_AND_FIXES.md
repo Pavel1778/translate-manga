@@ -1631,3 +1631,24 @@ Severity: S1 критично, S2 высоко, S3 средне, S4 низко.
 - **AUDIT-06 (P2):** режим агента был доступен для Gemini и давал ошибку.
 - **AUDIT-07 (P3):** ExportResultModal называл PNG «JPEG».
 Подробности и вердикт: `docs/FULL_APPLICATION_AUDIT_REPORT.md`.
+
+## 1.5.1-01. Crop: нельзя удалить всю страницу целиком
+
+- **ID:** CROP-FULLPAGE-01
+- **P:** P0 (инструмент обрезки не выполнял самое естественное действие)
+- **Проблема:** выделение всей страницы и «Удалить выделенное» давали ошибку
+  «Нельзя удалить всю страницу целиком — используйте «Удалить страницу»».
+- **Root cause:** `pages::delete_page_region` отклонял `h >= page_height`;
+  frontend всегда вызывал региональное удаление и не переключался на
+  `delete_page`; `cropTargetForRect` брал размер рамки вместо пересечения со
+  страницей и возвращал кроп 1×1, когда рамка не пересекала страницы.
+- **Исправление:** полное выделение делегируется в `delete_page` (backend) и в
+  `api.deletePage` (frontend); для одной страницы — понятный отказ;
+  `cropTargetForRect` считает пересечение и возвращает `null` при промахе;
+  добавлен `coversWholePage`.
+- **Тесты:** Rust `delete_page_region_on_a_whole_page_deletes_that_page`,
+  `delete_page_region_whole_page_at_the_end_keeps_the_first_page`,
+  `delete_page_region_rejects_deleting_the_only_page`; frontend
+  `pageCrop.test.ts` (полное выделение, пересечение, промах, `coversWholePage`).
+- **Документ:** `docs/CROP_FULL_PAGE_FIX.md`.
+- **Статус:** FIXED.
