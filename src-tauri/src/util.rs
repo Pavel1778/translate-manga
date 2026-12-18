@@ -59,7 +59,7 @@ pub fn value_str(value: &Value, key: &str, default: &str) -> String {
         .to_string()
 }
 
-pub fn blend_pixel(dst: &mut Rgb<u8>, color: [u8; 4]) {
+pub fn blend_rgb_bytes(dst: &mut [u8], color: [u8; 4]) {
     let alpha = color[3] as f32 / 255.0;
     if alpha <= 0.0 {
         return;
@@ -71,7 +71,11 @@ pub fn blend_pixel(dst: &mut Rgb<u8>, color: [u8; 4]) {
     }
 }
 
-pub fn blend_rgba(dst: &mut Rgba<u8>, color: [u8; 4]) {
+pub fn blend_pixel(dst: &mut Rgb<u8>, color: [u8; 4]) {
+    blend_rgb_bytes(&mut dst.0[..], color);
+}
+
+pub fn blend_rgba_bytes(dst: &mut [u8], color: [u8; 4]) {
     let src_a = color[3] as f32 / 255.0;
     if src_a <= 0.0 {
         return;
@@ -88,6 +92,10 @@ pub fn blend_rgba(dst: &mut Rgba<u8>, color: [u8; 4]) {
                 .clamp(0.0, 255.0) as u8;
     }
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+}
+
+pub fn blend_rgba(dst: &mut Rgba<u8>, color: [u8; 4]) {
+    blend_rgba_bytes(&mut dst.0[..], color);
 }
 
 pub fn crop_clamped(image: &RgbImage, x: i32, y: i32, width: u32, height: u32) -> RgbImage {

@@ -1,4 +1,4 @@
-use crate::util::{blend_pixel, crop_clamped, luma, parse_color};
+use crate::util::{blend_pixel, crop_clamped, parse_color};
 use image::{Rgb, RgbImage};
 
 pub struct Patch {
@@ -119,23 +119,33 @@ pub fn brush_stroke(
     let (mask_size, mask) = brush_mask(diameter, hardness);
     let base_color = parse_color(color, 255);
     let mask_half = mask_size as i32 / 2;
+    let mask_side = mask_size as usize;
+    let patch_stride = width as usize * 3;
+    let patch_raw = patch.as_mut();
 
     for stamp in stamps(points, (diameter * 0.12).max(1.0)) {
-        let center_x = stamp[0].round() as i32;
-        let center_y = stamp[1].round() as i32;
-        for mask_y in 0..mask_size as i32 {
-            for mask_x in 0..mask_size as i32 {
-                let alpha = mask[(mask_y as u32 * mask_size + mask_x as u32) as usize] * opacity;
+        let mask_left = stamp[0].round() as i32 - mask_half;
+        let mask_top = stamp[1].round() as i32 - mask_half;
+        // Clip the stamp to the patch once instead of testing every mask pixel.
+        let start_x = (x0 as i32 - mask_left).max(0);
+        let end_x = (x0 as i32 + width as i32 - mask_left).min(mask_size as i32);
+        let start_y = (y0 as i32 - mask_top).max(0);
+        let end_y = (y0 as i32 + height as i32 - mask_top).min(mask_size as i32);
+        if start_x >= end_x || start_y >= end_y {
+            continue;
+        }
+        for mask_y in start_y..end_y {
+            let py = (mask_top + mask_y - y0 as i32) as usize;
+            let mask_row = mask_y as usize * mask_side;
+            for mask_x in start_x..end_x {
+                let alpha = mask[mask_row + mask_x as usize] * opacity;
                 if alpha <= 0.002 {
                     continue;
                 }
-                let px = center_x - mask_half + mask_x - x0 as i32;
-                let py = center_y - mask_half + mask_y - y0 as i32;
-                if px < 0 || py < 0 || px >= width as i32 || py >= height as i32 {
-                    continue;
-                }
-                blend_pixel(
-                    patch.get_pixel_mut(px as u32, py as u32),
+                let px = (mask_left + mask_x - x0 as i32) as usize;
+                let offset = py * patch_stride + px * 3;
+                crate::util::blend_rgb_bytes(
+                    &mut patch_raw[offset..offset + 3],
                     [
                         base_color[0],
                         base_color[1],
@@ -185,35 +195,54 @@ pub fn stamp_stroke(
     let snapshot = crop_clamped(image, sx0 as i32, sy0 as i32, sx1 - sx0, sy1 - sy0);
     let (mask_size, mask) = brush_mask(diameter, 0.92);
     let mask_half = mask_size as i32 / 2;
+    let mask_side = mask_size as usize;
+    let offset_x = offset[0].round() as i32;
+    let offset_y = offset[1].round() as i32;
+    let snapshot_width = snapshot.width() as i32;
+    let snapshot_height = snapshot.height() as i32;
+    let patch_stride = width as usize * 3;
+    let snapshot_stride = snapshot.width() as usize * 3;
+    let patch_raw = patch.as_mut();
+    let snapshot_raw = snapshot.as_raw();
 
     for stamp in stamps(points, (diameter * 0.25).max(1.0)) {
-        let dest_center_x = stamp[0].round() as i32;
-        let dest_center_y = stamp[1].round() as i32;
-        for mask_y in 0..mask_size as i32 {
-            for mask_x in 0..mask_size as i32 {
-                let alpha = mask[(mask_y as u32 * mask_size + mask_x as u32) as usize];
+        let mask_left = stamp[0].round() as i32 - mask_half;
+        let mask_top = stamp[1].round() as i32 - mask_half;
+        // Intersect the destination patch and the shifted source snapshot once
+        // per stamp instead of bounds-checking every mask pixel twice.
+        let start_x = (x0 as i32 - mask_left)
+            .max(sx0 as i32 - offset_x - mask_left)
+            .max(0);
+        let end_x = (x0 as i32 + width as i32 - mask_left)
+            .min(sx0 as i32 + snapshot_width - offset_x - mask_left)
+            .min(mask_size as i32);
+        let start_y = (y0 as i32 - mask_top)
+            .max(sy0 as i32 - offset_y - mask_top)
+            .max(0);
+        let end_y = (y0 as i32 + height as i32 - mask_top)
+            .min(sy0 as i32 + snapshot_height - offset_y - mask_top)
+            .min(mask_size as i32);
+        if start_x >= end_x || start_y >= end_y {
+            continue;
+        }
+        for mask_y in start_y..end_y {
+            let ly = (mask_top + mask_y - y0 as i32) as usize;
+            let source_y = (mask_top + mask_y + offset_y - sy0 as i32) as usize;
+            let mask_row = mask_y as usize * mask_side;
+            let patch_row = ly * patch_stride;
+            let source_row = source_y * snapshot_stride;
+            for mask_x in start_x..end_x {
+                let alpha = mask[mask_row + mask_x as usize];
                 if alpha <= 0.002 {
                     continue;
                 }
-                let px = dest_center_x - mask_half + mask_x;
-                let py = dest_center_y - mask_half + mask_y;
-                let lx = px - x0 as i32;
-                let ly = py - y0 as i32;
-                if lx < 0 || ly < 0 || lx >= width as i32 || ly >= height as i32 {
-                    continue;
-                }
-                let src_x = px + offset[0].round() as i32 - sx0 as i32;
-                let src_y = py + offset[1].round() as i32 - sy0 as i32;
-                if src_x < 0
-                    || src_y < 0
-                    || src_x >= snapshot.width() as i32
-                    || src_y >= snapshot.height() as i32
-                {
-                    continue;
-                }
-                let sample = *snapshot.get_pixel(src_x as u32, src_y as u32);
-                blend_pixel(
-                    patch.get_pixel_mut(lx as u32, ly as u32),
+                let lx = (mask_left + mask_x - x0 as i32) as usize;
+                let source_x = (mask_left + mask_x + offset_x - sx0 as i32) as usize;
+                let source_offset = source_row + source_x * 3;
+                let sample = &snapshot_raw[source_offset..source_offset + 3];
+                let patch_offset = patch_row + lx * 3;
+                crate::util::blend_rgb_bytes(
+                    &mut patch_raw[patch_offset..patch_offset + 3],
                     [
                         sample[0],
                         sample[1],
@@ -236,39 +265,51 @@ pub fn stamp_stroke(
 }
 
 fn text_mask(image: &RgbImage, sensitivity: f32, dilate: u32) -> Vec<u8> {
-    let (width, height) = (image.width(), image.height());
+    let (width, height) = (image.width() as usize, image.height() as usize);
     let blurred = image::imageops::blur(image, 6.0);
-    let mut mask = vec![0u8; (width * height) as usize];
+    let mut mask = vec![0u8; width * height];
     let mut count = 0usize;
-    for y in 0..height {
-        for x in 0..width {
-            let original = image.get_pixel(x, y);
-            let background = blurred.get_pixel(x, y);
-            if (luma(original) - luma(background)).abs() > sensitivity {
-                mask[(y * width + x) as usize] = 255;
-                count += 1;
-            }
+    let original_raw = image.as_raw();
+    let blurred_raw = blurred.as_raw();
+    for (index, mask_value) in mask.iter_mut().enumerate() {
+        let offset = index * 3;
+        let original = 0.299 * original_raw[offset] as f32
+            + 0.587 * original_raw[offset + 1] as f32
+            + 0.114 * original_raw[offset + 2] as f32;
+        let background = 0.299 * blurred_raw[offset] as f32
+            + 0.587 * blurred_raw[offset + 1] as f32
+            + 0.114 * blurred_raw[offset + 2] as f32;
+        if (original - background).abs() > sensitivity {
+            *mask_value = 255;
+            count += 1;
         }
     }
     let total = (width * height) as f32;
     if total > 0.0 && count as f32 / total > 0.9 {
-        return vec![255; (width * height) as usize];
+        return vec![255; width * height];
     }
-    let mut dilated = mask.clone();
-    let grow = dilate.clamp(1, 6) as i32;
-    for y in 0..height as i32 {
-        for x in 0..width as i32 {
-            if mask[(y as u32 * width + x as u32) as usize] == 0 {
-                continue;
+
+    // Square dilation as two 1-D passes: (2*grow+1) checks per pixel instead of
+    // the full (2*grow+1)^2 neighbourhood.
+    let grow = dilate.clamp(1, 6) as usize;
+    let mut horizontal = vec![0u8; width * height];
+    for y in 0..height {
+        let row = y * width;
+        for x in 0..width {
+            let start = x.saturating_sub(grow);
+            let end = (x + grow + 1).min(width);
+            if mask[row + start..row + end].iter().any(|value| *value != 0) {
+                horizontal[row + x] = 255;
             }
-            for dy in -grow..=grow {
-                for dx in -grow..=grow {
-                    let nx = x + dx;
-                    let ny = y + dy;
-                    if nx >= 0 && ny >= 0 && nx < width as i32 && ny < height as i32 {
-                        dilated[(ny as u32 * width + nx as u32) as usize] = 255;
-                    }
-                }
+        }
+    }
+    let mut dilated = vec![0u8; width * height];
+    for y in 0..height {
+        let start = y.saturating_sub(grow);
+        let end = (y + grow + 1).min(height);
+        for x in 0..width {
+            if (start..end).any(|row| horizontal[row * width + x] != 0) {
+                dilated[y * width + x] = 255;
             }
         }
     }
@@ -280,39 +321,41 @@ fn text_mask(image: &RgbImage, sensitivity: f32, dilate: u32) -> Vec<u8> {
 /// are painted with that colour instead, which is what a white bubble needs.
 fn flatten_uniform_background(patch: &mut RgbImage, mask: &[u8]) {
     let (width, height) = (patch.width() as usize, patch.height() as usize);
+    let count = width * height;
     let mut sum = [0f64; 3];
-    let mut count = 0f64;
-    for y in 0..height {
-        for x in 0..width {
-            if mask.get(y * width + x).copied().unwrap_or(0) != 0 {
-                continue;
-            }
-            let pixel = patch.get_pixel(x as u32, y as u32);
-            for channel in 0..3 {
-                sum[channel] += pixel[channel] as f64;
-            }
-            count += 1.0;
+    let mut samples = 0f64;
+    let raw = patch.as_raw();
+    for index in 0..count {
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            continue;
         }
+        let offset = index * 3;
+        for channel in 0..3 {
+            sum[channel] += raw[offset + channel] as f64;
+        }
+        samples += 1.0;
     }
-    if count < 10.0 {
+    if samples < 10.0 {
         return;
     }
     let mean = [
-        (sum[0] / count) as u8,
-        (sum[1] / count) as u8,
-        (sum[2] / count) as u8,
+        (sum[0] / samples) as u8,
+        (sum[1] / samples) as u8,
+        (sum[2] / samples) as u8,
     ];
     let mean_luma = 0.299 * mean[0] as f64 + 0.587 * mean[1] as f64 + 0.114 * mean[2] as f64;
     if mean_luma < 205.0 {
         return;
     }
-    for y in 0..height {
-        for x in 0..width {
-            if mask.get(y * width + x).copied().unwrap_or(0) == 0 {
-                continue;
-            }
-            patch.put_pixel(x as u32, y as u32, Rgb(mean));
+    let raw = patch.as_mut();
+    for index in 0..count {
+        if mask.get(index).copied().unwrap_or(0) == 0 {
+            continue;
         }
+        let offset = index * 3;
+        raw[offset] = mean[0];
+        raw[offset + 1] = mean[1];
+        raw[offset + 2] = mean[2];
     }
 }
 
@@ -455,92 +498,88 @@ pub fn inpaint_patch(image: &RgbImage, mask: &[u8], method: &str) -> RgbImage {
     let count = width * height;
     let mut buffer = vec![0f32; count * 3];
     let mut known = vec![false; count];
+    let mut unknown: Vec<usize> = Vec::new();
     let mut known_count = 0usize;
-    for y in 0..height {
-        for x in 0..width {
-            let index = y * width + x;
-            let pixel = image.get_pixel(x as u32, y as u32);
-            buffer[index * 3] = pixel[0] as f32;
-            buffer[index * 3 + 1] = pixel[1] as f32;
-            buffer[index * 3 + 2] = pixel[2] as f32;
-            known[index] = mask.get(index).copied().unwrap_or(0) == 0;
-            if known[index] {
-                known_count += 1;
-            }
+    for (index, (chunk, pixel)) in image
+        .as_raw()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(buffer.as_chunks_mut::<3>().0.iter_mut())
+        .enumerate()
+    {
+        pixel[0] = chunk[0] as f32;
+        pixel[1] = chunk[1] as f32;
+        pixel[2] = chunk[2] as f32;
+        let is_known = mask.get(index).copied().unwrap_or(0) == 0;
+        known[index] = is_known;
+        if is_known {
+            known_count += 1;
+        } else {
+            unknown.push(index);
         }
     }
 
     if known_count == 0 {
-        let mut output = RgbImage::new(width as u32, height as u32);
-        for pixel in output.pixels_mut() {
-            *pixel = Rgb([238, 238, 238]);
-        }
-        return output;
+        return RgbImage::from_pixel(width as u32, height as u32, Rgb([238, 238, 238]));
     }
 
     fill_pyramid(&mut buffer, &mut known, width, height, 0);
 
     let iterations = if method == "ns" { 90 } else { 45 };
     for _ in 0..iterations {
-        for y in 0..height {
-            for x in 0..width {
-                let index = y * width + x;
-                if known[index] {
-                    continue;
+        for &index in &unknown {
+            let x = index % width;
+            let y = index / width;
+            let mut sum = [0f32; 3];
+            let mut neighbours = 0f32;
+            if x > 0 {
+                let other = index - 1;
+                for channel in 0..3 {
+                    sum[channel] += buffer[other * 3 + channel];
                 }
-                let mut sum = [0f32; 3];
-                let mut neighbours = 0f32;
-                if x > 0 {
-                    let other = index - 1;
-                    for channel in 0..3 {
-                        sum[channel] += buffer[other * 3 + channel];
-                    }
-                    neighbours += 1.0;
+                neighbours += 1.0;
+            }
+            if x + 1 < width {
+                let other = index + 1;
+                for channel in 0..3 {
+                    sum[channel] += buffer[other * 3 + channel];
                 }
-                if x + 1 < width {
-                    let other = index + 1;
-                    for channel in 0..3 {
-                        sum[channel] += buffer[other * 3 + channel];
-                    }
-                    neighbours += 1.0;
+                neighbours += 1.0;
+            }
+            if y > 0 {
+                let other = index - width;
+                for channel in 0..3 {
+                    sum[channel] += buffer[other * 3 + channel];
                 }
-                if y > 0 {
-                    let other = index - width;
-                    for channel in 0..3 {
-                        sum[channel] += buffer[other * 3 + channel];
-                    }
-                    neighbours += 1.0;
+                neighbours += 1.0;
+            }
+            if y + 1 < height {
+                let other = index + width;
+                for channel in 0..3 {
+                    sum[channel] += buffer[other * 3 + channel];
                 }
-                if y + 1 < height {
-                    let other = index + width;
-                    for channel in 0..3 {
-                        sum[channel] += buffer[other * 3 + channel];
-                    }
-                    neighbours += 1.0;
-                }
-                if neighbours > 0.0 {
-                    for channel in 0..3 {
-                        buffer[index * 3 + channel] = sum[channel] / neighbours;
-                    }
+                neighbours += 1.0;
+            }
+            if neighbours > 0.0 {
+                for channel in 0..3 {
+                    buffer[index * 3 + channel] = sum[channel] / neighbours;
                 }
             }
         }
     }
 
     let mut output = RgbImage::new(width as u32, height as u32);
-    for y in 0..height {
-        for x in 0..width {
-            let index = y * width + x;
-            output.put_pixel(
-                x as u32,
-                y as u32,
-                Rgb([
-                    buffer[index * 3].round().clamp(0.0, 255.0) as u8,
-                    buffer[index * 3 + 1].round().clamp(0.0, 255.0) as u8,
-                    buffer[index * 3 + 2].round().clamp(0.0, 255.0) as u8,
-                ]),
-            );
-        }
+    for (index, pixel) in output
+        .as_mut()
+        .as_chunks_mut::<3>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
+        pixel[0] = buffer[index * 3].round().clamp(0.0, 255.0) as u8;
+        pixel[1] = buffer[index * 3 + 1].round().clamp(0.0, 255.0) as u8;
+        pixel[2] = buffer[index * 3 + 2].round().clamp(0.0, 255.0) as u8;
     }
     output
 }
@@ -681,57 +720,70 @@ pub fn fill_flood(
     if x < 0 || y < 0 || x as u32 >= image.width() || y as u32 >= image.height() {
         return None;
     }
-    let width = image.width();
-    let height = image.height();
+    let width = image.width() as usize;
+    let height = image.height() as usize;
     let target = *image.get_pixel(x as u32, y as u32);
     let tolerance = tolerance as i32;
-    let mut visited = vec![false; (width * height) as usize];
-    let mut stack = vec![(x, y)];
+    let raw = image.as_raw();
+    let start = y as usize * width + x as usize;
+    let mut visited = vec![0u8; width * height];
+    visited[start] = 1;
+    let mut stack: Vec<u32> = vec![start as u32];
+    let mut mask: Vec<u32> = Vec::new();
     let mut min_x = x;
     let mut min_y = y;
     let mut max_x = x;
     let mut max_y = y;
-    let mut mask = Vec::new();
-    while let Some((px, py)) = stack.pop() {
-        if px < 0 || py < 0 || px as u32 >= width || py as u32 >= height {
-            continue;
+
+    while let Some(index) = stack.pop() {
+        let px = index as usize % width;
+        let py = index as usize / width;
+        mask.push(index);
+        let px_i = px as i32;
+        let py_i = py as i32;
+        min_x = min_x.min(px_i);
+        min_y = min_y.min(py_i);
+        max_x = max_x.max(px_i);
+        max_y = max_y.max(py_i);
+        for (nx, ny) in [
+            (px_i + 1, py_i),
+            (px_i - 1, py_i),
+            (px_i, py_i + 1),
+            (px_i, py_i - 1),
+        ] {
+            if nx < 0 || ny < 0 || nx as usize >= width || ny as usize >= height {
+                continue;
+            }
+            let neighbour = ny as usize * width + nx as usize;
+            if visited[neighbour] != 0 {
+                continue;
+            }
+            visited[neighbour] = 1;
+            let offset = neighbour * 3;
+            let distance = (raw[offset] as i32 - target[0] as i32)
+                .abs()
+                .max((raw[offset + 1] as i32 - target[1] as i32).abs())
+                .max((raw[offset + 2] as i32 - target[2] as i32).abs());
+            if distance <= tolerance {
+                stack.push(neighbour as u32);
+            }
         }
-        let index = py as usize * width as usize + px as usize;
-        if visited[index] {
-            continue;
-        }
-        let pixel = image.get_pixel(px as u32, py as u32);
-        let distance = (pixel[0] as i32 - target[0] as i32)
-            .abs()
-            .max((pixel[1] as i32 - target[1] as i32).abs())
-            .max((pixel[2] as i32 - target[2] as i32).abs());
-        if distance > tolerance {
-            continue;
-        }
-        visited[index] = true;
-        mask.push((px as u32, py as u32));
-        min_x = min_x.min(px);
-        min_y = min_y.min(py);
-        max_x = max_x.max(px);
-        max_y = max_y.max(py);
-        stack.push((px + 1, py));
-        stack.push((px - 1, py));
-        stack.push((px, py + 1));
-        stack.push((px, py - 1));
     }
-    if mask.is_empty() {
-        return None;
-    }
+
     let patch_width = (max_x - min_x + 1) as u32;
     let patch_height = (max_y - min_y + 1) as u32;
     let before = crop_clamped(image, min_x, min_y, patch_width, patch_height);
     let mut patch = before.clone();
     let fill = parse_color(color, 255);
-    for (px, py) in mask {
-        blend_pixel(
-            patch.get_pixel_mut(px - min_x as u32, py - min_y as u32),
-            fill,
-        );
+    let stride = patch_width as usize * 3;
+    let patch_raw = patch.as_mut();
+    for index in mask {
+        let px = index as usize % width;
+        let py = index as usize / width;
+        let lx = px as i32 - min_x;
+        let ly = py as i32 - min_y;
+        let offset = ly as usize * stride + lx as usize * 3;
+        crate::util::blend_rgb_bytes(&mut patch_raw[offset..offset + 3], fill);
     }
     image::imageops::replace(image, &patch, min_x as i64, min_y as i64);
     let after = crop_clamped(image, min_x, min_y, patch_width, patch_height);
@@ -791,5 +843,30 @@ mod extra_tests {
         tolerant.put_pixel(5, 5, Rgb([110, 110, 110]));
         fill_flood(&mut tolerant, 0, 0, "#00ff00", 20).unwrap();
         assert_eq!(tolerant.get_pixel(5, 5), &Rgb([0, 255, 0]));
+    }
+
+    #[test]
+    fn stamp_stroke_copies_from_the_offset_source() {
+        let mut image = RgbImage::new(40, 40);
+        for y in 0..40 {
+            for x in 0..40 {
+                image.put_pixel(
+                    x,
+                    y,
+                    if x < 20 {
+                        Rgb([200, 0, 0])
+                    } else {
+                        Rgb([0, 0, 200])
+                    },
+                );
+            }
+        }
+        let patch = stamp_stroke(&mut image, &[[10.0, 10.0]], [30.0, 10.0], 8.0).unwrap();
+        // bbox around (10,10) with radius 4 + 2 → x0/y0 = 4, so the centre is
+        // at (6,6) inside the patch.
+        let centre = patch.after.get_pixel(6, 6);
+        assert!(centre[2] > 150, "centre should come from the blue source");
+        assert!(centre[0] < 80);
+        assert_eq!(image.get_pixel(10, 10)[2], centre[2]);
     }
 }
