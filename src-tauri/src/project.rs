@@ -97,21 +97,46 @@ pub fn save_project(
 
     let clean_path = directory.join("clean.png");
     let clean_temporary = directory.join("clean.tmp.png");
-    // Lossless, but with the fast deflate level: the adaptive default spent
-    // ~5 s compressing a full chapter while the fast level is ~10x quicker.
-    let mut clean_png: Vec<u8> = Vec::new();
-    image::codecs::png::PngEncoder::new_with_quality(
-        &mut clean_png,
-        image::codecs::png::CompressionType::Fast,
-        image::codecs::png::FilterType::Sub,
-    )
-    .write_image(
-        clean.as_raw(),
-        clean.width(),
-        clean.height(),
-        image::ExtendedColorType::Rgb8,
-    )
-    .map_err(|error| format!("Не удалось закодировать clean.png: {error}"))?;
+    let original_path = directory.join("original.jpg");
+    let original_hash = image_hash(original);
+    // The original layer is lossy JPEG; re-encoding it on every save degrades
+    // it even when no page operation touched it. Keep the existing file when
+    // the pixels are identical.
+    let reuse_original =
+        original_path.is_file() && previous_original_hash(&directory) == Some(original_hash);
+
+    // Encode both layers in parallel. clean.png is lossless with the fast
+    // deflate level; original.jpg is only re-encoded when its pixels changed.
+    let encode_clean = || -> Result<Vec<u8>, String> {
+        let mut bytes: Vec<u8> = Vec::new();
+        image::codecs::png::PngEncoder::new_with_quality(
+            &mut bytes,
+            image::codecs::png::CompressionType::Fast,
+            image::codecs::png::FilterType::Sub,
+        )
+        .write_image(
+            clean.as_raw(),
+            clean.width(),
+            clean.height(),
+            image::ExtendedColorType::Rgb8,
+        )
+        .map_err(|error| format!("Не удалось закодировать clean.png: {error}"))?;
+        Ok(bytes)
+    };
+    let encode_original = || -> Result<Vec<u8>, String> {
+        let mut bytes: Vec<u8> = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 88)
+            .encode_image(original)
+            .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
+        Ok(bytes)
+    };
+    let (clean_png, original_jpeg) = if reuse_original {
+        (encode_clean()?, None)
+    } else {
+        let (clean_bytes, original_bytes) = rayon::join(encode_clean, encode_original);
+        (clean_bytes?, Some(original_bytes?))
+    };
+
     let mut clean_file = File::create(&clean_temporary)
         .map_err(|error| format!("Не удалось создать clean.png: {error}"))?;
     clean_file
@@ -122,21 +147,15 @@ pub fn save_project(
         .map_err(|error| format!("Не удалось синхронизировать clean.png: {error}"))?;
     drop(clean_file);
 
-    let original_path = directory.join("original.jpg");
-    let original_hash = image_hash(original);
-    // The original layer is lossy JPEG; re-encoding it on every save degrades
-    // it even when no page operation touched it. Keep the existing file when
-    // the pixels are identical.
-    let reuse_original =
-        original_path.is_file() && previous_original_hash(&directory) == Some(original_hash);
-    if !reuse_original {
+    if let Some(jpeg) = original_jpeg {
         let original_temporary = directory.join("original.tmp.jpg");
-        let file = File::create(&original_temporary)
+        let mut file = File::create(&original_temporary)
             .map_err(|error| format!("Не удалось создать original.jpg: {error}"))?;
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 88);
-        encoder
-            .encode_image(original)
-            .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
+        file.write_all(&jpeg)
+            .map_err(|error| format!("Не удалось записать original.jpg: {error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("Не удалось синхронизировать original.jpg: {error}"))?;
+        drop(file);
         std::fs::rename(&original_temporary, &original_path)
             .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
     }

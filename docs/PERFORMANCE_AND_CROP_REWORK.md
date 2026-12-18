@@ -342,3 +342,10 @@ the production key belongs to the release owner and is never generated here).
 - Peak memory grows with chapter size: a 297 MP strip needs a few GB for two
   layers plus the undo snapshot. Very long chapters are still bounded by
   `MAX_HISTORY_BYTES` and the 600 MP import ceiling.
+
+## Актуальный обзор (2026-12-17)
+
+Новый профиль горячих путей, изменения по модулям и замеры «до/после» —
+`docs/RUST_PERFORMANCE_REVIEW.md`. Ключевые цифры на 20 страницах:
+end-to-end `crop_page` 435→247 мс, undo 346→216 мс, экспорт PNG 949→120 мс,
+тайлы 6,7→1,2 мс.
