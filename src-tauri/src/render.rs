@@ -1,6 +1,8 @@
-use crate::util::{blend_rgba, parse_color, value_bool, value_f32, value_str, value_u32};
+use crate::util::{
+    blend_rgba, blend_rgba_bytes, parse_color, value_bool, value_f32, value_str, value_u32,
+};
 use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont};
-use image::{Rgba, RgbaImage};
+use image::RgbaImage;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -737,10 +739,17 @@ fn rotate_rgba(source: &RgbaImage, angle_degrees: f32) -> RgbaImage {
     let ncx = new_width as f32 / 2.0;
     let ncy = new_height as f32 / 2.0;
 
+    let source_raw = source.as_raw();
+    let source_stride = source.width() as usize * 4;
+    let output_stride = new_width as usize * 4;
+    let max_x = source.width().saturating_sub(1);
+    let max_y = source.height().saturating_sub(1);
+    let output_raw = output.as_mut();
     for y in 0..new_height {
+        let dy = y as f32 + 0.5 - ncy;
+        let row = y as usize * output_stride;
         for x in 0..new_width {
             let dx = x as f32 + 0.5 - ncx;
-            let dy = y as f32 + 0.5 - ncy;
             let sx = cos * dx + sin * dy + cx - 0.5;
             let sy = -sin * dx + cos * dy + cy - 0.5;
             if sx < 0.0 || sy < 0.0 || sx >= width - 1.0 || sy >= height - 1.0 {
@@ -750,42 +759,55 @@ fn rotate_rgba(source: &RgbaImage, angle_degrees: f32) -> RgbaImage {
             let y0 = sy.floor() as u32;
             let fx = sx - x0 as f32;
             let fy = sy - y0 as f32;
-            let p00 = source.get_pixel(x0, y0);
-            let p10 = source.get_pixel((x0 + 1).min(source.width() - 1), y0);
-            let p01 = source.get_pixel(x0, (y0 + 1).min(source.height() - 1));
-            let p11 = source.get_pixel(
-                (x0 + 1).min(source.width() - 1),
-                (y0 + 1).min(source.height() - 1),
-            );
-            let mut pixel = Rgba([0u8; 4]);
+            let x1 = (x0 + 1).min(max_x);
+            let y1 = (y0 + 1).min(max_y);
+            let p00 = y0 as usize * source_stride + x0 as usize * 4;
+            let p10 = y0 as usize * source_stride + x1 as usize * 4;
+            let p01 = y1 as usize * source_stride + x0 as usize * 4;
+            let p11 = y1 as usize * source_stride + x1 as usize * 4;
+            let target = row + x as usize * 4;
             for channel in 0..4 {
-                let top = p00[channel] as f32 * (1.0 - fx) + p10[channel] as f32 * fx;
-                let bottom = p01[channel] as f32 * (1.0 - fx) + p11[channel] as f32 * fx;
-                pixel[channel] = (top * (1.0 - fy) + bottom * fy).round() as u8;
+                let top = source_raw[p00 + channel] as f32 * (1.0 - fx)
+                    + source_raw[p10 + channel] as f32 * fx;
+                let bottom = source_raw[p01 + channel] as f32 * (1.0 - fx)
+                    + source_raw[p11 + channel] as f32 * fx;
+                output_raw[target + channel] = (top * (1.0 - fy) + bottom * fy).round() as u8;
             }
-            output.put_pixel(x, y, pixel);
         }
     }
     output
 }
 
 fn blend_layer(target: &mut RgbaImage, layer: &RgbaImage, dx: i32, dy: i32) {
-    for y in 0..layer.height() as i32 {
-        let ty = dy + y;
-        if ty < 0 || ty >= target.height() as i32 {
-            continue;
-        }
-        for x in 0..layer.width() as i32 {
-            let tx = dx + x;
-            if tx < 0 || tx >= target.width() as i32 {
+    let sx0 = (-dx).max(0).min(layer.width() as i32) as u32;
+    let sx1 = (target.width() as i32 - dx).clamp(0, layer.width() as i32) as u32;
+    let sy0 = (-dy).max(0).min(layer.height() as i32) as u32;
+    let sy1 = (target.height() as i32 - dy).clamp(0, layer.height() as i32) as u32;
+    if sx0 >= sx1 || sy0 >= sy1 {
+        return;
+    }
+    let copy_width = (sx1 - sx0) as usize;
+    let layer_stride = layer.width() as usize * 4;
+    let target_stride = target.width() as usize * 4;
+    let source = layer.as_raw();
+    let destination = target.as_mut();
+    for sy in sy0..sy1 {
+        let ty = (dy + sy as i32) as usize;
+        let tx = (dx + sx0 as i32) as usize;
+        let from = sy as usize * layer_stride + sx0 as usize * 4;
+        let to = ty * target_stride + tx * 4;
+        let source_row = &source[from..from + copy_width * 4];
+        let target_row = &mut destination[to..to + copy_width * 4];
+        for (pixel, target_pixel) in source_row
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(target_row.as_chunks_mut::<4>().0)
+        {
+            if pixel[3] == 0 {
                 continue;
             }
-            let source = *layer.get_pixel(x as u32, y as u32);
-            if source[3] == 0 {
-                continue;
-            }
-            let target_pixel = target.get_pixel_mut(tx as u32, ty as u32);
-            blend_rgba(target_pixel, source.0);
+            blend_rgba_bytes(target_pixel, *pixel);
         }
     }
 }

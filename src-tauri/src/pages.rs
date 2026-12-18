@@ -166,18 +166,6 @@ fn build_strip(source: &RgbImage, parts: &[StripPart], width: u32) -> RgbImage {
     RgbImage::from_raw(width, total, out).expect("strip buffer matches dimensions")
 }
 
-fn stack_vertical(parts: &[RgbImage], gap: u32, width: u32) -> RgbImage {
-    let height = parts.iter().map(|part| part.height()).sum::<u32>()
-        + gap * parts.len().saturating_sub(1) as u32;
-    let mut canvas = RgbImage::from_pixel(width, height.max(1), WHITE);
-    let mut offset = 0i64;
-    for part in parts {
-        image::imageops::replace(&mut canvas, part, 0, offset);
-        offset += part.height() as i64 + gap as i64;
-    }
-    canvas
-}
-
 fn stack_horizontal(parts: &[RgbImage], gap: u32) -> RgbImage {
     let width = parts.iter().map(|part| part.width()).sum::<u32>()
         + gap * parts.len().saturating_sub(1) as u32;
@@ -718,15 +706,38 @@ pub fn merge_pages(
     let first = sorted[0];
     let last = *sorted.last().unwrap();
     let width = image.width();
-    let pages: Vec<RgbImage> = infos[first..=last]
-        .iter()
-        .map(|info| page_region(image, info))
-        .collect();
-    let merged = match axis {
-        MergeAxis::Vertical => stack_vertical(&pages, gap, width),
+    // A vertical merge only needs the source pages in reading order: copy their
+    // spans straight into the new strip instead of materialising every page and
+    // stacking them again. A horizontal merge really does need new pixels.
+    let (merged, merged_parts, merged_height) = match axis {
+        MergeAxis::Vertical => {
+            let mut merged_parts: Vec<StripPart> = Vec::new();
+            let mut merged_height = 0u32;
+            for (position, info) in infos[first..=last].iter().enumerate() {
+                if position > 0 && gap > 0 {
+                    merged_parts.push(StripPart::Block(PageBlock {
+                        image: RgbImage::from_pixel(width, gap, WHITE),
+                    }));
+                    merged_height += gap;
+                }
+                let (top, bottom) = page_bounds(image, info);
+                merged_parts.push(StripPart::Span(StripSpan {
+                    source_y: top,
+                    height: bottom - top,
+                }));
+                merged_height += bottom - top;
+            }
+            (None, merged_parts, merged_height)
+        }
         MergeAxis::Horizontal => {
+            let pages: Vec<RgbImage> = infos[first..=last]
+                .iter()
+                .map(|info| page_region(image, info))
+                .collect();
             let joined = stack_horizontal(&pages, gap);
-            center_in_width(joined, width)
+            let merged = center_in_width(joined, width);
+            let height = merged.height();
+            (Some(merged), Vec::new(), height)
         }
     };
 
@@ -751,7 +762,6 @@ pub fn merge_pages(
             previous.name.clone(),
         ));
     }
-    let merged_height = merged.height();
     new_infos.push(page_info_like(
         &infos[first],
         span_top,
@@ -759,7 +769,11 @@ pub fn merge_pages(
         width,
         derived_name(&infos[first], "_merged"),
     ));
-    parts.push(StripPart::Block(PageBlock { image: merged }));
+    if let Some(merged) = merged {
+        parts.push(StripPart::Block(PageBlock { image: merged }));
+    } else {
+        parts.extend(merged_parts);
+    }
     let offset = span_top + merged_height;
     if span_bottom < image.height() {
         parts.push(StripPart::Span(StripSpan {
@@ -1147,19 +1161,27 @@ pub fn page_thumbnail_rgba(
 
     let stride = image.width() as usize * 3;
     let raw = image.as_raw();
+    let rows: Vec<(usize, usize)> = (0..thumb_h)
+        .map(|out_y| {
+            let start =
+                (out_y as u64 * source_height as u64 / thumb_h as u64) as usize + top as usize;
+            let end = ((out_y as u64 + 1) * source_height as u64).div_ceil(thumb_h as u64) as usize
+                + top as usize;
+            (start, end.max(start + 1).min(image.height() as usize))
+        })
+        .collect();
+    let columns: Vec<(usize, usize)> = (0..thumb_w)
+        .map(|out_x| {
+            let start = (out_x as u64 * width as u64 / thumb_w as u64) as usize;
+            let end = ((out_x as u64 + 1) * width as u64).div_ceil(thumb_w as u64) as usize;
+            (start, end.max(start + 1).min(width as usize))
+        })
+        .collect();
     let mut bytes = Vec::with_capacity(8 + thumb_w as usize * thumb_h as usize * 4);
     bytes.extend_from_slice(&thumb_w.to_le_bytes());
     bytes.extend_from_slice(&thumb_h.to_le_bytes());
-    for out_y in 0..thumb_h {
-        let row_start =
-            (out_y as u64 * source_height as u64 / thumb_h as u64) as usize + top as usize;
-        let row_end = ((out_y as u64 + 1) * source_height as u64).div_ceil(thumb_h as u64) as usize
-            + top as usize;
-        let row_end = row_end.max(row_start + 1).min(image.height() as usize);
-        for out_x in 0..thumb_w {
-            let col_start = (out_x as u64 * width as u64 / thumb_w as u64) as usize;
-            let col_end = ((out_x as u64 + 1) * width as u64).div_ceil(thumb_w as u64) as usize;
-            let col_end = col_end.max(col_start + 1).min(width as usize);
+    for &(row_start, row_end) in &rows {
+        for &(col_start, col_end) in &columns {
             let mut sum = [0u32; 3];
             let mut count = 0u32;
             for row in row_start..row_end {

@@ -11,10 +11,12 @@
 //! PNG snapshot pair, so every stage below drops its temporaries before the
 //! next one starts instead of holding several copies at once.
 
+use serde_json::json;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zato_pereveli_studio_lib::exporter;
 use zato_pereveli_studio_lib::pages::{self, PageTransform};
+use zato_pereveli_studio_lib::project;
 use zato_pereveli_studio_lib::state::Document;
 use zato_pereveli_studio_lib::stitcher;
 
@@ -177,6 +179,18 @@ fn main() {
     });
     println!("{:44} {} pages, {} KB", "", page_count, thumbs / 1024);
 
+    let merged = timed("merge_pages vertical (2 pages)", "", || {
+        pages::merge_pages(
+            &image,
+            &infos,
+            &[page_index, page_index + 1],
+            0,
+            pages::MergeAxis::Vertical,
+        )
+        .expect("merge")
+    });
+    drop(merged);
+
     let export_dir = std::env::temp_dir().join("zps-bench-export");
     std::fs::remove_dir_all(&export_dir).ok();
     let page_rects: Vec<(u32, u32, u32)> = infos
@@ -212,6 +226,68 @@ fn main() {
         export_bytes / (1024 * 1024)
     );
     std::fs::remove_dir_all(&export_dir).ok();
+
+    let slice_dir = std::env::temp_dir().join("zps-bench-slices");
+    std::fs::remove_dir_all(&slice_dir).ok();
+    let slice_options = exporter::ExportOptions {
+        format: "jpg".into(),
+        max_height: 4000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "bench".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+        page_start: None,
+        page_end: None,
+    };
+    let slices = timed("export JPEG slices (max 4000)", "", || {
+        exporter::export_chapter_v2(&image, &[], &slice_dir, &slice_options, 0)
+            .expect("slice export")
+    });
+    println!("{:44} {} files", "", slices.files.len());
+    std::fs::remove_dir_all(&slice_dir).ok();
+
+    let mobile_dir = std::env::temp_dir().join("zps-bench-mobile");
+    std::fs::remove_dir_all(&mobile_dir).ok();
+    let mobile_options = exporter::ExportOptions {
+        format: "mobile".into(),
+        mobile_width: Some(720),
+        ..slice_options.clone()
+    };
+    let mobile = timed("export mobile (720 px)", "", || {
+        exporter::export_chapter_v2(&image, &[], &mobile_dir, &mobile_options, 0)
+            .expect("mobile export")
+    });
+    println!("{:44} {} files", "", mobile.files.len());
+    std::fs::remove_dir_all(&mobile_dir).ok();
+
+    let psd_dir = std::env::temp_dir().join("zps-bench-psd");
+    std::fs::remove_dir_all(&psd_dir).ok();
+    let psd_options = exporter::ExportOptions {
+        format: "psd".into(),
+        ..slice_options.clone()
+    };
+    let psd = timed("export PSD (every page)", "", || {
+        exporter::export_pages(&image, &[], &psd_dir, &psd_options, &page_rects).expect("psd")
+    });
+    println!("{:44} {} files", "", psd.files.len());
+    std::fs::remove_dir_all(&psd_dir).ok();
+
+    let project_dir = std::env::temp_dir().join("zps-bench-project.zpproj");
+    std::fs::remove_dir_all(&project_dir).ok();
+    let save = timed("save_project (both layers)", "", || {
+        project::save_project(&project_dir, &image, &image, &[], &json!({}), &json!({}))
+            .expect("save project")
+    });
+    drop(save);
+    let opened = timed("load_project (both layers)", "", || {
+        project::load_project(&project_dir).expect("load project")
+    });
+    drop(opened);
+    std::fs::remove_dir_all(&project_dir).ok();
 
     let peak = peak_rss_mb();
     if peak > 0 {
