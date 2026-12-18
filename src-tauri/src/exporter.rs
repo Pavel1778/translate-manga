@@ -37,6 +37,31 @@ fn guard_cancel(files: &[PathBuf], is_cancelled: bool) -> Result<(), String> {
     }
 }
 
+/// Gather parallel page results in order. Cancellation removes every file that
+/// was written before the flag was observed; a real error leaves the partial
+/// output alone, matching the previous sequential behaviour.
+fn collect_parallel_files(results: Vec<Result<PathBuf, String>>) -> Result<Vec<PathBuf>, String> {
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut first_error: Option<String> = None;
+    for result in results {
+        match result {
+            Ok(path) => files.push(path),
+            Err(error) => {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+            }
+        }
+    }
+    if cancelled() {
+        guard_cancel(&files, true)?;
+    }
+    if let Some(error) = first_error {
+        return Err(error);
+    }
+    Ok(files)
+}
+
 /// Sibling temp path used for atomic writes: a file is fully encoded there and
 /// only renamed onto the final path once complete, so a failed export (ENOSPC,
 /// permission denied, cancel) never leaves a truncated file that looks valid.
@@ -217,25 +242,29 @@ pub fn export_chapter(
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
 
     let cuts = find_cuts(image, max_height, 300);
-    let mut fonts = FontCache::new();
-    let mut files: Vec<PathBuf> = Vec::new();
-
-    for (index, pair) in cuts.windows(2).enumerate() {
-        guard_cancel(&files, cancelled())?;
-        let (top, bottom) = (pair[0], pair[1]);
-        let slice_height = bottom - top;
-        if slice_height == 0 {
-            continue;
-        }
-        let mut slice = crate::util::rgba_region(image, 0, top, image.width(), slice_height);
-
-        render_items(&mut slice, items, top as i32, &mut fonts);
-
-        let rgb = image::DynamicImage::ImageRgba8(slice).to_rgb8();
-        let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        encode_image(&image::DynamicImage::ImageRgb8(rgb), &path, quality, false)?;
-        files.push(path);
-    }
+    let slices: Vec<(usize, u32, u32)> = cuts
+        .windows(2)
+        .enumerate()
+        .filter_map(|(index, pair)| {
+            let (top, bottom) = (pair[0], pair[1]);
+            (bottom > top).then_some((index, top, bottom - top))
+        })
+        .collect();
+    let results: Vec<Result<PathBuf, String>> = slices
+        .par_iter()
+        .map_init(FontCache::new, |fonts, (index, top, height)| {
+            if cancelled() {
+                return Err("Экспорт отменён".into());
+            }
+            let mut slice = crate::util::rgba_region(image, 0, *top, image.width(), *height);
+            render_items(&mut slice, items, *top as i32, fonts);
+            let rgb = image::DynamicImage::ImageRgba8(slice).to_rgb8();
+            let path = out_dir.join(format!("{:03}.jpg", index + 1));
+            encode_image(&image::DynamicImage::ImageRgb8(rgb), &path, quality, false)?;
+            Ok(path)
+        })
+        .collect();
+    let files = collect_parallel_files(results)?;
 
     let zip_path = if make_zip && !files.is_empty() {
         Some(make_archive(&files, out_dir, archive_name, "zip")?)
@@ -365,8 +394,11 @@ fn make_archive(
         let file = std::fs::File::create(&tmp)
             .map_err(|error| format!("Не удалось создать {}: {error}", tmp.display()))?;
         let mut archive = zip::ZipWriter::new(file);
+        // Pages are already JPEG/PNG; deflating them burns CPU for no gain.
+        // Stored entries are the norm for CBZ and make large archives much
+        // quicker to write.
         let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
+            .compression_method(zip::CompressionMethod::Stored);
         for file_path in files {
             let file_name = file_path
                 .file_name()
@@ -438,27 +470,33 @@ pub fn export_chapter_v2(
     }
 
     let cuts = find_cuts(image, options.max_height.max(300), 300);
-    let mut fonts = FontCache::new();
-    let mut files: Vec<PathBuf> = Vec::new();
     let extension = if png { "png" } else { "jpg" };
-
-    for (index, pair) in cuts.windows(2).enumerate() {
-        guard_cancel(&files, cancelled())?;
-        let (top, bottom) = (pair[0], pair[1]);
-        let slice_height = bottom - top;
-        if slice_height == 0 {
-            continue;
-        }
-        let mut slice = crate::util::rgba_region(image, 0, top, image.width(), slice_height);
-        render_items(&mut slice, items, item_offset_y + top as i32, &mut fonts);
-        let dynamic = scaled(
-            image::DynamicImage::ImageRgba8(slice).to_rgb8().into(),
-            options.scale,
-        );
-        let path = out_dir.join(format!("{:03}.{extension}", index + 1));
-        encode_image(&dynamic, &path, quality, png)?;
-        files.push(path);
-    }
+    let slices: Vec<(usize, u32, u32)> = cuts
+        .windows(2)
+        .enumerate()
+        .filter_map(|(index, pair)| {
+            let (top, bottom) = (pair[0], pair[1]);
+            (bottom > top).then_some((index, top, bottom - top))
+        })
+        .collect();
+    let results: Vec<Result<PathBuf, String>> = slices
+        .par_iter()
+        .map_init(FontCache::new, |fonts, (index, top, height)| {
+            if cancelled() {
+                return Err("Экспорт отменён".into());
+            }
+            let mut slice = crate::util::rgba_region(image, 0, *top, image.width(), *height);
+            render_items(&mut slice, items, item_offset_y + *top as i32, fonts);
+            let dynamic = scaled(
+                image::DynamicImage::ImageRgba8(slice).to_rgb8().into(),
+                options.scale,
+            );
+            let path = out_dir.join(format!("{:03}.{extension}", index + 1));
+            encode_image(&dynamic, &path, quality, png)?;
+            Ok(path)
+        })
+        .collect();
+    let files = collect_parallel_files(results)?;
 
     // The chosen format decides packaging; `zip` only adds an archive for the
     // plain JPEG/folder formats where it used to be an optional extra.
@@ -485,6 +523,7 @@ fn scale_item_for_mobile(
     boost: f32,
     top: u32,
     bottom: u32,
+    y_shift: i32,
 ) -> Option<Value> {
     let kind = item.get("kind").and_then(|value| value.as_str())?;
     if item.get("visible").and_then(|value| value.as_bool()) == Some(false) {
@@ -497,7 +536,8 @@ fn scale_item_for_mobile(
     let y = item
         .get("y")
         .and_then(|value| value.as_f64())
-        .unwrap_or(0.0) as f32;
+        .unwrap_or(0.0) as f32
+        - y_shift as f32;
     let w = item
         .get("w")
         .and_then(|value| value.as_f64())
@@ -551,53 +591,47 @@ fn export_mobile(
     // viewport, so the cut height is capped by the mobile max height.
     let max_height = options.max_height.max(600);
     let cuts = find_cuts(image, max_height, 300);
-    let mut files: Vec<PathBuf> = Vec::new();
-    let mut fonts = FontCache::new();
-
-    for (index, pair) in cuts.windows(2).enumerate() {
-        guard_cancel(&files, cancelled())?;
-        let (top, bottom) = (pair[0], pair[1]);
-        let slice_height = bottom - top;
-        if slice_height == 0 {
-            continue;
-        }
-        let slice =
-            image::imageops::crop_imm(image, 0, top, image.width(), slice_height).to_image();
-        let scaled_slice = image::DynamicImage::ImageRgb8(slice).resize_exact(
-            target_width,
-            ((slice_height as f32 * ratio).round() as u32).max(1),
-            image::imageops::FilterType::Lanczos3,
-        );
-        let mut canvas = scaled_slice.to_rgba8();
-        let adjusted: Vec<Value> = items
-            .iter()
-            .filter_map(|item| {
-                let shifted = if item_offset_y != 0 {
-                    let mut copy = item.clone();
-                    if let Some(object) = copy.as_object_mut() {
-                        let y = object
-                            .get("y")
-                            .and_then(|value| value.as_f64())
-                            .unwrap_or(0.0);
-                        object.insert("y".into(), serde_json::json!(y - item_offset_y as f64));
-                    }
-                    copy
-                } else {
-                    item.clone()
-                };
-                scale_item_for_mobile(&shifted, ratio, boost, top, bottom)
-            })
-            .collect();
-        render_items(&mut canvas, &adjusted, 0, &mut fonts);
-        let path = out_dir.join(format!("{:03}.jpg", index + 1));
-        encode_image(
-            &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
-            &path,
-            quality,
-            false,
-        )?;
-        files.push(path);
-    }
+    let slices: Vec<(usize, u32, u32)> = cuts
+        .windows(2)
+        .enumerate()
+        .filter_map(|(index, pair)| {
+            let (top, bottom) = (pair[0], pair[1]);
+            (bottom > top).then_some((index, top, bottom - top))
+        })
+        .collect();
+    let results: Vec<Result<PathBuf, String>> = slices
+        .par_iter()
+        .map_init(FontCache::new, |fonts, (index, top, height)| {
+            if cancelled() {
+                return Err("Экспорт отменён".into());
+            }
+            let top = *top;
+            let height = *height;
+            let slice = image::imageops::crop_imm(image, 0, top, image.width(), height).to_image();
+            let scaled_slice = image::DynamicImage::ImageRgb8(slice).resize_exact(
+                target_width,
+                ((height as f32 * ratio).round() as u32).max(1),
+                image::imageops::FilterType::Lanczos3,
+            );
+            let mut canvas = scaled_slice.to_rgba8();
+            let adjusted: Vec<Value> = items
+                .iter()
+                .filter_map(|item| {
+                    scale_item_for_mobile(item, ratio, boost, top, top + height, item_offset_y)
+                })
+                .collect();
+            render_items(&mut canvas, &adjusted, 0, fonts);
+            let path = out_dir.join(format!("{:03}.jpg", index + 1));
+            encode_image(
+                &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
+                &path,
+                quality,
+                false,
+            )?;
+            Ok(path)
+        })
+        .collect();
+    let files = collect_parallel_files(results)?;
 
     let zip_path = if !files.is_empty() {
         Some(make_archive(&files, out_dir, &options.archive_name, "zip")?)
@@ -693,29 +727,39 @@ pub fn export_psd_pages(
 ) -> Result<ExportResult, String> {
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
-    let mut fonts = FontCache::new();
-    let mut files: Vec<PathBuf> = Vec::new();
+    let prepared: Vec<(usize, u32, u32, u32)> = pages
+        .iter()
+        .enumerate()
+        .map(|(index, (y, height, width))| {
+            let top = (*y).min(image.height().saturating_sub(1));
+            let height = (*height).min(image.height().saturating_sub(top)).max(1);
+            let page_width = (*width).min(image.width()).max(1);
+            (index, top, height, page_width)
+        })
+        .collect();
     let mut cuts: Vec<u32> = vec![0];
-
-    for (index, (y, height, width)) in pages.iter().enumerate() {
-        guard_cancel(&files, cancelled())?;
-        let top = (*y).min(image.height().saturating_sub(1));
-        let height = (*height).min(image.height().saturating_sub(top)).max(1);
-        let page_width = (*width).min(image.width()).max(1);
+    for (_, top, height, _) in &prepared {
         cuts.push(top + height);
-        let crop = image::imageops::crop_imm(image, 0, top, page_width, height).to_image();
-        let path = write_psd_page(
-            rgba_from_rgb(&crop),
-            items,
-            top as i32,
-            out_dir,
-            &format!("{:03}", options.page_start.unwrap_or(0) + index + 1),
-            &mut fonts,
-        )?;
-        files.push(path);
     }
+    let results: Vec<Result<PathBuf, String>> = prepared
+        .par_iter()
+        .map_init(FontCache::new, |fonts, (index, top, height, page_width)| {
+            if cancelled() {
+                return Err("Экспорт отменён".into());
+            }
+            let crop = image::imageops::crop_imm(image, 0, *top, *page_width, *height).to_image();
+            write_psd_page(
+                rgba_from_rgb(&crop),
+                items,
+                *top as i32,
+                out_dir,
+                &format!("{:03}", options.page_start.unwrap_or(0) + index + 1),
+                fonts,
+            )
+        })
+        .collect();
+    let files = collect_parallel_files(results)?;
 
-    let _ = options;
     Ok(ExportResult {
         files,
         zip_path: None,
@@ -808,7 +852,9 @@ pub fn export_pages(
                 let mut canvas = scaled_image.to_rgba8();
                 let adjusted: Vec<Value> = items
                     .iter()
-                    .filter_map(|item| scale_item_for_mobile(item, ratio, boost, top, top + height))
+                    .filter_map(|item| {
+                        scale_item_for_mobile(item, ratio, boost, top, top + height, 0)
+                    })
                     .collect();
                 render_items(&mut canvas, &adjusted, 0, fonts);
                 let path = out_dir.join(format!(
@@ -838,25 +884,7 @@ pub fn export_pages(
             }
         })
         .collect();
-
-    let mut files: Vec<PathBuf> = Vec::new();
-    let mut first_error: Option<String> = None;
-    for result in results {
-        match result {
-            Ok(path) => files.push(path),
-            Err(error) => {
-                if first_error.is_none() {
-                    first_error = Some(error);
-                }
-            }
-        }
-    }
-    if cancelled() {
-        guard_cancel(&files, true)?;
-    }
-    if let Some(error) = first_error {
-        return Err(error);
-    }
+    let files = collect_parallel_files(results)?;
 
     let mut zip_path = None;
     if !files.is_empty() && !png {

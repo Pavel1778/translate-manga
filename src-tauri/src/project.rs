@@ -265,12 +265,18 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
         return Err("Проект создан более новой версией программы".into());
     }
 
-    let clean = load_project_image(&directory.join("clean.png"), "clean.png")?;
+    let clean_path = directory.join("clean.png");
     let original_path = directory.join("original.jpg");
-    let original = if original_path.is_file() {
-        load_project_image(&original_path, "original.jpg")?
+    let (clean, original) = if original_path.is_file() {
+        let (clean, original) = rayon::join(
+            || load_project_image(&clean_path, "clean.png"),
+            || load_project_image(&original_path, "original.jpg"),
+        );
+        (clean?, original?)
     } else {
-        clean.clone()
+        let clean = load_project_image(&clean_path, "clean.png")?;
+        let original = clean.clone();
+        (clean, original)
     };
 
     let items = manifest

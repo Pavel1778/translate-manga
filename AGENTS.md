@@ -744,3 +744,25 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - 82 стр. 800×98400 (78 MP): end-to-end 1,06 с, экспорт PNG 0,43 с,
   peak RSS 1,64 ГБ.
 - Тесты: Rust 251 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.
+
+## Rust performance pass 2 (2026-12-18, `main` после v1.5.0)
+
+- Второй проход по оставшимся горячим путям. Подробности — в
+  `docs/RUST_PERFORMANCE_REVIEW.md`, раздел «Второй проход».
+- Экспорт: `export_chapter`, срезы `export_chapter_v2` и `export_mobile`
+  параллельны (`map_init(FontCache::new)`); мобильный экспорт больше не клонирует
+  каждый item ради сдвига `y`; PSD-страницы экспортируются параллельно;
+  CBZ/ZIP — `CompressionMethod::Stored` (JPEG/PNG уже сжаты).
+- Инструменты: `brush_stroke`/`stamp_stroke` клиппируются по маске один раз и
+  пишут в raw-буфер; `fill_flood` — `Vec<u8>`/`Vec<u32>`; `inpaint_patch`
+  итерирует только неизвестные пиксели; `text_mask` — два 1-D прохода;
+  `flatten_uniform_background` — raw.
+- `render.rs`: `blend_layer` построчный raw, `rotate_rgba` — raw RGBA.
+- `pages.rs`: вертикальный `merge_pages` через span'ы; диапазоны миниатюр
+  считаются один раз.
+- `project.rs`: `load_project` декодирует оба слоя параллельно.
+- `psd.rs`: видимые слои заимствуются через `Cow`, без клона.
+- Замеры 20 стр. (release): JPEG-срезы 5 354→2 106 мс, mobile 5 522→2 329 мс,
+  миниатюры 23,1→20,4 мс; PSD 20 стр. 151 мс, merge 28,9 мс,
+  save_project 633 мс, load_project 239 мс.
+- Тесты: Rust 252 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.

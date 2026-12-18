@@ -6,6 +6,7 @@
 //! of extra dependencies and preserves one raster layer per text/shape object.
 
 use image::RgbaImage;
+use std::borrow::Cow;
 use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -111,7 +112,16 @@ fn pascal_name(name: &str, fallback: &str) -> Vec<u8> {
     out
 }
 
-fn clip_layer(layer: PsdLayer, width: u32, height: u32) -> Option<PsdLayer> {
+struct ClippedLayer<'a> {
+    name: String,
+    image: Cow<'a, RgbaImage>,
+    left: i32,
+    top: i32,
+}
+
+/// Clip one layer to the PSD canvas. Fully visible layers are borrowed instead
+/// of copied; only a partially visible layer allocates a cropped image.
+fn clip_layer(layer: &PsdLayer, width: u32, height: u32) -> Option<ClippedLayer<'_>> {
     let source_width = layer.image.width() as i32;
     let source_height = layer.image.height() as i32;
     if source_width <= 0 || source_height <= 0 {
@@ -124,6 +134,14 @@ fn clip_layer(layer: PsdLayer, width: u32, height: u32) -> Option<PsdLayer> {
     if x1 <= x0 || y1 <= y0 {
         return None;
     }
+    if x0 == layer.left && y0 == layer.top && x1 - x0 == source_width && y1 - y0 == source_height {
+        return Some(ClippedLayer {
+            name: layer.name.clone(),
+            image: Cow::Borrowed(&layer.image),
+            left: x0,
+            top: y0,
+        });
+    }
     let crop_x = (x0 - layer.left) as u32;
     let crop_y = (y0 - layer.top) as u32;
     let image = image::imageops::crop_imm(
@@ -134,9 +152,9 @@ fn clip_layer(layer: PsdLayer, width: u32, height: u32) -> Option<PsdLayer> {
         (y1 - y0) as u32,
     )
     .to_image();
-    Some(PsdLayer {
-        name: layer.name,
-        image,
+    Some(ClippedLayer {
+        name: layer.name.clone(),
+        image: Cow::Owned(image),
         left: x0,
         top: y0,
     })
@@ -161,14 +179,8 @@ pub fn write_psd(
         return Err("Слишком много слоёв для PSD".into());
     }
 
-    let clipped: Vec<PsdLayer> = layers
+    let clipped: Vec<ClippedLayer> = layers
         .iter()
-        .map(|layer| PsdLayer {
-            name: layer.name.clone(),
-            image: layer.image.clone(),
-            left: layer.left,
-            top: layer.top,
-        })
         .filter_map(|layer| clip_layer(layer, width, height))
         .collect();
 
