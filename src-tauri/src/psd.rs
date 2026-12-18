@@ -5,7 +5,7 @@
 //! raw channel planes, and a flattened composite. This keeps the export free
 //! of extra dependencies and preserves one raster layer per text/shape object.
 
-use image::{Rgba, RgbaImage};
+use image::RgbaImage;
 use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -206,21 +206,11 @@ pub fn write_psd(
     }
 
     for layer in &clipped {
-        let layer_width = layer.image.width();
-        let layer_height = layer.image.height();
+        let raw = layer.image.as_raw();
         for channel in 0..4 {
             write_u16(&mut records, 0); // raw compression
-            for y in 0..layer_height {
-                for x in 0..layer_width {
-                    let pixel = layer.image.get_pixel(x, y);
-                    records.push(match channel {
-                        0 => pixel[0],
-                        1 => pixel[1],
-                        2 => pixel[2],
-                        _ => pixel[3],
-                    });
-                }
-            }
+                                        // Planar channel without a bounds-checked get_pixel per pixel.
+            records.extend(raw.iter().skip(channel).step_by(4).copied());
         }
     }
 
@@ -287,19 +277,14 @@ pub fn write_psd(
     // Composite image data: raw planar RGBA.
     out.write_all(&0u16.to_be_bytes())
         .map_err(|e| e.to_string())?;
+    let composite_raw = composite.as_raw();
+    let mut plane = Vec::with_capacity(width as usize * height as usize);
     for channel in 0..4 {
-        for y in 0..height {
-            for x in 0..width {
-                let pixel = composite.get_pixel(x, y);
-                out.write_all(&[match channel {
-                    0 => pixel[0],
-                    1 => pixel[1],
-                    2 => pixel[2],
-                    _ => pixel[3],
-                }])
-                .map_err(|e| e.to_string())?;
-            }
-        }
+        out.write_all(&0u16.to_be_bytes())
+            .map_err(|e| e.to_string())?;
+        plane.clear();
+        plane.extend(composite_raw.iter().skip(channel).step_by(4).copied());
+        out.write_all(&plane).map_err(|e| e.to_string())?;
     }
     out.flush().map_err(|e| e.to_string())?;
     drop(out);
@@ -308,16 +293,13 @@ pub fn write_psd(
 }
 
 pub fn rgba_from_rgb(image: &image::RgbImage) -> RgbaImage {
-    let mut out = RgbaImage::new(image.width(), image.height());
-    for (x, y, pixel) in image.enumerate_pixels() {
-        out.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
-    }
-    out
+    crate::util::rgba_region(image, 0, 0, image.width(), image.height())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::Rgba;
 
     fn temp_path(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("zps-psd-{}-{}.psd", name, std::process::id()))

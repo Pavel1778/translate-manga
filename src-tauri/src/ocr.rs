@@ -228,10 +228,20 @@ fn image_stats(image: &RgbImage) -> (f32, f32) {
 }
 
 fn to_gray(image: &RgbImage) -> RgbImage {
-    RgbImage::from_fn(image.width(), image.height(), |x, y| {
-        let value = luma(image.get_pixel(x, y));
-        Rgb([value, value, value])
-    })
+    let mut out = RgbImage::new(image.width(), image.height());
+    let source = image.as_raw();
+    let target = out.as_mut();
+    for (chunk, pixel) in source
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(target.as_chunks_mut::<3>().0)
+    {
+        let value =
+            (0.299 * chunk[0] as f32 + 0.587 * chunk[1] as f32 + 0.114 * chunk[2] as f32) as u8;
+        *pixel = [value, value, value];
+    }
+    out
 }
 
 fn contrast_stretch(gray: &RgbImage) -> RgbImage {
@@ -265,12 +275,18 @@ fn contrast_stretch(gray: &RgbImage) -> RgbImage {
         high = 255;
     }
     let span = (high as f32 - low as f32).max(1.0);
-    RgbImage::from_fn(gray.width(), gray.height(), |x, y| {
-        let value = gray.get_pixel(x, y)[0];
-        let stretched = ((value.saturating_sub(low) as f32) * 255.0 / span).clamp(0.0, 255.0);
-        let value = stretched as u8;
-        Rgb([value, value, value])
-    })
+    let mut out = RgbImage::new(gray.width(), gray.height());
+    let target = out.as_mut();
+    for (value, pixel) in gray
+        .as_raw()
+        .iter()
+        .step_by(3)
+        .zip(target.as_chunks_mut::<3>().0)
+    {
+        let stretched = ((value.saturating_sub(low) as f32) * 255.0 / span).clamp(0.0, 255.0) as u8;
+        *pixel = [stretched, stretched, stretched];
+    }
+    out
 }
 
 fn otsu_threshold(gray: &RgbImage) -> u8 {
@@ -311,21 +327,32 @@ fn otsu_threshold(gray: &RgbImage) -> u8 {
 }
 
 fn binarize(gray: &RgbImage, threshold: u8) -> RgbImage {
-    RgbImage::from_fn(gray.width(), gray.height(), |x, y| {
-        let value = if gray.get_pixel(x, y)[0] <= threshold {
-            0
-        } else {
-            255
-        };
-        Rgb([value, value, value])
-    })
+    let mut out = RgbImage::new(gray.width(), gray.height());
+    let target = out.as_mut();
+    for (value, pixel) in gray
+        .as_raw()
+        .iter()
+        .step_by(3)
+        .zip(target.as_chunks_mut::<3>().0)
+    {
+        let value = if *value <= threshold { 0 } else { 255 };
+        *pixel = [value, value, value];
+    }
+    out
 }
 
 fn invert(image: &RgbImage) -> RgbImage {
-    RgbImage::from_fn(image.width(), image.height(), |x, y| {
-        let pixel = image.get_pixel(x, y);
-        Rgb([255 - pixel[0], 255 - pixel[1], 255 - pixel[2]])
-    })
+    let mut out = RgbImage::new(image.width(), image.height());
+    for (source, target) in image
+        .as_raw()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(out.as_mut().as_chunks_mut::<3>().0)
+    {
+        *target = [255 - source[0], 255 - source[1], 255 - source[2]];
+    }
+    out
 }
 
 /// Build a small, adaptive set of preprocessing variants. Tesseract is very
@@ -340,19 +367,21 @@ fn prepare_variants(image: &RgbImage, allow_upscale: bool) -> Vec<PreparedImage>
         image: image.clone(),
         scale: 1.0,
     }];
+    // One grayscale conversion feeds contrast, Otsu, binarize and invert.
+    let gray = to_gray(image);
     if mean < 120.0 || deviation < 70.0 {
         variants.push(PreparedImage {
             name: "contrast",
-            image: contrast_stretch(&to_gray(image)),
+            image: contrast_stretch(&gray),
             scale: 1.0,
         });
     }
-    let gray = to_gray(image);
     let threshold = otsu_threshold(&gray);
     let binary = binarize(&gray, threshold);
+    let inverted_binary = (mean < 110.0).then(|| invert(&binary));
     variants.push(PreparedImage {
         name: "binary",
-        image: binary.clone(),
+        image: binary,
         scale: 1.0,
     });
     if allow_upscale && (image.width() < 520 || image.height() < 160) {
@@ -375,11 +404,13 @@ fn prepare_variants(image: &RgbImage, allow_upscale: bool) -> Vec<PreparedImage>
             image: invert(&gray),
             scale: 1.0,
         });
-        variants.push(PreparedImage {
-            name: "inverted-binary",
-            image: invert(&binary),
-            scale: 1.0,
-        });
+        if let Some(inverted_binary) = inverted_binary {
+            variants.push(PreparedImage {
+                name: "inverted-binary",
+                image: inverted_binary,
+                scale: 1.0,
+            });
+        }
     }
     variants.truncate(5);
     variants

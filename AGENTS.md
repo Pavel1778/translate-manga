@@ -717,3 +717,30 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   полоса 340×150 → страница 600→450, число страниц не меняется.
   Скриншоты — `docs/acceptance-v1.5.1/`.
 - Подробности: `docs/CROP_FULL_PAGE_FIX.md`; реестр — CROP-FULLPAGE-01.
+
+## Rust performance pass (2026-12-17, `main` после v1.5.0)
+
+- Проведён аудит 21 Rust-модуля (~15 900 строк без `tests.rs`). Переписаны горячие пути,
+  холодные/сетевые модули оставлены без изменений. Подробности и таблица
+  модулей — `docs/RUST_PERFORMANCE_REVIEW.md`.
+- `with_doc`: при побайтном совпадении `clean`/`original` (свежая глава)
+  страничная операция выполняется один раз и результат клонируется.
+- `pages.rs`: `build_strip`, `crop_page`, `delete_page_region` пишут буфер
+  одним проходом без предварительной заливки белым; `split_page` режет прямо
+  из ленты; `split_page_line` — целочисленный cross с шагом.
+- `util.rs`: `blit` построчный; новый `rgba_region` (RGB→RGBA) используют
+  тайлы, экспорт и PSD.
+- `exporter.rs`: PNG `Fast + Up`; `export_pages` параллельный (`rayon` +
+  `map_init(FontCache::new)`); `find_cuts` по сырым строкам.
+- `state.rs`: before/after снимки кодируются параллельно (порог 80 MP);
+  одинаковые `Arc`-буферы слоёв декодируются один раз, разные — параллельно
+  (порог 48 МБ).
+- `project.rs`: clean PNG и original JPEG кодируются параллельно.
+- `ocr.rs`: один серый вариант, без clone бинаризации; `psd.rs`: планарные
+  каналы без `get_pixel`; `stitcher.rs`: ключи сортировки считаются один раз.
+- Замеры 20 стр. 800×24000 (release, медиана 3): end-to-end `crop_page`
+  435→247 мс, undo 346→216 мс, экспорт PNG 949→120 мс, тайлы 6,7→1,2 мс,
+  `crop_page` 42→31 мс, split 48→33 мс; peak RSS 410→426 МБ.
+- 82 стр. 800×98400 (78 MP): end-to-end 1,06 с, экспорт PNG 0,43 с,
+  peak RSS 1,64 ГБ.
+- Тесты: Rust 251 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.

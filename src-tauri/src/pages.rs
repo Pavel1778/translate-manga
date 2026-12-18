@@ -120,23 +120,50 @@ impl StripPart {
 }
 
 /// Assemble a new strip from spans of `source` and freshly built blocks.
+///
+/// Builds the byte buffer row by row instead of filling the whole canvas with
+/// white and copying over it. Every output byte is written exactly once, which
+/// matters because every page operation rebuilds the entire strip.
 fn build_strip(source: &RgbImage, parts: &[StripPart], width: u32) -> RgbImage {
     let total: u32 = parts.iter().map(StripPart::height).sum();
-    let mut output = RgbImage::from_pixel(width, total.max(1), WHITE);
-    let mut dst_y = 0u32;
+    if total == 0 {
+        return RgbImage::from_pixel(width.max(1), 1, WHITE);
+    }
+    let row_bytes = width as usize * 3;
+    let source_stride = source.width() as usize * 3;
+    let mut out: Vec<u8> = Vec::with_capacity(row_bytes * total as usize);
     for part in parts {
         match part {
             StripPart::Span(span) => {
-                blit_rows(&mut output, dst_y, source, span.source_y, span.height);
-                dst_y += span.height;
+                let copy = width.min(source.width()) as usize * 3;
+                if source.width() == width {
+                    let start = span.source_y as usize * source_stride;
+                    let len = span.height as usize * row_bytes;
+                    out.extend_from_slice(&source.as_raw()[start..start + len]);
+                } else {
+                    for row in 0..span.height as usize {
+                        let start = (span.source_y as usize + row) * source_stride;
+                        out.extend_from_slice(&source.as_raw()[start..start + copy]);
+                        out.resize(out.len() + (row_bytes - copy), 255);
+                    }
+                }
             }
             StripPart::Block(block) => {
-                blit_rows(&mut output, dst_y, &block.image, 0, block.image.height());
-                dst_y += block.image.height();
+                let copy = width.min(block.image.width()) as usize * 3;
+                if block.image.width() == width {
+                    out.extend_from_slice(block.image.as_raw());
+                } else {
+                    let block_stride = block.image.width() as usize * 3;
+                    for row in 0..block.image.height() as usize {
+                        let start = row * block_stride;
+                        out.extend_from_slice(&block.image.as_raw()[start..start + copy]);
+                        out.resize(out.len() + (row_bytes - copy), 255);
+                    }
+                }
             }
         }
     }
-    output
+    RgbImage::from_raw(width, total, out).expect("strip buffer matches dimensions")
 }
 
 fn stack_vertical(parts: &[RgbImage], gap: u32, width: u32) -> RgbImage {
@@ -248,48 +275,6 @@ pub fn crop_region(
     Ok((cropped, result))
 }
 
-/// Copy `len` full-width rows from `src[src_y..]` into `dst[dst_y..]`.
-fn blit_rows(dst: &mut RgbImage, dst_y: u32, src: &RgbImage, src_y: u32, len: u32) {
-    if len == 0 {
-        return;
-    }
-    let width = dst.width().min(src.width());
-    blit_region(dst, 0, dst_y, src, 0, src_y, width, len);
-}
-
-/// Copy a rectangle of `src` into `dst` at (`dst_x`, `dst_y`), clipping to both.
-#[allow(clippy::too_many_arguments)]
-fn blit_region(
-    dst: &mut RgbImage,
-    dst_x: u32,
-    dst_y: u32,
-    src: &RgbImage,
-    src_x: u32,
-    src_y: u32,
-    w: u32,
-    h: u32,
-) {
-    let width = w
-        .min(dst.width().saturating_sub(dst_x))
-        .min(src.width().saturating_sub(src_x));
-    let height = h
-        .min(dst.height().saturating_sub(dst_y))
-        .min(src.height().saturating_sub(src_y));
-    if width == 0 || height == 0 {
-        return;
-    }
-    let src_stride = src.width() as usize * 3;
-    let dst_stride = dst.width() as usize * 3;
-    let src_raw = src.as_raw();
-    let dst_raw = dst.as_mut();
-    let row_bytes = width as usize * 3;
-    for row in 0..height as usize {
-        let from = (src_y as usize + row) * src_stride + src_x as usize * 3;
-        let to = (dst_y as usize + row) * dst_stride + dst_x as usize * 3;
-        dst_raw[to..to + row_bytes].copy_from_slice(&src_raw[from..from + row_bytes]);
-    }
-}
-
 /// Crop one page to a page-local rectangle. Other pages keep their pixels and
 /// order; a page narrower than the strip is centred on white like every other
 /// page operation. Document-level `crop_region` is intentionally *not* used by
@@ -345,35 +330,42 @@ pub fn crop_page(
     }
     reindex(&mut new_infos);
 
-    // One output allocation; the untouched prefix and suffix are blitted straight
-    // from the source instead of being copied into temporary images first.
+    // One output allocation, filled row by row. The previous version painted
+    // the whole strip white and then copied over it, doubling the memory writes
+    // for the most frequent page operation.
     let removed = bottom.saturating_sub(top).saturating_sub(h);
     let new_height = image.height().saturating_sub(removed).max(1);
-    // Pages narrower than the strip sit on white, matching every other page op.
-    let mut output = RgbImage::from_pixel(strip_width, new_height, WHITE);
     let prefix = top.min(new_height);
-    blit_rows(&mut output, 0, image, 0, prefix);
-    if prefix < new_height {
-        let centre_end = (top + h).min(new_height);
-        // Left-aligned, matching `page_region` and the exporter, which both read
-        // a page from x = 0 up to `page.width`.
-        blit_region(
-            &mut output,
-            0,
-            prefix,
-            image,
-            x,
-            top + y,
-            w,
-            centre_end - prefix,
-        );
-        let suffix_src = bottom;
-        let suffix_dst = top + h;
-        let suffix_len = new_height.saturating_sub(suffix_dst);
-        if suffix_len > 0 && suffix_src < image.height() {
-            blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
+    let centre_end = (top + h).min(new_height);
+    let suffix_src = bottom;
+    let suffix_dst = top + h;
+    let suffix_len = new_height.saturating_sub(suffix_dst);
+    let row_bytes = strip_width as usize * 3;
+    let source_stride = image.width() as usize * 3;
+    let source = image.as_raw();
+    let mut out: Vec<u8> = Vec::with_capacity(row_bytes * new_height as usize);
+    let prefix_bytes = prefix as usize * row_bytes;
+    out.extend_from_slice(&source[..prefix_bytes]);
+    for row in 0..(centre_end.saturating_sub(prefix)) as usize {
+        let start = (top as usize + y as usize + row) * source_stride + x as usize * 3;
+        out.extend_from_slice(&source[start..start + w as usize * 3]);
+        let pad = row_bytes - w as usize * 3;
+        if pad > 0 {
+            out.resize(out.len() + pad, 255);
         }
     }
+    let suffix_bytes = suffix_len as usize * row_bytes;
+    if suffix_len > 0 {
+        let end = suffix_src as usize + suffix_len as usize;
+        if end <= image.height() as usize {
+            let start = suffix_src as usize * row_bytes;
+            out.extend_from_slice(&source[start..start + suffix_bytes]);
+        } else {
+            out.resize(out.len() + suffix_bytes, 255);
+        }
+    }
+    let output = RgbImage::from_raw(strip_width, new_height, out)
+        .expect("cropped strip buffer matches dimensions");
     Ok((output, new_infos))
 }
 
@@ -446,15 +438,27 @@ pub fn delete_page_region(
     reindex(&mut new_infos);
 
     let new_height = image.height().saturating_sub(h).max(1);
-    let mut output = RgbImage::from_pixel(strip_width, new_height, WHITE);
     let prefix = band_top.min(new_height);
-    blit_rows(&mut output, 0, image, 0, prefix);
     let suffix_src = band_bottom;
     let suffix_dst = band_top;
     let suffix_len = new_height.saturating_sub(suffix_dst);
-    if suffix_len > 0 && suffix_src < image.height() {
-        blit_rows(&mut output, suffix_dst, image, suffix_src, suffix_len);
+    let row_bytes = strip_width as usize * 3;
+    let source = image.as_raw();
+    let mut out: Vec<u8> = Vec::with_capacity(row_bytes * new_height as usize);
+    let prefix_bytes = prefix as usize * row_bytes;
+    out.extend_from_slice(&source[..prefix_bytes]);
+    let suffix_bytes = suffix_len as usize * row_bytes;
+    if suffix_len > 0 {
+        let end = suffix_src as usize + suffix_len as usize;
+        if end <= image.height() as usize {
+            let start = suffix_src as usize * row_bytes;
+            out.extend_from_slice(&source[start..start + suffix_bytes]);
+        } else {
+            out.resize(out.len() + suffix_bytes, 255);
+        }
     }
+    let output = RgbImage::from_raw(strip_width, new_height, out)
+        .expect("band-deleted strip buffer matches dimensions");
     Ok((output, new_infos))
 }
 
@@ -473,38 +477,30 @@ pub fn split_page(
         .ok_or_else(|| "Страница не найдена".to_string())?
         .clone();
     let (top, bottom) = page_bounds(image, &info);
-    let page = page_region(image, &info);
+    let page_height = bottom - top;
     let width = image.width();
+    // Crop both halves straight out of the source strip. Copying the whole page
+    // into `page` first only to crop it again doubled the memcpy work for the
+    // most common page operation.
     let (first, second) = match axis {
         SplitAxis::Horizontal => {
-            if position == 0 || position >= page.height() {
+            if position == 0 || position >= page_height {
                 return Err("Линия разреза должна проходить внутри страницы".into());
             }
             (
-                image::imageops::crop_imm(&page, 0, 0, page.width(), position).to_image(),
-                image::imageops::crop_imm(
-                    &page,
-                    0,
-                    position,
-                    page.width(),
-                    page.height() - position,
-                )
-                .to_image(),
+                image::imageops::crop_imm(image, 0, top, width, position).to_image(),
+                image::imageops::crop_imm(image, 0, top + position, width, page_height - position)
+                    .to_image(),
             )
         }
         SplitAxis::Vertical => {
-            if position == 0 || position >= page.width() {
+            if position == 0 || position >= width {
                 return Err("Линия разреза должна проходить внутри страницы".into());
             }
-            let left = image::imageops::crop_imm(&page, 0, 0, position, page.height()).to_image();
-            let right = image::imageops::crop_imm(
-                &page,
-                position,
-                0,
-                page.width() - position,
-                page.height(),
-            )
-            .to_image();
+            let left = image::imageops::crop_imm(image, 0, top, position, page_height).to_image();
+            let right =
+                image::imageops::crop_imm(image, position, top, width - position, page_height)
+                    .to_image();
             (fit_width(left, width), fit_width(right, width))
         }
     };
@@ -600,14 +596,31 @@ pub fn split_page_line(
     let mut second = RgbImage::from_pixel(page.width(), page.height(), WHITE);
     let mut first_count = 0u32;
     let mut second_count = 0u32;
-    for (x, y, pixel) in page.enumerate_pixels() {
-        let cross = dx * (y as f64 - y1 as f64) - dy * (x as f64 - x1 as f64);
-        if cross >= 0.0 {
-            first.put_pixel(x, y, *pixel);
-            first_count += 1;
-        } else {
-            second.put_pixel(x, y, *pixel);
-            second_count += 1;
+    // Integer cross product with an incremental step per row: the float version
+    // recomputed `dx*(y-y1) - dy*(x-x1)` and bounds-checked `put_pixel` for every
+    // pixel, which is the slowest part of splitting a large page by a line.
+    let dx = (x2 - x1) as i64;
+    let dy = (y2 - y1) as i64;
+    let page_width = page.width() as usize;
+    let page_height = page.height() as usize;
+    let stride = page_width * 3;
+    let source = page.as_raw();
+    let first_raw = first.as_mut();
+    let second_raw = second.as_mut();
+    for y in 0..page_height {
+        let row = y * stride;
+        let mut cross = dx * (y as i64 - y1 as i64) + dy * x1 as i64;
+        for x in 0..page_width {
+            let offset = row + x * 3;
+            let pixel = &source[offset..offset + 3];
+            if cross >= 0 {
+                first_raw[offset..offset + 3].copy_from_slice(pixel);
+                first_count += 1;
+            } else {
+                second_raw[offset..offset + 3].copy_from_slice(pixel);
+                second_count += 1;
+            }
+            cross -= dy;
         }
     }
     if first_count == 0 || second_count == 0 {
@@ -1106,21 +1119,7 @@ fn trim_white(image: &RgbImage, threshold: u8) -> Option<RgbImage> {
 /// the frontend. Built straight from the raw RGB buffer so no intermediate
 /// `RgbImage` copy is made per pixel.
 pub fn crop_imm_rgba(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Vec<u8> {
-    let x0 = x.min(image.width().saturating_sub(1));
-    let y0 = y.min(image.height().saturating_sub(1));
-    let width = w.min(image.width() - x0).max(1);
-    let height = h.min(image.height() - y0).max(1);
-    let stride = image.width() as usize * 3;
-    let raw = image.as_raw();
-    let mut out = Vec::with_capacity(width as usize * height as usize * 4);
-    for row in 0..height as usize {
-        let offset = (y0 as usize + row) * stride + x0 as usize * 3;
-        let line = &raw[offset..offset + width as usize * 3];
-        for chunk in line.as_chunks::<3>().0 {
-            out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
-        }
-    }
-    out
+    crate::util::rgba_region(image, x, y, w, h).into_raw()
 }
 
 /// Thumbnail of one page as `[width_le, height_le, RGBA…]`, matching the payload

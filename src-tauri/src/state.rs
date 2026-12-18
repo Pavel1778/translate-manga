@@ -110,6 +110,26 @@ fn encode_layer_pair(clean: &RgbImage, original: &RgbImage) -> Result<LayerPair,
     Ok((Arc::new(clean_bytes?), Arc::new(original_bytes?)))
 }
 
+/// Decode the two layer snapshots. When the snapshots share one buffer (the
+/// untouched-layer case) decode once and copy; otherwise decode in parallel.
+fn decode_layer_pair(
+    clean: &Arc<Vec<u8>>,
+    original: &Arc<Vec<u8>>,
+) -> Result<(RgbImage, RgbImage), String> {
+    if Arc::ptr_eq(clean, original) {
+        let image = decode_png(clean)?;
+        let copy = image.clone();
+        return Ok((image, copy));
+    }
+    // Decode both layers in parallel unless the snapshots are very large; two
+    // simultaneous full-strip decodes would double the transient memory.
+    if clean.len().max(original.len()) > 48 * 1024 * 1024 {
+        return Ok((decode_png(clean)?, decode_png(original)?));
+    }
+    let (clean_image, original_image) = rayon::join(|| decode_png(clean), || decode_png(original));
+    Ok((clean_image?, original_image?))
+}
+
 pub struct Document {
     pub original: RgbImage,
     pub clean: RgbImage,
@@ -237,15 +257,15 @@ impl Document {
                     before_clean,
                     before_original,
                     ..
-                } => match (decode_png(before_clean), decode_png(before_original)) {
-                    (Ok(clean_image), Ok(original_image)) => {
+                } => match decode_layer_pair(before_clean, before_original) {
+                    Ok((clean_image, original_image)) => {
                         *clean = clean_image;
                         *original = original_image;
                         *page_infos = before_pages.clone();
                         *pages = *before_count;
                         true
                     }
-                    (Err(error), _) | (_, Err(error)) => {
+                    Err(error) => {
                         eprintln!("{error}");
                         false
                     }
@@ -300,15 +320,15 @@ impl Document {
                     after_clean,
                     after_original,
                     ..
-                } => match (decode_png(after_clean), decode_png(after_original)) {
-                    (Ok(clean_image), Ok(original_image)) => {
+                } => match decode_layer_pair(after_clean, after_original) {
+                    Ok((clean_image, original_image)) => {
                         *clean = clean_image;
                         *original = original_image;
                         *page_infos = after_pages.clone();
                         *pages = *after_count;
                         true
                     }
-                    (Err(error), _) | (_, Err(error)) => {
+                    Err(error) => {
                         eprintln!("{error}");
                         false
                     }
@@ -387,8 +407,27 @@ impl Document {
         let before_pages = self.page_infos.clone();
         let before_count = self.pages;
 
-        let before_pair = encode_layer_pair(&self.clean, &self.original);
-        let after_pair = encode_layer_pair(&new_clean, &new_original);
+        // The before and after snapshots are independent. Encoding them one
+        // pair after the other leaves half the cores idle while the UI waits;
+        // rayon's pool bounds the actual concurrency.
+        let before_layers = (&self.clean, &self.original);
+        let after_layers = (&new_clean, &new_original);
+        // Four concurrent PNG encoders on an extreme strip would add a few
+        // hundred MB of transient buffers. Real chapters stay on the parallel
+        // path; only strips above ~80 MP are encoded sequentially.
+        let pixels = (self.clean.width() as u64 * self.clean.height() as u64)
+            .max(new_clean.width() as u64 * new_clean.height() as u64);
+        let (before_pair, after_pair) = if pixels <= 80_000_000 {
+            rayon::join(
+                || encode_layer_pair(before_layers.0, before_layers.1),
+                || encode_layer_pair(after_layers.0, after_layers.1),
+            )
+        } else {
+            (
+                encode_layer_pair(before_layers.0, before_layers.1),
+                encode_layer_pair(after_layers.0, after_layers.1),
+            )
+        };
         let ((before_clean, before_original), (after_clean, after_original)) =
             match (before_pair, after_pair) {
                 (Ok(before), Ok(after)) => (before, after),
