@@ -134,9 +134,14 @@ pub fn collect_images(folder: &Path, recursive: bool) -> Result<Vec<PathBuf>, St
             }
         }
     }
-    files.sort_by(|left, right| {
-        natural_cmp(&relative_key(folder, left), &relative_key(folder, right))
-    });
+    // Compute the natural-sort key once per file instead of twice per
+    // comparison; the old comparator lower-cased every path on every swap.
+    let mut keyed: Vec<(String, PathBuf)> = files
+        .into_iter()
+        .map(|path| (relative_key(folder, &path), path))
+        .collect();
+    keyed.sort_by(|left, right| natural_cmp(&left.0, &right.0));
+    let mut files: Vec<PathBuf> = keyed.into_iter().map(|(_, path)| path).collect();
     files.dedup();
     Ok(files)
 }

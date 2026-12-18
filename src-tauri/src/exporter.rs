@@ -1,7 +1,8 @@
 use crate::psd::{rgba_from_rgb, write_psd, PsdLayer};
 use crate::render::{render_item_layer, render_items, FontCache};
-use crate::util::{luma, value_str};
-use image::{ImageEncoder, RgbImage, Rgba, RgbaImage};
+use crate::util::value_str;
+use image::{ImageEncoder, RgbImage, RgbaImage};
+use rayon::prelude::*;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -80,12 +81,17 @@ pub fn find_cuts(image: &RgbImage, max_height: u32, min_height: u32) -> Vec<u32>
 
     let mut row_std = vec![0f32; height];
     let mut row_mean = vec![0f32; height];
+    let stride = image.width() as usize * 3;
+    let raw = image.as_raw();
     for y in 0..height {
         let mut sum = 0f64;
         let mut sum_squares = 0f64;
         let mut count = 0f64;
-        for x in (0..image.width()).step_by(2) {
-            let value = luma(image.get_pixel(x, y as u32)) as f64;
+        let row = &raw[y * stride..(y + 1) * stride];
+        for chunk in row.as_chunks::<3>().0.iter().step_by(2) {
+            let value = (0.299 * chunk[0] as f32
+                + 0.587 * chunk[1] as f32
+                + 0.114 * chunk[2] as f32) as f64;
             sum += value;
             sum_squares += value * value;
             count += 1.0;
@@ -221,13 +227,7 @@ pub fn export_chapter(
         if slice_height == 0 {
             continue;
         }
-        let mut slice = RgbaImage::new(image.width(), slice_height);
-        for y in 0..slice_height {
-            for x in 0..image.width() {
-                let pixel = image.get_pixel(x, top + y);
-                slice.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
-            }
-        }
+        let mut slice = crate::util::rgba_region(image, 0, top, image.width(), slice_height);
 
         render_items(&mut slice, items, top as i32, &mut fonts);
 
@@ -301,14 +301,21 @@ fn encode_image(
         let file = std::fs::File::create(&tmp)
             .map_err(|error| format!("Не удалось создать {}: {error}", tmp.display()))?;
         if png {
-            image::codecs::png::PngEncoder::new(file)
-                .write_image(
-                    image.as_bytes(),
-                    image.width(),
-                    image.height(),
-                    image.color().into(),
-                )
-                .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))?;
+            // Export is a batch operation; the adaptive default spends most of
+            // its time searching filters. Fast + Up is lossless and roughly
+            // three times quicker on page-sized images.
+            image::codecs::png::PngEncoder::new_with_quality(
+                file,
+                image::codecs::png::CompressionType::Fast,
+                image::codecs::png::FilterType::Up,
+            )
+            .write_image(
+                image.as_bytes(),
+                image.width(),
+                image.height(),
+                image.color().into(),
+            )
+            .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))?;
             Ok(())
         } else {
             let mut encoder =
@@ -413,10 +420,7 @@ pub fn export_chapter_v2(
     }
 
     if format == "jpg-long" || format == "long" {
-        let mut full = RgbaImage::new(image.width(), image.height());
-        for (x, y, pixel) in image.enumerate_pixels() {
-            full.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
-        }
+        let mut full = crate::util::rgba_region(image, 0, 0, image.width(), image.height());
         let mut fonts = FontCache::new();
         render_items(&mut full, items, item_offset_y, &mut fonts);
         let dynamic = scaled(
@@ -445,13 +449,7 @@ pub fn export_chapter_v2(
         if slice_height == 0 {
             continue;
         }
-        let mut slice = RgbaImage::new(image.width(), slice_height);
-        for y in 0..slice_height {
-            for x in 0..image.width() {
-                let pixel = image.get_pixel(x, top + y);
-                slice.put_pixel(x, y, Rgba([pixel[0], pixel[1], pixel[2], 255]));
-            }
-        }
+        let mut slice = crate::util::rgba_region(image, 0, top, image.width(), slice_height);
         render_items(&mut slice, items, item_offset_y + top as i32, &mut fonts);
         let dynamic = scaled(
             image::DynamicImage::ImageRgba8(slice).to_rgb8().into(),
@@ -563,12 +561,8 @@ fn export_mobile(
         if slice_height == 0 {
             continue;
         }
-        let mut slice = RgbImage::new(image.width(), slice_height);
-        for y in 0..slice_height {
-            for x in 0..image.width() {
-                slice.put_pixel(x, y, *image.get_pixel(x, top + y));
-            }
-        }
+        let slice =
+            image::imageops::crop_imm(image, 0, top, image.width(), slice_height).to_image();
         let scaled_slice = image::DynamicImage::ImageRgb8(slice).resize_exact(
             target_width,
             ((slice_height as f32 * ratio).round() as u32).max(1),
@@ -776,61 +770,92 @@ pub fn export_pages(
         .unwrap_or(720)
         .clamp(320, image.width().max(320));
     let boost = options.text_boost.unwrap_or(1.2).clamp(1.0, 2.5);
-    let mut fonts = FontCache::new();
-    let mut files: Vec<PathBuf> = Vec::new();
+    let prepared: Vec<(usize, u32, u32, u32)> = pages
+        .iter()
+        .enumerate()
+        .map(|(index, (y, height, width))| {
+            let top = (*y).min(image.height().saturating_sub(1));
+            let height = (*height).min(image.height().saturating_sub(top)).max(1);
+            let page_width = (*width).min(image.width()).max(1);
+            (index, top, height, page_width)
+        })
+        .collect();
     let mut cuts: Vec<u32> = vec![0];
-
-    for (index, (y, height, width)) in pages.iter().enumerate() {
-        guard_cancel(&files, cancelled())?;
-        let top = (*y).min(image.height().saturating_sub(1));
-        let height = (*height).min(image.height().saturating_sub(top)).max(1);
-        let page_width = (*width).min(image.width()).max(1);
-        let ratio = target_width as f32 / page_width as f32;
+    for (_, top, height, _) in &prepared {
         cuts.push(top + height);
-        if mobile {
-            let crop = image::imageops::crop_imm(image, 0, top, page_width, height).to_image();
-            let scaled_image = image::DynamicImage::ImageRgb8(crop).resize_exact(
-                target_width,
-                ((height as f32 * ratio).round() as u32).max(1),
-                image::imageops::FilterType::Lanczos3,
-            );
-            let mut canvas = scaled_image.to_rgba8();
-            let adjusted: Vec<Value> = items
-                .iter()
-                .filter_map(|item| scale_item_for_mobile(item, ratio, boost, top, top + height))
-                .collect();
-            render_items(&mut canvas, &adjusted, 0, &mut fonts);
-            let path = out_dir.join(format!(
-                "{:03}.{extension}",
-                options.page_start.unwrap_or(0) + index + 1
-            ));
-            encode_image(
-                &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
-                &path,
-                quality,
-                png,
-            )?;
-            files.push(path);
-        } else {
-            let mut canvas = RgbaImage::new(page_width, height);
-            for row in 0..height {
-                for x in 0..page_width {
-                    let pixel = image.get_pixel(x, top + row);
-                    canvas.put_pixel(x, row, Rgba([pixel[0], pixel[1], pixel[2], 255]));
+    }
+
+    // Pages are independent files; render and encode them in parallel. Each
+    // rayon worker keeps its own FontCache via `map_init`, so font loading is
+    // per thread instead of per page.
+    let results: Vec<Result<PathBuf, String>> = prepared
+        .par_iter()
+        .map_init(FontCache::new, |fonts, (index, top, height, page_width)| {
+            if cancelled() {
+                return Err("Экспорт отменён".into());
+            }
+            let top = *top;
+            let height = *height;
+            let page_width = *page_width;
+            let ratio = target_width as f32 / page_width as f32;
+            if mobile {
+                let crop = image::imageops::crop_imm(image, 0, top, page_width, height).to_image();
+                let scaled_image = image::DynamicImage::ImageRgb8(crop).resize_exact(
+                    target_width,
+                    ((height as f32 * ratio).round() as u32).max(1),
+                    image::imageops::FilterType::Lanczos3,
+                );
+                let mut canvas = scaled_image.to_rgba8();
+                let adjusted: Vec<Value> = items
+                    .iter()
+                    .filter_map(|item| scale_item_for_mobile(item, ratio, boost, top, top + height))
+                    .collect();
+                render_items(&mut canvas, &adjusted, 0, fonts);
+                let path = out_dir.join(format!(
+                    "{:03}.{extension}",
+                    options.page_start.unwrap_or(0) + index + 1
+                ));
+                encode_image(
+                    &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
+                    &path,
+                    quality,
+                    png,
+                )?;
+                Ok(path)
+            } else {
+                let mut canvas = crate::util::rgba_region(image, 0, top, page_width, height);
+                render_items(&mut canvas, items, top as i32, fonts);
+                let dynamic = scaled(
+                    image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
+                    options.scale,
+                );
+                let path = out_dir.join(format!(
+                    "{:03}.{extension}",
+                    options.page_start.unwrap_or(0) + index + 1
+                ));
+                encode_image(&dynamic, &path, quality, png)?;
+                Ok(path)
+            }
+        })
+        .collect();
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut first_error: Option<String> = None;
+    for result in results {
+        match result {
+            Ok(path) => files.push(path),
+            Err(error) => {
+                if first_error.is_none() {
+                    first_error = Some(error);
                 }
             }
-            render_items(&mut canvas, items, top as i32, &mut fonts);
-            let dynamic = scaled(
-                image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
-                options.scale,
-            );
-            let path = out_dir.join(format!(
-                "{:03}.{extension}",
-                options.page_start.unwrap_or(0) + index + 1
-            ));
-            encode_image(&dynamic, &path, quality, png)?;
-            files.push(path);
         }
+    }
+    if cancelled() {
+        guard_cancel(&files, true)?;
+    }
+    if let Some(error) = first_error {
+        return Err(error);
     }
 
     let mut zip_path = None;

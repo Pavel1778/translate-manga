@@ -3120,6 +3120,28 @@ fn split_page_line_cuts_inside_page() {
     assert!(pages::split_page_line(&image, &pages, 0, 0, 0, 0, 0, 0).is_err());
 }
 
+#[test]
+fn split_page_line_handles_negative_slope() {
+    let page = |index: usize, y: u32| stitcher::PageInfo {
+        index,
+        name: format!("{:03}.jpg", index + 1),
+        path: String::new(),
+        width: 100,
+        height: 100,
+        y,
+        format: "JPEG".into(),
+        extension_mismatch: false,
+    };
+    let image = RgbImage::from_pixel(100, 200, Rgb([40, 50, 60]));
+    let pages = vec![page(0, 0), page(1, 100)];
+    // Bottom-left to top-right: the integer cross product must stay correct for
+    // a negative dy (the old float loop is what this replaces).
+    let (split, infos) = pages::split_page_line(&image, &pages, 0, 0, 100, 100, 0, 0).unwrap();
+    assert_eq!(infos.len(), 3);
+    assert!(split.height() >= 200);
+    assert!(infos[0].height >= 40 && infos[1].height >= 40);
+}
+
 fn png_bytes(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
     let image = RgbImage::from_pixel(width, height, Rgb(color));
     let mut output = Cursor::new(Vec::new());

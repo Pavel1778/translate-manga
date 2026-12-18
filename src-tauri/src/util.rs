@@ -1,4 +1,4 @@
-use image::{Rgb, RgbImage, Rgba};
+use image::{Rgb, RgbImage, Rgba, RgbaImage};
 use serde_json::Value;
 use std::cmp::Ordering;
 
@@ -111,22 +111,62 @@ pub fn crop_clamped(image: &RgbImage, x: i32, y: i32, width: u32, height: u32) -
 }
 
 pub fn blit(dst: &mut RgbImage, src: &RgbImage, x: i32, y: i32) {
-    let dst_w = dst.width() as i32;
-    let dst_h = dst.height() as i32;
-    for sy in 0..src.height() as i32 {
-        let ty = y + sy;
-        if ty < 0 || ty >= dst_h {
-            continue;
-        }
-        for sx in 0..src.width() as i32 {
-            let tx = x + sx;
-            if tx < 0 || tx >= dst_w {
-                continue;
-            }
-            let pixel = *src.get_pixel(sx as u32, sy as u32);
-            dst.put_pixel(tx as u32, ty as u32, pixel);
+    let dst_w = dst.width() as i64;
+    let dst_h = dst.height() as i64;
+    let left = (x as i64).max(0);
+    let top = (y as i64).max(0);
+    let right = (x as i64 + src.width() as i64).min(dst_w);
+    let bottom = (y as i64 + src.height() as i64).min(dst_h);
+    if right <= left || bottom <= top {
+        return;
+    }
+    let copy_width = (right - left) as usize;
+    let src_x = (left - x as i64) as usize;
+    let src_y = (top - y as i64) as usize;
+    let src_stride = src.width() as usize * 3;
+    let dst_stride = dst.width() as usize * 3;
+    let source = src.as_raw();
+    let target = dst.as_mut();
+    for row in 0..(bottom - top) as usize {
+        let from = (src_y + row) * src_stride + src_x * 3;
+        let to = (top as usize + row) * dst_stride + left as usize * 3;
+        target[to..to + copy_width * 3].copy_from_slice(&source[from..from + copy_width * 3]);
+    }
+}
+
+/// Convert a clipped RGB rectangle to an RGBA image in one pass.
+///
+/// Tiles, export slices and PSD composites all need the same conversion. Doing
+/// it row by row on the raw buffers avoids a bounds-checked `get_pixel` /
+/// `put_pixel` pair per pixel, which dominated export on long chapters.
+pub fn rgba_region(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> RgbaImage {
+    let x0 = x.min(image.width().saturating_sub(1));
+    let y0 = y.min(image.height().saturating_sub(1));
+    let width = w.min(image.width() - x0).max(1);
+    let height = h.min(image.height() - y0).max(1);
+    let mut out = RgbaImage::new(width, height);
+    let src_stride = image.width() as usize * 3;
+    let dst_stride = width as usize * 4;
+    let source = image.as_raw();
+    let target = out.as_mut();
+    for row in 0..height as usize {
+        let from = (y0 as usize + row) * src_stride + x0 as usize * 3;
+        let line = &source[from..from + width as usize * 3];
+        let to = row * dst_stride;
+        let pixels = &mut target[to..to + dst_stride];
+        for (chunk, pixel) in line
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(pixels.as_chunks_mut::<4>().0)
+        {
+            pixel[0] = chunk[0];
+            pixel[1] = chunk[1];
+            pixel[2] = chunk[2];
+            pixel[3] = 255;
         }
     }
+    out
 }
 
 pub fn luma(pixel: &Rgb<u8>) -> f32 {
@@ -190,4 +230,49 @@ pub fn decode_limits() -> image::Limits {
     limits.max_image_height = Some(1_000_000);
     limits.max_alloc = Some(MAX_DECODE_PIXELS.saturating_mul(4) + 64 * 1024 * 1024);
     limits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::Rgb;
+
+    #[test]
+    fn blit_copies_inside_bounds() {
+        let mut dst = RgbImage::from_pixel(6, 6, Rgb([0, 0, 0]));
+        let src = RgbImage::from_pixel(2, 2, Rgb([10, 20, 30]));
+        blit(&mut dst, &src, 2, 3);
+        assert_eq!(dst.get_pixel(2, 3).0, [10, 20, 30]);
+        assert_eq!(dst.get_pixel(3, 4).0, [10, 20, 30]);
+        assert_eq!(dst.get_pixel(1, 3).0, [0, 0, 0]);
+        assert_eq!(dst.get_pixel(2, 5).0, [0, 0, 0]);
+    }
+
+    #[test]
+    fn blit_clips_negative_and_overflowing_origins() {
+        let mut dst = RgbImage::from_pixel(4, 4, Rgb([0, 0, 0]));
+        let src = RgbImage::from_pixel(3, 3, Rgb([9, 8, 7]));
+        blit(&mut dst, &src, -1, -1);
+        assert_eq!(dst.get_pixel(0, 0).0, [9, 8, 7]);
+        assert_eq!(dst.get_pixel(1, 1).0, [9, 8, 7]);
+        assert_eq!(dst.get_pixel(2, 2).0, [0, 0, 0]);
+        let mut dst = RgbImage::from_pixel(4, 4, Rgb([0, 0, 0]));
+        blit(&mut dst, &src, 3, 3);
+        assert_eq!(dst.get_pixel(3, 3).0, [9, 8, 7]);
+        assert_eq!(dst.get_pixel(0, 0).0, [0, 0, 0]);
+    }
+
+    #[test]
+    fn rgba_region_converts_pixels_and_clips() {
+        let mut image = RgbImage::new(4, 3);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([x as u8, y as u8, 77]);
+        }
+        let region = rgba_region(&image, 1, 1, 10, 10);
+        assert_eq!(region.dimensions(), (3, 2));
+        assert_eq!(region.get_pixel(0, 0).0, [1, 1, 77, 255]);
+        assert_eq!(region.get_pixel(2, 1).0, [3, 2, 77, 255]);
+        let empty = rgba_region(&image, 10, 10, 5, 5);
+        assert_eq!(empty.dimensions(), (1, 1));
+    }
 }

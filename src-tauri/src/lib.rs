@@ -436,18 +436,29 @@ where
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     doc.ensure_pages();
-    // The clean and original layers are independent images; rebuilding them one
-    // after the other doubled the wall time of every page operation.
-    let (clean_layer, original_layer) = std::thread::scope(|scope| {
-        let worker = scope.spawn(|| operation(&doc.clean, &doc.page_infos));
-        let original = operation(&doc.original, &doc.page_infos);
-        let clean = worker
-            .join()
-            .unwrap_or_else(|_| Err("Операция со слоем прервана".into()));
-        (clean, original)
-    });
-    let (new_clean, new_pages) = clean_layer?;
-    let (new_original, _) = original_layer?;
+    // A freshly imported chapter has byte-identical clean and original layers.
+    // Rebuilding the same strip twice in that case doubles CPU and memory
+    // bandwidth for nothing; compute once and clone the result. Once the user
+    // paints on the clean layer the buffers differ and the two-thread path runs.
+    let identical = doc.clean.dimensions() == doc.original.dimensions()
+        && doc.clean.as_raw() == doc.original.as_raw();
+    let (new_clean, new_original, new_pages) = if identical {
+        let (clean, pages) = operation(&doc.clean, &doc.page_infos)?;
+        let original = clean.clone();
+        (clean, original, pages)
+    } else {
+        let (clean_layer, original_layer) = std::thread::scope(|scope| {
+            let worker = scope.spawn(|| operation(&doc.clean, &doc.page_infos));
+            let original = operation(&doc.original, &doc.page_infos);
+            let clean = worker
+                .join()
+                .unwrap_or_else(|_| Err("Операция со слоем прервана".into()));
+            (clean, original)
+        });
+        let (new_clean, new_pages) = clean_layer?;
+        let (new_original, _) = original_layer?;
+        (new_clean, new_original, new_pages)
+    };
     doc.apply_page_operation(new_clean, new_original, new_pages, label);
     Ok(doc_info(doc))
 }
