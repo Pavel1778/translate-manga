@@ -622,3 +622,23 @@ export const loadWorkspacesBackend = () =>
 
 export const saveWorkspacesBackend = (workspaces: Workspace[]) =>
   invoke<void>("save_workspaces", { workspaces });
+
+export interface PipelineStageReport {
+  stage: string;
+  durationMs: number;
+  notes: string[];
+}
+
+export interface PipelineReport {
+  jobId: string;
+  totalMs: number;
+  stages: PipelineStageReport[];
+}
+
+export const runPipeline = (path: string) =>
+  invoke<PipelineReport>("pipeline_run", { path });
+
+export const validatePipeline = (path: string) =>
+  invoke<string[]>("pipeline_validate", { path });
+
+export const pipelineStages = () => invoke<string[]>("pipeline_stages");

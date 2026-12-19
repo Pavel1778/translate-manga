@@ -5,6 +5,12 @@ CLI `tmanga` и Tauri-командами `pipeline_run` / `pipeline_validate` /
 `pipeline_stages`. Стадии — тонкие обёртки над существующими модулями
 (`stitcher`, `ocr`, `cleaner`, `render`, `exporter`).
 
+## GUI
+
+«Файл → Запустить pipeline…» выбирает `.toml` и вызывает Tauri-команду
+`pipeline_run` — тот же `Pipeline::run`, что и CLI. Команды
+`pipeline_validate` / `pipeline_stages` доступны фронтенду через `api.ts`.
+
 ## Команды
 
 ```bash
