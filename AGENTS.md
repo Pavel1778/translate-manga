@@ -370,3 +370,14 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - 1.5.2 backlog (порядок): K-05 selective pipeline + headless, K-01 Magic Wand,
   параллельный OCR по страницам, K-03/K-04 типографика, K-06/K-07 PDF/WebP,
   K-02 Rotate View. Детали — `docs/KOHARU_0_125_0_REVIEW.md`.
+
+## Pipeline + Magic Wand (2026-12-19)
+
+- `src/pipeline` + `tmanga` CLI: TOML job, DAG-валидация, стадии
+  `stitch/detect/ocr/translate/mask/inpaint/typeset/export`; GUI-команды
+  `pipeline_*` вызывают тот же `Pipeline::run`. Документация — `docs/PIPELINE.md`.
+- `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
+  `mask`; antialias — K-01b.
+- Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
+  Rust 273 + 32 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  30,9 мс (global) / 171,7 мс (contiguous, scanline).
