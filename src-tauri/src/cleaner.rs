@@ -1,5 +1,6 @@
 use crate::util::{blend_pixel, crop_clamped, parse_color};
 use image::{Rgb, RgbImage};
+use rayon::prelude::*;
 
 pub struct Patch {
     pub x: u32,
@@ -651,6 +652,154 @@ fn fill_pyramid(buffer: &mut [f32], known: &mut [bool], width: usize, height: us
     }
 }
 
+/// A binary selection mask shared by brushes, Magic Wand and the pipeline.
+#[derive(Clone, Debug, Default)]
+pub struct Mask {
+    pub width: u32,
+    pub height: u32,
+    pub data: Vec<u8>,
+}
+
+impl Mask {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            data: vec![0u8; width as usize * height as usize],
+        }
+    }
+
+    pub fn from_vec(width: u32, height: u32, data: Vec<u8>) -> Result<Self, String> {
+        if data.len() != width as usize * height as usize {
+            return Err("Размер маски не совпадает с изображением".into());
+        }
+        Ok(Self {
+            width,
+            height,
+            data,
+        })
+    }
+
+    pub fn as_slice(&self) -> &[u8] {
+        &self.data
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.data.iter().all(|value| *value == 0)
+    }
+
+    pub fn get(&self, x: u32, y: u32) -> u8 {
+        if x >= self.width || y >= self.height {
+            return 0;
+        }
+        self.data[y as usize * self.width as usize + x as usize]
+    }
+}
+
+/// Photoshop-style Magic Wand: selects pixels within `tolerance` of the seed
+/// colour. `contiguous` limits the selection to the 4-connected seed region.
+#[derive(Clone, Copy, Debug)]
+pub struct MagicWand {
+    pub seed: (u32, u32),
+    pub tolerance: u8,
+    pub contiguous: bool,
+}
+
+pub fn magic_wand(image: &RgbImage, config: &MagicWand) -> Result<Mask, String> {
+    let (seed_x, seed_y) = config.seed;
+    if seed_x >= image.width() || seed_y >= image.height() {
+        return Err("Точка Magic Wand вне изображения".into());
+    }
+    let width = image.width() as usize;
+    let height = image.height() as usize;
+    let target = *image.get_pixel(seed_x, seed_y);
+    let tolerance = config.tolerance as i32;
+    let mut data = vec![0u8; width * height];
+    let raw = image.as_raw();
+
+    let matches = |offset: usize| {
+        (raw[offset] as i32 - target[0] as i32)
+            .abs()
+            .max((raw[offset + 1] as i32 - target[1] as i32).abs())
+            .max((raw[offset + 2] as i32 - target[2] as i32).abs())
+            <= tolerance
+    };
+
+    if config.contiguous {
+        // Scanline flood fill: fill one row span at a time and push one seed
+        // per contiguous run above/below. This avoids a stack entry per pixel.
+        let mut visited = vec![0u8; width * height];
+        let mut stack = vec![(seed_x as usize, seed_y as usize)];
+        while let Some((seed_x, seed_y)) = stack.pop() {
+            let row = seed_y * width;
+            if visited[row + seed_x] != 0 {
+                continue;
+            }
+            let mut left = seed_x;
+            while left > 0 && visited[row + left - 1] == 0 && matches((row + left - 1) * 3) {
+                left -= 1;
+            }
+            let mut right = seed_x;
+            while right + 1 < width
+                && visited[row + right + 1] == 0
+                && matches((row + right + 1) * 3)
+            {
+                right += 1;
+            }
+            for x in left..=right {
+                data[row + x] = 255;
+                visited[row + x] = 1;
+            }
+            for next_y in [
+                seed_y.checked_sub(1),
+                (seed_y + 1 < height).then_some(seed_y + 1),
+            ] {
+                let Some(next_y) = next_y else { continue };
+                let next_row = next_y * width;
+                let mut in_span = false;
+                for x in left..=right {
+                    let index = next_row + x;
+                    let candidate = visited[index] == 0 && matches(index * 3);
+                    if candidate && !in_span {
+                        stack.push((x, next_y));
+                        in_span = true;
+                    } else if !candidate {
+                        in_span = false;
+                    }
+                }
+            }
+        }
+    } else if width * height > 1_000_000 {
+        data.par_chunks_mut(width)
+            .zip(raw.par_chunks(width * 3))
+            .for_each(|(out, row)| {
+                for (index, chunk) in row.as_chunks::<3>().0.iter().enumerate() {
+                    if (chunk[0] as i32 - target[0] as i32)
+                        .abs()
+                        .max((chunk[1] as i32 - target[1] as i32).abs())
+                        .max((chunk[2] as i32 - target[2] as i32).abs())
+                        <= tolerance
+                    {
+                        out[index] = 255;
+                    }
+                }
+            });
+    } else {
+        for (index, chunk) in raw.as_chunks::<3>().0.iter().enumerate() {
+            if (chunk[0] as i32 - target[0] as i32)
+                .abs()
+                .max((chunk[1] as i32 - target[1] as i32).abs())
+                .max((chunk[2] as i32 - target[2] as i32).abs())
+                <= tolerance
+            {
+                data[index] = 255;
+            }
+        }
+    }
+
+    Mask::from_vec(image.width(), image.height(), data)
+}
+
 /// Restore pixels from the pristine original layer through a soft brush.
 /// This is the real "eraser": it removes brush/inpaint edits without guessing.
 pub fn restore_stroke(
@@ -843,6 +992,125 @@ mod extra_tests {
         tolerant.put_pixel(5, 5, Rgb([110, 110, 110]));
         fill_flood(&mut tolerant, 0, 0, "#00ff00", 20).unwrap();
         assert_eq!(tolerant.get_pixel(5, 5), &Rgb([0, 255, 0]));
+    }
+
+    #[test]
+    fn magic_wand_selects_exact_colour() {
+        let mut image = RgbImage::from_pixel(4, 4, Rgb([0, 0, 200]));
+        for y in 0..2 {
+            for x in 0..2 {
+                image.put_pixel(x, y, Rgb([200, 0, 0]));
+            }
+        }
+        let mask = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 0,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(mask.get(0, 0), 255);
+        assert_eq!(mask.get(1, 1), 255);
+        assert_eq!(mask.get(2, 2), 0);
+    }
+
+    #[test]
+    fn magic_wand_respects_tolerance_on_a_gradient() {
+        let mut image = RgbImage::new(3, 1);
+        image.put_pixel(0, 0, Rgb([100, 100, 100]));
+        image.put_pixel(1, 0, Rgb([110, 110, 110]));
+        image.put_pixel(2, 0, Rgb([130, 130, 130]));
+        let strict = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 15,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(strict.as_slice(), &[255, 255, 0]);
+        let loose = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 40,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(loose.as_slice(), &[255, 255, 255]);
+    }
+
+    #[test]
+    fn magic_wand_contiguous_versus_global() {
+        let mut image = RgbImage::from_pixel(5, 1, Rgb([0, 0, 0]));
+        image.put_pixel(0, 0, Rgb([255, 255, 255]));
+        image.put_pixel(4, 0, Rgb([255, 255, 255]));
+        let local = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 0,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(local.as_slice(), &[255, 0, 0, 0, 0]);
+        let global = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 0,
+                contiguous: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(global.as_slice(), &[255, 0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn magic_wand_accepts_a_corner_seed_and_rejects_outside() {
+        let image = RgbImage::from_pixel(2, 2, Rgb([1, 2, 3]));
+        let mask = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (1, 1),
+                tolerance: 0,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert!(mask.as_slice().iter().all(|value| *value == 255));
+        assert!(magic_wand(
+            &image,
+            &MagicWand {
+                seed: (2, 0),
+                tolerance: 0,
+                contiguous: true,
+            }
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn magic_wand_matches_fill_flood_on_a_uniform_area() {
+        let image = RgbImage::from_pixel(3, 3, Rgb([255, 255, 255]));
+        let mask = magic_wand(
+            &image,
+            &MagicWand {
+                seed: (0, 0),
+                tolerance: 0,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+        assert!(mask.as_slice().iter().all(|value| *value == 255));
+        let mut filled = image.clone();
+        fill_flood(&mut filled, 0, 0, "#ff0000", 0).unwrap();
+        assert!(filled.pixels().all(|pixel| *pixel == Rgb([255, 0, 0])));
     }
 
     #[test]

@@ -3,6 +3,31 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.5.2] - не выпущено
+
+### Добавлено
+
+- **Selective pipeline (K-05):** `src/pipeline` — `Job`/`JobCtx`/`Stage`/
+  `StageReport`/`Pipeline`, TOML-конфиг, DAG-валидация и стадии-обёртки
+  `stitch/detect/ocr/translate/mask/inpaint/typeset/export`.
+- **CLI `tmanga`:** `run`, `validate`, `stages`; `--json`, `--dry-run`,
+  `--jobs`; коды возврата 0/1/2.
+- **Tauri-команды** `pipeline_run` / `pipeline_validate` / `pipeline_stages`
+  используют тот же `Pipeline::run`.
+- **Magic Wand (K-01):** `cleaner::magic_wand` + `Mask`; tolerance,
+  contiguous/global, raw-буфер, seed вне изображения — `Err`.
+- `examples/pipeline_bench.rs` — per-stage timings в JSON;
+  `examples/magic_wand_bench.rs` — Magic Wand на 800×24000.
+- Тесты: Rust 273 + 32 ignored, clippy 0, fmt PASS.
+- Magic Wand 800×24000: 30,9 мс (`contiguous=false`), 171,7 мс (`true`, scanline).
+
+### Ограничения
+
+- CLI `translate` — только `none`/`passthrough`; провайдеры требуют GUI/ключей.
+- `detect` — только ручные боксы; ML-детекция не подключена.
+- `typeset` — базовый текст; ruby/RTL/переносы — K-03/K-04.
+- `mask` — бинарная маска без antialias (K-01b).
+
 ## [1.5.1] - 2026-12-18
 
 ### Исправлено
