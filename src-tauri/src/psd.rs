@@ -446,4 +446,22 @@ mod tests {
         let result = write_psd(&path, 8, 8, &[], &composite);
         assert!(result.is_err());
     }
+
+    #[test]
+    fn borrowed_layers_reflect_later_mutations() {
+        let first_path = temp_path("borrow-first");
+        let second_path = temp_path("borrow-second");
+        let mut layer = PsdLayer::new("Layer", layer([255, 0, 0, 255], 4, 4), 0, 0);
+        let composite = layer.image.clone();
+        write_psd(&first_path, 4, 4, std::slice::from_ref(&layer), &composite).expect("first psd");
+        layer.image = self::layer([0, 0, 255, 255], 4, 4);
+        let composite = layer.image.clone();
+        write_psd(&second_path, 4, 4, std::slice::from_ref(&layer), &composite)
+            .expect("second psd");
+        let first = std::fs::read(&first_path).unwrap();
+        let second = std::fs::read(&second_path).unwrap();
+        assert_ne!(first, second, "PSD must not cache borrowed layer pixels");
+        let _ = std::fs::remove_file(first_path);
+        let _ = std::fs::remove_file(second_path);
+    }
 }
