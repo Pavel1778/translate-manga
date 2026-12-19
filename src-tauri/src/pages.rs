@@ -1456,6 +1456,53 @@ mod tests {
     }
 
     #[test]
+    fn merge_handles_different_page_heights_and_gap() {
+        let mut image = RgbImage::new(20, 30);
+        for y in 0..20 {
+            for x in 0..20 {
+                image.put_pixel(x, y, Rgb([200, 0, 0]));
+            }
+        }
+        for y in 20..30 {
+            for x in 0..20 {
+                image.put_pixel(x, y, Rgb([0, 0, 200]));
+            }
+        }
+        let infos = vec![
+            PageInfo {
+                index: 0,
+                name: "a.png".into(),
+                path: String::new(),
+                width: 20,
+                height: 20,
+                y: 0,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+            PageInfo {
+                index: 1,
+                name: "b.png".into(),
+                path: String::new(),
+                width: 20,
+                height: 10,
+                y: 20,
+                format: "png".into(),
+                extension_mismatch: false,
+            },
+        ];
+        let (out, pages) = merge_pages(&image, &infos, &[0, 1], 4, MergeAxis::Vertical).unwrap();
+        assert_eq!(out.height(), 34);
+        assert_eq!(pages.len(), 1);
+        assert_eq!(pages[0].height, 34);
+        assert_eq!(out.get_pixel(5, 0), &Rgb([200, 0, 0]));
+        assert_eq!(out.get_pixel(5, 19), &Rgb([200, 0, 0]));
+        assert_eq!(out.get_pixel(5, 20), &WHITE);
+        assert_eq!(out.get_pixel(5, 23), &WHITE);
+        assert_eq!(out.get_pixel(5, 24), &Rgb([0, 0, 200]));
+        assert_eq!(out.get_pixel(5, 33), &Rgb([0, 0, 200]));
+    }
+
+    #[test]
     fn merge_rejects_non_consecutive() {
         let (image, infos) = strip();
         assert!(merge_pages(&image, &infos, &[0, 2], 0, MergeAxis::Vertical).is_err());

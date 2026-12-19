@@ -17,6 +17,7 @@ Split View, несколько документов, PSD-экспорт, CBZ/ZIP
 
 | Проект | Стек | Детекция текста | OCR | Inpaint | Типографика | Ручной редактор | Batch/headless |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Koharu 0.125.0** | Rust + Tauri + GPU-рантаймы | ML (панели/баблы/текст/SFX) | manga-OCR/PaddleOCR-VL/Hayai | LaMa/FLUX/Qwen-Image | авто-фит, ruby, RTL, vertical | GPU-canvas, Photoshop-инструменты | selective pipeline + MCP |
 | **Зато Перевели Studio** | Tauri v2, Rust, React, Konva | вручную (Crop/OCR-рамка) | Tesseract CLI, CJK/vert | алгоритмический (Telea/NS/patch) | ручная, пресеты, вертикальный текст | да: слои, история, страницы, PSD | нет CLI-очереди |
 | [BallonsTranslator](https://github.com/dmMaze/BallonsTranslator) | Python, Qt, PyTorch | deep-модели (CTD/YSG/Koharu) | manga-ocr, mit*, PaddleOCR-VL, OneOCR | LaMa/AOT/PatchMatch | автооценка оригинала, rich-text, эффекты | да | headless-режим |
 | [manga-image-translator](https://github.com/zyddnys/manga-image-translator) | Python, PyTorch | DBNet/CRAFT/CTD | mit48px/CTC, KR/EN | LaMa/AOT | авто-рендер, вертикальный текст | базовый ручной UI | CLI + web demo |
@@ -26,7 +27,9 @@ Split View, несколько документов, PSD-экспорт, CBZ/ZIP
 Источники: README BallonsTranslator (features: авто-детекция, OCR, удаление
 текста, типы, глоссарии, LLM-контекст/история/vision, headless), README
 manga-image-translator (detector/OCR/inpainter/upscaler/translator config),
-описания ImageTrans и Manga Translator.
+описания ImageTrans и Manga Translator. Отдельный разбор Koharu 0.125.0
+(лицензия MIT/Apache-2.0, инструменты, типографика, pipeline) —
+`docs/KOHARU_0_125_0_REVIEW.md`.
 
 ## Где мы отстаём
 
