@@ -13,7 +13,7 @@
 - **CLI `tmanga`:** `run`, `validate`, `stages`; `--json`, `--dry-run`,
   `--jobs`; коды возврата 0/1/2.
 - **Tauri-команды** `pipeline_run` / `pipeline_validate` / `pipeline_stages`
-  используют тот же `Pipeline::run`.
+  используют тот же `Pipeline::run`; в GUI — «Файл → Запустить pipeline…».
 - **Magic Wand (K-01):** `cleaner::magic_wand` + `Mask`; tolerance,
   contiguous/global, raw-буфер, seed вне изображения — `Err`.
 - `examples/pipeline_bench.rs` — per-stage timings в JSON;
