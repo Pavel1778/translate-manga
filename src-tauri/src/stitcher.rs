@@ -315,12 +315,16 @@ pub fn stitch_folder(folder: &Path, recursive: bool) -> Result<StitchResult, Str
         ));
     }
 
-    let mut output = RgbImage::new(target_width, total_height as u32);
+    // Every page was resized to `target_width`, so the strip is one contiguous
+    // byte buffer. Appending each page avoids zero-filling the whole strip and
+    // then copying over it.
+    let mut output_bytes = Vec::with_capacity(target_width as usize * 3 * total_height as usize);
     let mut offset = 0u32;
     let mut page_infos = Vec::with_capacity(resized.len());
     for (index, (path, name, image, format, mismatch)) in resized.into_iter().enumerate() {
         let height = image.height();
-        image::imageops::replace(&mut output, &image, 0, offset as i64);
+        debug_assert_eq!(image.width(), target_width);
+        output_bytes.extend_from_slice(image.as_raw());
         page_infos.push(PageInfo {
             index,
             name,
@@ -333,6 +337,8 @@ pub fn stitch_folder(folder: &Path, recursive: bool) -> Result<StitchResult, Str
         });
         offset += height;
     }
+    let output = RgbImage::from_raw(target_width, total_height as u32, output_bytes)
+        .expect("stitched strip buffer matches dimensions");
 
     Ok(StitchResult {
         image: output,

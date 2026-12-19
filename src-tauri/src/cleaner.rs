@@ -846,6 +846,59 @@ mod extra_tests {
     }
 
     #[test]
+    fn text_mask_matches_naive_dilation() {
+        let width = 24usize;
+        let height = 20usize;
+        let mut image = RgbImage::from_pixel(width as u32, height as u32, Rgb([240, 240, 240]));
+        for y in 4..16 {
+            for x in 5..19 {
+                if (x + y) % 3 != 0 {
+                    image.put_pixel(x as u32, y as u32, Rgb([20, 20, 20]));
+                }
+            }
+        }
+        let sensitivity = 22.0f32;
+        let grow = 2usize;
+        let actual = text_mask(&image, sensitivity, grow as u32);
+
+        let blurred = image::imageops::blur(&image, 6.0);
+        let mut mask = vec![0u8; width * height];
+        for (index, mask_value) in mask.iter_mut().enumerate() {
+            let offset = index * 3;
+            let original = 0.299 * image.as_raw()[offset] as f32
+                + 0.587 * image.as_raw()[offset + 1] as f32
+                + 0.114 * image.as_raw()[offset + 2] as f32;
+            let background = 0.299 * blurred.as_raw()[offset] as f32
+                + 0.587 * blurred.as_raw()[offset + 1] as f32
+                + 0.114 * blurred.as_raw()[offset + 2] as f32;
+            if (original - background).abs() > sensitivity {
+                *mask_value = 255;
+            }
+        }
+        let mut expected = vec![0u8; width * height];
+        for y in 0..height as i32 {
+            for x in 0..width as i32 {
+                if mask[y as usize * width + x as usize] == 0 {
+                    continue;
+                }
+                for dy in -(grow as i32)..=grow as i32 {
+                    for dx in -(grow as i32)..=grow as i32 {
+                        let nx = x + dx;
+                        let ny = y + dy;
+                        if nx >= 0 && ny >= 0 && (nx as usize) < width && (ny as usize) < height {
+                            expected[ny as usize * width + nx as usize] = 255;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            actual, expected,
+            "two-pass dilation must match the naive one"
+        );
+    }
+
+    #[test]
     fn inpaint_uses_known_pixels_at_the_mask_boundary() {
         let mut image = RgbImage::from_pixel(8, 8, Rgb([255, 255, 255]));
         for y in 0..8 {
