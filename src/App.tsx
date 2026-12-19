@@ -5160,6 +5160,25 @@ function EditorApp() {
     }
   };
 
+  const runPipelineJob = useCallback(async () => {
+    const selected = await openDialog({
+      multiple: false,
+      filters: [{ name: "Pipeline job", extensions: ["toml"] }],
+    });
+    if (!selected || Array.isArray(selected)) return;
+    setBusy("Pipeline…");
+    try {
+      const report = await api.runPipeline(selected);
+      notify(
+        `Pipeline: ${report.stages.length} стадий, ${report.totalMs} мс (${report.jobId})`
+      );
+    } catch (error) {
+      notify(`Pipeline: ${String(error)}`);
+    } finally {
+      setBusy(null);
+    }
+  }, [notify]);
+
   const menus: MenuDefinition[] = [
     {
       id: "file",
@@ -5185,6 +5204,7 @@ function EditorApp() {
           shortcut: "Ctrl+E",
           disabled: !hasDoc,
         }),
+        menuEntry("Запустить pipeline…", () => void runPipelineJob()),
         separator,
         menuEntry("Настройки ИИ…", () => setSettingsOpen(true)),
         menuEntry("Горячие клавиши", () => setHotkeysOpen(true), { shortcut: "F1" }),
