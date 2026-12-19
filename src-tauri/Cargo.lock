@@ -6423,6 +6423,7 @@ dependencies = [
  "ct2rs",
  "dirs 6.0.0",
  "fontdb",
+ "glob",
  "image",
  "keyring",
  "rayon",
@@ -6436,6 +6437,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tiny_http",
  "tokio",
+ "toml",
  "walkdir",
  "zip",
 ]

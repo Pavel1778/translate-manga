@@ -1,0 +1,195 @@
+//! TOML job format for the selective pipeline.
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobConfig {
+    pub id: String,
+    pub pages: String,
+    #[serde(default)]
+    pub steps: StepsConfig,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepsConfig {
+    pub stitch: Option<StitchStep>,
+    pub detect: Option<DetectStep>,
+    pub ocr: Option<OcrStep>,
+    pub translate: Option<TranslateStep>,
+    pub mask: Option<MaskStep>,
+    pub inpaint: Option<InpaintStep>,
+    pub typeset: Option<TypesetStep>,
+    pub export: Option<ExportStep>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StitchStep {
+    #[serde(default = "vertical")]
+    pub direction: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DetectStep {
+    #[serde(default = "manual")]
+    pub mode: String,
+    pub boxes: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OcrStep {
+    pub lang: String,
+    #[serde(default)]
+    pub parallel: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TranslateStep {
+    pub provider: String,
+    pub target: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaskStep {
+    #[serde(default = "magic_wand_mode")]
+    pub mode: String,
+    pub page: Option<usize>,
+    pub seed: Option<[u32; 2]>,
+    #[serde(default = "default_tolerance")]
+    pub tolerance: u8,
+    #[serde(default = "yes")]
+    pub contiguous: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InpaintStep {
+    #[serde(default = "telea")]
+    pub method: String,
+    #[serde(default = "default_radius")]
+    pub radius: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypesetStep {
+    #[serde(default = "default_font")]
+    pub font: String,
+    #[serde(default = "yes")]
+    pub auto_fit: bool,
+    #[serde(default = "default_font_size")]
+    pub font_size: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportStep {
+    #[serde(default = "png")]
+    pub format: String,
+    #[serde(default = "out")]
+    pub out: String,
+    #[serde(default = "default_quality")]
+    pub quality: u8,
+    #[serde(default = "default_scale")]
+    pub scale: f32,
+}
+
+fn vertical() -> String {
+    "vertical".into()
+}
+fn manual() -> String {
+    "manual".into()
+}
+fn magic_wand_mode() -> String {
+    "magic_wand".into()
+}
+fn telea() -> String {
+    "telea".into()
+}
+fn png() -> String {
+    "png".into()
+}
+fn out() -> String {
+    "out".into()
+}
+fn default_tolerance() -> u8 {
+    32
+}
+fn default_radius() -> u32 {
+    3
+}
+fn default_font() -> String {
+    "Noto Sans".into()
+}
+fn default_font_size() -> f32 {
+    24.0
+}
+fn default_quality() -> u8 {
+    90
+}
+fn default_scale() -> f32 {
+    1.0
+}
+fn yes() -> bool {
+    true
+}
+
+pub fn load_job(path: &Path) -> Result<JobConfig, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("Не удалось прочитать job {}: {error}", path.display()))?;
+    toml::from_str(&text).map_err(|error| format!("Ошибка TOML в {}: {error}", path.display()))
+}
+
+/// Expand the job's `pages` glob relative to the job directory, in natural order.
+pub fn resolve_pages(job_dir: &Path, pattern: &str) -> Result<Vec<PathBuf>, String> {
+    let pattern_path = if Path::new(pattern).is_absolute() {
+        PathBuf::from(pattern)
+    } else {
+        job_dir.join(pattern)
+    };
+    if pattern_path.is_dir() {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&pattern_path)
+            .map_err(|error| format!("Не удалось прочитать {}: {error}", pattern_path.display()))?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .collect();
+        sort_paths(&mut files);
+        if files.is_empty() {
+            return Err(format!("В папке нет файлов: {}", pattern_path.display()));
+        }
+        return Ok(files);
+    }
+    let pattern_text = pattern_path.to_string_lossy().to_string();
+    let mut files: Vec<PathBuf> = glob::glob(&pattern_text)
+        .map_err(|error| format!("Некорректный glob {pattern_text}: {error}"))?
+        .filter_map(Result::ok)
+        .filter(|path| path.is_file())
+        .collect();
+    sort_paths(&mut files);
+    if files.is_empty() {
+        return Err(format!("Glob не нашёл страниц: {pattern_text}"));
+    }
+    Ok(files)
+}
+
+fn sort_paths(paths: &mut [PathBuf]) {
+    paths.sort_by(|left, right| {
+        let left = left
+            .file_name()
+            .map(|value| value.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let right = right
+            .file_name()
+            .map(|value| value.to_string_lossy().to_string())
+            .unwrap_or_default();
+        crate::util::natural_cmp(&left, &right)
+    });
+}

@@ -8,6 +8,7 @@ pub mod mt;
 pub mod ocr;
 pub mod offline_mt;
 pub mod pages;
+pub mod pipeline;
 pub mod project;
 pub mod psd;
 mod recovery;
@@ -1865,6 +1866,32 @@ async fn ai_translate_batch(
         .collect())
 }
 
+/// Run a TOML job through the same pipeline the `tmanga` CLI uses.
+#[tauri::command]
+async fn pipeline_run(path: String) -> Result<pipeline::PipelineReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        pipeline::runner::run_job(std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|error| format!("Ошибка выполнения: {error}"))?
+}
+
+/// Validate a TOML job without running it.
+#[tauri::command]
+fn pipeline_validate(path: String) -> Result<Vec<String>, String> {
+    pipeline::runner::validate_job(std::path::Path::new(&path))
+        .map(|stages| stages.into_iter().map(str::to_string).collect())
+}
+
+/// Names of the stages the pipeline can run.
+#[tauri::command]
+fn pipeline_stages() -> Vec<String> {
+    pipeline::stage::registered_stages()
+        .iter()
+        .map(|name| (*name).to_string())
+        .collect()
+}
+
 pub fn run() {
     secrets::init();
     tauri::Builder::default()
@@ -1893,6 +1920,9 @@ pub fn run() {
             load_document_session,
             startup_path,
             startup_paths,
+            pipeline_run,
+            pipeline_validate,
+            pipeline_stages,
             new_document,
             document_info,
             get_tile,

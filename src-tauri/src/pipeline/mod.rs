@@ -1,0 +1,331 @@
+//! Internal selective pipeline: stages over the existing editor modules.
+//!
+//! The GUI and the `tmanga` CLI build the same [`Pipeline`] from a job config and
+//! call [`Pipeline::run`]. Stages are thin wrappers; image algorithms stay in
+//! their modules.
+
+pub mod config;
+pub mod runner;
+pub mod stage;
+
+use crate::stitcher::PageInfo;
+use image::RgbImage;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+pub use config::{JobConfig, StepsConfig};
+
+/// One OCR/translation block in page-local coordinates.
+#[derive(Clone, Debug, Default)]
+pub struct TextBlock {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub text: String,
+    pub confidence: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct JobPaths {
+    pub job_dir: PathBuf,
+    pub input: PathBuf,
+    pub output: PathBuf,
+    pub temp: PathBuf,
+}
+
+impl JobPaths {
+    pub fn new(job_dir: &Path, output: &Path) -> Self {
+        Self {
+            job_dir: job_dir.to_path_buf(),
+            input: job_dir.to_path_buf(),
+            output: output.to_path_buf(),
+            temp: std::env::temp_dir(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StageParams {
+    pub job_dir: PathBuf,
+    pub job_id: String,
+}
+
+pub struct JobCtx {
+    pub pages: Vec<RgbImage>,
+    pub strip: Option<RgbImage>,
+    pub page_infos: Vec<PageInfo>,
+    pub page_paths: Vec<PathBuf>,
+    pub masks: Vec<(usize, crate::cleaner::Mask)>,
+    pub blocks: Vec<TextBlock>,
+    pub paths: JobPaths,
+    pub params: StageParams,
+}
+
+impl JobCtx {
+    pub fn new(paths: JobPaths, params: StageParams) -> Self {
+        Self {
+            pages: Vec::new(),
+            strip: None,
+            page_infos: Vec::new(),
+            page_paths: Vec::new(),
+            masks: Vec::new(),
+            blocks: Vec::new(),
+            paths,
+            params,
+        }
+    }
+
+    /// Rebuild the vertical strip after a stage changed one or more pages.
+    pub fn rebuild_strip(&mut self) {
+        if self.pages.is_empty() {
+            self.strip = None;
+            return;
+        }
+        let width = self
+            .pages
+            .iter()
+            .map(|page| page.width())
+            .max()
+            .unwrap_or(1);
+        let height: u32 = self.pages.iter().map(|page| page.height()).sum();
+        let mut strip = RgbImage::from_pixel(width, height.max(1), image::Rgb([255, 255, 255]));
+        let mut y = 0u32;
+        for page in &self.pages {
+            image::imageops::replace(&mut strip, page, 0, y as i64);
+            y += page.height();
+        }
+        self.strip = Some(strip);
+    }
+
+    pub fn page_rects(&self) -> Vec<(u32, u32, u32)> {
+        self.page_infos
+            .iter()
+            .map(|page| (page.y, page.height, page.width))
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageReport {
+    pub stage: &'static str,
+    pub duration_ms: u64,
+    pub notes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineReport {
+    pub job_id: String,
+    pub total_ms: u64,
+    pub stages: Vec<StageReport>,
+}
+
+pub trait Stage: Send + Sync {
+    fn name(&self) -> &'static str;
+    fn run(&self, ctx: &mut JobCtx) -> Result<Vec<String>, String>;
+}
+
+pub struct Pipeline {
+    stages: Vec<Box<dyn Stage>>,
+    names: Vec<&'static str>,
+}
+
+impl Pipeline {
+    pub fn from_config(config: &JobConfig, job_dir: &Path) -> Result<Self, String> {
+        let mut stages: Vec<Box<dyn Stage>> = Vec::new();
+        if let Some(step) = &config.steps.stitch {
+            stages.push(Box::new(stage::StitchStage::new(step.clone())?));
+        }
+        if let Some(step) = &config.steps.detect {
+            stages.push(Box::new(stage::DetectStage::new(step.clone(), job_dir)));
+        }
+        if let Some(step) = &config.steps.ocr {
+            stages.push(Box::new(stage::OcrStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.translate {
+            stages.push(Box::new(stage::TranslateStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.mask {
+            stages.push(Box::new(stage::MaskStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.inpaint {
+            stages.push(Box::new(stage::InpaintStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.typeset {
+            stages.push(Box::new(stage::TypesetStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.export {
+            stages.push(Box::new(stage::ExportStage::new(step.clone(), job_dir)));
+        }
+        let names: Vec<&'static str> = stages.iter().map(|stage| stage.name()).collect();
+        validate_stage_names(&names)?;
+        Ok(Self { stages, names })
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        validate_stage_names(&self.names)
+    }
+
+    pub fn stage_names(&self) -> &[&'static str] {
+        &self.names
+    }
+
+    pub fn run(&self, ctx: &mut JobCtx) -> Result<PipelineReport, String> {
+        self.validate()?;
+        let started = Instant::now();
+        let mut stages = Vec::with_capacity(self.stages.len());
+        for stage in &self.stages {
+            let stage_started = Instant::now();
+            let notes = stage.run(ctx)?;
+            stages.push(StageReport {
+                stage: stage.name(),
+                duration_ms: stage_started.elapsed().as_millis() as u64,
+                notes,
+            });
+        }
+        Ok(PipelineReport {
+            job_id: ctx.params.job_id.clone(),
+            total_ms: started.elapsed().as_millis() as u64,
+            stages,
+        })
+    }
+}
+
+fn validate_stage_names(names: &[&'static str]) -> Result<(), String> {
+    let has = |name: &str| names.contains(&name);
+    if names.is_empty() {
+        return Err("В job нет ни одной стадии".into());
+    }
+    if names.iter().any(|name| *name != "stitch") && !has("stitch") {
+        return Err("Стадии detect/ocr/mask/inpaint/typeset/export требуют stitch".into());
+    }
+    if has("inpaint") && !has("mask") && !has("detect") {
+        return Err("inpaint требует mask или detect".into());
+    }
+    if has("typeset") && (!has("ocr") || !has("translate")) {
+        return Err("typeset требует ocr и translate".into());
+    }
+    if has("export") && !has("stitch") {
+        return Err("export требует stitch (источник изображения)".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{Rgb, RgbImage};
+
+    fn fixture_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("zps-pipeline-{}-{}", name, std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn job(dir: &Path, steps: &str) -> PathBuf {
+        let path = dir.join("job.toml");
+        std::fs::write(
+            &path,
+            format!("id = \"fixture\"\npages = \"*.png\"\n[steps]\n{steps}"),
+        )
+        .unwrap();
+        path
+    }
+
+    #[test]
+    fn parses_a_valid_job_and_keeps_stage_order() {
+        let config: JobConfig = toml::from_str(
+            r#"
+id = "ch12"
+pages = "in/*.png"
+[steps]
+export = { format = "png", out = "out" }
+stitch = { direction = "vertical" }
+mask = { mode = "magic_wand", seed = [1, 2], tolerance = 20 }
+inpaint = { method = "telea" }
+"#,
+        )
+        .unwrap();
+        assert_eq!(config.id, "ch12");
+        let pipeline = Pipeline::from_config(&config, Path::new(".")).unwrap();
+        assert_eq!(
+            pipeline.stage_names(),
+            &["stitch", "mask", "inpaint", "export"]
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_step_and_unknown_key() {
+        let unknown_step: Result<JobConfig, _> =
+            toml::from_str("id=\"x\"\npages=\"*.png\"\n[steps]\nbad = {}\n");
+        assert!(unknown_step.is_err());
+        let unknown_key: Result<JobConfig, _> = toml::from_str(
+            "id=\"x\"\npages=\"*.png\"\n[steps]\nstitch = { direction=\"vertical\", foo=1 }\n",
+        );
+        assert!(unknown_key.is_err());
+    }
+
+    #[test]
+    fn validates_dag_dependencies() {
+        let no_ocr: JobConfig = toml::from_str(
+            "id=\"x\"\npages=\"*.png\"\n[steps]\nstitch={}\ntranslate={provider=\"none\"}\ntypeset={}\nexport={}\n",
+        )
+        .unwrap();
+        assert!(Pipeline::from_config(&no_ocr, Path::new(".")).is_err());
+
+        let no_stitch: JobConfig =
+            toml::from_str("id=\"x\"\npages=\"*.png\"\n[steps]\nexport={}\n").unwrap();
+        assert!(Pipeline::from_config(&no_stitch, Path::new(".")).is_err());
+
+        let no_mask: JobConfig = toml::from_str(
+            "id=\"x\"\npages=\"*.png\"\n[steps]\nstitch={}\ninpaint={}\nexport={}\n",
+        )
+        .unwrap();
+        assert!(Pipeline::from_config(&no_mask, Path::new(".")).is_err());
+    }
+
+    #[test]
+    fn runs_a_golden_job_without_ocr() {
+        let dir = fixture_dir("golden");
+        for (index, color) in [(0u32, [200, 20, 20]), (1, [20, 20, 200])] {
+            let image = RgbImage::from_pixel(64, 96, Rgb(color));
+            image
+                .save(dir.join(format!("{:03}.png", index + 1)))
+                .unwrap();
+        }
+        let path = job(
+            &dir,
+            "stitch = { direction = \"vertical\" }\nmask = { mode = \"magic_wand\", page = 0, seed = [1, 1], tolerance = 10, contiguous = true }\ninpaint = { method = \"telea\", radius = 3 }\nexport = { format = \"png\", out = \"out\" }\n",
+        );
+        let report = runner::run_job(&path).unwrap();
+        assert_eq!(report.job_id, "fixture");
+        assert_eq!(report.stages.len(), 4);
+        assert!(report.total_ms > 0);
+        assert!(dir.join("out/001.png").is_file());
+        assert!(dir.join("out/002.png").is_file());
+        assert!(std::fs::metadata(dir.join("out/001.png")).unwrap().len() > 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dry_run_does_not_create_output() {
+        let dir = fixture_dir("dry");
+        RgbImage::from_pixel(16, 24, Rgb([1, 2, 3]))
+            .save(dir.join("001.png"))
+            .unwrap();
+        let path = job(
+            &dir,
+            "stitch = {}\nexport = { format = \"png\", out = \"out\" }\n",
+        );
+        let prepared = runner::prepare(&path).unwrap();
+        assert!(!dir.join("out").exists());
+        assert_eq!(prepared.pipeline.stage_names(), &["stitch", "export"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
