@@ -766,3 +766,21 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   миниатюры 23,1→20,4 мс; PSD 20 стр. 151 мс, merge 28,9 мс,
   save_project 633 мс, load_project 239 мс.
 - Тесты: Rust 252 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.
+
+## Rust verification & similar projects (2026-12-18)
+
+- Проверка рискованных мест из аудита. Добавлены тесты: граница inpainting с
+  известной областью, поворот 90/180/45, порядок ошибок `load_project`,
+  PSD-заимствование (`Cow`), Stored-CBZ.
+- Тесты поворота нашли два реальных дефекта в `render::rotate_rgba`:
+  `ceil()` от `cos(90°)` добавлял лишнюю строку/колонку, а `sx >= width - 1.0`
+  отбрасывал правый/нижний край. Исправлено (`SIZE_EPSILON`, клиппинг сэмплов).
+- `FontCache` делит одну `fontdb::Database` через `OnceLock<Arc<…>>`: загрузка
+  системных шрифтов больше не повторяется на каждом rayon-потоке.
+- CBZ/Stored проверен юнит-тестом и Python `zipfile` (`compress_type=0`,
+  `testzip() == None`). Вложенного rayon в параллельных срезах/PSD нет.
+- `load_project` сохраняет приоритет ошибки `clean.png`; тесты фиксируют оба
+  порядка.
+- Тесты: Rust 260 + 32 ignored, clippy 0, fmt PASS; frontend 422 + build PASS.
+- Сравнение с BallonsTranslator, manga-image-translator, ImageTrans и Manga
+  Translator, разрывы и рекомендации — `docs/SIMILAR_PROJECTS_AND_GAPS.md`.

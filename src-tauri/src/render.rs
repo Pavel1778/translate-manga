@@ -1,20 +1,27 @@
-use crate::util::{
-    blend_rgba, blend_rgba_bytes, parse_color, value_bool, value_f32, value_str, value_u32,
-};
+use crate::util::{blend_rgba_bytes, parse_color, value_bool, value_f32, value_str, value_u32};
 use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont};
 use image::RgbaImage;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 pub struct FontCache {
-    db: fontdb::Database,
+    db: Arc<fontdb::Database>,
     cache: HashMap<String, FontArc>,
 }
 
 impl FontCache {
     pub fn new() -> Self {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
+        // System font discovery is expensive and identical for every worker.
+        // Share one read-only database; each cache only owns its resolved fonts.
+        static SYSTEM_FONTS: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
+        let db = SYSTEM_FONTS
+            .get_or_init(|| {
+                let mut db = fontdb::Database::new();
+                db.load_system_fonts();
+                Arc::new(db)
+            })
+            .clone();
         Self {
             db,
             cache: HashMap::new(),
@@ -151,9 +158,11 @@ fn blend_at(layer: &mut RgbaImage, x: i32, y: i32, color: [u8; 4], coverage: f32
     if alpha <= 0.0 {
         return;
     }
-    let pixel = layer.get_pixel_mut(x as u32, y as u32);
-    blend_rgba(
-        pixel,
+    let width = layer.width() as usize;
+    let offset = (y as usize * width + x as usize) * 4;
+    let raw = layer.as_mut();
+    blend_rgba_bytes(
+        &mut raw[offset..offset + 4],
         [color[0], color[1], color[2], (alpha * 255.0).round() as u8],
     );
 }
@@ -165,9 +174,11 @@ fn clear_at(layer: &mut RgbaImage, x: i32, y: i32, coverage: f32) {
     if x < 0 || y < 0 || x >= layer.width() as i32 || y >= layer.height() as i32 {
         return;
     }
-    let pixel = layer.get_pixel_mut(x as u32, y as u32);
-    let alpha = (pixel[3] as f32 * (1.0 - coverage.clamp(0.0, 1.0))).round();
-    pixel[3] = alpha.clamp(0.0, 255.0) as u8;
+    let width = layer.width() as usize;
+    let offset = (y as usize * width + x as usize) * 4;
+    let raw = layer.as_mut();
+    let alpha = (raw[offset + 3] as f32 * (1.0 - coverage.clamp(0.0, 1.0))).round();
+    raw[offset + 3] = alpha.clamp(0.0, 255.0) as u8;
 }
 
 fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32, height: f32) {
@@ -731,8 +742,15 @@ fn rotate_rgba(source: &RgbaImage, angle_degrees: f32) -> RgbaImage {
     let (sin, cos) = angle.sin_cos();
     let width = source.width() as f32;
     let height = source.height() as f32;
-    let new_width = (width * cos.abs() + height * sin.abs()).ceil().max(1.0) as u32;
-    let new_height = (width * sin.abs() + height * cos.abs()).ceil().max(1.0) as u32;
+    // cos(90°) is a tiny non-zero float, so a raw ceil() can add a phantom
+    // row/column at right angles. Snap the size down by a sub-pixel epsilon.
+    const SIZE_EPSILON: f32 = 1e-4;
+    let new_width = (width * cos.abs() + height * sin.abs() - SIZE_EPSILON)
+        .ceil()
+        .max(1.0) as u32;
+    let new_height = (width * sin.abs() + height * cos.abs() - SIZE_EPSILON)
+        .ceil()
+        .max(1.0) as u32;
     let mut output = RgbaImage::new(new_width, new_height);
     let cx = width / 2.0;
     let cy = height / 2.0;
@@ -752,13 +770,17 @@ fn rotate_rgba(source: &RgbaImage, angle_degrees: f32) -> RgbaImage {
             let dx = x as f32 + 0.5 - ncx;
             let sx = cos * dx + sin * dy + cx - 0.5;
             let sy = -sin * dx + cos * dy + cy - 0.5;
-            if sx < 0.0 || sy < 0.0 || sx >= width - 1.0 || sy >= height - 1.0 {
+            // Sample edges by clamping half a pixel outside the source. The
+            // old strict check dropped the entire right/bottom edge (visible on
+            // 90°/180° turns); a raw `sx > width - 1.0` also loses the last
+            // column to float error.
+            if sx < -0.5 || sy < -0.5 || sx > width - 0.5 || sy > height - 0.5 {
                 continue;
             }
-            let x0 = sx.floor() as u32;
-            let y0 = sy.floor() as u32;
-            let fx = sx - x0 as f32;
-            let fy = sy - y0 as f32;
+            let x0 = sx.floor().clamp(0.0, max_x as f32) as u32;
+            let y0 = sy.floor().clamp(0.0, max_y as f32) as u32;
+            let fx = (sx - x0 as f32).clamp(0.0, 1.0);
+            let fy = (sy - y0 as f32).clamp(0.0, 1.0);
             let x1 = (x0 + 1).min(max_x);
             let y1 = (y0 + 1).min(max_y);
             let p00 = y0 as usize * source_stride + x0 as usize * 4;
@@ -874,6 +896,7 @@ pub fn render_items(target: &mut RgbaImage, items: &[Value], offset_y: i32, font
 #[cfg(test)]
 mod auto_fit_tests {
     use super::*;
+    use image::Rgba;
     use serde_json::json;
 
     #[test]
@@ -984,5 +1007,42 @@ mod auto_fit_tests {
             "padding": 10
         });
         assert!(effective_font_size(&item, 200.0, 100.0) < 24.0);
+    }
+
+    #[test]
+    fn rotate_rgba_90_degrees_preserves_colours() {
+        let mut source = RgbaImage::new(2, 1);
+        source.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
+        source.put_pixel(1, 0, Rgba([0, 0, 255, 255]));
+        let rotated = rotate_rgba(&source, 90.0);
+        assert_eq!(rotated.dimensions(), (1, 2));
+        let pixels: Vec<[u8; 4]> = rotated.pixels().map(|pixel| pixel.0).collect();
+        assert!(pixels.iter().any(|pixel| pixel[0] > 200 && pixel[2] < 50));
+        assert!(pixels.iter().any(|pixel| pixel[2] > 200 && pixel[0] < 50));
+    }
+
+    #[test]
+    fn rotate_rgba_180_degrees_swaps_corners() {
+        let mut source = RgbaImage::new(2, 2);
+        source.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
+        source.put_pixel(1, 0, Rgba([0, 255, 0, 255]));
+        source.put_pixel(0, 1, Rgba([0, 0, 255, 255]));
+        source.put_pixel(1, 1, Rgba([255, 255, 0, 255]));
+        let rotated = rotate_rgba(&source, 180.0);
+        assert_eq!(rotated.dimensions(), (2, 2));
+        assert!(rotated.get_pixel(0, 0)[0] > 200 && rotated.get_pixel(0, 0)[1] > 200);
+        assert!(rotated.get_pixel(1, 1)[0] > 200 && rotated.get_pixel(1, 1)[2] < 50);
+    }
+
+    #[test]
+    fn rotate_rgba_handles_arbitrary_angles_and_edges() {
+        let mut source = RgbaImage::new(3, 3);
+        source.put_pixel(1, 1, Rgba([10, 20, 30, 255]));
+        let rotated = rotate_rgba(&source, 45.0);
+        assert_eq!(rotated.dimensions(), (5, 5));
+        assert!(rotated.get_pixel(2, 2)[3] > 0);
+        // The sampler must not read outside the source at the canvas edge.
+        let _ = rotated.get_pixel(0, 0);
+        let _ = rotated.get_pixel(4, 4);
     }
 }

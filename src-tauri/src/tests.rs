@@ -3570,3 +3570,53 @@ fn real_openrouter_translation() {
         result[0].1
     );
 }
+
+#[test]
+fn load_project_reports_the_clean_layer_error_first() {
+    let directory = std::env::temp_dir().join(format!(
+        "zps-load-order-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(
+        directory.join("project.json"),
+        r#"{"version":1,"width":2,"height":2}"#,
+    )
+    .unwrap();
+    std::fs::write(directory.join("clean.png"), b"not a png").unwrap();
+    std::fs::write(directory.join("original.jpg"), b"not a jpg").unwrap();
+    let error = project::load_project(&directory).unwrap_err();
+    assert!(error.contains("clean.png"), "unexpected error: {error}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn load_project_reports_the_original_layer_error_after_a_valid_clean_layer() {
+    let directory = std::env::temp_dir().join(format!(
+        "zps-load-order-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(
+        directory.join("project.json"),
+        r#"{"version":1,"width":2,"height":2}"#,
+    )
+    .unwrap();
+    RgbImage::from_pixel(2, 2, Rgb([1, 2, 3]))
+        .save(directory.join("clean.png"))
+        .unwrap();
+    std::fs::write(directory.join("original.jpg"), b"not a jpg").unwrap();
+    let error = project::load_project(&directory).unwrap_err();
+    assert!(error.contains("original.jpg"), "unexpected error: {error}");
+    let _ = std::fs::remove_dir_all(&directory);
+}

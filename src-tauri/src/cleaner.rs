@@ -846,6 +846,32 @@ mod extra_tests {
     }
 
     #[test]
+    fn inpaint_uses_known_pixels_at_the_mask_boundary() {
+        let mut image = RgbImage::from_pixel(8, 8, Rgb([255, 255, 255]));
+        for y in 0..8 {
+            for x in 0..4 {
+                image.put_pixel(x, y, Rgb([200, 0, 0]));
+            }
+        }
+        let mut mask = vec![0u8; 64];
+        for y in 0..8 {
+            for x in 4..8 {
+                mask[y * 8 + x] = 255;
+            }
+        }
+        let filled = inpaint_patch(&image, &mask, "telea");
+        // Known pixels must not be modified.
+        assert_eq!(filled.get_pixel(0, 0), &Rgb([200, 0, 0]));
+        // The first unknown column is seeded from the known red half, not left
+        // white: this fails if the diffusion skips known neighbours.
+        let boundary = filled.get_pixel(4, 4);
+        assert!(
+            boundary[0] > boundary[2] + 20,
+            "known red must influence the unknown boundary, got {boundary:?}"
+        );
+    }
+
+    #[test]
     fn stamp_stroke_copies_from_the_offset_source() {
         let mut image = RgbImage::new(40, 40);
         for y in 0..40 {
