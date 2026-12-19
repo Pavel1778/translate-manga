@@ -1072,4 +1072,32 @@ mod psd_export_tests {
         assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn cbz_archive_uses_stored_entries_and_round_trips() {
+        use std::io::Read;
+        let dir = std::env::temp_dir().join(format!("zps-cbz-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("001.jpg");
+        let second = dir.join("002.jpg");
+        std::fs::write(&first, b"first page").unwrap();
+        std::fs::write(&second, b"second page").unwrap();
+        let archive = make_archive(&[first.clone(), second.clone()], &dir, "chapter", "cbz")
+            .expect("archive");
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&archive).unwrap()).unwrap();
+        assert_eq!(zip.len(), 2);
+        for (name, expected) in [
+            ("001.jpg", b"first page" as &[u8]),
+            ("002.jpg", b"second page" as &[u8]),
+        ] {
+            let mut entry = zip.by_name(name).unwrap();
+            assert_eq!(entry.compression(), zip::CompressionMethod::Stored);
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            assert_eq!(bytes, expected);
+        }
+        drop(zip);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

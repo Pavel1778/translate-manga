@@ -3,7 +3,7 @@
 - **Дата:** 2026-12-17
 - **База:** `main` после v1.5.0 (crop-фикс `5d72283`)
 - **Объём:** 21 модуль, ~15 900 строк Rust (без `tests.rs`)
-- **Статус:** VERIFIED (252 Rust-теста, clippy 0, fmt PASS)
+- **Статус:** VERIFIED (260 Rust-тестов, clippy 0, fmt PASS)
 
 ## Метод
 
@@ -99,6 +99,42 @@ Baseline для 82 страниц отдельно не снимался; до �
   параллельно.
 - `psd.rs`: полностью видимые слои заимствуются (`Cow`), а не клонируются.
 
+## Проверка рискованных мест
+
+1. **Вложенный rayon.** Параллельные срезы (`export_chapter`,
+   `export_chapter_v2`, `export_mobile`) и PSD-страницы не вызывают друг друга
+   изнутри `par_iter`: mobile/PSD выходят до основного цикла, `write_psd_page`
+   и `render_items` не порождают задач. `map_init` создаёт `FontCache` на
+   поток, а не на элемент. Дополнительно `FontCache` теперь делит одну
+   `fontdb::Database` через `OnceLock<Arc<…>>`, поэтому загрузка системных
+   шрифтов не повторяется на каждом потоке.
+2. **CBZ/Stored.** Юнит-тест проверяет `CompressionMethod::Stored` и
+   round-trip через `zip::ZipArchive`. Сгенерированный архив дополнительно
+   прочитан Python `zipfile` (`compress_type=0`, `testzip() == None`).
+3. **`inpaint_patch` только по неизвестным.** Цикл переписывает только
+   `unknown`, но читает `buffer` всех четырёх соседей, включая известные.
+   Добавлен тест `inpaint_uses_known_pixels_at_the_mask_boundary`: красная
+   известная половина должна влиять на первую неизвестную колонку.
+4. **`Cow` в PSD.** `write_psd` принимает `&[PsdLayer]`, заимствование живёт
+   только на время вызова; Rust не даёт мутировать слой, пока он заимствован.
+   Тест `borrowed_layers_reflect_later_mutations` пишет PSD, меняет слой и
+   пишет снова — файлы различаются.
+5. **`rotate_rgba`.** Тесты на 90°/180°/45° нашли два реальных дефекта:
+   `ceil()` от `cos(90°)` добавлял лишнюю строку/колонку, а проверка
+   `sx >= width - 1.0` отбрасывала правый/нижний край. Исправлено: размер
+   уменьшается на `1e-4` перед `ceil`, сэмплы клиппятся к краю. Тесты
+   `rotate_rgba_90_degrees_preserves_colours`,
+   `rotate_rgba_180_degrees_swaps_corners`,
+   `rotate_rgba_handles_arbitrary_angles_and_edges` проходят.
+6. **Порядок ошибок `load_project`.** `(clean?, original?)` вычисляется
+   слева направо, поэтому ошибка `clean.png` имеет приоритет. Добавлены два
+   теста: оба файла битые → ошибка про `clean.png`; clean валиден, original
+   битый → ошибка про `original.jpg`.
+
+После общего `fontdb` и исправлений: экспорт PNG 90,8 мс, PSD 115,9 мс,
+`load_project` 189,4 мс, `save_project` 619,9 мс, JPEG-срезы 2 151 мс,
+mobile 2 432 мс (20 страниц, release; возможен разброс ±10 %).
+
 
 ## Что изменено по модулям
 
@@ -125,9 +161,10 @@ Baseline для 82 страниц отдельно не снимался; до �
 
 ## Совместимость и проверка
 
-- `cargo test --locked`: **252 passed, 0 failed, 32 ignored** (добавлены 5 тестов
+- `cargo test --locked`: **260 passed, 0 failed, 32 ignored** (добавлены 13 тестов
   на `util::blit`/`util::rgba_region`, разрез по линии с отрицательным
-  наклоном и клонирующий штамп).
+  наклоном, клонирующий штамп, границу inpainting, поворот 90/180/45,
+  порядок ошибок `load_project`, PSD-заимствование и Stored-CBZ).
 - `cargo clippy --locked --all-targets`: 0 warnings.
 - `cargo fmt --check`: PASS.
 - Поведение страничных операций, экспорта, PSD, OCR-вариантов и сохранения
