@@ -349,3 +349,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Translator и **Koharu 0.125.0** — `docs/SIMILAR_PROJECTS_AND_GAPS.md` и
   `docs/KOHARU_0_125_0_REVIEW.md` (лицензия MIT/Apache-2.0, инструменты,
   типографика, selective pipeline, backlog K-01…K-10).
+
+## v1.5.1 (released 2026-12-18)
+
+- Релизный коммит `c27ff47`, тег `v1.5.1`,
+  https://github.com/Pavel1778/translate-manga/releases/tag/v1.5.1
+  (Linux-only: DEB, AppImage, SHA256SUMS, RELEASE_NOTES, KNOWN_LIMITATIONS).
+- Артефакты: DEB 6 463 834 Б (`efb6c18e…0785a`), AppImage 87 505 400 Б
+  (`d9d8d4a0…87ac3`); `sha256sum -c` локально — OK.
+- Исправления: CROP-FULLPAGE-01, два бага `rotate_rgba` (лишняя строка/колонка,
+  потеря края), crop-маппинг.
+- Ускорения: два perf-прохода (страничные операции, тайлы, экспорт, история,
+  save/load, stitcher, cleaner/render, CBZ Stored).
+- Проверка: Rust 262 + 32 ignored, frontend 422, clippy 0, fmt PASS;
+  CBZ прочитан `file`, `unzip -t`, `7z t`, `bsdtar`, `zipinfo`, Python
+  `zipfile`; AppImage запущен под Xvfb, окно и глава открылись.
+- Frontend 422: 333 было у v1.4.9; v1.5.0 уже 415/57, плюс тесты crop-фикса.
+- Известные ограничения: Linux-only, peak RSS ~1,6 ГБ/78 MP, undo ~213 мс/19 MP,
+  OCR главы последовательный, JPEG-срезы в энкодере, PSD только экспорт.
+- 1.5.2 backlog (порядок): K-05 selective pipeline + headless, K-01 Magic Wand,
+  параллельный OCR по страницам, K-03/K-04 типографика, K-06/K-07 PDF/WebP,
+  K-02 Rotate View. Детали — `docs/KOHARU_0_125_0_REVIEW.md`.
