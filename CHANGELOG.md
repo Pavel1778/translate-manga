@@ -3,6 +3,58 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.5.1] - 2026-12-18
+
+### Исправлено
+
+- **CROP-FULLPAGE-01:** выделение всей страницы и «Удалить выделенное» больше
+  не падает с «Нельзя удалить всю страницу целиком»: страница удаляется
+  штатно, единственная страница защищена понятным сообщением.
+- **Поворот текста/слоёв (`rotate_rgba`):** убрана лишняя строка/колонка на
+  90°/180° (float `ceil` от `cos(90°)`) и потеря правого/нижнего края
+  (проверка `sx >= width - 1.0`).
+- **Crop-маппинг:** `cropTargetForRect` считает пересечение рамки со страницей
+  и возвращает `null`, если рамка не пересекает страницы.
+
+### Изменено / ускорено
+
+- Страничные операции: один проход записи без предварительной заливки белым
+  (`build_strip`, `crop_page`, `delete_page_region`), прямой кроп в
+  `split_page`, целочисленный cross в `split_page_line`.
+- Тайлы/экспорт/PSD: общий raw-конвертер `rgba_region`; `blit` построчный;
+  экспорт PNG — `Fast + Up`; `export_pages`, срезы, mobile и PSD-страницы
+  параллельны; `find_cuts` читает сырые строки.
+- История: before/after снимки кодируются параллельно (порог 80 MP), одинаковые
+  `Arc`-буферы декодируются один раз; undo ускорен.
+- `save_project`: clean PNG и original JPEG кодируются параллельно;
+  `load_project` декодирует оба слоя параллельно, приоритет ошибки `clean.png`
+  сохранён.
+- `stitcher` собирает ленту одним непрерывным буфером.
+- `cleaner`: кисть/штамп клиппируются по маске и пишут raw; `fill_flood` —
+  `Vec<u8>`/`Vec<u32>`; `inpaint_patch` итерирует только неизвестные пиксели;
+  `text_mask` — два 1-D прохода; `flatten_uniform_background` — raw.
+- `render`: `blend_layer`/`rotate_rgba`/`blend_at` работают с raw-буферами;
+  `FontCache` делит одну `fontdb::Database` через `OnceLock<Arc<_>>`.
+- CBZ/ZIP пишутся с `CompressionMethod::Stored` (JPEG/PNG уже сжаты).
+
+### Проверка
+
+- Rust: **262 passed, 32 ignored**, clippy 0, fmt PASS.
+- Frontend: **422 passed**, `npm run build` PASS.
+- CBZ/Stored: unit round-trip + Python `zipfile` (`testzip() == None`);
+  стандартные ZIP-читалки проверяются отдельно.
+- CI `main` — success.
+
+### Известные ограничения
+
+- Peak RSS ~1,6 ГБ на ленте 78 MP; undo ~213 мс/19 MP (PNG decode).
+- OCR главы последовательный; JPEG-срезы упираются в энкодер `image`
+  (~2,1 с/6 срезов на синтетическом шуме).
+- Windows/macOS GUI и updater signing не проверялись; 1.5.1 — Linux-only
+  (DEB/AppImage).
+- CBZ проверен стандартным ZIP-ридером; ручной прогон в Calibre/ComicRack/
+  Tachiyomi/CDisplayEx не выполнялся.
+
 ## [1.5.0] - 2026-12-14
 
 ### Добавлено
