@@ -3,7 +3,7 @@
 - **Дата:** 2026-12-17
 - **База:** `main` после v1.5.0 (crop-фикс `5d72283`)
 - **Объём:** 21 модуль, ~15 900 строк Rust (без `tests.rs`)
-- **Статус:** VERIFIED (260 Rust-тестов, clippy 0, fmt PASS)
+- **Статус:** VERIFIED (262 Rust-теста, clippy 0, fmt PASS)
 
 ## Метод
 
@@ -135,6 +135,12 @@ Baseline для 82 страниц отдельно не снимался; до �
 `load_project` 189,4 мс, `save_project` 619,9 мс, JPEG-срезы 2 151 мс,
 mobile 2 432 мс (20 страниц, release; возможен разброс ±10 %).
 
+Дополнительно в этом проходе: `stitcher` собирает ленту одним непрерывным
+буфером (без zero-fill + повторного копирования), `ocr::installed_languages`
+возвращает `&'static [String]` без клонирования, добавлены тесты
+`text_mask_matches_naive_dilation` и
+`merge_handles_different_page_heights_and_gap`.
+
 
 ## Что изменено по модулям
 
@@ -161,10 +167,11 @@ mobile 2 432 мс (20 страниц, release; возможен разброс �
 
 ## Совместимость и проверка
 
-- `cargo test --locked`: **260 passed, 0 failed, 32 ignored** (добавлены 13 тестов
+- `cargo test --locked`: **262 passed, 0 failed, 32 ignored** (добавлены 15 тестов
   на `util::blit`/`util::rgba_region`, разрез по линии с отрицательным
   наклоном, клонирующий штамп, границу inpainting, поворот 90/180/45,
-  порядок ошибок `load_project`, PSD-заимствование и Stored-CBZ).
+  порядок ошибок `load_project`, PSD-заимствование, Stored-CBZ,
+  эквивалентность `text_mask` наивной дилатации и merge страниц разной высоты).
 - `cargo clippy --locked --all-targets`: 0 warnings.
 - `cargo fmt --check`: PASS.
 - Поведение страничных операций, экспорта, PSD, OCR-вариантов и сохранения

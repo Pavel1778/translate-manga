@@ -653,9 +653,9 @@ fn is_vertical_language(language: &str) -> bool {
     language.split('+').any(|part| part.ends_with("_vert"))
 }
 
-fn installed_languages() -> Vec<String> {
+fn installed_languages() -> &'static [String] {
     static LANGS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    LANGS.get_or_init(|| status().languages).clone()
+    LANGS.get_or_init(|| status().languages).as_slice()
 }
 
 /// `chi_auto` is a UI pseudo-language: run Simplified and Traditional Chinese
