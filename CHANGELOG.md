@@ -18,7 +18,7 @@
   contiguous/global, raw-буфер, seed вне изображения — `Err`.
 - `examples/pipeline_bench.rs` — per-stage timings в JSON;
   `examples/magic_wand_bench.rs` — Magic Wand на 800×24000.
-- Тесты: Rust 273 + 32 ignored, clippy 0, fmt PASS.
+- Тесты: Rust 274 + 32 ignored, clippy 0, fmt PASS.
 - Magic Wand 800×24000: 30,9 мс (`contiguous=false`), 171,7 мс (`true`, scanline).
 
 ### Ограничения

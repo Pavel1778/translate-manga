@@ -1096,6 +1096,60 @@ mod extra_tests {
     }
 
     #[test]
+    fn magic_wand_scanline_matches_naive_bfs() {
+        let width = 17usize;
+        let height = 13usize;
+        let mut image = RgbImage::new(width as u32, height as u32);
+        for y in 0..height {
+            for x in 0..width {
+                let value = if (x * 7 + y * 11) % 5 == 0 { 90 } else { 110 };
+                image.put_pixel(x as u32, y as u32, Rgb([value, value, value]));
+            }
+        }
+        let tolerance = 25u8;
+        let seed = (3u32, 4u32);
+        let actual = magic_wand(
+            &image,
+            &MagicWand {
+                seed,
+                tolerance,
+                contiguous: true,
+            },
+        )
+        .unwrap();
+
+        // Naive 4-connected BFS, the reference implementation.
+        let target = *image.get_pixel(seed.0, seed.1);
+        let mut expected = vec![0u8; width * height];
+        let mut visited = vec![0u8; width * height];
+        let mut stack = vec![(seed.0 as i32, seed.1 as i32)];
+        while let Some((x, y)) = stack.pop() {
+            if x < 0 || y < 0 || x as usize >= width || y as usize >= height {
+                continue;
+            }
+            let index = y as usize * width + x as usize;
+            if visited[index] != 0 {
+                continue;
+            }
+            let pixel = image.get_pixel(x as u32, y as u32);
+            let distance = (pixel[0] as i32 - target[0] as i32)
+                .abs()
+                .max((pixel[1] as i32 - target[1] as i32).abs())
+                .max((pixel[2] as i32 - target[2] as i32).abs());
+            if distance > tolerance as i32 {
+                continue;
+            }
+            visited[index] = 1;
+            expected[index] = 255;
+            stack.push((x + 1, y));
+            stack.push((x - 1, y));
+            stack.push((x, y + 1));
+            stack.push((x, y - 1));
+        }
+        assert_eq!(actual.as_slice(), expected.as_slice());
+    }
+
+    #[test]
     fn magic_wand_matches_fill_flood_on_a_uniform_area() {
         let image = RgbImage::from_pixel(3, 3, Rgb([255, 255, 255]));
         let mask = magic_wand(

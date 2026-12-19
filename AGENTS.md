@@ -380,5 +380,5 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 273 + 32 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  Rust 274 + 32 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
