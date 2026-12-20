@@ -76,6 +76,13 @@ def wait_port(process, port, timeout=20):
     raise TimeoutError("tauri-driver did not start; see driver.log")
 
 
+def wait_driver_ports(process, port, native_port):
+    # tauri-driver starts its HTTP proxy and WebKitWebDriver independently.
+    # A listening proxy alone does not mean its upstream is ready.
+    wait_port(process, port)
+    wait_port(process, native_port)
+
+
 def invoke_readonly(driver, command, payload):
     if command not in {"get_pixel", "document_info"}:
         raise ValueError("Only read-only assertions are permitted")
@@ -210,7 +217,7 @@ def main():
                 process = subprocess.Popen([driver_path, "--port", str(port), "--native-port", str(native_port),
                                             "--native-driver", native_path], env=env, stdout=log, stderr=subprocess.STDOUT)
                 try:
-                    wait_port(process, port)
+                    wait_driver_ports(process, port, native_port)
                     options = TauriOptions()
                     options.set_capability("tauri:options", {"application": str(binary)})
                     driver = webdriver.Remote(command_executor=f"http://127.0.0.1:{port}", options=options)
