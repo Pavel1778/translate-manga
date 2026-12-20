@@ -85,6 +85,15 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
+      - name: Formatting diagnostics
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check > "$RUNNER_TEMP/fmt-diff.txt" 2>&1 || {
+            python3 -c 'import os, pathlib; s=pathlib.Path(os.environ["RUNNER_TEMP"], "fmt-diff.txt").read_text(); print("::error title=Rust formatting::" + s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))'
+            exit 1
+          }
+
       - name: Formatting
         working-directory: src-tauri
         run: cargo fmt --check
