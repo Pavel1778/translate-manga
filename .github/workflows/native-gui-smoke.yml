@@ -60,6 +60,21 @@ jobs:
             python scripts/live-tests/tauri_smoke.py \
               --binary "$GITHUB_WORKSPACE/src-tauri/target/debug/zato-pereveli-studio" \
               --artifacts "$RUNNER_TEMP/zps-live-artifacts"
+      - name: Publish smoke failure details
+        if: failure()
+        env:
+          REPORT: ${{ runner.temp }}/zps-live-artifacts/report.json
+        run: |
+          python - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          path = Path(os.environ["REPORT"])
+          if path.exists():
+              report = json.loads(path.read_text())
+              message = report.get("traceback") or report.get("error") or report.get("status", "unknown")
+              message = str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Native smoke diagnostic::{message}")
+          PYCODE
       - name: Upload native test evidence
         if: always()
         uses: actions/upload-artifact@v4
