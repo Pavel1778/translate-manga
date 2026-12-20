@@ -166,6 +166,12 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
   `/DCTDecode`; PDF из PNG не lossless, метаданных/шифрования/текста нет.
   `MediaBox` ≤ 14400 units: выше — режется, шире — масштабируется; проверка —
   `real_pdf_opens_in_poppler` (`ZPS_PDF_CHECK=1`).
+- Парсер глав — `src-tauri/src/parser` (Rust-порт Python/Playwright): `spec`
+  (селектор `70-80,latest:5`), `sites` (twmanga discovery и номера), `collect`
+  (DOM → контейнер → regex), `cache`, `download` (параллельно, resume, ретраи,
+  лимиты, Referer/куки), `postprocess` (split/merge/normalize), `browser`
+  (chromiumoxide, постоянный профиль). CLI `tmanga parse`; Chromium не
+  бандлится, `docs/PARSER.md`; GUI-диалог ещё не подключён.
 - Crash-лог — `src-tauri/src/crash.rs`: panic-hook пишет `<data>/logs/crash-*.log`
   (версия, ОС, поток, файл:строка, backtrace, 50 последних действий), хранит 10
   отчётов. `panic = "abort"` ⇒ `catch_unwind` невозможен; политика — без паник в
@@ -230,6 +236,10 @@ ZPS_PDF_CHECK=1 \
 # Soak: 10 циклов edit→crop→export→save/load, RSS не растёт линейно
 ZPS_SOAK=1 \
   CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_soak_edit_export_cycles
+
+# Парсер: локальный Chromium + локальный HTTP-сервер
+ZPS_PARSER_BROWSER=1 \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --nocapture parser::browser
 ```
 
 ## GUI-проверки (Xvfb)
@@ -339,26 +349,13 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 ## Rust verification & similar projects (2026-12-18)
 
-- Проверка рискованных мест из аудита. Добавлены тесты: граница inpainting с
-  известной областью, поворот 90/180/45, порядок ошибок `load_project`,
-  PSD-заимствование (`Cow`), Stored-CBZ.
-- Тесты поворота нашли два реальных дефекта в `render::rotate_rgba`:
-  `ceil()` от `cos(90°)` добавлял лишнюю строку/колонку, а `sx >= width - 1.0`
-  отбрасывал правый/нижний край. Исправлено (`SIZE_EPSILON`, клиппинг сэмплов).
-- `FontCache` делит одну `fontdb::Database` через `OnceLock<Arc<…>>`: загрузка
-  системных шрифтов больше не повторяется на каждом rayon-потоке.
-- CBZ/Stored проверен юнит-тестом и Python `zipfile` (`compress_type=0`,
-  `testzip() == None`). Вложенного rayon в параллельных срезах/PSD нет.
-- `load_project` сохраняет приоритет ошибки `clean.png`; тесты фиксируют оба
-  порядка.
-- `stitcher` собирает ленту одним непрерывным буфером; `installed_languages`
-  больше не клонирует список; добавлены тесты `text_mask` (эквивалентность
-  наивной дилатации) и merge страниц разной высоты.
-- Тесты: Rust 262 + 32 ignored, clippy 0, fmt PASS; frontend 422 + build PASS.
+- Тесты поворота нашли два дефекта в `render::rotate_rgba` (`ceil` от
+  `cos(90°)`, потеря края) — исправлено; `FontCache` делит `fontdb` через
+  `OnceLock`, `load_project` сохраняет приоритет ошибки `clean.png`, CBZ
+  `Stored` проверен `zipfile`/`unzip`/`7z`.
 - Сравнение с BallonsTranslator, manga-image-translator, ImageTrans, Manga
-  Translator и **Koharu 0.125.0** — `docs/SIMILAR_PROJECTS_AND_GAPS.md` и
-  `docs/KOHARU_0_125_0_REVIEW.md` (лицензия MIT/Apache-2.0, инструменты,
-  типографика, selective pipeline, backlog K-01…K-10).
+  Translator и Koharu 0.125.0 — `docs/SIMILAR_PROJECTS_AND_GAPS.md`,
+  `docs/KOHARU_0_125_0_REVIEW.md`.
 
 ## v1.5.1 (released 2026-12-18)
 
@@ -380,7 +377,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 299 + 37 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
+  Rust 323 + 37 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   список страниц, отсортированный естественно (`page2` < `page10`, при равных
