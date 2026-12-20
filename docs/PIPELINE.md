@@ -10,6 +10,8 @@ CLI `tmanga` и Tauri-командами `pipeline_run` / `pipeline_validate` /
 «Файл → Запустить pipeline…» выбирает `.toml` и вызывает Tauri-команду
 `pipeline_run` — тот же `Pipeline::run`, что и CLI. Команды
 `pipeline_validate` / `pipeline_stages` доступны фронтенду через `api.ts`.
+Меню покрыто `tsc`/`build`, но клик в headless GUI не прогонялся: сами команды
+проверены CLI-тестами.
 
 ## Команды
 
