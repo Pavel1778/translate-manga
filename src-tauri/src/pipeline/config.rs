@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 pub struct JobConfig {
     pub id: String,
     pub pages: String,
+    /// 1-based inclusive window over the sorted page list.
+    #[serde(default)]
+    pub range: Option<[usize; 2]>,
     #[serde(default)]
     pub steps: StepsConfig,
 }
@@ -178,6 +181,31 @@ pub fn resolve_pages(job_dir: &Path, pattern: &str) -> Result<Vec<PathBuf>, Stri
         return Err(format!("Glob не нашёл страниц: {pattern_text}"));
     }
     Ok(files)
+}
+
+/// Keep the 1-based inclusive `range` window of an already sorted page list.
+///
+/// The window is applied after glob expansion, so `range = [10, 20]` always
+/// means pages 10 through 20 of the natural chapter order, not of the raw
+/// directory listing.
+pub fn apply_range(files: &mut Vec<PathBuf>, range: Option<[usize; 2]>) -> Result<(), String> {
+    let Some([start, end]) = range else {
+        return Ok(());
+    };
+    if start == 0 || end < start {
+        return Err(format!(
+            "range = [{start}, {end}]: ожидалось [start, end] при 1 <= start <= end"
+        ));
+    }
+    if end > files.len() {
+        return Err(format!(
+            "range = [{start}, {end}] выходит за список страниц: найдено {}",
+            files.len()
+        ));
+    }
+    files.drain(..start - 1);
+    files.truncate(end - start + 1);
+    Ok(())
 }
 
 fn sort_paths(paths: &mut [PathBuf]) {

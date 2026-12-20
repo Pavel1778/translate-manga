@@ -1,6 +1,6 @@
 //! Job loading and execution shared by the CLI and the Tauri command.
 
-use super::config::{load_job, resolve_pages, JobConfig};
+use super::config::{apply_range, load_job, resolve_pages, JobConfig};
 use super::{JobCtx, JobPaths, Pipeline, PipelineReport, StageParams};
 use std::path::{Path, PathBuf};
 
@@ -13,7 +13,8 @@ pub struct PreparedJob {
 pub fn prepare(path: &Path) -> Result<PreparedJob, String> {
     let config = load_job(path)?;
     let job_dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let page_paths = resolve_pages(job_dir, &config.pages)?;
+    let mut page_paths = resolve_pages(job_dir, &config.pages)?;
+    apply_range(&mut page_paths, config.range)?;
     let output = job_dir.join("out");
     let paths = JobPaths::new(job_dir, &output);
     let params = StageParams {
