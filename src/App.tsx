@@ -48,6 +48,7 @@ import SplitView from "./components/SplitView";
 import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/WindowViewer";
 import WindowsPanel from "./components/editor/WindowsPanel";
 import RecoveryModal from "./components/RecoveryModal";
+import ParserDialog from "./components/ParserDialog";
 import MenuBar, { type MenuDefinition, type MenuItem } from "./components/editor/MenuBar";
 import LayersPanel from "./components/editor/LayersPanel";
 import HistoryPanel from "./components/editor/HistoryPanel";
@@ -499,6 +500,7 @@ function EditorApp() {
       | "objects" | "ocr" | "translate" | "ai" | "chapter" | "export";
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [parserOpen, setParserOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [mode, setMode] = useState<InteractionMode>("idle");
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -5205,6 +5207,7 @@ function EditorApp() {
           disabled: !hasDoc,
         }),
         menuEntry("Запустить pipeline…", () => void runPipelineJob()),
+        menuEntry("Скачать главу…", () => setParserOpen(true)),
         separator,
         menuEntry("Настройки ИИ…", () => setSettingsOpen(true)),
         menuEntry("Горячие клавиши", () => setHotkeysOpen(true), { shortcut: "F1" }),
@@ -6475,6 +6478,19 @@ function EditorApp() {
             setExportResult(null);
           }}
           onClose={() => setExportResult(null)}
+        />
+      )}
+      {parserOpen && (
+        <ParserDialog
+          onClose={() => setParserOpen(false)}
+          onFinished={(report) => {
+            const saved = report.results.reduce((sum, item) => sum + item.saved, 0);
+            const skipped = report.results.reduce((sum, item) => sum + item.skipped, 0);
+            const failed = report.results.reduce((sum, item) => sum + item.failed, 0);
+            notify(
+              `Скачано глав: ${report.results.length}, изображений: ${saved}, пропущено: ${skipped}, ошибок: ${failed}`
+            );
+          }}
         />
       )}
       {recovery && (

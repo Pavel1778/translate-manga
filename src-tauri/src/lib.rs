@@ -1895,6 +1895,255 @@ fn pipeline_stages() -> Vec<String> {
         .collect()
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ParserRequest {
+    slug: Option<String>,
+    url: Option<String>,
+    chapters: Option<String>,
+    out_dir: String,
+    profile_dir: Option<String>,
+    #[serde(default = "parser_headed_default")]
+    headed: bool,
+    workers: Option<usize>,
+    #[serde(default)]
+    split_tall: bool,
+    max_height: Option<u32>,
+    #[serde(default)]
+    merge_full: bool,
+    #[serde(default)]
+    dry_run: bool,
+}
+
+fn parser_headed_default() -> bool {
+    true
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParserProgress {
+    phase: String,
+    chapter: u32,
+    done: usize,
+    total: usize,
+    message: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParserChapterReport {
+    chapter: u32,
+    saved: usize,
+    skipped: usize,
+    failed: usize,
+    split: usize,
+    merged: Option<String>,
+    errors: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParserReport {
+    dry_run: bool,
+    chapters: Vec<u32>,
+    results: Vec<ParserChapterReport>,
+}
+
+struct ParserSink {
+    app: tauri::AppHandle,
+    chapter: u32,
+    phase: &'static str,
+}
+
+impl parser::ProgressSink for ParserSink {
+    fn on_image(&self, done: usize, total: usize) {
+        let _ = self.app.emit(
+            "parser-progress",
+            ParserProgress {
+                phase: self.phase.into(),
+                chapter: self.chapter,
+                done,
+                total,
+                message: format!("изображение {done}/{total}"),
+            },
+        );
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.app
+            .state::<AppState>()
+            .parser_cancel
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+fn parser_cancelled(app: &tauri::AppHandle) -> bool {
+    app.state::<AppState>()
+        .parser_cancel
+        .load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[tauri::command]
+async fn parser_download(
+    app: tauri::AppHandle,
+    request: ParserRequest,
+) -> Result<ParserReport, String> {
+    if request.slug.is_some() == request.url.is_some() {
+        return Err("нужен либо slug, либо URL главы (ровно один)".into());
+    }
+    if request.slug.is_some() && request.chapters.is_none() {
+        return Err("для slug обязателен список глав, например latest:5".into());
+    }
+    if request.out_dir.trim().is_empty() {
+        return Err("не выбрана папка загрузки".into());
+    }
+    app.state::<AppState>()
+        .parser_cancel
+        .store(false, std::sync::atomic::Ordering::Relaxed);
+    let profile_dir = request
+        .profile_dir
+        .as_deref()
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("zps-parser-profile"));
+    let browser_options = parser::BrowserOptions {
+        profile_dir,
+        headed: request.headed,
+        executable: parser::browser::default_executable(),
+        ..Default::default()
+    };
+    let collect_options = parser::CollectOptions::default();
+    let post_options = parser::PostOptions {
+        split_tall: request.split_tall,
+        max_height: request.max_height.unwrap_or(4000).max(1),
+        merge_full: request.merge_full,
+    };
+
+    let chapters = if let Some(url) = &request.url {
+        let number = parser::sites::extract_chapter_number("", "", url)
+            .ok_or_else(|| format!("не удалось определить номер главы из {url}"))?;
+        vec![parser::ChapterInfo {
+            number,
+            title: format!("Глава {number}"),
+            urls: vec![url.clone()],
+        }]
+    } else {
+        let slug_url = parser::sites::slug_url(request.slug.as_deref().unwrap_or_default());
+        let session = parser::BrowserSession::open(&browser_options).await?;
+        let discovered = parser::discover(&session, &slug_url).await;
+        session.close().await;
+        let discovered = discovered?;
+        let selector = parser::parse_selector(request.chapters.as_deref().unwrap_or("all"))?;
+        let available: Vec<u32> = discovered.iter().map(|chapter| chapter.number).collect();
+        let selected = parser::select_chapters(&selector, &available);
+        discovered
+            .into_iter()
+            .filter(|chapter| selected.contains(&chapter.number))
+            .collect()
+    };
+    if chapters.is_empty() {
+        return Err("выбранные главы не найдены на странице".into());
+    }
+    let chapter_numbers: Vec<u32> = chapters.iter().map(|chapter| chapter.number).collect();
+    if request.dry_run {
+        return Ok(ParserReport {
+            dry_run: true,
+            chapters: chapter_numbers,
+            results: Vec::new(),
+        });
+    }
+
+    let out_dir = std::path::PathBuf::from(&request.out_dir);
+    let cache_dir = browser_options.profile_dir.join("cache");
+    let session = parser::BrowserSession::open(&browser_options).await?;
+    let mut collected = Vec::new();
+    for chapter in chapters {
+        if parser_cancelled(&app) {
+            break;
+        }
+        let _ = app.emit(
+            "parser-progress",
+            ParserProgress {
+                phase: "collect".into(),
+                chapter: chapter.number,
+                done: 0,
+                total: 0,
+                message: format!("глава {}: собираю изображения", chapter.number),
+            },
+        );
+        let images = parser::collect_chapter(
+            &session,
+            chapter.number,
+            &chapter.urls,
+            &collect_options,
+            &cache_dir,
+        )
+        .await?;
+        collected.push((chapter, images));
+    }
+    let cookie = session.cookies_header().await.unwrap_or(None);
+    session.close().await;
+
+    let mut results = Vec::new();
+    for (chapter, images) in collected {
+        if parser_cancelled(&app) {
+            break;
+        }
+        let output_dir = out_dir.join(format!("Глава_{}", chapter.number));
+        let options = parser::DownloadOptions {
+            output_dir: output_dir.clone(),
+            workers: request.workers.unwrap_or(6).max(1),
+            cookie: cookie.clone(),
+            ..Default::default()
+        };
+        let sink = std::sync::Arc::new(ParserSink {
+            app: app.clone(),
+            chapter: chapter.number,
+            phase: "download",
+        });
+        let report = parser::download::download_images(&images, &options, sink).await?;
+        let post = parser::postprocess::postprocess_chapter(
+            &output_dir,
+            post_options.split_tall,
+            post_options.max_height,
+            post_options.merge_full,
+        )?;
+        let _ = app.emit(
+            "parser-progress",
+            ParserProgress {
+                phase: "done".into(),
+                chapter: chapter.number,
+                done: report.saved + report.skipped,
+                total: images.len(),
+                message: format!(
+                    "глава {}: сохранено {}, пропущено {}, ошибок {}",
+                    chapter.number, report.saved, report.skipped, report.failed
+                ),
+            },
+        );
+        results.push(ParserChapterReport {
+            chapter: chapter.number,
+            saved: report.saved,
+            skipped: report.skipped,
+            failed: report.failed,
+            split: post.split,
+            merged: post.merged.map(|path| path.display().to_string()),
+            errors: report.errors,
+        });
+    }
+    Ok(ParserReport {
+        dry_run: false,
+        chapters: chapter_numbers,
+        results,
+    })
+}
+
+#[tauri::command]
+fn parser_cancel(state: State<'_, AppState>) {
+    state
+        .parser_cancel
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn run() {
     crash::install_panic_hook();
     secrets::init();
@@ -1927,6 +2176,8 @@ pub fn run() {
             pipeline_run,
             pipeline_validate,
             pipeline_stages,
+            parser_download,
+            parser_cancel,
             new_document,
             document_info,
             get_tile,

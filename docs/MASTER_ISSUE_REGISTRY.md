@@ -237,8 +237,9 @@
 | TILE-HEADER-01 | P2 | get_tile возвращал данные без фактических размеров (clamp) → IndexSizeError | этот аудит | FIXED | Заголовок w/h + ImageData по фактическим размерам; degenerate→1x1. | покрыто RENDER-TILE-01 |
 
 | TILE-NOTOPEN-01 | P3 | Транзиентный тост «Глава не открыта» при первоначальном multi-open | этот аудит | OPEN | Тайл запрашивается до установки live-документа при быстром multi-open; контент затем рисуется. Косметика. | Не исправлено. |
+| PROJECT-LIMIT-01 | P0 | Проект сохранялся с изображением больше лимита загрузки и потом не открывался | этот аудит | FIXED | Единый `MAX_PROJECT_PIXELS` (250 МП) в `save_project`/`load_project`; save проверяет до записи; фикстуры `header-250m*.png`. | |
 | CROP-FULLPAGE-01 | P0 | Crop: полное выделение страницы не удаляло её, а давало ошибку | этот аудит | FIXED | `delete_page_region` делегирует в `delete_page`; frontend `coversWholePage` → `api.deletePage`; `cropTargetForRect` считает пересечение и возвращает `null` при промахе. Rust 3 теста + `pageCrop.test.ts`. | docs/CROP_FULL_PAGE_FIX.md |
 
 ## Сводка
 
-Всего пунктов: **210**. VERIFIED: **55**, FIXED: **94**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
+Всего пунктов: **211**. VERIFIED: **55**, FIXED: **95**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.

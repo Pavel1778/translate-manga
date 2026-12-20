@@ -22,8 +22,9 @@
 - **Парсер глав (twmanga):** `src-tauri/src/parser` — Rust-порт
   Python/Playwright: селектор `70-80,latest:5`, auto-discovery глав, умный сбор
   изображений (DOM → контейнер → regex), кэш URL, параллельное скачивание с
-  resume/ретраями/лимитами, split/merge постобработка, CLI `tmanga parse`.
-  Chromium не бандлится, используется установленный.
+  resume/ретраями/лимитами, split/merge постобработка, CLI `tmanga parse` и
+  GUI «Файл → Скачать главу…» с прогрессом и отменой. Chromium не бандлится,
+  используется установленный.
 - **WebP lossless (K-07):** экспорт `webp` в pipeline и GUI, побайтовый
   roundtrip.
 - **PDF (K-06):** `src/pdf.rs` — одна PDF-страница на страницу манги, JPEG
@@ -46,6 +47,11 @@
 
 ### Исправлено
 
+- **Асимметрия лимитов проекта (P0):** `load_project` отклонял изображения
+  больше 250 МП, а `save_project` этот лимит не проверял, то есть мог создать
+  неоткрываемый проект. Теперь `save_project` проверяет тот же
+  `MAX_PROJECT_PIXELS` до создания папки и временных файлов и возвращает
+  понятную ошибку.
 - Windows-тест порядка страниц сравнивал разделитель пути; теперь сравниваются
   компоненты пути (поймано CI на `windows-latest`).
 
@@ -65,8 +71,8 @@
 
 ### Тесты
 
-- Rust 323 (322 lib + 1 CLI), 37 ignored; clippy 0; fmt PASS.
-- Frontend 424; `tsc` и `build` PASS.
+- Rust 326 (325 lib + 1 CLI), 37 ignored; clippy 0; fmt PASS.
+- Frontend 449; `tsc` и `build` PASS.
 - Реальные проверки: параллельный OCR (32,5 с → 12,4 с на 4 vCPU, регионы
   совпадают), CJK-переносы (пиксельный тест), PDF в poppler (`pdfinfo`,
   `pdfimages -list` — `jpeg`, `pdftoppm` — размеры страниц), WebP roundtrip.
