@@ -617,6 +617,8 @@ fn recognize_psm(image: &RgbImage, language: &str, psm: &str) -> Result<String, 
     // Tesseract's OpenMP workers spin-wait. Pages are already recognised in
     // parallel, so per-process threads only oversubscribe the CPU: four
     // concurrent default builds ran ~20x slower than four single-threaded ones.
+    // `env` applies to this child process only; the app's own environment and
+    // rayon pool are untouched.
     let output = Command::new(binary)
         .env("OMP_THREAD_LIMIT", "1")
         .env("OMP_NUM_THREADS", "1")
@@ -2208,6 +2210,8 @@ mod tests {
             .collect();
         let targets: Vec<usize> = (0..pages.len()).collect();
         let cancel = AtomicBool::new(false);
+        let omp_limit_before = std::env::var("OMP_THREAD_LIMIT").ok();
+        let omp_threads_before = std::env::var("OMP_NUM_THREADS").ok();
 
         let started = Instant::now();
         let sequential: Vec<OcrPageResult> = targets
@@ -2253,6 +2257,8 @@ mod tests {
             rayon::current_num_threads(),
             pages.len()
         );
+        assert_eq!(std::env::var("OMP_THREAD_LIMIT").ok(), omp_limit_before);
+        assert_eq!(std::env::var("OMP_NUM_THREADS").ok(), omp_threads_before);
         if rayon::current_num_threads() > 1 {
             assert!(
                 parallel_ms <= sequential_ms,

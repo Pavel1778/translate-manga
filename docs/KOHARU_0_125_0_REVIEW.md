@@ -89,11 +89,11 @@ Koharu использует критерии/бенчмарки; TOWA — «пи
 
 | ID | Практика | Куда | Эффект | Сложность | Статус |
 | --- | --- | --- | --- | --- | --- |
-| K-01 | Magic Wand (выделение по цвету) | `CanvasStage`, новый backend-командный mask | UX очистки | M | new |
+| K-01 | Magic Wand (выделение по цвету) | `CanvasStage`, новый backend-командный mask | UX очистки | M | done (antialias — K-01b) |
 | K-02 | Rotate View | `CanvasStage`/viewport | удобство | S | new |
-| K-03 | Переносы/балансировка строк | `render.rs`, `textMetrics.ts` | качество текста | M | new |
+| K-03 | Переносы/балансировка строк | `render.rs`, `textMetrics.ts` | качество текста | M | done для горизонтали (кинсоку как в Konva); балансировка строк — нет |
 | K-04 | Ruby/emphasis/font fallback | `render.rs` | CJK-качество | M | new |
-| K-05 | Selective pipeline + headless | новый `pipeline.rs`/CLI | batch/CI | M | new |
+| K-05 | Selective pipeline + headless | новый `pipeline.rs`/CLI | batch/CI | M | done |
 | K-06 | PDF-экспорт | `exporter.rs`, UI | формат | S/M | new |
 | K-07 | WebP-экспорт | `exporter.rs`, UI | формат | S | new |
 | K-08 | Превью проекта/версия `.zpproj` | `project.rs` | UX/совместимость | S | new |

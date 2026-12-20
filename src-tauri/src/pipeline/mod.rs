@@ -368,6 +368,57 @@ inpaint = { method = "telea" }
     }
 
     #[test]
+    fn pages_sort_naturally_before_range_is_applied() {
+        let dir = fixture_dir("natural");
+        for name in ["page10.png", "page2.png", "page1.png"] {
+            RgbImage::from_pixel(8, 8, Rgb([1, 2, 3]))
+                .save(dir.join(name))
+                .unwrap();
+        }
+        let resolved = config::resolve_pages(&dir, "*.png").unwrap();
+        let names: Vec<String> = resolved
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(names, vec!["page1.png", "page2.png", "page10.png"]);
+
+        let mut second = resolved.clone();
+        config::apply_range(&mut second, Some([2, 2])).unwrap();
+        assert_eq!(
+            second[0].file_name().unwrap().to_string_lossy(),
+            "page2.png"
+        );
+
+        let mut third = resolved;
+        config::apply_range(&mut third, Some([3, 3])).unwrap();
+        assert_eq!(
+            third[0].file_name().unwrap().to_string_lossy(),
+            "page10.png"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pages_with_the_same_name_sort_by_full_path() {
+        let dir = fixture_dir("ties");
+        for sub in ["b", "a"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+            RgbImage::from_pixel(8, 8, Rgb([1, 2, 3]))
+                .save(dir.join(sub).join("001.png"))
+                .unwrap();
+        }
+        let resolved = config::resolve_pages(&dir, "*/001.png").unwrap();
+        let paths: Vec<String> = resolved
+            .iter()
+            .map(|path| path.to_string_lossy().to_string())
+            .collect();
+        assert_eq!(paths.len(), 2);
+        assert!(paths[0].ends_with("a/001.png"), "{paths:?}");
+        assert!(paths[1].ends_with("b/001.png"), "{paths:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn range_limits_a_golden_job_to_the_requested_pages() {
         let dir = fixture_dir("range");
         let colors = [
