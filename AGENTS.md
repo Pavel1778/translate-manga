@@ -364,8 +364,8 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 ## v1.5.2 (released 2026-12-20)
 
-- Коммит `edf03c6`, тег `v1.5.2`; Linux-only: DEB 12 606 554 Б, AppImage
-  88 939 000 Б, SHA256SUMS, RELEASE_NOTES, KNOWN_LIMITATIONS.
+- Коммит `edf03c6`, тег `v1.5.2`; Linux-only: DEB 12 639 252 Б, AppImage
+  90 229 240 Б, SHA256SUMS (проверены), RELEASE_NOTES, KNOWN_LIMITATIONS.
 - Pipeline + tmanga, Magic Wand, параллельный OCR, `range`, CJK-переносы,
   WebP lossless, PDF, парсер twmanga (CLI+GUI), crash-лог, P0-лимит проекта.
 - Проверка: Rust 326 + 37 ignored, frontend 449, clippy 0, fmt PASS, CI 4/4;
