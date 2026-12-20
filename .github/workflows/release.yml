@@ -173,9 +173,7 @@ jobs:
             base=$(basename "$f")
             # Lowercase the stem but keep the extension (.AppImage is
             # case-sensitive in the upload globs below).
-            stem="${base%.*}"
-            ext="${base##*.}"
-            clean="$(printf '%s' "$stem" | tr ' ' '-' | tr '[:upper:]' '[:lower:]').${ext}"
+            clean="$(python3 scripts/canonical_artifact_name.py "$base")"
             if [ "$base" != "$clean" ]; then mv -f "$f" "$dir/$clean"; fi
           done
 
@@ -293,9 +291,7 @@ jobs:
             base=$(basename "$f")
             # Lowercase the stem but keep the extension (.AppImage is
             # case-sensitive in the upload globs below).
-            stem="${base%.*}"
-            ext="${base##*.}"
-            clean="$(printf '%s' "$stem" | tr ' ' '-' | tr '[:upper:]' '[:lower:]').${ext}"
+            clean="$(python3 scripts/canonical_artifact_name.py "$base")"
             if [ "$base" != "$clean" ]; then mv -f "$f" "$dir/$clean"; fi
           done
 
