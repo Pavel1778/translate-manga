@@ -122,7 +122,7 @@ def menu_action(driver, label, menu="Правка"):
     button.click()
 
 
-def enter_native_path(title, path):
+def enter_native_path(title, path, directory=False):
     """Operate the real GTK dialog in the isolated Xvfb session, not Tauri IPC."""
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -138,6 +138,12 @@ def enter_native_path(title, path):
                          ["type", "--window", window, "--clearmodifiers", "--", str(path)],
                          ["key", "--window", window, "Return"]):
                 subprocess.run(["xdotool", *args], check=True, timeout=10)
+            if directory:
+                # GTK first navigates to the path; a folder chooser then needs
+                # the explicit Open/Select action to accept that directory.
+                time.sleep(0.6)
+                subprocess.run(["xdotool", "key", "--window", window, "alt+o"],
+                               check=True, timeout=10)
             return
         time.sleep(0.2)
     raise TimeoutError(f"native_dialog_timeout: {title}")
@@ -247,7 +253,7 @@ def run_smoke(driver, record, root):
     record("close saved document", "PASS", "saved tab closed; replacement document is blank")
 
     menu_action(driver, "Открыть проект…", "Файл")
-    enter_native_path("Открыть проект", project)
+    enter_native_path("Открыть проект", project, directory=True)
     wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[role="tab"]')) == 2)
     wait.until(lambda d: pixel() == painted)
     reopened = invoke_readonly(driver, "document_info", {})
