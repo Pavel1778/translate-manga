@@ -30,6 +30,7 @@ tmanga stages
 ```toml
 id = "chapter-12"
 pages = "in/*.png"          # glob или папка, относительно job-файла
+range = [10, 20]            # необязательно: страницы 10..20 (1-based, включительно)
 
 [steps]
 stitch    = { direction = "vertical" }
@@ -47,6 +48,10 @@ export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 - Все структуры — `#[serde(deny_unknown_fields)]`: опечатка в ключе — ошибка
   конфига (код `2`).
 - `pages` раскрывается через `glob` и сортируется естественно (`1, 2, 10`).
+- `range` применяется уже к отсортированному списку: `range = [10, 20]` — это
+  страницы 10–20 главы, независимо от имён файлов. Нумерация выходных файлов
+  начинается с `001` от начала окна. `0`, `start > end` и `end` за пределами
+  списка — ошибка конфига (код `2`), а не молчаливое усечение.
 
 ## Стадии
 
@@ -54,12 +59,26 @@ export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 | --- | --- | --- |
 | `stitch` | декодирует страницы, выравнивает по ширине, склеивает вертикально | только `vertical` |
 | `detect` | читает ручные боксы из JSON (`[{page,x,y,w,h}]`) | ML-детекция не подключена |
-| `ocr` | page OCR (`recognize_page_multi`) или OCR по блокам; `parallel` — по страницам | Tesseract CLI |
+| `ocr` | page OCR (`recognize_page_multi`) или OCR по блокам; `parallel` — `par_iter` по страницам/блокам внутри стадии | Tesseract CLI; GUI-OCR главы пока последовательный |
 | `translate` | `provider = "none"` — no-op | остальные провайдеры требуют GUI/ключей |
 | `mask` | `magic_wand` → `cleaner::Mask` | antialias — K-01b |
 | `inpaint` | `cleaner::inpaint_patch` по маске (или по `detect`-блокам) | `radius` пока справочный |
 | `typeset` | рисует текст блоков через `render::render_items` | простой стиль, без ruby/RTL |
-| `export` | `exporter::export_pages`: png/jpg/cbz/psd | диапазоны страниц пока не в TOML |
+| `export` | `exporter::export_pages`: png/jpg/cbz/psd | срез главы — top-level `range`; `page_start`/`page_end` внутри `export` пока нет |
+
+## OCR и параллелизм
+
+- В pipeline `ocr = { parallel = true }` уже включает `par_iter` внутри стадии:
+  по страницам, когда блоков нет, и по блокам, когда их дал `detect`. Порядок
+  результатов сохраняется (`collect` в `Vec`, затем сборка), `JobCtx` не
+  оборачивается в `Mutex`, трейт `Stage` остаётся `run(&self, ctx: &mut JobCtx)`.
+- `--jobs N` задаёт размер глобального пула `rayon`; главы в одном job не
+  параллелятся, только страницы/блоки внутри стадии.
+- GUI-путь «распознать главу» (`ocr_chapter` в `lib.rs`) **последовательный**:
+  он держит блокировку документа на страницу, проверяет отмену и шлёт
+  `ocr-progress` после каждой страницы. Параллельный OCR главы в GUI — ещё не
+  сделан; это единственное, что осталось от пункта «параллельный OCR главы» в
+  бэклоге 1.5.2.
 
 ## DAG-валидация
 
