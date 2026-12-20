@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import call, patch
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("tauri_smoke", HERE / "tauri_smoke.py")
@@ -19,6 +20,12 @@ class HarnessTests(unittest.TestCase):
         options.set_capability("tauri:options", {"application": "/tmp/app"})
         self.assertEqual(options.to_capabilities()["browserName"], "wry")
         self.assertEqual(options.to_capabilities()["tauri:options"]["application"], "/tmp/app")
+
+    def test_proxy_and_native_ports_must_both_be_ready(self):
+        process = object()
+        with patch.object(smoke, "wait_port") as wait:
+            smoke.wait_driver_ports(process, 1234, 4321)
+        self.assertEqual(wait.call_args_list, [call(process, 1234), call(process, 4321)])
 
     def test_non_read_only_ipc_is_rejected_without_invocation(self):
         with self.assertRaises(ValueError):
