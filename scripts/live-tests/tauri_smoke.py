@@ -221,12 +221,13 @@ def main():
                     options = TauriOptions()
                     options.set_capability("tauri:options", {"application": str(binary)})
                     driver = webdriver.Remote(command_executor=f"http://127.0.0.1:{port}", options=options)
+                    record("create WebDriver session", "PASS", "native application connected")
                     driver.set_window_size(1560, 980)
                     run_smoke(driver, record)
                     result["status"] = "PASS"
                 except Exception as error:
                     result["status"] = "FAIL"
-                    result["error"] = str(error)
+                    result["error"] = f"{type(error).__name__}: {error}"
                     result["traceback"] = traceback.format_exc()
                     if driver:
                         try:
