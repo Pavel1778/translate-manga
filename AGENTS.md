@@ -162,9 +162,14 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
 - WebP-экспорт — только lossless (`EncodeFormat::Webp`), roundtrip побайтовый.
   Lossy не подключён: потребует libwebp и решения по бандлу.
 - PDF-экспорт — `src-tauri/src/pdf.rs`: одна PDF-страница на страницу манги,
-  JPEG внутри (`/DCTDecode`). `MediaBox` ≤ 14400 units, поэтому страницы выше
-  режутся на несколько PDF-страниц, а шире — масштабируются до 14400 px.
-  Реальная проверка — `real_pdf_opens_in_poppler` (`ZPS_PDF_CHECK=1`).
+  страница один раз кодируется в JPEG (`quality`) и встраивается как
+  `/DCTDecode`; PDF из PNG не lossless, метаданных/шифрования/текста нет.
+  `MediaBox` ≤ 14400 units: выше — режется, шире — масштабируется; проверка —
+  `real_pdf_opens_in_poppler` (`ZPS_PDF_CHECK=1`).
+- Crash-лог — `src-tauri/src/crash.rs`: panic-hook пишет `<data>/logs/crash-*.log`
+  (версия, ОС, поток, файл:строка, backtrace, 50 последних действий), хранит 10
+  отчётов. `panic = "abort"` ⇒ `catch_unwind` невозможен; политика — без паник в
+  пользовательских путях (`docs/STABILITY.md`). Soak: `ZPS_SOAK=1`, RSS 74→82 МБ.
 - Диапазон экспорта: `page_start`/`page_end` (camelCase в JS), UI «Диапазон
   страниц»; имена файлов сохраняют исходные номера страниц.
 - `lib/layers.ts::itemsForExport` — единая точка фильтрации скрытых слоёв,
@@ -221,6 +226,10 @@ ZPS_TEXT_FIT=1 \
 # PDF открывается в poppler (pdfinfo/pdfimages/pdftoppm), DCTDecode, лимит 14400
 ZPS_PDF_CHECK=1 \
   CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_pdf_opens_in_poppler
+
+# Soak: 10 циклов edit→crop→export→save/load, RSS не растёт линейно
+ZPS_SOAK=1 \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_soak_edit_export_cycles
 ```
 
 ## GUI-проверки (Xvfb)
@@ -371,7 +380,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 294 + 36 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
+  Rust 299 + 37 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   список страниц, отсортированный естественно (`page2` < `page10`, при равных
