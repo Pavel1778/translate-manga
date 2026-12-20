@@ -159,7 +159,7 @@ def enter_native_path(title, path, directory=False):
     raise TimeoutError(f"native_dialog_timeout: {title}")
 
 
-def run_smoke(driver, record, root):
+def run_smoke(driver, record, root, artifacts):
     wait = WebDriverWait(driver, 30)
     button = wait.until(lambda d: find_button(d, "Новый пустой документ"))
     button.click()
@@ -269,6 +269,10 @@ def run_smoke(driver, record, root):
     except Exception as error:
         windows = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "Открыть проект"],
                                  capture_output=True, text=True, check=False)
+        if windows.stdout.split():
+            subprocess.run(["import", "-window", windows.stdout.split()[-1], "-resize", "600x600>",
+                            "-colors", "16", str(artifacts / "native-dialog.png")],
+                           check=False, timeout=10)
         text = driver.find_element(By.TAG_NAME, "body").text[-2500:]
         raise AssertionError(f"Open did not create a new tab; dialog windows={windows.stdout!r}; UI={text}") from error
     wait.until(lambda d: pixel() == painted)
@@ -320,7 +324,7 @@ def main():
                     driver = webdriver.Remote(command_executor=f"http://127.0.0.1:{port}", options=options)
                     record("create WebDriver session", "PASS", "native application connected")
                     driver.set_window_size(1560, 980)
-                    run_smoke(driver, record, root)
+                    run_smoke(driver, record, root, artifacts)
                     result["status"] = "PASS"
                 except Exception as error:
                     result["status"] = "FAIL"
