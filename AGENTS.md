@@ -170,8 +170,9 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
   (селектор `70-80,latest:5`), `sites` (twmanga discovery и номера), `collect`
   (DOM → контейнер → regex), `cache`, `download` (параллельно, resume, ретраи,
   лимиты, Referer/куки), `postprocess` (split/merge/normalize), `browser`
-  (chromiumoxide, постоянный профиль). CLI `tmanga parse`; Chromium не
-  бандлится, `docs/PARSER.md`; GUI-диалог ещё не подключён.
+  (chromiumoxide, постоянный профиль). CLI `tmanga parse` и GUI «Файл →
+  Скачать главу…» (`parser_download`/`parser_cancel`, событие
+  `parser-progress`); Chromium не бандлится, `docs/PARSER.md`.
 - Crash-лог — `src-tauri/src/crash.rs`: panic-hook пишет `<data>/logs/crash-*.log`
   (версия, ОС, поток, файл:строка, backtrace, 50 последних действий), хранит 10
   отчётов. `panic = "abort"` ⇒ `catch_unwind` невозможен; политика — без паник в
@@ -377,7 +378,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 323 + 37 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
+  Rust 326 + 37 ignored; clippy 0; fmt PASS. Frontend 449. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   список страниц, отсортированный естественно (`page2` < `page10`, при равных

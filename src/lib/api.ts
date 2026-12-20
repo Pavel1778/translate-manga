@@ -642,3 +642,46 @@ export const validatePipeline = (path: string) =>
   invoke<string[]>("pipeline_validate", { path });
 
 export const pipelineStages = () => invoke<string[]>("pipeline_stages");
+
+export interface ParserRequest {
+  slug?: string | null;
+  url?: string | null;
+  chapters?: string | null;
+  outDir: string;
+  profileDir?: string | null;
+  headed: boolean;
+  workers?: number;
+  splitTall: boolean;
+  maxHeight?: number;
+  mergeFull: boolean;
+  dryRun?: boolean;
+}
+
+export interface ParserChapterResult {
+  chapter: number;
+  saved: number;
+  skipped: number;
+  failed: number;
+  split: number;
+  merged: string | null;
+  errors: string[];
+}
+
+export interface ParserReport {
+  dryRun: boolean;
+  chapters: number[];
+  results: ParserChapterResult[];
+}
+
+export interface ParserProgress {
+  phase: string;
+  chapter: number;
+  done: number;
+  total: number;
+  message: string;
+}
+
+export const parserDownload = (request: ParserRequest) =>
+  invoke<ParserReport>("parser_download", { request });
+
+export const parserCancel = () => invoke<void>("parser_cancel");

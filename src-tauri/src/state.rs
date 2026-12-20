@@ -507,6 +507,8 @@ pub struct AppState {
     pub startup_paths: Mutex<Vec<String>>,
     pub current_project: Mutex<Option<String>>,
     pub ocr_cancel: AtomicBool,
+    /// Cancels an in-flight chapter download started from the parser dialog.
+    pub parser_cancel: AtomicBool,
     /// Registry of the other open documents (see `crate::documents`).
     pub multi: crate::documents::MultiDocs,
 }
@@ -524,6 +526,7 @@ impl Default for AppState {
             startup_paths: Mutex::new(all),
             current_project: Mutex::new(None),
             ocr_cancel: AtomicBool::new(false),
+            parser_cancel: AtomicBool::new(false),
             multi: crate::documents::MultiDocs::default(),
         }
     }
