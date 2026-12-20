@@ -67,7 +67,7 @@ fn backup_existing(directory: &Path) -> Result<(), String> {
     }
     std::fs::create_dir_all(&target)
         .map_err(|error| format!("Не удалось создать резервную копию: {error}"))?;
-    for file in ["project.json", "clean.png", "original.jpg"] {
+    for file in ["project.json", "clean.png", "original.jpg", "original.png"] {
         let source = directory.join(file);
         if !source.is_file() {
             continue;
@@ -113,10 +113,11 @@ fn save_project_with_limit(
     // Reject before creating directories, backups or temporary files. Both
     // layers must be loadable even when they have different dimensions.
     validate_project_limits(clean.width(), clean.height(), "clean.png", max_pixels)?;
+    let original_name = original_file_name(original);
     validate_project_limits(
         original.width(),
         original.height(),
-        "original.jpg",
+        original_name,
         max_pixels,
     )?;
     let directory = normalize(path);
@@ -126,7 +127,8 @@ fn save_project_with_limit(
 
     let clean_path = directory.join("clean.png");
     let clean_temporary = directory.join("clean.tmp.png");
-    let original_path = directory.join("original.jpg");
+    let original_path = directory.join(original_name);
+    let original_png = original_name.ends_with(".png");
     let original_hash = image_hash(original);
     // The original layer is lossy JPEG; re-encoding it on every save degrades
     // it even when no page operation touched it. Keep the existing file when
@@ -154,9 +156,25 @@ fn save_project_with_limit(
     };
     let encode_original = || -> Result<Vec<u8>, String> {
         let mut bytes: Vec<u8> = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 88)
-            .encode_image(original)
-            .map_err(|error| format!("Не удалось сохранить original.jpg: {error}"))?;
+        if original_png {
+            // JPEG caps each side at 65535 px; a long webtoon strip exceeds it.
+            image::codecs::png::PngEncoder::new_with_quality(
+                &mut bytes,
+                image::codecs::png::CompressionType::Fast,
+                image::codecs::png::FilterType::Sub,
+            )
+            .write_image(
+                original.as_raw(),
+                original.width(),
+                original.height(),
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(|error| format!("Не удалось сохранить {original_name}: {error}"))?;
+        } else {
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 88)
+                .encode_image(original)
+                .map_err(|error| format!("Не удалось сохранить {original_name}: {error}"))?;
+        }
         Ok(bytes)
     };
     let (clean_png, original_jpeg) = if reuse_original {
@@ -176,17 +194,30 @@ fn save_project_with_limit(
         .map_err(|error| format!("Не удалось синхронизировать clean.png: {error}"))?;
     drop(clean_file);
 
-    if let Some(jpeg) = original_jpeg {
-        let original_temporary = directory.join("original.tmp.jpg");
+    if let Some(original_bytes) = original_jpeg {
+        let temporary_name = if original_png {
+            "original.tmp.png"
+        } else {
+            "original.tmp.jpg"
+        };
+        let original_temporary = directory.join(temporary_name);
         let mut file = File::create(&original_temporary)
-            .map_err(|error| format!("Не удалось создать original.jpg: {error}"))?;
-        file.write_all(&jpeg)
-            .map_err(|error| format!("Не удалось записать original.jpg: {error}"))?;
+            .map_err(|error| format!("Не удалось создать {original_name}: {error}"))?;
+        file.write_all(&original_bytes)
+            .map_err(|error| format!("Не удалось записать {original_name}: {error}"))?;
         file.sync_all()
-            .map_err(|error| format!("Не удалось синхронизировать original.jpg: {error}"))?;
+            .map_err(|error| format!("Не удалось синхронизировать {original_name}: {error}"))?;
         drop(file);
         std::fs::rename(&original_temporary, &original_path)
-            .map_err(|error| format!("Не удалось заменить original.jpg: {error}"))?;
+            .map_err(|error| format!("Не удалось заменить {original_name}: {error}"))?;
+        // A format switch (short -> tall or back) must not leave a stale layer
+        // that `load_project` could pick instead.
+        let stale = directory.join(if original_png {
+            "original.jpg"
+        } else {
+            "original.png"
+        });
+        let _ = std::fs::remove_file(stale);
     }
     // Only replace the old clean layer after every new file has been encoded:
     // a disk-full error while encoding original.jpg must leave the previous
@@ -242,6 +273,16 @@ fn validate_project_limits(
         ));
     }
     Ok(())
+}
+
+/// JPEG cannot encode a side longer than 65535 px; long webtoon strips are
+/// stored as lossless PNG instead.
+fn original_file_name(original: &RgbImage) -> &'static str {
+    if original.width() > 65_000 || original.height() > 65_000 {
+        "original.png"
+    } else {
+        "original.jpg"
+    }
 }
 
 fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
@@ -312,11 +353,18 @@ fn load_project_with_limit(path: &Path, max_pixels: u64) -> Result<LoadedProject
     }
 
     let clean_path = directory.join("clean.png");
-    let original_path = directory.join("original.jpg");
-    let (clean, original) = if original_path.is_file() {
+    let original_path = ["original.png", "original.jpg"]
+        .iter()
+        .map(|name| directory.join(name))
+        .find(|path| path.is_file());
+    let (clean, original) = if let Some(original_path) = original_path {
+        let original_label = original_path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| "original".into());
         let (clean, original) = rayon::join(
             || load_project_image(&clean_path, "clean.png", max_pixels),
-            || load_project_image(&original_path, "original.jpg", max_pixels),
+            || load_project_image(&original_path, &original_label, max_pixels),
         );
         (clean?, original?)
     } else {
@@ -571,5 +619,39 @@ mod project_limit_tests {
         }
         assert!(load_project_with_limit(&path, 11).is_err());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn saves_tall_projects_as_png_and_loads_them() {
+        let root = std::env::temp_dir().join(format!("zps-project-tall-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("tall.zpproj");
+        let meta = json!({});
+        let short = RgbImage::from_pixel(8, 8, Rgb([1, 2, 3]));
+        save_project(&path, &short, &short, &[], &meta, &meta).unwrap();
+        assert!(path.join("original.jpg").is_file());
+
+        // JPEG caps a side at 65535 px; a real webtoon strip is taller.
+        let tall = RgbImage::from_pixel(8, 70_000, Rgb([4, 5, 6]));
+        save_project(&path, &tall, &tall, &[], &meta, &meta).unwrap();
+        assert!(
+            path.join("original.png").is_file(),
+            "tall strip must be PNG"
+        );
+        assert!(
+            !path.join("original.jpg").exists(),
+            "stale JPEG would shadow the tall layer"
+        );
+        let loaded = load_project(&path).unwrap();
+        assert_eq!(loaded.original.dimensions(), (8, 70_000));
+        assert_eq!(loaded.original.get_pixel(0, 69_999), &Rgb([4, 5, 6]));
+
+        // Switching back to a short strip returns to JPEG and drops the PNG.
+        save_project(&path, &short, &short, &[], &meta, &meta).unwrap();
+        assert!(path.join("original.jpg").is_file());
+        assert!(!path.join("original.png").exists());
+        assert_eq!(load_project(&path).unwrap().original.dimensions(), (8, 8));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

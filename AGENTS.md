@@ -372,29 +372,26 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   ограничения: селекторы twmanga не сверены с живым DOM, GUI-клик парсера и
   pipeline в headless не прогонялся, проект >250 МП не сохраняется.
 
+## Memory baseline (2026-12-20)
+
+- 78,7 MP: open 261 мс, crop 136, undo 530, save/load 268/355, PNG 180,
+  JPEG-срезы 4,3 с, mobile 7,1 с, peak RSS 1 187 МБ; цель < 800 МБ.
+- `save_project` падал на ленте >65 535 px (JPEG-лимит): теперь
+  `original.png`, load читает оба формата; детали и план — `docs/MEMORY.md`.
+
 ## Pipeline + Magic Wand (2026-12-19)
 
 - `src/pipeline` + `tmanga` CLI: TOML job, DAG-валидация, стадии
   `stitch/detect/ocr/translate/mask/inpaint/typeset/export`; GUI «Файл →
-  Запустить pipeline…» и команды `pipeline_*` вызывают тот же `Pipeline::run`.
-  Документация — `docs/PIPELINE.md`.
-- `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
-  `mask`; antialias — K-01b.
+  Запустить pipeline…» вызывает тот же `Pipeline::run` (`docs/PIPELINE.md`).
+- `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 326 + 37 ignored; clippy 0; fmt PASS. Frontend 449. Magic Wand 800×24000:
+  Rust 327 + 37 ignored; clippy 0; fmt PASS. Frontend 449. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
-- `range = [start, end]` в job (top-level, 1-based включительно) сужает
-  список страниц, отсортированный естественно (`page2` < `page10`, при равных
-  именах — по полному пути), до окна; `0`, `start > end`, `end` за списком —
-  ошибка конфига. Применяется в `runner::prepare` через
-  `config::apply_range`, нумерация выхода начинается с `001`.
-- OCR в pipeline уже параллельный при `parallel = true` (`par_iter` по
-  страницам или блокам внутри стадии).
-- GUI-OCR главы тоже параллельный: `ocr::run_chapter_ocr` (окна
-  `min(threads, 8)`, кроп под локом на окно, отмена на границе страницы и окна,
-  прогресс в порядке страниц). Tesseract запускается с
-  `OMP_THREAD_LIMIT=1`/`OMP_NUM_THREADS=1` — без этого параллельные процессы
-  замедляются до 20× (4 процесса: 11,3 с → 0,20 с). Реальная проверка
-  `real_chapter_ocr_parallel_matches_sequential` (`ZPS_OCR_FIXTURES=1`,
-  24 фикстуры): результат совпадает с последовательным, 32,5 с → 12,4 с на
-  4 vCPU (2,6×; потолок железа — те же 4 процесса tesseract дают 2,5×).
+- `range = [start, end]` (top-level, 1-based) сужает естественно
+  отсортированный список (`page2` < `page10`, при равных именах — по пути);
+  неверные границы — ошибка конфига, нумерация выхода с `001`.
+- OCR параллельный при `parallel = true` (pipeline) и в GUI-главе
+  (`run_chapter_ocr`, окна `min(threads, 8)`, отмена на странице/окне).
+  Tesseract с `OMP_THREAD_LIMIT=1`: 4 процесса 11,3 с → 0,20 с; реальная
+  проверка 24 фикстур: 32,5 с → 12,4 с на 4 vCPU, регионы совпадают.
