@@ -36,7 +36,7 @@ WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a --server-args='-screen 0 1600x1000
 
 `.github/workflows/native-gui-smoke.yml` запускается для PR, затрагивающих приложение или тестовый стенд, и вручную (`workflow_dispatch`). Он собирает приложение из текущего checkout, устанавливает драйвер и запускает сценарий в Xvfb; отчёт и диагностический скриншот доступны как artifact `native-tauri-smoke` в течение 7 дней. Если сборка/установка драйвера упала до старта теста, отчёта может не быть — статус job и его log обязательны к проверке. Блокировка сама по себе **не PASS**.
 
-На текущем локальном стенде нет Rust, WebKitWebDriver и Xvfb: native GUI сценарий здесь не выполнен. Сам тестовый скрипт проверен модульными тестами на изоляцию, read-only whitelist IPC, формат capabilities и сообщение BLOCKED. GitHub workflow уже собирал приложение, но нативная WebDriver-сессия не создалась: smoke завершился FAIL, GUI-сценарии не выполнены. Ручные сценарии и статусы: [GUI_CHECKLIST.md](GUI_CHECKLIST.md).
+На текущем локальном стенде нет Rust, WebKitWebDriver и Xvfb: native GUI сценарий здесь не выполнен. Сам тестовый скрипт проверен модульными тестами на изоляцию, read-only whitelist IPC, формат capabilities и сообщение BLOCKED. В [Linux CI run 50649441807](https://github.com/Pavel1778/translate-manga/actions/runs/50649441807) на коммите `74d0907` сценарий прошёл: запуск нативного приложения, пустой документ, выбор 20 инструментов, пиксель кисти и его Undo/Redo. Это не подтверждает функциональность остальных инструментов, сохранение или другие платформы. Ручные сценарии и статусы: [GUI_CHECKLIST.md](GUI_CHECKLIST.md).
 
 ## Следующие сценарии
 
