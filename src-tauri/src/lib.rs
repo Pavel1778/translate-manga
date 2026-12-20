@@ -2,6 +2,7 @@ pub mod ai;
 pub mod ai_settings;
 pub mod archive;
 pub mod cleaner;
+pub mod crash;
 pub mod documents;
 pub mod exporter;
 pub mod mt;
@@ -104,6 +105,7 @@ async fn open_chapter(
     path: String,
     recursive: bool,
 ) -> Result<ChapterInfo, String> {
+    crash::record_event(format!("open_chapter: {path}"));
     tauri::async_runtime::spawn_blocking(move || {
         let folder = PathBuf::from(&path);
         let result = stitcher::stitch_folder(&folder, recursive)?;
@@ -144,6 +146,7 @@ async fn open_chapter(
 
 #[tauri::command]
 async fn open_archive(app: tauri::AppHandle, path: String) -> Result<ChapterInfo, String> {
+    crash::record_event(format!("open_archive: {path}"));
     tauri::async_runtime::spawn_blocking(move || {
         let archive = PathBuf::from(&path);
         if !archive::is_supported_archive(&archive) {
@@ -666,6 +669,7 @@ async fn move_page(state: State<'_, AppState>, from: usize, to: usize) -> Result
 
 #[tauri::command]
 async fn undo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
+    crash::record_event("undo");
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     if doc.undo() {
@@ -677,6 +681,7 @@ async fn undo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
 
 #[tauri::command]
 async fn redo(state: State<'_, AppState>) -> Result<Option<DocInfo>, String> {
+    crash::record_event("redo");
     let mut guard = state.doc.lock().map_err(|_| lock_error())?;
     let doc = guard.as_mut().ok_or_else(not_open)?;
     if doc.redo() {
@@ -721,6 +726,7 @@ async fn save_project(
     layers: Value,
     meta: Value,
 ) -> Result<String, String> {
+    crash::record_event(format!("save_project: {path}"));
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let guard = state.doc.lock().map_err(|_| lock_error())?;
@@ -753,6 +759,7 @@ async fn save_project(
 
 #[tauri::command]
 async fn open_project(app: tauri::AppHandle, path: String) -> Result<ProjectInfo, String> {
+    crash::record_event(format!("open_project: {path}"));
     tauri::async_runtime::spawn_blocking(move || {
         let loaded = project::load_project(std::path::Path::new(&path))?;
         let title = loaded
@@ -1513,6 +1520,7 @@ async fn ocr_chapter(
     language: String,
     skip_pages: Option<Vec<usize>>,
 ) -> Result<ocr::OcrChapterResult, String> {
+    crash::record_event(format!("ocr_chapter: {language}"));
     tauri::async_runtime::spawn_blocking(move || {
         let started = std::time::Instant::now();
         let state = app.state::<AppState>();
@@ -1670,6 +1678,7 @@ async fn export_chapter_v2(
     options: exporter::ExportOptions,
     items: Vec<Value>,
 ) -> Result<ExportInfo, String> {
+    crash::record_event(format!("export: {} -> {out_dir}", options.format));
     exporter::reset_cancel();
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
@@ -1886,6 +1895,7 @@ fn pipeline_stages() -> Vec<String> {
 }
 
 pub fn run() {
+    crash::install_panic_hook();
     secrets::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

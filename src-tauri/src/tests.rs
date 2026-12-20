@@ -2300,6 +2300,95 @@ fn rss_kb() -> Option<u64> {
     None
 }
 
+/// Edit → crop → export → save/load cycles. RSS must not grow monotonically.
+/// Run with `ZPS_SOAK=1` (reads /proc, Linux only).
+#[test]
+#[ignore]
+fn real_soak_edit_export_cycles() {
+    if std::env::var("ZPS_SOAK").is_err() {
+        return;
+    }
+    if rss_kb().is_none() {
+        return;
+    }
+    let root = temp_dir("soak");
+    let width = 640u32;
+    let page_height = 480u32;
+    let pages_count = 6usize;
+    let mut strip = RgbImage::from_pixel(
+        width,
+        page_height * pages_count as u32,
+        Rgb([238, 238, 238]),
+    );
+    for y in (0..strip.height()).step_by(23) {
+        for x in (0..width).step_by(17) {
+            strip.put_pixel(x, y, Rgb([20, 30, 40]));
+        }
+    }
+    let infos: Vec<stitcher::PageInfo> = (0..pages_count)
+        .map(|index| stitcher::PageInfo {
+            index,
+            name: format!("{:03}.png", index + 1),
+            path: String::new(),
+            width,
+            height: page_height,
+            y: page_height * index as u32,
+            format: "PNG".into(),
+            extension_mismatch: false,
+        })
+        .collect();
+    let mut baseline = None;
+    for cycle in 0..10 {
+        let mut edited = strip.clone();
+        cleaner::inpaint_rect(&mut edited, 40, 40, 200, 120, 6, "telea", true);
+        let (cropped, page_infos) =
+            pages::crop_page(&edited, &infos, 0, 12, 10, 300, 220).expect("crop page");
+        let out = root.join(format!("cycle-{cycle}"));
+        let options = exporter::ExportOptions {
+            format: "png".into(),
+            max_height: 4000,
+            quality: 90,
+            scale: 1.0,
+            zip: false,
+            archive_name: format!("soak-{cycle}"),
+            page_index: None,
+            mobile_width: None,
+            text_boost: None,
+            page_wise: true,
+            page_start: None,
+            page_end: None,
+        };
+        let rects: Vec<(u32, u32, u32)> = page_infos
+            .iter()
+            .map(|page| (page.y, page.height, page.width))
+            .collect();
+        let result =
+            exporter::export_pages(&cropped, &[], &out, &options, &rects).expect("export pages");
+        assert_eq!(result.files.len(), pages_count);
+        let project_path = root.join(format!("cycle-{cycle}.zpproj"));
+        let meta = json!({"title": "soak", "page_infos": page_infos});
+        let saved =
+            project::save_project(&project_path, &cropped, &cropped, &[], &json!({}), &meta)
+                .expect("save project");
+        let loaded = project::load_project(&saved).expect("load project");
+        assert_eq!(loaded.clean.width(), cropped.width());
+        let _ = std::fs::remove_dir_all(&out);
+        let _ = std::fs::remove_file(&project_path);
+        let rss = rss_kb().unwrap();
+        println!("soak cycle {cycle}: rss_kb={rss}");
+        if cycle == 1 {
+            baseline = Some(rss);
+        }
+    }
+    if let (Some(base), Some(end)) = (baseline, rss_kb()) {
+        assert!(
+            end < base + 200_000,
+            "RSS grew from {base} kB to {end} kB over 10 cycles"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 #[ignore]
 fn real_chapter_export_all_formats() {

@@ -124,10 +124,10 @@ impl StripPart {
 /// Builds the byte buffer row by row instead of filling the whole canvas with
 /// white and copying over it. Every output byte is written exactly once, which
 /// matters because every page operation rebuilds the entire strip.
-fn build_strip(source: &RgbImage, parts: &[StripPart], width: u32) -> RgbImage {
+fn build_strip(source: &RgbImage, parts: &[StripPart], width: u32) -> Result<RgbImage, String> {
     let total: u32 = parts.iter().map(StripPart::height).sum();
     if total == 0 {
-        return RgbImage::from_pixel(width.max(1), 1, WHITE);
+        return Ok(RgbImage::from_pixel(width.max(1), 1, WHITE));
     }
     let row_bytes = width as usize * 3;
     let source_stride = source.width() as usize * 3;
@@ -163,7 +163,8 @@ fn build_strip(source: &RgbImage, parts: &[StripPart], width: u32) -> RgbImage {
             }
         }
     }
-    RgbImage::from_raw(width, total, out).expect("strip buffer matches dimensions")
+    RgbImage::from_raw(width, total, out)
+        .ok_or_else(|| "Не удалось собрать ленту: размеры буфера не совпали".to_string())
 }
 
 fn stack_horizontal(parts: &[RgbImage], gap: u32) -> RgbImage {
@@ -353,7 +354,7 @@ pub fn crop_page(
         }
     }
     let output = RgbImage::from_raw(strip_width, new_height, out)
-        .expect("cropped strip buffer matches dimensions");
+        .ok_or_else(|| "Не удалось обрезать ленту: размеры буфера не совпали".to_string())?;
     Ok((output, new_infos))
 }
 
@@ -446,7 +447,7 @@ pub fn delete_page_region(
         }
     }
     let output = RgbImage::from_raw(strip_width, new_height, out)
-        .expect("band-deleted strip buffer matches dimensions");
+        .ok_or_else(|| "Не удалось удалить полосу: размеры буфера не совпали".to_string())?;
     Ok((output, new_infos))
 }
 
@@ -552,7 +553,7 @@ pub fn split_page(
         offset += n_bottom - n_top;
     }
     let _ = (top, bottom);
-    let output = build_strip(image, &canvas_parts, width);
+    let output = build_strip(image, &canvas_parts, width)?;
     reindex(&mut new_infos);
     Ok((output, new_infos))
 }
@@ -673,7 +674,7 @@ pub fn split_page_line(
         ));
         offset += n_bottom - n_top;
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     reindex(&mut new_infos);
     Ok((output, new_infos))
 }
@@ -704,7 +705,10 @@ pub fn merge_pages(
         }
     }
     let first = sorted[0];
-    let last = *sorted.last().unwrap();
+    let last = match sorted.last() {
+        Some(last) => *last,
+        None => return Err("Для объединения нужно выбрать минимум две страницы".into()),
+    };
     let width = image.width();
     // A vertical merge only needs the source pages in reading order: copy their
     // spans straight into the new strip instead of materialising every page and
@@ -791,7 +795,7 @@ pub fn merge_pages(
             next.name.clone(),
         ));
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     reindex(&mut new_infos);
     Ok((output, new_infos))
 }
@@ -892,7 +896,7 @@ pub fn transform_page(
             next.name.clone(),
         ));
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     reindex(&mut new_infos);
     Ok((output, new_infos))
 }
@@ -926,7 +930,7 @@ pub fn remove_band(
             height: image.height() - y1,
         }));
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     let shift = y1 - y0;
     let mut new_infos: Vec<PageInfo> = Vec::new();
     for info in infos {
@@ -1003,7 +1007,7 @@ pub fn delete_page(
             height: image.height() - bottom,
         }));
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     let mut new_infos: Vec<PageInfo> = infos
         .iter()
         .enumerate()
@@ -1057,7 +1061,7 @@ pub fn move_page(
         ));
         offset += bottom - top;
     }
-    let output = build_strip(image, &parts, width);
+    let output = build_strip(image, &parts, width)?;
     reindex(&mut new_infos);
     Ok((output, new_infos))
 }

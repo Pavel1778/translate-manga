@@ -338,7 +338,7 @@ pub fn stitch_folder(folder: &Path, recursive: bool) -> Result<StitchResult, Str
         offset += height;
     }
     let output = RgbImage::from_raw(target_width, total_height as u32, output_bytes)
-        .expect("stitched strip buffer matches dimensions");
+        .ok_or_else(|| "Не удалось собрать главу: размеры буфера не совпали".to_string())?;
 
     Ok(StitchResult {
         image: output,
