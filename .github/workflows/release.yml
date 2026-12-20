@@ -171,7 +171,11 @@ jobs:
             [ -e "$f" ] || continue
             dir=$(dirname "$f")
             base=$(basename "$f")
-            clean=$(printf '%s' "$base" | tr ' ' '-' | tr '[:upper:]' '[:lower:]')
+            # Lowercase the stem but keep the extension (.AppImage is
+            # case-sensitive in the upload globs below).
+            stem="${base%.*}"
+            ext="${base##*.}"
+            clean="$(printf '%s' "$stem" | tr ' ' '-' | tr '[:upper:]' '[:lower:]').${ext}"
             if [ "$base" != "$clean" ]; then mv -f "$f" "$dir/$clean"; fi
           done
 
@@ -287,7 +291,11 @@ jobs:
             [ -e "$f" ] || continue
             dir=$(dirname "$f")
             base=$(basename "$f")
-            clean=$(printf '%s' "$base" | tr ' ' '-' | tr '[:upper:]' '[:lower:]')
+            # Lowercase the stem but keep the extension (.AppImage is
+            # case-sensitive in the upload globs below).
+            stem="${base%.*}"
+            ext="${base##*.}"
+            clean="$(printf '%s' "$stem" | tr ' ' '-' | tr '[:upper:]' '[:lower:]').${ext}"
             if [ "$base" != "$clean" ]; then mv -f "$f" "$dir/$clean"; fi
           done
 
