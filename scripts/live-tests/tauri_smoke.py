@@ -113,16 +113,37 @@ def find_menu_item(driver, label):
     return False
 
 
-def menu_action(driver, label):
+def menu_action(driver, label, menu="Правка"):
     wait = WebDriverWait(driver, 15)
-    wait.until(lambda d: find_button(d, "Правка")).click()
+    wait.until(lambda d: find_button(d, menu)).click()
     button = wait.until(lambda d: find_menu_item(d, label))
     if not button.is_enabled():
         raise AssertionError(f"Menu action {label!r} is disabled")
     button.click()
 
 
-def run_smoke(driver, record):
+def enter_native_path(title, path):
+    """Operate the real GTK dialog in the isolated Xvfb session, not Tauri IPC."""
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        found = subprocess.run(
+            ["xdotool", "search", "--onlyvisible", "--name", title],
+            capture_output=True, text=True, check=False,
+        )
+        windows = found.stdout.split()
+        if windows:
+            window = windows[-1]
+            for args in (["windowfocus", "--sync", window],
+                         ["key", "--window", window, "ctrl+l"],
+                         ["type", "--window", window, "--clearmodifiers", "--", str(path)],
+                         ["key", "--window", window, "Return"]):
+                subprocess.run(["xdotool", *args], check=True, timeout=10)
+            return
+        time.sleep(0.2)
+    raise TimeoutError(f"native_dialog_timeout: {title}")
+
+
+def run_smoke(driver, record, root):
     wait = WebDriverWait(driver, 30)
     button = wait.until(lambda d: find_button(d, "Новый пустой документ"))
     button.click()
@@ -203,6 +224,37 @@ def run_smoke(driver, record):
     wait.until(lambda d: pixel() == before)
     record("redo restores eraser", "PASS", f"pixel {x},{y}: {before}")
 
+    # Save a visible raster change, then close the saved tab before opening it
+    # again, so the backend cannot merely switch to an already-open document.
+    menu_action(driver, "Отменить")
+    wait.until(lambda d: pixel() == painted)
+    project = root / "roundtrip.zpproj"
+    menu_action(driver, "Сохранить", "Файл")
+    enter_native_path("Сохранить проект", project)
+    wait.until(lambda d: (project / "project.json").is_file() and
+               "Проект сохранён:" in d.find_element(By.TAG_NAME, "body").text)
+    if not all((project / name).is_file() for name in ("clean.png", "original.jpg")):
+        raise AssertionError("Project is missing raster files")
+    record("save project through native dialog", "PASS", "manifest, clean PNG and original JPEG created")
+
+    menu_action(driver, "Новый проект", "Файл")
+    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[role="tab"]')) == 2)
+    old = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, '[role="tab"][aria-selected="false"]'))
+    old.find_element(By.CSS_SELECTOR, 'button[title="Закрыть документ"]').click()
+    wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, '[role="tablist"]'))
+    if pixel() != before:
+        raise AssertionError("Replacement blank document is not blank")
+    record("close saved document", "PASS", "saved tab closed; replacement document is blank")
+
+    menu_action(driver, "Открыть проект…", "Файл")
+    enter_native_path("Открыть проект", project)
+    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[role="tab"]')) == 2)
+    wait.until(lambda d: pixel() == painted)
+    reopened = invoke_readonly(driver, "document_info", {})
+    if (reopened.get("width"), reopened.get("height")) != (info["width"], info["height"]):
+        raise AssertionError(f"Reopened dimensions differ: {reopened}")
+    record("reopen saved project through native dialog", "PASS", f"dimensions and clean pixel {x},{y} restored")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -223,8 +275,8 @@ def main():
     try:
         if not binary.is_file() or not os.access(binary, os.X_OK):
             raise FileNotFoundError(f"Application binary not executable: {binary}")
-        if not driver_path or not native_path or not os.environ.get("DISPLAY"):
-            raise RuntimeError("Requires tauri-driver, WebKitWebDriver and a DISPLAY (e.g. xvfb-run)")
+        if not driver_path or not native_path or not shutil.which("xdotool") or not os.environ.get("DISPLAY"):
+            raise RuntimeError("Requires tauri-driver, WebKitWebDriver, xdotool and a DISPLAY (e.g. xvfb-run)")
         with tempfile.TemporaryDirectory(prefix="zps-live-") as temp:
             root = Path(temp)
             for name in ("home", "data", "config", "cache"):
@@ -246,7 +298,7 @@ def main():
                     driver = webdriver.Remote(command_executor=f"http://127.0.0.1:{port}", options=options)
                     record("create WebDriver session", "PASS", "native application connected")
                     driver.set_window_size(1560, 980)
-                    run_smoke(driver, record)
+                    run_smoke(driver, record, root)
                     result["status"] = "PASS"
                 except Exception as error:
                     result["status"] = "FAIL"
