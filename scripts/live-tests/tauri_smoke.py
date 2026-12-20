@@ -50,7 +50,7 @@ TOOL_LABELS = [
 
 NOT_TESTED = [
     "import folder/ZIP/CBZ", "save and reopen project", "export formats",
-    "eraser", "stamp", "fill", "pipette", "selection and lasso", "crop and split",
+    "eraser variants and edge cases", "stamp", "fill", "pipette", "selection and lasso", "crop and split",
     "shapes", "text and typography", "layers", "OCR and translation", "AI providers",
     "multi-document and multi-window", "recovery", "performance and long sessions",
     "Windows and macOS", "native file dialogs",
@@ -188,6 +188,20 @@ def run_smoke(driver, record):
     menu_action(driver, "Повторить")
     wait.until(lambda d: pixel() == painted)
     record("redo restores brush", "PASS", f"pixel {x},{y}: {painted}")
+
+    eraser = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, 'button[title^="Ластик (возврат оригинала)"]'))
+    driver.execute_script("arguments[0].scrollIntoView({block:'nearest'});", eraser)
+    eraser.click()
+    wait.until(lambda d: eraser.get_attribute("aria-pressed") == "true")
+    ActionChains(driver).move_to_element(stage).click_and_hold().pause(0.15).move_by_offset(30, 0).pause(0.15).release().perform()
+    wait.until(lambda d: pixel() == before)
+    record("eraser restores original pixel", "PASS", f"pixel {x},{y}: {painted} -> {before}")
+    menu_action(driver, "Отменить")
+    wait.until(lambda d: pixel() == painted)
+    record("undo restores erased brush", "PASS", f"pixel {x},{y}: {painted}")
+    menu_action(driver, "Повторить")
+    wait.until(lambda d: pixel() == before)
+    record("redo restores eraser", "PASS", f"pixel {x},{y}: {before}")
 
 
 def main():
