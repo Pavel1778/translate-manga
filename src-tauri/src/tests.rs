@@ -162,6 +162,83 @@ fn old_project_without_new_manifest_fields_still_loads() {
 }
 
 #[test]
+fn text_wrap_breaks_long_tokens_and_cjk() {
+    let per_char = |value: &str| value.chars().count() as f32;
+    assert_eq!(
+        render::wrap_with_measure("abcdefghij", 4.0, per_char),
+        vec!["abcd", "efgh", "ij"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("aaa bbb ccc", 7.0, per_char),
+        vec!["aaa bbb", "ccc"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("这是一段很长的中文文本", 5.0, per_char),
+        vec!["这是一段很", "长的中文文", "本"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("一二三四五。六七", 5.0, per_char),
+        vec!["一二三四", "五。六七"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("一二三四「五六", 5.0, per_char),
+        vec!["一二三四", "「五六"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("ab-cd-ef", 5.0, per_char),
+        vec!["ab-", "cd-ef"]
+    );
+    assert_eq!(
+        render::wrap_with_measure("a\n\nb", 10.0, per_char),
+        vec!["a", "", "b"]
+    );
+}
+
+/// CJK text must wrap inside the box instead of running off the right edge.
+/// Requires a Noto CJK font; run with `ZPS_CJK_FONT=1`.
+#[test]
+#[ignore]
+fn real_cjk_text_wraps_inside_the_box() {
+    if std::env::var("ZPS_CJK_FONT").is_err() {
+        return;
+    }
+    let mut canvas = RgbaImage::from_pixel(240, 220, Rgba([255, 255, 255, 255]));
+    let items = vec![json!({
+        "kind": "text", "x": 20, "y": 20, "w": 160, "h": 180,
+        "text": "这是一段很长的中文文本用于检查自动换行是否正确工作",
+        "fontFamily": "Noto Sans CJK SC", "fontSize": 24,
+        "color": "#111111", "strokeWidth": 0, "autoFit": true, "align": "left"
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    if let Ok(path) = std::env::var("ZPS_CJK_FONT_OUT") {
+        let _ = canvas.save(path);
+    }
+    let mut min_x = u32::MAX;
+    let mut max_x = 0;
+    let mut dark_rows = 0;
+    for y in 0..canvas.height() {
+        let mut row_dark = false;
+        for x in 0..canvas.width() {
+            if canvas.get_pixel(x, y)[0] < 128 {
+                row_dark = true;
+                min_x = min_x.min(x);
+                max_x = max_x.max(x);
+            }
+        }
+        if row_dark {
+            dark_rows += 1;
+        }
+    }
+    assert!(max_x >= min_x, "nothing was drawn");
+    assert!(max_x < 20 + 160, "text ran past the box: max_x={max_x}");
+    assert!(
+        dark_rows > 40,
+        "text should occupy several lines, dark rows={dark_rows}"
+    );
+}
+
+#[test]
 fn renderer_draws_text_and_shapes() {
     let mut slice = RgbaImage::from_pixel(320, 220, Rgba([255, 255, 255, 255]));
     let items = vec![
