@@ -39,6 +39,17 @@ describe("text metrics", () => {
     expect(estimateLineCount("a".repeat(100), 100, 20)).toBeGreaterThan(1);
   });
 
+  it("counts the same greedy breaks as the renderer", () => {
+    const at = (text: string, width: number) => estimateLineCount(text, width, 10, 1);
+    expect(at("abcdefghij", 40)).toBe(3);
+    expect(at("aaa bbb ccc", 70)).toBe(2);
+    expect(at("这是一段很长的中文文本", 50)).toBe(3);
+    expect(at("一二三四五。六七", 50)).toBe(2);
+    expect(at("一二三四「五六", 50)).toBe(2);
+    expect(at("ab-cd-ef", 50)).toBe(2);
+    expect(at("a\n\nb", 100)).toBe(3);
+  });
+
   it("shrinks the font only when autoFit is enabled", () => {
     const longText = "Слово ".repeat(60);
     const auto = effectiveFontSize({ ...base, text: longText, autoFit: true });

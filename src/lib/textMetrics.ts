@@ -7,17 +7,82 @@ const GLYPH_RATIO = 0.56;
 /** Bold glyphs are wider; underestimating them clips the last wrapped line. */
 const BOLD_GLYPH_RATIO = 0.64;
 
+/** Han, kana and fullwidth forms break between characters; Korean keeps spaces. */
+function isCjkCodePoint(code: number): boolean {
+  return (
+    (code >= 0x2e80 && code <= 0x2fdf) ||
+    (code >= 0x3000 && code <= 0x30ff) ||
+    (code >= 0x31c0 && code <= 0x33ff) ||
+    (code >= 0x3400 && code <= 0x4dbf) ||
+    (code >= 0x4e00 && code <= 0x9fff) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe4f) ||
+    (code >= 0xff00 && code <= 0xff9f) ||
+    (code >= 0x20000 && code <= 0x3ffff)
+  );
+}
+
+const NO_LINE_START = ")]}）］｝」』】〉》〕〗”’、。，．！？：；…・,.!?:;々〻ゝゞヽヾ〃｡､･％";
+const NO_LINE_END = "([{（［｛「『【〈《〔〖“‘＂";
+
+/** Same break opportunities as Rust `render::is_break_after` and Konva. */
+function isBreakAfter(chars: string[], index: number): boolean {
+  const current = chars[index];
+  const next = chars[index + 1];
+  if (current === " " || next === " ") return true;
+  if (current === "-" && next !== "-") return true;
+  if (next === undefined) return false;
+  return (
+    (isCjkCodePoint(current.codePointAt(0) ?? 0) ||
+      isCjkCodePoint(next.codePointAt(0) ?? 0)) &&
+    !NO_LINE_START.includes(next) &&
+    !NO_LINE_END.includes(current)
+  );
+}
+
+/**
+ * Line count of the greedy wrap using a uniform glyph width. Mirrors
+ * `render::estimate_line_count`, so auto-fit in the editor and in exported
+ * pages picks the same size.
+ */
+function countWrappedLines(text: string, width: number, charWidth: number): number {
+  const perLine = Math.max(1, Math.floor(width / charWidth));
+  let lines = 0;
+  for (const paragraph of text.split("\n")) {
+    if (paragraph.length === 0) {
+      lines += 1;
+      continue;
+    }
+    const chars = Array.from(paragraph);
+    let start = 0;
+    while (start < chars.length) {
+      const end = Math.min(start + perLine, chars.length);
+      if (end === chars.length) {
+        lines += 1;
+        break;
+      }
+      let breakEnd = end;
+      for (let index = end - 1; index >= start; index -= 1) {
+        if (isBreakAfter(chars, index)) {
+          breakEnd = index + 1;
+          break;
+        }
+      }
+      lines += 1;
+      start = breakEnd;
+      while (start < chars.length && /\s/.test(chars[start])) start += 1;
+    }
+  }
+  return Math.max(1, lines);
+}
+
 export function estimateLineCount(
   text: string,
   width: number,
   fontSize: number,
   glyphRatio = GLYPH_RATIO
 ): number {
-  const perLine = Math.max(1, Math.floor(width / Math.max(1, fontSize * glyphRatio)));
-  return text.split("\n").reduce((total, paragraph) => {
-    if (paragraph.length === 0) return total + 1;
-    return total + Math.ceil(paragraph.length / perLine);
-  }, 0);
+  return countWrappedLines(text, width, Math.max(1, fontSize * glyphRatio));
 }
 
 export function estimateTextHeight(

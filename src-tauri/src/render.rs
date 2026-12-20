@@ -554,18 +554,11 @@ pub fn vertical_glyphs(
 }
 
 fn estimate_line_count(text: &str, width: f32, font_size: f32, glyph_ratio: f32) -> usize {
-    let per_line = (width / (font_size * glyph_ratio).max(1.0))
-        .floor()
-        .max(1.0) as usize;
-    text.split('\n')
-        .map(|paragraph| {
-            if paragraph.is_empty() {
-                1
-            } else {
-                paragraph.chars().count().div_ceil(per_line)
-            }
-        })
-        .sum()
+    let char_width = (font_size * glyph_ratio).max(1.0);
+    wrap_with_measure(text, width, |candidate| {
+        candidate.chars().count() as f32 * char_width
+    })
+    .len()
 }
 
 fn estimate_vertical_columns(
@@ -1067,6 +1060,18 @@ mod auto_fit_tests {
             "autoFit": true
         });
         assert!(effective_font_size(&item, 200.0, 100.0) < 24.0);
+    }
+
+    #[test]
+    fn line_estimate_matches_the_greedy_wrap() {
+        let lines = |text: &str, width: f32| estimate_line_count(text, width, 10.0, 1.0);
+        assert_eq!(lines("abcdefghij", 40.0), 3);
+        assert_eq!(lines("aaa bbb ccc", 70.0), 2);
+        assert_eq!(lines("这是一段很长的中文文本", 50.0), 3);
+        assert_eq!(lines("一二三四五。六七", 50.0), 2);
+        assert_eq!(lines("一二三四「五六", 50.0), 2);
+        assert_eq!(lines("ab-cd-ef", 50.0), 2);
+        assert_eq!(lines("a\n\nb", 100.0), 3);
     }
 
     #[test]
