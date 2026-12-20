@@ -94,8 +94,8 @@ Koharu использует критерии/бенчмарки; TOWA — «пи
 | K-03 | Переносы/балансировка строк | `render.rs`, `textMetrics.ts` | качество текста | M | done для горизонтали (кинсоку как в Konva); балансировка строк — нет |
 | K-04 | Ruby/emphasis/font fallback | `render.rs` | CJK-качество | M | new |
 | K-05 | Selective pipeline + headless | новый `pipeline.rs`/CLI | batch/CI | M | done |
-| K-06 | PDF-экспорт | `exporter.rs`, UI | формат | S/M | new |
-| K-07 | WebP-экспорт | `exporter.rs`, UI | формат | S | new |
+| K-06 | PDF-экспорт | `exporter.rs`, UI | формат | S/M | done (`pdf.rs`, DCTDecode, лимит 14400) |
+| K-07 | WebP-экспорт | `exporter.rs`, UI | формат | S | done (lossless) |
 | K-08 | Превью проекта/версия `.zpproj` | `project.rs` | UX/совместимость | S | new |
 | K-09 | Метрика качества inpainting | бенчмарк | качество | S | new |
 | K-10 | PDF-импорт | `archive.rs`/`stitcher.rs` | формат | M | new |

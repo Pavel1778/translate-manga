@@ -8,7 +8,9 @@ export type ExportFormat =
   | "cbz"
   | "mobile"
   | "folder"
-  | "psd";
+  | "psd"
+  | "webp"
+  | "pdf";
 
 export interface ExportSettings {
   directory: string;
@@ -31,6 +33,8 @@ export const EXPORT_FORMATS: Array<[ExportFormat, string]> = [
   ["mobile", "Мобильная версия"],
   ["folder", "Только папка"],
   ["psd", "PSD со слоями"],
+  ["webp", "WebP (lossless)"],
+  ["pdf", "PDF"],
 ];
 
 interface Props {
@@ -180,21 +184,38 @@ export default function ExportPanel({
           </p>
         )}
 
-        <div className={settings.format === "psd" ? "grid grid-cols-2 gap-2" : "grid grid-cols-3 gap-2"}>
-          <label className="block space-y-1">
-            <span className="label">Макс. высота, px</span>
-            <input
-              type="number"
-              min={800}
-              max={12000}
-              step={100}
-              className="field"
-              value={settings.maxHeight}
-              onChange={(event) =>
-                setSettings({ ...settings, maxHeight: Number(event.target.value) })
-              }
-            />
-          </label>
+        {settings.format === "pdf" && (
+          <p className="rounded-lg border border-line bg-field p-2 text-[10px] leading-relaxed text-muted">
+            PDF: одна страница PDF на страницу манги, внутри JPEG без перекодирования.
+            Страницы выше 14400 px режутся на несколько PDF-страниц (лимит формата).
+          </p>
+        )}
+
+        <div
+          className={
+            settings.format === "pdf"
+              ? "grid grid-cols-1 gap-2"
+              : settings.format === "psd"
+              ? "grid grid-cols-2 gap-2"
+              : "grid grid-cols-3 gap-2"
+          }
+        >
+          {settings.format !== "pdf" && (
+            <label className="block space-y-1">
+              <span className="label">Макс. высота, px</span>
+              <input
+                type="number"
+                min={800}
+                max={12000}
+                step={100}
+                className="field"
+                value={settings.maxHeight}
+                onChange={(event) =>
+                  setSettings({ ...settings, maxHeight: Number(event.target.value) })
+                }
+              />
+            </label>
+          )}
           <label className="block space-y-1">
             <span className="label">Качество JPEG</span>
             <input
@@ -208,7 +229,7 @@ export default function ExportPanel({
               }
             />
           </label>
-          {settings.format !== "psd" && (
+          {settings.format !== "psd" && settings.format !== "pdf" && (
             <label className="block space-y-1">
               <span className="label">Масштаб, %</span>
               <input
@@ -242,7 +263,7 @@ export default function ExportPanel({
           </button>
         )}
 
-        {settings.format !== "psd" && (
+        {settings.format !== "psd" && settings.format !== "pdf" && (
           <div className="rounded-lg border border-line bg-field p-3 text-[11px] text-muted">
             <div className="font-medium text-body">Как работает нарезка</div>
             <div>

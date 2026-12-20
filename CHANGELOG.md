@@ -16,17 +16,51 @@
   используют тот же `Pipeline::run`; в GUI — «Файл → Запустить pipeline…».
 - **Magic Wand (K-01):** `cleaner::magic_wand` + `Mask`; tolerance,
   contiguous/global, raw-буфер, seed вне изображения — `Err`.
+- **`range` в job:** `range = [start, end]` (1-based, включительно) сужает
+  естественно отсортированный список страниц; неверные границы — ошибка
+  конфига, порядок при одинаковых именах — по полному пути.
+- **WebP lossless (K-07):** экспорт `webp` в pipeline и GUI, побайтовый
+  roundtrip.
+- **PDF (K-06):** `src/pdf.rs` — одна PDF-страница на страницу манги, JPEG
+  внутри (`/DCTDecode`), страницы выше 14400 px режутся по лимиту `MediaBox`.
 - `examples/pipeline_bench.rs` — per-stage timings в JSON;
   `examples/magic_wand_bench.rs` — Magic Wand на 800×24000.
-- Тесты: Rust 274 + 32 ignored, clippy 0, fmt PASS.
-- Magic Wand 800×24000: 30,9 мс (`contiguous=false`), 171,7 мс (`true`, scanline).
+
+### Изменено
+
+- **Параллельный OCR главы:** `ocr::run_chapter_ocr` — окна
+  `min(threads, 8)`, кроп под локом на окно, отмена на границе страницы и окна,
+  прогресс в порядке страниц. Tesseract запускается с `OMP_THREAD_LIMIT=1`:
+  без этого 4 параллельных процесса были в 11 раз медленнее (11,3 с → 0,20 с),
+  одиночный вызов ускорился с 0,49 до 0,125 с.
+- **Переносы CJK и кинсоку (K-03):** `render::wrap_with_measure` повторяет
+  `wrap="word"` Konva; длинные слова и CJK режутся посимвольно, закрывающая
+  пунктуация не начинает строку, открывающая не заканчивает.
+- **Авто-подгонка:** `estimate_line_count` и `estimateLineCount` считают тот же
+  жадный перенос, что и рендер; паритет Rust/TS закреплён общими векторами.
+
+### Исправлено
+
+- Windows-тест порядка страниц сравнивал разделитель пути; теперь сравниваются
+  компоненты пути (поймано CI на `windows-latest`).
 
 ### Ограничения
 
 - CLI `translate` — только `none`/`passthrough`; провайдеры требуют GUI/ключей.
 - `detect` — только ручные боксы; ML-детекция не подключена.
-- `typeset` — базовый текст; ruby/RTL/переносы — K-03/K-04.
+- `typeset` — базовый текст; ruby/RTL — K-04; переносы/кинсоку как в Konva.
 - `mask` — бинарная маска без antialias (K-01b).
+- WebP — только lossless; lossy потребует libwebp и отдельного решения.
+- PDF — JPEG внутри; страницы выше 14400 px режутся на несколько PDF-страниц,
+  страницы шире 14400 px масштабируются.
+
+### Тесты
+
+- Rust 294 (293 lib + 1 CLI), 36 ignored; clippy 0; fmt PASS.
+- Frontend 424; `tsc` и `build` PASS.
+- Реальные проверки: параллельный OCR (32,5 с → 12,4 с на 4 vCPU, регионы
+  совпадают), CJK-переносы (пиксельный тест), PDF в poppler (`pdfinfo`,
+  `pdfimages -list` — `jpeg`, `pdftoppm` — размеры страниц), WebP roundtrip.
 
 ## [1.5.1] - 2026-12-18
 

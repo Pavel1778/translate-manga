@@ -29,7 +29,7 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 ```bash
 # frontend
 npm ci
-npm test                 # vitest, 422 теста (58 файлов)
+npm test                 # vitest, 424 теста (58 файлов)
 npm run build            # tsc --noEmit && vite build
 npx tsc --noEmit
 
@@ -159,6 +159,12 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
   запрашиваются даже при скрытом слое и обрезаются по перетаскиваемой границе.
 - PSD-экспорт — `src-tauri/src/psd.rs` + `export_psd_pages`/`export_psd_single`.
   Слои растровые (фон + объект), текст не редактируемый в Photoshop.
+- WebP-экспорт — только lossless (`EncodeFormat::Webp`), roundtrip побайтовый.
+  Lossy не подключён: потребует libwebp и решения по бандлу.
+- PDF-экспорт — `src-tauri/src/pdf.rs`: одна PDF-страница на страницу манги,
+  JPEG внутри (`/DCTDecode`). `MediaBox` ≤ 14400 units, поэтому страницы выше
+  режутся на несколько PDF-страниц, а шире — масштабируются до 14400 px.
+  Реальная проверка — `real_pdf_opens_in_poppler` (`ZPS_PDF_CHECK=1`).
 - Диапазон экспорта: `page_start`/`page_end` (camelCase в JS), UI «Диапазон
   страниц»; имена файлов сохраняют исходные номера страниц.
 - `lib/layers.ts::itemsForExport` — единая точка фильтрации скрытых слоёв,
@@ -211,6 +217,10 @@ ZPS_CJK_FONT=1 ZPS_CJK_FONT_OUT=/tmp/cjk-wrap.png \
 # Авто-подгонка длинного кириллического абзаца не выходит за блок
 ZPS_TEXT_FIT=1 \
   CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_autofit_keeps_latin_text_inside_the_box
+
+# PDF открывается в poppler (pdfinfo/pdfimages/pdftoppm), DCTDecode, лимит 14400
+ZPS_PDF_CHECK=1 \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_pdf_opens_in_poppler
 ```
 
 ## GUI-проверки (Xvfb)
@@ -299,54 +309,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Скриншоты — `docs/acceptance-v1.5.1/`.
 - Подробности: `docs/CROP_FULL_PAGE_FIX.md`; реестр — CROP-FULLPAGE-01.
 
-## Rust performance pass (2026-12-17, `main` после v1.5.0)
+## Rust performance pass (2026-12-17)
 
-- Проведён аудит 21 Rust-модуля (~15 900 строк без `tests.rs`). Переписаны горячие пути,
-  холодные/сетевые модули оставлены без изменений. Подробности и таблица
-  модулей — `docs/RUST_PERFORMANCE_REVIEW.md`.
-- `with_doc`: при побайтном совпадении `clean`/`original` (свежая глава)
-  страничная операция выполняется один раз и результат клонируется.
-- `pages.rs`: `build_strip`, `crop_page`, `delete_page_region` пишут буфер
-  одним проходом без предварительной заливки белым; `split_page` режет прямо
-  из ленты; `split_page_line` — целочисленный cross с шагом.
-- `util.rs`: `blit` построчный; новый `rgba_region` (RGB→RGBA) используют
-  тайлы, экспорт и PSD.
-- `exporter.rs`: PNG `Fast + Up`; `export_pages` параллельный (`rayon` +
-  `map_init(FontCache::new)`); `find_cuts` по сырым строкам.
-- `state.rs`: before/after снимки кодируются параллельно (порог 80 MP);
-  одинаковые `Arc`-буферы слоёв декодируются один раз, разные — параллельно
-  (порог 48 МБ).
-- `project.rs`: clean PNG и original JPEG кодируются параллельно.
-- `ocr.rs`: один серый вариант, без clone бинаризации; `psd.rs`: планарные
-  каналы без `get_pixel`; `stitcher.rs`: ключи сортировки считаются один раз.
-- Замеры 20 стр. 800×24000 (release, медиана 3): end-to-end `crop_page`
-  435→247 мс, undo 346→216 мс, экспорт PNG 949→120 мс, тайлы 6,7→1,2 мс,
-  `crop_page` 42→31 мс, split 48→33 мс; peak RSS 410→426 МБ.
-- 82 стр. 800×98400 (78 MP): end-to-end 1,06 с, экспорт PNG 0,43 с,
-  peak RSS 1,64 ГБ.
-- Тесты: Rust 251 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.
+- Аудит 21 модуля (~15 900 строк). Горячие пути: `with_doc` клонирует
+  идентичные слои, `pages.rs` пишет без предварительной заливки, `split_page`
+  режет из ленты, `blit`/`rgba_region`, PNG `Fast + Up`, параллельные
+  `export_pages` и снимки истории, `decode_limits()` 600 МП.
+- 20 стр. 800×24000: `crop_page` 435→247 мс, undo 346→216 мс, PNG 949→120 мс,
+  тайлы 6,7→1,2 мс; 82 стр. (78 MP): 1,06 с, peak RSS 1,64 ГБ.
+- Детали — `docs/RUST_PERFORMANCE_REVIEW.md`.
 
-## Rust performance pass 2 (2026-12-18, `main` после v1.5.0)
+## Rust performance pass 2 (2026-12-18)
 
-- Второй проход по оставшимся горячим путям. Подробности — в
-  `docs/RUST_PERFORMANCE_REVIEW.md`, раздел «Второй проход».
-- Экспорт: `export_chapter`, срезы `export_chapter_v2` и `export_mobile`
-  параллельны (`map_init(FontCache::new)`); мобильный экспорт больше не клонирует
-  каждый item ради сдвига `y`; PSD-страницы экспортируются параллельно;
-  CBZ/ZIP — `CompressionMethod::Stored` (JPEG/PNG уже сжаты).
-- Инструменты: `brush_stroke`/`stamp_stroke` клиппируются по маске один раз и
-  пишут в raw-буфер; `fill_flood` — `Vec<u8>`/`Vec<u32>`; `inpaint_patch`
-  итерирует только неизвестные пиксели; `text_mask` — два 1-D прохода;
-  `flatten_uniform_background` — raw.
-- `render.rs`: `blend_layer` построчный raw, `rotate_rgba` — raw RGBA.
-- `pages.rs`: вертикальный `merge_pages` через span'ы; диапазоны миниатюр
-  считаются один раз.
-- `project.rs`: `load_project` декодирует оба слоя параллельно.
-- `psd.rs`: видимые слои заимствуются через `Cow`, без клона.
-- Замеры 20 стр. (release): JPEG-срезы 5 354→2 106 мс, mobile 5 522→2 329 мс,
-  миниатюры 23,1→20,4 мс; PSD 20 стр. 151 мс, merge 28,9 мс,
-  save_project 633 мс, load_project 239 мс.
-- Тесты: Rust 252 + 32 ignored, clippy 0, fmt PASS. Frontend не менялся.
+- Параллельные срезы/mobile/PSD-экспорт, CBZ `Stored`, raw-буферы в
+  инструментах и `render.rs`, span-merge, `Cow` в PSD, параллельный
+  `load_project`, общий `fontdb` через `OnceLock`.
+- 20 стр.: JPEG-срезы 5 354→2 106 мс, mobile 5 522→2 329 мс, миниатюры
+  23,1→20,4 мс; PSD 151 мс, merge 28,9 мс, save/load 633/239 мс.
+- Детали — тот же документ.
 
 ## Rust verification & similar projects (2026-12-18)
 
@@ -373,24 +353,14 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 
 ## v1.5.1 (released 2026-12-18)
 
-- Релизный коммит `c27ff47`, тег `v1.5.1`,
-  https://github.com/Pavel1778/translate-manga/releases/tag/v1.5.1
-  (Linux-only: DEB, AppImage, SHA256SUMS, RELEASE_NOTES, KNOWN_LIMITATIONS).
-- Артефакты: DEB 6 463 834 Б (`efb6c18e…0785a`), AppImage 87 505 400 Б
-  (`d9d8d4a0…87ac3`); `sha256sum -c` локально — OK.
-- Исправления: CROP-FULLPAGE-01, два бага `rotate_rgba` (лишняя строка/колонка,
-  потеря края), crop-маппинг.
-- Ускорения: два perf-прохода (страничные операции, тайлы, экспорт, история,
-  save/load, stitcher, cleaner/render, CBZ Stored).
-- Проверка: Rust 262 + 32 ignored, frontend 422, clippy 0, fmt PASS;
-  CBZ прочитан `file`, `unzip -t`, `7z t`, `bsdtar`, `zipinfo`, Python
-  `zipfile`; AppImage запущен под Xvfb, окно и глава открылись.
-- Frontend 422: 333 было у v1.4.9; v1.5.0 уже 415/57, плюс тесты crop-фикса.
-- Известные ограничения: Linux-only, peak RSS ~1,6 ГБ/78 MP, undo ~213 мс/19 MP,
-  OCR главы последовательный, JPEG-срезы в энкодере, PSD только экспорт.
-- 1.5.2 backlog (порядок): K-05 selective pipeline + headless, K-01 Magic Wand,
-  параллельный OCR по страницам, K-03/K-04 типографика, K-06/K-07 PDF/WebP,
-  K-02 Rotate View. Детали — `docs/KOHARU_0_125_0_REVIEW.md`.
+- Коммит `c27ff47`, тег `v1.5.1`; Linux-only (DEB, AppImage, SHA256SUMS,
+  RELEASE_NOTES, KNOWN_LIMITATIONS). DEB 6 463 834 Б, AppImage 87 505 400 Б.
+- Исправления: CROP-FULLPAGE-01, два бага `rotate_rgba`, crop-маппинг;
+  ускорения — два perf-прохода (см. `docs/RUST_PERFORMANCE_REVIEW.md`).
+- Проверка: Rust 262 + 32 ignored, frontend 422, clippy 0, fmt PASS; CBZ
+  прочитан `unzip`/`7z`/`bsdtar`/`zipfile`; AppImage запущен под Xvfb.
+- Ограничения релиза — `releases/1.5.1/KNOWN_LIMITATIONS.md`; backlog 1.5.2 —
+  `docs/KOHARU_0_125_0_REVIEW.md`.
 
 ## Pipeline + Magic Wand (2026-12-19)
 
@@ -401,7 +371,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 287 + 35 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  Rust 294 + 36 ignored; clippy 0; fmt PASS. Frontend 424. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   список страниц, отсортированный естественно (`page2` < `page10`, при равных
