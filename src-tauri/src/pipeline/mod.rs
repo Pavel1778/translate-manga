@@ -408,13 +408,18 @@ inpaint = { method = "telea" }
                 .unwrap();
         }
         let resolved = config::resolve_pages(&dir, "*/001.png").unwrap();
-        let paths: Vec<String> = resolved
-            .iter()
-            .map(|path| path.to_string_lossy().to_string())
-            .collect();
-        assert_eq!(paths.len(), 2);
-        assert!(paths[0].ends_with("a/001.png"), "{paths:?}");
-        assert!(paths[1].ends_with("b/001.png"), "{paths:?}");
+        assert_eq!(resolved.len(), 2);
+        for (path, expected_parent) in resolved.iter().zip(["a", "b"]) {
+            assert_eq!(
+                path.parent()
+                    .and_then(|parent| parent.file_name())
+                    .map(|name| name.to_string_lossy().to_string())
+                    .as_deref(),
+                Some(expected_parent),
+                "{resolved:?}"
+            );
+            assert_eq!(path.file_name().unwrap(), "001.png");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
