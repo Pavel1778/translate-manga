@@ -90,6 +90,35 @@ pub fn save_project(
     layers: &Value,
     meta: &Value,
 ) -> Result<PathBuf, String> {
+    save_project_with_limit(
+        path,
+        clean,
+        original,
+        items,
+        layers,
+        meta,
+        MAX_PROJECT_PIXELS,
+    )
+}
+
+fn save_project_with_limit(
+    path: &Path,
+    clean: &RgbImage,
+    original: &RgbImage,
+    items: &[Value],
+    layers: &Value,
+    meta: &Value,
+    max_pixels: u64,
+) -> Result<PathBuf, String> {
+    // Reject before creating directories, backups or temporary files. Both
+    // layers must be loadable even when they have different dimensions.
+    validate_project_limits(clean.width(), clean.height(), "clean.png", max_pixels)?;
+    validate_project_limits(
+        original.width(),
+        original.height(),
+        "original.jpg",
+        max_pixels,
+    )?;
     let directory = normalize(path);
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("Не удалось создать папку проекта: {error}"))?;
@@ -201,6 +230,20 @@ pub fn save_project(
 const MAX_PROJECT_PIXELS: u64 = 250_000_000;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
+fn validate_project_limits(
+    width: u32,
+    height: u32,
+    label: &str,
+    max_pixels: u64,
+) -> Result<(), String> {
+    if u64::from(width) * u64::from(height) > max_pixels {
+        return Err(format!(
+            "{label} слишком большой: {width}x{height} px (лимит {max_pixels} пикселей)."
+        ));
+    }
+    Ok(())
+}
+
 fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
     let metadata = std::fs::metadata(path)
         .map_err(|error| format!("Не удалось открыть project.json: {error}"))?;
@@ -214,7 +257,7 @@ fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|error| format!("Не удалось прочитать project.json: {error}"))
 }
 
-fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
+fn load_project_image(path: &Path, label: &str, max_pixels: u64) -> Result<RgbImage, String> {
     let reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?;
     let reader = reader
@@ -223,12 +266,7 @@ fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
     let (width, height) = reader
         .into_dimensions()
         .map_err(|error| format!("Не удалось прочитать размеры {label}: {error}"))?;
-    if width as u64 * height as u64 > MAX_PROJECT_PIXELS {
-        return Err(format!(
-            "{label} слишком большой: {}x{} px. Проект повреждён или создан не этой программой.",
-            width, height
-        ));
-    }
+    validate_project_limits(width, height, label, max_pixels)?;
     let mut reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?
         .with_guessed_format()
@@ -241,6 +279,10 @@ fn load_project_image(path: &Path, label: &str) -> Result<RgbImage, String> {
 }
 
 pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
+    load_project_with_limit(path, MAX_PROJECT_PIXELS)
+}
+
+fn load_project_with_limit(path: &Path, max_pixels: u64) -> Result<LoadedProject, String> {
     let directory = if path.is_dir() {
         path.to_path_buf()
     } else {
@@ -269,12 +311,12 @@ pub fn load_project(path: &Path) -> Result<LoadedProject, String> {
     let original_path = directory.join("original.jpg");
     let (clean, original) = if original_path.is_file() {
         let (clean, original) = rayon::join(
-            || load_project_image(&clean_path, "clean.png"),
-            || load_project_image(&original_path, "original.jpg"),
+            || load_project_image(&clean_path, "clean.png", max_pixels),
+            || load_project_image(&original_path, "original.jpg", max_pixels),
         );
         (clean?, original?)
     } else {
-        let clean = load_project_image(&clean_path, "clean.png")?;
+        let clean = load_project_image(&clean_path, "clean.png", max_pixels)?;
         let original = clean.clone();
         (clean, original)
     };
@@ -456,4 +498,50 @@ pub fn backup(directory: &Path) -> Result<Option<PathBuf>, String> {
         }
     }
     Ok(Some(target))
+}
+
+#[cfg(test)]
+mod project_limit_tests {
+    use super::*;
+    use image::Rgb;
+
+    #[test]
+    fn actual_limit_boundaries_use_checked_u64_arithmetic() {
+        assert!(validate_project_limits(249_999_999, 1, "image", MAX_PROJECT_PIXELS).is_ok());
+        assert!(validate_project_limits(250_000_000, 1, "image", MAX_PROJECT_PIXELS).is_ok());
+        assert!(validate_project_limits(250_000_001, 1, "image", MAX_PROJECT_PIXELS).is_err());
+        assert!(validate_project_limits(u32::MAX, u32::MAX, "image", MAX_PROJECT_PIXELS).is_err());
+    }
+
+    #[test]
+    fn save_and_load_share_limit_and_rejection_preserves_previous_save() {
+        let root = std::env::temp_dir().join(format!("zps-project-limit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let path = root.join("test.zpproj");
+        let meta = json!({});
+        for width in [11, 12] {
+            let image = RgbImage::from_pixel(width, 1, Rgb([150, 150, 150]));
+            save_project_with_limit(&path, &image, &image, &[], &meta, &meta, 12).unwrap();
+            let loaded = load_project_with_limit(&path, 12).unwrap();
+            assert_eq!(loaded.clean.dimensions(), (width, 1));
+            assert_eq!(loaded.original.dimensions(), (width, 1));
+        }
+        let manifest = std::fs::read(path.join("project.json")).unwrap();
+        let clean = std::fs::read(path.join("clean.png")).unwrap();
+        let original = std::fs::read(path.join("original.jpg")).unwrap();
+        let oversized = RgbImage::from_pixel(13, 1, Rgb([0, 0, 0]));
+        let small = RgbImage::from_pixel(1, 1, Rgb([0, 0, 0]));
+        for (a, b) in [(&oversized, &small), (&small, &oversized)] {
+            assert!(save_project_with_limit(&path, a, b, &[], &meta, &meta, 12).is_err());
+            assert_eq!(std::fs::read(path.join("project.json")).unwrap(), manifest);
+            assert_eq!(std::fs::read(path.join("clean.png")).unwrap(), clean);
+            assert_eq!(std::fs::read(path.join("original.jpg")).unwrap(), original);
+            assert_eq!(
+                load_project_with_limit(&path, 12).unwrap().clean.width(),
+                12
+            );
+        }
+        assert!(load_project_with_limit(&path, 11).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
 }
