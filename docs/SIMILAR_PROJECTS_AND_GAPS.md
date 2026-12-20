@@ -59,6 +59,21 @@ manga-image-translator (detector/OCR/inpainter/upscaler/translator config),
     (~213 мс на 19 MP), JPEG-срезы — в энкодер `image` (~2,1 с на 6 срезов),
     OCR главы последовательный, peak RSS на 78 MP — ~1,6 ГБ.
 
+### Обновление 2026-12-19
+
+Список выше — снимок на 2026-12-18. Закрыто после него:
+
+- п. 5 «Нет batch/headless CLI» — selective pipeline + `tmanga`
+  (`docs/PIPELINE.md`), `range` для очереди страниц, GUI и CLI делят
+  `Pipeline::run`;
+- п. 8 «Параллельный OCR главы» — `ocr::run_chapter_ocr` (окна страниц,
+  `OMP_THREAD_LIMIT=1` для Tesseract), 32,5 с → 12,4 с на 24 фикстурах;
+- п. 4 частично — горизонтальные переносы и кинсоку совпадают с Konva
+  (`render::wrap_with_measure`); автоподбор по форме бабла и font matching
+  по-прежнему не сделаны;
+- п. 10 частично — OCR главы больше не последовательный, undo/peak RSS и
+  JPEG-энкодер без изменений.
+
 ## Что рекомендуем добавить (по приоритету)
 
 1. **Опциональный manga-OCR backend** (manga-ocr/PaddleOCR-VL/ONNX) с

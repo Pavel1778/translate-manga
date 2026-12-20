@@ -210,14 +210,14 @@ pub fn apply_range(files: &mut Vec<PathBuf>, range: Option<[usize; 2]>) -> Resul
 
 fn sort_paths(paths: &mut [PathBuf]) {
     paths.sort_by(|left, right| {
-        let left = left
+        let left_name = left
             .file_name()
             .map(|value| value.to_string_lossy().to_string())
             .unwrap_or_default();
-        let right = right
+        let right_name = right
             .file_name()
             .map(|value| value.to_string_lossy().to_string())
             .unwrap_or_default();
-        crate::util::natural_cmp(&left, &right)
+        crate::util::natural_cmp(&left_name, &right_name).then_with(|| left.cmp(right))
     });
 }

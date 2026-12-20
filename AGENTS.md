@@ -392,10 +392,11 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 284 + 34 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  Rust 286 + 34 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
-  отсортированный список страниц до окна; `0`, `start > end`, `end` за списком —
+  список страниц, отсортированный естественно (`page2` < `page10`, при равных
+  именах — по полному пути), до окна; `0`, `start > end`, `end` за списком —
   ошибка конфига. Применяется в `runner::prepare` через
   `config::apply_range`, нумерация выхода начинается с `001`.
 - OCR в pipeline уже параллельный при `parallel = true` (`par_iter` по
