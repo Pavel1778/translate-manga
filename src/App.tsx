@@ -2982,7 +2982,7 @@ function EditorApp() {
             pageWise:
               settings.scope === "pages" ||
               settings.scope === "range" ||
-              ((overrides?.format ?? settings.format) === "psd" &&
+              (["psd", "pdf"].includes(overrides?.format ?? settings.format) &&
                 settings.scope === "chapter"),
           },
           itemsForExport(itemsRef.current, layerListRef.current, layersRef.current)

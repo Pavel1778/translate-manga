@@ -20,7 +20,7 @@ pub fn request_cancel() {
     CANCEL.store(true, Ordering::SeqCst);
 }
 
-fn cancelled() -> bool {
+pub(crate) fn cancelled() -> bool {
     CANCEL.load(Ordering::SeqCst)
 }
 
@@ -65,7 +65,7 @@ fn collect_parallel_files(results: Vec<Result<PathBuf, String>>) -> Result<Vec<P
 /// Sibling temp path used for atomic writes: a file is fully encoded there and
 /// only renamed onto the final path once complete, so a failed export (ENOSPC,
 /// permission denied, cancel) never leaves a truncated file that looks valid.
-fn temp_sibling(path: &Path) -> PathBuf {
+pub(crate) fn temp_sibling(path: &Path) -> PathBuf {
     let mut name = path
         .file_name()
         .map(|value| value.to_os_string())
@@ -74,7 +74,7 @@ fn temp_sibling(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
-fn finalize_temp(tmp: &Path, final_path: &Path) -> Result<(), String> {
+pub(crate) fn finalize_temp(tmp: &Path, final_path: &Path) -> Result<(), String> {
     std::fs::rename(tmp, final_path).map_err(|error| {
         let _ = std::fs::remove_file(tmp);
         format!(
@@ -84,7 +84,7 @@ fn finalize_temp(tmp: &Path, final_path: &Path) -> Result<(), String> {
     })
 }
 
-fn exists_error(path: &Path) -> String {
+pub(crate) fn exists_error(path: &Path) -> String {
     format!(
         "Файл уже существует: {}. Выберите пустую папку или удалите старые файлы экспорта.",
         path.display()
@@ -209,7 +209,7 @@ pub fn find_cuts(image: &RgbImage, max_height: u32, min_height: u32) -> Vec<u32>
     cuts
 }
 
-fn sanitize_archive_name(value: &str) -> String {
+pub(crate) fn sanitize_archive_name(value: &str) -> String {
     let base = value.rsplit(['/', '\\']).next().unwrap_or("").trim();
     let cleaned: String = base
         .chars()
@@ -260,7 +260,12 @@ pub fn export_chapter(
             render_items(&mut slice, items, *top as i32, fonts);
             let rgb = image::DynamicImage::ImageRgba8(slice).to_rgb8();
             let path = out_dir.join(format!("{:03}.jpg", index + 1));
-            encode_image(&image::DynamicImage::ImageRgb8(rgb), &path, quality, false)?;
+            encode_image(
+                &image::DynamicImage::ImageRgb8(rgb),
+                &path,
+                quality,
+                EncodeFormat::Jpeg,
+            )?;
             Ok(path)
         })
         .collect();
@@ -316,11 +321,54 @@ pub fn page_range(
     Ok((start, end))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EncodeFormat {
+    Png,
+    Jpeg,
+    Webp,
+}
+
+impl EncodeFormat {
+    pub(crate) fn parse(format: &str) -> Self {
+        match format.to_ascii_lowercase().as_str() {
+            "png" => Self::Png,
+            "webp" => Self::Webp,
+            _ => Self::Jpeg,
+        }
+    }
+
+    pub(crate) fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Jpeg => "jpg",
+            Self::Webp => "webp",
+        }
+    }
+}
+
+/// Write bytes through a sibling temp file so a crash never leaves a partial
+/// page behind.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if path.exists() {
+        return Err(exists_error(path));
+    }
+    let tmp = temp_sibling(path);
+    let result = std::fs::write(&tmp, bytes)
+        .map_err(|error| format!("Не удалось записать {}: {error}", tmp.display()));
+    match result {
+        Ok(()) => finalize_temp(&tmp, path),
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(error)
+        }
+    }
+}
+
 fn encode_image(
     image: &image::DynamicImage,
     path: &Path,
     quality: u8,
-    png: bool,
+    format: EncodeFormat,
 ) -> Result<(), String> {
     if path.exists() {
         return Err(exists_error(path));
@@ -329,29 +377,42 @@ fn encode_image(
     let result = (|| -> Result<(), String> {
         let file = std::fs::File::create(&tmp)
             .map_err(|error| format!("Не удалось создать {}: {error}", tmp.display()))?;
-        if png {
-            // Export is a batch operation; the adaptive default spends most of
-            // its time searching filters. Fast + Up is lossless and roughly
-            // three times quicker on page-sized images.
-            image::codecs::png::PngEncoder::new_with_quality(
-                file,
-                image::codecs::png::CompressionType::Fast,
-                image::codecs::png::FilterType::Up,
-            )
-            .write_image(
-                image.as_bytes(),
-                image.width(),
-                image.height(),
-                image.color().into(),
-            )
-            .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))?;
-            Ok(())
-        } else {
-            let mut encoder =
-                image::codecs::jpeg::JpegEncoder::new_with_quality(file, quality.clamp(30, 100));
-            encoder
-                .encode_image(image)
-                .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))
+        match format {
+            EncodeFormat::Png => {
+                // Export is a batch operation; the adaptive default spends most
+                // of its time searching filters. Fast + Up is lossless and
+                // roughly three times quicker on page-sized images.
+                image::codecs::png::PngEncoder::new_with_quality(
+                    file,
+                    image::codecs::png::CompressionType::Fast,
+                    image::codecs::png::FilterType::Up,
+                )
+                .write_image(
+                    image.as_bytes(),
+                    image.width(),
+                    image.height(),
+                    image.color().into(),
+                )
+                .map_err(|error| format!("Не удалось сохранить {}: {error}", path.display()))?;
+                Ok(())
+            }
+            EncodeFormat::Jpeg => {
+                let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
+                    file,
+                    quality.clamp(30, 100),
+                );
+                encoder
+                    .encode_image(image)
+                    .map_err(|error| format!("Не удалось закодировать JPEG: {error}"))
+            }
+            EncodeFormat::Webp => image::codecs::webp::WebPEncoder::new_lossless(file)
+                .encode(
+                    image.as_bytes(),
+                    image.width(),
+                    image.height(),
+                    image.color().into(),
+                )
+                .map_err(|error| format!("Не удалось закодировать WebP: {error}")),
         }
     })();
     match result {
@@ -363,7 +424,7 @@ fn encode_image(
     }
 }
 
-fn scaled(image: image::DynamicImage, scale: f32) -> image::DynamicImage {
+pub(crate) fn scaled(image: image::DynamicImage, scale: f32) -> image::DynamicImage {
     if !scale.is_finite() || scale <= 0.0 {
         return image;
     }
@@ -444,7 +505,11 @@ pub fn export_chapter_v2(
     if format == "psd" {
         return export_psd_single(image, items, out_dir, options, item_offset_y);
     }
-    let png = format == "png";
+    if format == "pdf" {
+        return crate::pdf::export_pdf_strip(image, items, out_dir, options, item_offset_y);
+    }
+    let encode = EncodeFormat::parse(format);
+    let png = encode == EncodeFormat::Png;
     let quality = options.quality.clamp(30, 100);
 
     if format == "mobile" {
@@ -461,7 +526,7 @@ pub fn export_chapter_v2(
         );
         let name = sanitize_archive_name(&options.archive_name);
         let path = out_dir.join(format!("{name}.jpg"));
-        encode_image(&dynamic, &path, quality, false)?;
+        encode_image(&dynamic, &path, quality, EncodeFormat::Jpeg)?;
         return Ok(ExportResult {
             files: vec![path],
             zip_path: None,
@@ -470,7 +535,7 @@ pub fn export_chapter_v2(
     }
 
     let cuts = find_cuts(image, options.max_height.max(300), 300);
-    let extension = if png { "png" } else { "jpg" };
+    let extension = encode.extension();
     let slices: Vec<(usize, u32, u32)> = cuts
         .windows(2)
         .enumerate()
@@ -492,7 +557,7 @@ pub fn export_chapter_v2(
                 options.scale,
             );
             let path = out_dir.join(format!("{:03}.{extension}", index + 1));
-            encode_image(&dynamic, &path, quality, png)?;
+            encode_image(&dynamic, &path, quality, encode)?;
             Ok(path)
         })
         .collect();
@@ -626,7 +691,7 @@ fn export_mobile(
                 &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
                 &path,
                 quality,
-                false,
+                EncodeFormat::Jpeg,
             )?;
             Ok(path)
         })
@@ -803,10 +868,14 @@ pub fn export_pages(
     if options.format == "psd" {
         return export_psd_pages(image, items, out_dir, options, pages);
     }
+    if options.format == "pdf" {
+        return crate::pdf::export_pdf_pages(image, items, out_dir, options, pages);
+    }
     std::fs::create_dir_all(out_dir)
         .map_err(|error| format!("Не удалось создать папку экспорта: {error}"))?;
-    let png = options.format == "png";
-    let extension = if png { "png" } else { "jpg" };
+    let encode = EncodeFormat::parse(&options.format);
+    let png = encode == EncodeFormat::Png;
+    let extension = encode.extension();
     let quality = options.quality.clamp(30, 100);
     let mobile = options.format == "mobile";
     let target_width = options
@@ -865,7 +934,7 @@ pub fn export_pages(
                     &image::DynamicImage::ImageRgba8(canvas).to_rgb8().into(),
                     &path,
                     quality,
-                    png,
+                    encode,
                 )?;
                 Ok(path)
             } else {
@@ -879,7 +948,7 @@ pub fn export_pages(
                     "{:03}.{extension}",
                     options.page_start.unwrap_or(0) + index + 1
                 ));
-                encode_image(&dynamic, &path, quality, png)?;
+                encode_image(&dynamic, &path, quality, encode)?;
                 Ok(path)
             }
         })
@@ -1028,7 +1097,7 @@ mod psd_export_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let image = image::DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([9, 8, 7])));
         let path = dir.join("page.jpg");
-        encode_image(&image, &path, 85, false).expect("encode");
+        encode_image(&image, &path, 85, EncodeFormat::Jpeg).expect("encode");
         assert!(path.exists());
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(&bytes[0..2], &[0xFF, 0xD8], "valid JPEG magic");
@@ -1043,14 +1112,34 @@ mod psd_export_tests {
     }
 
     #[test]
+    fn webp_export_is_lossless_and_round_trips() {
+        let dir = std::env::temp_dir().join(format!("zps-webp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut image = RgbImage::new(32, 48);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([(x * 7) as u8, (y * 5) as u8, ((x + y) * 3) as u8]);
+        }
+        let dynamic = image::DynamicImage::ImageRgb8(image.clone());
+        let path = dir.join("page.webp");
+        encode_image(&dynamic, &path, 90, EncodeFormat::Webp).expect("encode");
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WEBP");
+        let decoded = image::open(&path).unwrap().to_rgb8();
+        assert_eq!(decoded.dimensions(), image.dimensions());
+        assert!(decoded.pixels().eq(image.pixels()), "lossless roundtrip");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn encode_image_refuses_to_overwrite_existing_file() {
         let dir = std::env::temp_dir().join(format!("zps-noclobber-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("page.jpg");
         std::fs::write(&path, b"ORIGINAL").unwrap();
         let image = image::DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 8, Rgb([1, 1, 1])));
-        let error = encode_image(&image, &path, 85, false).expect_err("must refuse");
+        let error = encode_image(&image, &path, 85, EncodeFormat::Jpeg).expect_err("must refuse");
         assert!(error.contains("уже существует"));
         assert_eq!(std::fs::read(&path).unwrap(), b"ORIGINAL");
         let _ = std::fs::remove_dir_all(&dir);

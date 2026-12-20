@@ -66,6 +66,23 @@ describe("ExportPanel", () => {
     expect(screen.getByText("Экспортировать страницы 5–12")).toBeTruthy();
   });
 
+  it("explains PDF paging and hides the scale control", () => {
+    render(
+      <ExportPanel
+        settings={{ ...settings, format: "pdf" }}
+        setSettings={vi.fn()}
+        onChooseDirectory={vi.fn()}
+        onExport={vi.fn()}
+        busy={false}
+        pageCount={82}
+        activePage={7}
+      />
+    );
+    expect(screen.getByText(/одна страница PDF на страницу манги/)).toBeTruthy();
+    expect(screen.queryByText("Масштаб, %")).toBeNull();
+    expect(screen.queryByText("Макс. высота, px")).toBeNull();
+  });
+
   it("hides the scale control for PSD and explains raster layers", () => {
     render(
       <ExportPanel

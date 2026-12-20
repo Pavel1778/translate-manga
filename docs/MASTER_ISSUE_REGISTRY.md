@@ -130,7 +130,7 @@
 | 1.4.6-07 | P1 | Batch multi-region OCR/cancel GUI | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Batch/cancel GUI. |
 | 1.4.6-08 | P1 | Windows GUI/NSIS | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Windows GUI/NSIS. |
 | 1.4.6-09 | P1 | IME composition | KNOWN_ISSUES_AND_FIXES.md | PARTIAL | Частично подтверждено; см. комментарий. | Linux IME проверен; Windows/macOS нет. |
-| 1.4.6-10 | P1 | Decorative / outlined CJK | KNOWN_ISSUES_AND_FIXES.md | OPEN | Проблема остаётся открытой. | Декоративные CJK-шрифты model-limited. |
+| 1.4.6-10 | P1 | Decorative / outlined CJK | KNOWN_ISSUES_AND_FIXES.md | WONTFIX | Ограничение модели Tesseract, не дефект кода. | Улучшится с manga-OCR (фаза 4 плана). |
 | 1.4.6-11 | P1 | Updater signing | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Updater signing. |
 | 1.4.6-12 | P1 | Rust dependency audit | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. | cargo audit: 0 vulnerabilities. |
 | 1.4.7-01 | P1 | OCR scoring награждал пунктуационный мусор | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
@@ -144,7 +144,7 @@
 | 1.4.7-09 | P1 | Updater signing | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Updater signing. |
 | 1.4.8-01 | P1 | Обводочная подпись `抬头` | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
 | 1.4.8-02 | P1 | Регрессии обычного OCR | KNOWN_ISSUES_AND_FIXES.md | VERIFIED | Проверено в этом аудите / текущий suite PASS. |  |
-| 1.4.8-03 | P1 | Произвольные декоративные шрифты | KNOWN_ISSUES_AND_FIXES.md | OPEN | Проблема остаётся открытой. | Произвольные декоративные шрифты. |
+| 1.4.8-03 | P1 | Произвольные декоративные шрифты | KNOWN_ISSUES_AND_FIXES.md | WONTFIX | Ограничение модели Tesseract, не дефект кода. | Улучшится с manga-OCR (фаза 4 плана); см. также 1.4.6-10. |
 | 1.4.8-04 | P1 | Windows GUI / IME / updater | KNOWN_ISSUES_AND_FIXES.md | DEFERRED | Отложено; не блокирует основные workflow, нужен отдельный этап. | Windows GUI, IME, updater. |
 | 1.4.9-01 | P1 | Профили манги, contextLevel и AI instructions | v1.4.9 release/audit | VERIFIED | Проверено: code + tests (mangaProfiles, settings v5, ai.rs). | Профили применяются, инструкции/контекст уходят в prompt. |
 | 1.4.9-02 | P1 | Релиз v1.4.9: DEB/AppImage/тег | docs/RELEASE_1.4.9_AUDIT.md | VERIFIED | Релиз опубликован; тег v1.4.9 не менялся. | Не перезаписывать. |

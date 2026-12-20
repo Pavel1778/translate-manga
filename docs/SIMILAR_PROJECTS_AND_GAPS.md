@@ -73,6 +73,8 @@ manga-image-translator (detector/OCR/inpainter/upscaler/translator config),
   по-прежнему не сделаны;
 - п. 10 частично — OCR главы больше не последовательный, undo/peak RSS и
   JPEG-энкодер без изменений.
+- Форматы: WebP lossless и PDF (DCTDecode, лимит 14400 units) добавлены —
+  закрывает K-06/K-07 из обзора Koharu.
 
 ## Что рекомендуем добавить (по приоритету)
 

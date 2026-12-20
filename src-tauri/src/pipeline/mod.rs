@@ -314,6 +314,42 @@ inpaint = { method = "telea" }
     }
 
     #[test]
+    fn runs_a_golden_job_with_webp_and_pdf_exports() {
+        let dir = fixture_dir("formats");
+        RgbImage::from_pixel(32, 48, Rgb([120, 30, 200]))
+            .save(dir.join("001.png"))
+            .unwrap();
+        RgbImage::from_pixel(32, 48, Rgb([20, 200, 30]))
+            .save(dir.join("002.png"))
+            .unwrap();
+
+        let webp_job = job(
+            &dir,
+            "stitch = {}\nexport = { format = \"webp\", out = \"webp\" }\n",
+        );
+        let report = runner::run_job(&webp_job).unwrap();
+        assert!(report.stages[1].notes[0].contains("2 файлов"));
+        let bytes = std::fs::read(dir.join("webp/001.webp")).unwrap();
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WEBP");
+
+        let pdf_job = job(
+            &dir,
+            "stitch = {}\nexport = { format = \"pdf\", out = \"pdf\" }\n",
+        );
+        let report = runner::run_job(&pdf_job).unwrap();
+        assert!(report.stages[1].notes[0].contains("1 файлов"));
+        let bytes = std::fs::read(dir.join("pdf/fixture.pdf")).unwrap();
+        assert!(bytes.starts_with(b"%PDF-1.4"));
+        assert_eq!(
+            bytes.windows(12).filter(|w| *w == b"/Type /Page ").count(),
+            2
+        );
+        assert!(bytes.windows(10).any(|w| w == b"/DCTDecode"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn dry_run_does_not_create_output() {
         let dir = fixture_dir("dry");
         RgbImage::from_pixel(16, 24, Rgb([1, 2, 3]))

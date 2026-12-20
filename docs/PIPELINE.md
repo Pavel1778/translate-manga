@@ -71,6 +71,18 @@ export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 | `typeset` | рисует текст блоков через `render::render_items`; переносы и кинсоку — как в Konva | простой стиль, без ruby/RTL |
 | `export` | `exporter::export_pages`: png/jpg/cbz/psd | срез главы — top-level `range`; `page_start`/`page_end` внутри `export` пока нет |
 
+## Форматы экспорта
+
+- `png`, `jpg` — постраничные файлы; `cbz`/`zip` — архив (`Stored`, страницы
+  уже сжаты).
+- `webp` — **только lossless** (`WebPEncoder::new_lossless`); lossy потребует
+  libwebp и отдельного решения по бандлу.
+- `pdf` — один файл `<job>.pdf`: одна PDF-страница на страницу манги, внутри
+  JPEG (`/DCTDecode`, без повторного перекодирования). `MediaBox` ограничен
+  14400 units: страницы выше режутся на несколько PDF-страниц, страницы шире
+  14400 px масштабируются до лимита.
+- `psd` — растровые слои, текст не редактируется в Photoshop.
+
 ## OCR и параллелизм
 
 - В pipeline `ocr = { parallel = true }` уже включает `par_iter` внутри стадии:
@@ -143,3 +155,4 @@ tmanga run /tmp/job/job.toml --json
 - `mask` — бинарная маска без antialias (K-01b).
 - `export` — срез главой задаётся top-level `range`; `page_start`/`page_end`
   внутри `[steps.export]` нет.
+- `webp` — только lossless; `pdf` — JPEG внутри и лимит 14400 units на сторону.
