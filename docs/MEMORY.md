@@ -67,6 +67,41 @@ Peak 1 187 МБ складывается из:
    параллельных PNG-декода на большой ленте).
 6. После этого — поднимать лимит проекта с 250 МП до 600 МП.
 
+## Полный roundtrip 78,7 MP (приёмка 1.5.3)
+
+Юнит-тест `saves_tall_projects_as_png_and_loads_them` проверяет только
+save/load на уровне `project.rs`. Перед тегом 1.5.3 пройден полный путь
+пользователя на реальной ленте 800×98 400 (82 страницы, 78,7 MP):
+
+```bash
+python3 scripts/gen_bench_chapter.py /tmp/mem-bench/Глава_78MP
+cd src-tauri && ZPS_ROUNDTRIP_CHAPTER=/tmp/mem-bench/Глава_78MP \
+  CARGO_TARGET_DIR=/tmp/target cargo test --release --locked -- \
+  --ignored --nocapture real_tall_project_roundtrip
+```
+
+`real_tall_project_roundtrip` (src-tauri/src/tests.rs) проходит цепочку
+**save → close (drop) → open → render → export PNG** и проверяет:
+`original.png` выбран для высокой ленты (и нет устаревшего `original.jpg`),
+оба слоя после reload совпадают по размеру и пикселю, `page_infos`
+сохранились в `meta`, тайлы/миниатюра не пустые, экспортировано 82 PNG
+с корректной сигнатурой и размерами.
+
+| Стадия | Время | RSS после |
+|---|---|---|
+| open (decode + stitch) | 227 мс | 258 МБ |
+| `save_project` (оба слоя → `original.png`) | 305 мс | 263 МБ |
+| open из проекта (два PNG-декода) | 389 мс | 494 МБ |
+| render: 3 тайла + миниатюра | 2 мс | 495 МБ |
+| export PNG (82 файла) | 226 мс | 513 МБ |
+| **peak в этом сценарии** | — | **513 МБ** |
+
+Peak 513 МБ ниже baseline 1 187 МБ, потому что roundtrip освобождает ленту
+между стадиями (drop перед reload) и не держит одновременно `clean`,
+`original`, снимок истории и буферы экспорта, как синтетический бенчмарк.
+Это подтверждает, что цель < 800 МБ достижима за счёт сокращения числа
+одновременных полных лент (пункты 1–5 плана ниже), а не только `mimalloc`.
+
 ## Ограничения baseline
 
 - Синтетическая глава: PNG-страницы однотонные, декодирование быстрее
