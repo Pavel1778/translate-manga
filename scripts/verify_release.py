@@ -137,7 +137,13 @@ def check_gitignore(releases: Path) -> None:
         blocked("в releases/ нет артефактов для проверки .gitignore")
         return
     for artifact in artifacts:
-        relative = artifact.relative_to(ROOT)
+        try:
+            relative = artifact.relative_to(ROOT)
+        except ValueError:
+            # Staging directories outside the repo (e.g. AppImage assets that
+            # are gitignored) cannot be checked against .gitignore.
+            ok(f"{artifact} вне репозитория — .gitignore не применяется")
+            continue
         result = subprocess.run(
             ["git", "check-ignore", "-q", str(relative)], cwd=ROOT, check=False
         )
