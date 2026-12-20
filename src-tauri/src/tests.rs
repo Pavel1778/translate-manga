@@ -238,6 +238,41 @@ fn real_cjk_text_wraps_inside_the_box() {
     );
 }
 
+/// Auto-fit must keep a long wrapped paragraph inside its box; the estimate
+/// now counts the same greedy breaks as the renderer. Run with
+/// `ZPS_TEXT_FIT=1` (needs a font with Cyrillic, e.g. DejaVu Sans).
+#[test]
+#[ignore]
+fn real_autofit_keeps_latin_text_inside_the_box() {
+    if std::env::var("ZPS_TEXT_FIT").is_err() {
+        return;
+    }
+    let mut canvas = RgbaImage::from_pixel(240, 160, Rgba([255, 255, 255, 255]));
+    let items = vec![json!({
+        "kind": "text", "x": 20, "y": 20, "w": 200, "h": 120,
+        "text": "Слово ".repeat(40), "fontFamily": "DejaVu Sans",
+        "fontSize": 24, "lineSpacing": 1.2, "padding": 10,
+        "color": "#111111", "strokeWidth": 0, "autoFit": true, "align": "left"
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    let mut min_y = u32::MAX;
+    let mut max_y = 0;
+    for y in 0..canvas.height() {
+        for x in 0..canvas.width() {
+            if canvas.get_pixel(x, y)[0] < 128 {
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    assert!(max_y >= min_y, "nothing was drawn");
+    assert!(
+        max_y <= 20 + 120,
+        "text left the box: max_y={max_y}, min_y={min_y}"
+    );
+}
+
 #[test]
 fn renderer_draws_text_and_shapes() {
     let mut slice = RgbaImage::from_pixel(320, 220, Rgba([255, 255, 255, 255]));
