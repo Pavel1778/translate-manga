@@ -1,10 +1,11 @@
 [package]
 name = "zato-pereveli-studio"
-version = "1.5.1"
+version = "1.5.2"
 description = "Зато Перевели Studio — сканлейт маньхуа и манхвы"
 authors = ["Zato Pereveli Studio"]
 edition = "2021"
 rust-version = "1.92"
+default-run = "zato-pereveli-studio"
 
 [lib]
 name = "zato_pereveli_studio_lib"
