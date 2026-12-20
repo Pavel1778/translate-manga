@@ -328,4 +328,83 @@ inpaint = { method = "telea" }
         assert_eq!(prepared.pipeline.stage_names(), &["stitch", "export"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn range_keeps_the_requested_window_of_sorted_pages() {
+        let mut files: Vec<PathBuf> = (1..=5)
+            .map(|index| PathBuf::from(format!("{index:03}.png")))
+            .collect();
+        config::apply_range(&mut files, Some([2, 4])).unwrap();
+        assert_eq!(
+            files,
+            vec![
+                PathBuf::from("002.png"),
+                PathBuf::from("003.png"),
+                PathBuf::from("004.png")
+            ]
+        );
+
+        let mut single: Vec<PathBuf> = (1..=5)
+            .map(|index| PathBuf::from(format!("{index:03}.png")))
+            .collect();
+        config::apply_range(&mut single, Some([3, 3])).unwrap();
+        assert_eq!(single, vec![PathBuf::from("003.png")]);
+
+        let mut untouched = single.clone();
+        config::apply_range(&mut untouched, None).unwrap();
+        assert_eq!(untouched, single);
+    }
+
+    #[test]
+    fn range_rejects_invalid_bounds() {
+        let make = || -> Vec<PathBuf> {
+            (1..=3)
+                .map(|index| PathBuf::from(format!("{index:03}.png")))
+                .collect()
+        };
+        assert!(config::apply_range(&mut make(), Some([0, 2])).is_err());
+        assert!(config::apply_range(&mut make(), Some([3, 2])).is_err());
+        assert!(config::apply_range(&mut make(), Some([1, 4])).is_err());
+    }
+
+    #[test]
+    fn range_limits_a_golden_job_to_the_requested_pages() {
+        let dir = fixture_dir("range");
+        let colors = [
+            [200, 20, 20],
+            [20, 200, 20],
+            [20, 20, 200],
+            [200, 200, 20],
+            [20, 200, 200],
+        ];
+        for (index, color) in colors.iter().enumerate() {
+            RgbImage::from_pixel(32, 48, Rgb(*color))
+                .save(dir.join(format!("{:03}.png", index + 1)))
+                .unwrap();
+        }
+        let path = dir.join("job.toml");
+        std::fs::write(
+            &path,
+            "id = \"range\"\npages = \"*.png\"\nrange = [2, 4]\n[steps]\nstitch = {}\nexport = { format = \"png\", out = \"out\" }\n",
+        )
+        .unwrap();
+        let report = runner::run_job(&path).unwrap();
+        assert!(report.stages[0].notes[0].contains("3 страниц"));
+        let mut exported: Vec<_> = std::fs::read_dir(dir.join("out"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().to_string())
+            .collect();
+        exported.sort();
+        assert_eq!(exported, vec!["001.png", "002.png", "003.png"]);
+        for (index, name) in ["001.png", "002.png", "003.png"].iter().enumerate() {
+            let pixel = image::open(dir.join("out").join(name))
+                .unwrap()
+                .to_rgb8()
+                .get_pixel(1, 1)
+                .0;
+            assert_eq!(pixel, colors[index + 1]);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
