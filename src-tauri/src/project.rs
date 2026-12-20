@@ -257,7 +257,7 @@ fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|error| format!("Не удалось прочитать project.json: {error}"))
 }
 
-fn load_project_image(path: &Path, label: &str, max_pixels: u64) -> Result<RgbImage, String> {
+fn validate_project_image_header(path: &Path, label: &str, max_pixels: u64) -> Result<(), String> {
     let reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?;
     let reader = reader
@@ -266,7 +266,11 @@ fn load_project_image(path: &Path, label: &str, max_pixels: u64) -> Result<RgbIm
     let (width, height) = reader
         .into_dimensions()
         .map_err(|error| format!("Не удалось прочитать размеры {label}: {error}"))?;
-    validate_project_limits(width, height, label, max_pixels)?;
+    validate_project_limits(width, height, label, max_pixels)
+}
+
+fn load_project_image(path: &Path, label: &str, max_pixels: u64) -> Result<RgbImage, String> {
+    validate_project_image_header(path, label, max_pixels)?;
     let mut reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?
         .with_guessed_format()
@@ -511,6 +515,30 @@ mod project_limit_tests {
         assert!(validate_project_limits(250_000_000, 1, "image", MAX_PROJECT_PIXELS).is_ok());
         assert!(validate_project_limits(250_000_001, 1, "image", MAX_PROJECT_PIXELS).is_err());
         assert!(validate_project_limits(u32::MAX, u32::MAX, "image", MAX_PROJECT_PIXELS).is_err());
+    }
+
+    #[test]
+    fn png_headers_are_checked_before_raster_decode() {
+        // Valid PNG headers with deliberately incomplete image data. They are
+        // tiny: do not decode the at-limit fixture or allocate its raster.
+        let root = std::env::temp_dir().join(format!("zps-project-header-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let at_limit = root.join("at-limit.png");
+        let over_limit = root.join("over-limit.png");
+        std::fs::write(
+            &at_limit,
+            include_bytes!("../tests/fixtures/header-250m.png"),
+        )
+        .unwrap();
+        std::fs::write(
+            &over_limit,
+            include_bytes!("../tests/fixtures/header-250m-plus-one.png"),
+        )
+        .unwrap();
+        assert!(validate_project_image_header(&at_limit, "clean.png", MAX_PROJECT_PIXELS).is_ok());
+        let error = load_project_image(&over_limit, "clean.png", MAX_PROJECT_PIXELS).unwrap_err();
+        assert!(error.contains("слишком большой"), "{error}");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
