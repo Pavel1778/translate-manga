@@ -113,7 +113,12 @@ fn save_project_with_limit(
     // Reject before creating directories, backups or temporary files. Both
     // layers must be loadable even when they have different dimensions.
     validate_project_limits(clean.width(), clean.height(), "clean.png", max_pixels)?;
-    validate_project_limits(original.width(), original.height(), "original.jpg", max_pixels)?;
+    validate_project_limits(
+        original.width(),
+        original.height(),
+        "original.jpg",
+        max_pixels,
+    )?;
     let directory = normalize(path);
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("Не удалось создать папку проекта: {error}"))?;
@@ -531,7 +536,10 @@ mod project_limit_tests {
             assert_eq!(std::fs::read(path.join("project.json")).unwrap(), manifest);
             assert_eq!(std::fs::read(path.join("clean.png")).unwrap(), clean);
             assert_eq!(std::fs::read(path.join("original.jpg")).unwrap(), original);
-            assert_eq!(load_project_with_limit(&path, 12).unwrap().clean.width(), 12);
+            assert_eq!(
+                load_project_with_limit(&path, 12).unwrap().clean.width(),
+                12
+            );
         }
         assert!(load_project_with_limit(&path, 11).is_err());
         let _ = std::fs::remove_dir_all(root);
