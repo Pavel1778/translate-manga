@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import call, patch
+from unittest.mock import MagicMock, call, patch
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("tauri_smoke", HERE / "tauri_smoke.py")
@@ -26,6 +26,17 @@ class HarnessTests(unittest.TestCase):
         with patch.object(smoke, "wait_port") as wait:
             smoke.wait_driver_ports(process, 1234, 4321)
         self.assertEqual(wait.call_args_list, [call(process, 1234), call(process, 4321)])
+
+    def test_menu_item_matches_label_without_shortcut(self):
+        driver = MagicMock()
+        item = MagicMock()
+        item.is_displayed.return_value = True
+        label, shortcut = MagicMock(), MagicMock()
+        label.text, shortcut.text = "Отменить", "Ctrl+Z"
+        item.find_elements.return_value = [label, shortcut]
+        driver.find_elements.return_value = [item]
+        self.assertIs(smoke.find_menu_item(driver, "Отменить"), item)
+        self.assertFalse(smoke.find_menu_item(driver, "Повторить"))
 
     def test_non_read_only_ipc_is_rejected_without_invocation(self):
         with self.assertRaises(ValueError):

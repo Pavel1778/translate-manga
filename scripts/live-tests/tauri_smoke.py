@@ -104,10 +104,19 @@ def find_button(driver, text):
     return False
 
 
+def find_menu_item(driver, label):
+    for element in driver.find_elements(By.CSS_SELECTOR, '[role="menuitem"]'):
+        if element.is_displayed() and any(
+            span.text.strip() == label for span in element.find_elements(By.TAG_NAME, "span")
+        ):
+            return element
+    return False
+
+
 def menu_action(driver, label):
     wait = WebDriverWait(driver, 15)
     wait.until(lambda d: find_button(d, "Правка")).click()
-    button = wait.until(lambda d: find_button(d, label))
+    button = wait.until(lambda d: find_menu_item(d, label))
     if not button.is_enabled():
         raise AssertionError(f"Menu action {label!r} is disabled")
     button.click()
