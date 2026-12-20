@@ -1,0 +1,70 @@
+name: Native Tauri GUI smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'scripts/live-tests/**'
+      - 'package*.json'
+      - '.github/workflows/native-gui-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-gui-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-native-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install native WebKit and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev pkg-config build-essential \
+            libssl-dev cmake xvfb xauth webkit2gtk-driver dbus-x11
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Build frontend
+        run: npm ci && npm run build
+      - name: Build actual Tauri application
+        working-directory: src-tauri
+        run: cargo build --locked --bin zato-pereveli-studio
+      - name: Install Tauri WebDriver
+        run: cargo install tauri-driver --locked
+      - name: Install test client and test harness
+        run: |
+          python -m pip install -r scripts/live-tests/requirements.txt
+          python -m unittest discover -s scripts/live-tests -p 'test_*.py' -v
+      - name: Exercise the native app on a disposable display and data directory
+        env:
+          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/zps-live-artifacts"
+          xvfb-run -a --server-args='-screen 0 1600x1000x24' dbus-run-session -- \
+            python scripts/live-tests/tauri_smoke.py \
+              --binary "$GITHUB_WORKSPACE/src-tauri/target/debug/zato-pereveli-studio" \
+              --artifacts "$RUNNER_TEMP/zps-live-artifacts"
+      - name: Upload native test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-tauri-smoke
+          path: ${{ runner.temp }}/zps-live-artifacts/
+          if-no-files-found: warn
+          retention-days: 7

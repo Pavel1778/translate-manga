@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Native Tauri/WebKit smoke test. Runs only against a newly created blank document.
+
+No mocks and no production changes: actions go through the UI; get_pixel is a
+read-only assertion through the app's real IPC. A temporary home/data directory
+keeps autosave, settings and projects away from the user's files.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+from pathlib import Path
+
+# Import after checking dependencies so failures have an actionable message.
+try:
+    from selenium import webdriver
+    from selenium.webdriver.common.action_chains import ActionChains
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.common.options import BaseOptions
+    from selenium.webdriver.support.ui import WebDriverWait
+except ImportError:
+    print("BLOCKED: install scripts/live-tests/requirements.txt", file=sys.stderr)
+    sys.exit(2)
+
+class TauriOptions(BaseOptions):
+    @property
+    def default_capabilities(self):
+        return {"browserName": "wry"}
+
+    def to_capabilities(self):
+        return self._caps.copy()
+
+
+TOOL_LABELS = [
+    "Выбор и перемещение", "Рука (панорамирование)", "Обрезка", "Разрезание страницы",
+    "Распознавание текста (OCR)", "Прямоугольное выделение", "Эллиптическое выделение",
+    "Лассо", "Текст", "Кисть", "Ластик (возврат оригинала)", "Восстанавливающая кисть",
+    "Штамп", "Заливка", "Пипетка", "Прямоугольник", "Скруглённая плашка", "Овал",
+    "Линия", "Inpainting-маска",
+]
+
+NOT_TESTED = [
+    "import folder/ZIP/CBZ", "save and reopen project", "export formats",
+    "eraser", "stamp", "fill", "pipette", "selection and lasso", "crop and split",
+    "shapes", "text and typography", "layers", "OCR and translation", "AI providers",
+    "multi-document and multi-window", "recovery", "performance and long sessions",
+    "Windows and macOS", "native file dialogs",
+]
+
+
+def available_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def wait_port(process, port, timeout=20):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"tauri-driver exited with {process.returncode}; see driver.log")
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+                return
+        except OSError:
+            time.sleep(0.1)
+    raise TimeoutError("tauri-driver did not start; see driver.log")
+
+
+def invoke_readonly(driver, command, payload):
+    if command not in {"get_pixel", "document_info"}:
+        raise ValueError("Only read-only assertions are permitted")
+    result = driver.execute_async_script("""
+        const done = arguments[arguments.length - 1];
+        window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])
+          .then(value => done({ok: true, value}))
+          .catch(error => done({ok: false, error: String(error)}));
+    """, command, payload)
+    if not result or not result.get("ok"):
+        raise RuntimeError(f"IPC {command}: {result}")
+    return result["value"]
+
+
+def find_button(driver, text):
+    for element in driver.find_elements(By.TAG_NAME, "button"):
+        if element.is_displayed() and element.text.strip() == text:
+            return element
+    return False
+
+
+def menu_action(driver, label):
+    wait = WebDriverWait(driver, 15)
+    wait.until(lambda d: find_button(d, "Правка")).click()
+    button = wait.until(lambda d: find_button(d, label))
+    if not button.is_enabled():
+        raise AssertionError(f"Menu action {label!r} is disabled")
+    button.click()
+
+
+def run_smoke(driver, record):
+    wait = WebDriverWait(driver, 30)
+    button = wait.until(lambda d: find_button(d, "Новый пустой документ"))
+    button.click()
+    wait.until(lambda d: d.find_elements(By.CSS_SELECTOR, ".konvajs-content canvas"))
+    info = wait.until(lambda d: invoke_readonly(d, "document_info", {}))
+    if not info.get("width") or not info.get("height"):
+        raise AssertionError(f"Invalid document: {info}")
+    record("create blank document", "PASS", f"{info['width']}x{info['height']}")
+
+    # This checks selection and visual pressed state, not each tool's editing result.
+    rail = driver.find_element(By.CSS_SELECTOR, 'aside[aria-label="Инструменты"]')
+    for label in TOOL_LABELS:
+        candidates = [button for button in rail.find_elements(By.TAG_NAME, "button")
+                      if button.get_attribute("title") == label
+                      or button.get_attribute("title").startswith(label + " (")]
+        if len(candidates) != 1:
+            raise AssertionError(f"Expected one tool button for {label!r}, found {len(candidates)}")
+        button = candidates[0]
+        driver.execute_script("arguments[0].scrollIntoView({block:'nearest'});", button)
+        button.click()
+        wait.until(lambda d: button.get_attribute("aria-pressed") == "true")
+    record("tool buttons selectable", "PASS", f"{len(TOOL_LABELS)} buttons; behaviour not tested")
+
+    brush = wait.until(lambda d: d.find_element(By.CSS_SELECTOR, 'button[title^="Кисть ("]'))
+    driver.execute_script("arguments[0].scrollIntoView({block:'nearest'});", brush)
+    brush.click()
+    wait.until(lambda d: brush.get_attribute("aria-pressed") == "true")
+    # Use the native setter to notify React. The actual brush stroke below is a
+    # WebDriver pointer gesture, not an injected backend edit.
+    color = driver.find_element(By.CSS_SELECTOR, 'input[aria-label="Цвет инструмента"]')
+    driver.execute_script("""
+        const element = arguments[0];
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, '#000000');
+        element.dispatchEvent(new Event('input', {bubbles:true}));
+        element.dispatchEvent(new Event('change', {bubbles:true}));
+    """, color)
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, 'input[aria-label="Цвет инструмента"]').get_attribute("value").lower() == "#000000")
+    record("select brush and colour", "PASS", "black brush selected")
+
+    stage = driver.find_element(By.CSS_SELECTOR, ".konvajs-content")
+    ActionChains(driver).move_to_element(stage).perform()
+    # The status bar reports the actual scene coordinate under the pointer,
+    # avoiding assumptions about the canvas pan and zoom.
+    def pointer_position(d):
+        text = d.find_element(By.TAG_NAME, "footer").text
+        match = re.search(r"x:\s*(-?\d+),\s*y:\s*(-?\d+)", text)
+        return (int(match.group(1)), int(match.group(2))) if match else False
+    x, y = wait.until(pointer_position)
+    if not (0 <= x < info["width"] and 0 <= y < info["height"]):
+        raise AssertionError(f"Canvas centre outside image: {x},{y}")
+    pixel = lambda: invoke_readonly(driver, "get_pixel", {"x": x, "y": y, "layer": "clean"})
+    before = pixel()
+    if before == [0, 0, 0]:
+        raise AssertionError(f"Brush target already black: {before}")
+    ActionChains(driver).move_to_element(stage).click_and_hold().pause(0.15).move_by_offset(30, 0).pause(0.15).release().perform()
+    wait.until(lambda d: pixel() != before)
+    painted = pixel()
+    record("brush modifies raster", "PASS", f"pixel {x},{y}: {before} -> {painted}")
+
+    menu_action(driver, "Отменить")
+    wait.until(lambda d: pixel() == before)
+    record("undo restores raster", "PASS", f"pixel {x},{y}: {before}")
+    menu_action(driver, "Повторить")
+    wait.until(lambda d: pixel() == painted)
+    record("redo restores brush", "PASS", f"pixel {x},{y}: {painted}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", required=True, help="Absolute path to the built Tauri executable")
+    parser.add_argument("--artifacts", required=True, help="Output directory for report and diagnostic screenshot")
+    args = parser.parse_args()
+    artifacts = Path(args.artifacts).resolve()
+    artifacts.mkdir(parents=True, exist_ok=True)
+    result = {"suite": "native-tauri-smoke", "status": "BLOCKED", "steps": [], "not_tested": NOT_TESTED}
+    driver = None
+    process = None
+    binary = Path(args.binary).resolve()
+    driver_path = shutil.which("tauri-driver")
+    native_path = shutil.which("WebKitWebDriver")
+    def record(name, status, detail):
+        result["steps"].append({"name": name, "status": status, "detail": detail})
+        print(f"{status}: {name}: {detail}", flush=True)
+    try:
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise FileNotFoundError(f"Application binary not executable: {binary}")
+        if not driver_path or not native_path or not os.environ.get("DISPLAY"):
+            raise RuntimeError("Requires tauri-driver, WebKitWebDriver and a DISPLAY (e.g. xvfb-run)")
+        with tempfile.TemporaryDirectory(prefix="zps-live-") as temp:
+            root = Path(temp)
+            for name in ("home", "data", "config", "cache"):
+                (root / name).mkdir()
+            env = os.environ.copy()
+            env.update({"HOME": str(root / "home"), "ZPS_DATA_DIR": str(root / "data"),
+                        "XDG_CONFIG_HOME": str(root / "config"), "XDG_DATA_HOME": str(root / "data"),
+                        "XDG_CACHE_HOME": str(root / "cache")})
+            port, native_port = available_port(), available_port()
+            while native_port == port:
+                native_port = available_port()
+            with (artifacts / "driver.log").open("w", encoding="utf-8") as log:
+                process = subprocess.Popen([driver_path, "--port", str(port), "--native-port", str(native_port),
+                                            "--native-driver", native_path], env=env, stdout=log, stderr=subprocess.STDOUT)
+                try:
+                    wait_port(process, port)
+                    options = TauriOptions()
+                    options.set_capability("tauri:options", {"application": str(binary)})
+                    driver = webdriver.Remote(command_executor=f"http://127.0.0.1:{port}", options=options)
+                    driver.set_window_size(1560, 980)
+                    run_smoke(driver, record)
+                    result["status"] = "PASS"
+                except Exception as error:
+                    result["status"] = "FAIL"
+                    result["error"] = str(error)
+                    result["traceback"] = traceback.format_exc()
+                    if driver:
+                        try:
+                            driver.save_screenshot(str(artifacts / "failure.png"))
+                        except Exception as capture_error:
+                            result["screenshot_error"] = str(capture_error)
+                    print(f"FAIL: {error}", file=sys.stderr)
+                finally:
+                    if driver:
+                        try:
+                            driver.quit()
+                        except Exception:
+                            pass
+                    if process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
+    except Exception as error:
+        result["error"] = str(error)
+        print(f"BLOCKED: {error}", file=sys.stderr)
+    finally:
+        (artifacts / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[result["status"]]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
