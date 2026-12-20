@@ -166,13 +166,11 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
   `/DCTDecode`; PDF из PNG не lossless, метаданных/шифрования/текста нет.
   `MediaBox` ≤ 14400 units: выше — режется, шире — масштабируется; проверка —
   `real_pdf_opens_in_poppler` (`ZPS_PDF_CHECK=1`).
-- Парсер глав — `src-tauri/src/parser` (Rust-порт Python/Playwright): `spec`
-  (селектор `70-80,latest:5`), `sites` (twmanga discovery и номера), `collect`
-  (DOM → контейнер → regex), `cache`, `download` (параллельно, resume, ретраи,
-  лимиты, Referer/куки), `postprocess` (split/merge/normalize), `browser`
-  (chromiumoxide, постоянный профиль). CLI `tmanga parse` и GUI «Файл →
-  Скачать главу…» (`parser_download`/`parser_cancel`, событие
-  `parser-progress`); Chromium не бандлится, `docs/PARSER.md`.
+- Парсер глав — `src-tauri/src/parser` (Rust-порт Python/Playwright): `spec`,
+  `sites`, `collect`, `cache`, `download` (resume/ретраи/лимиты/Referer/куки),
+  `postprocess`, `browser` (chromiumoxide, профиль). CLI `tmanga parse` и GUI
+  «Файл → Скачать главу…» (`parser_download`/`parser_cancel`, `parser-progress`);
+  Chromium не бандлится, `docs/PARSER.md`.
 - Crash-лог — `src-tauri/src/crash.rs`: panic-hook пишет `<data>/logs/crash-*.log`
   (версия, ОС, поток, файл:строка, backtrace, 50 последних действий), хранит 10
   отчётов. `panic = "abort"` ⇒ `catch_unwind` невозможен; политика — без паник в
@@ -359,15 +357,20 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `docs/KOHARU_0_125_0_REVIEW.md`.
 
 ## v1.5.1 (released 2026-12-18)
-
-- Коммит `c27ff47`, тег `v1.5.1`; Linux-only (DEB, AppImage, SHA256SUMS,
-  RELEASE_NOTES, KNOWN_LIMITATIONS). DEB 6 463 834 Б, AppImage 87 505 400 Б.
+- Коммит `c27ff47`, тег `v1.5.1`; Linux-only (DEB 6 463 834 Б, AppImage
+  87 505 400 Б, SHA256SUMS, RELEASE_NOTES, KNOWN_LIMITATIONS).
 - Исправления: CROP-FULLPAGE-01, два бага `rotate_rgba`, crop-маппинг;
-  ускорения — два perf-прохода (см. `docs/RUST_PERFORMANCE_REVIEW.md`).
-- Проверка: Rust 262 + 32 ignored, frontend 422, clippy 0, fmt PASS; CBZ
-  прочитан `unzip`/`7z`/`bsdtar`/`zipfile`; AppImage запущен под Xvfb.
-- Ограничения релиза — `releases/1.5.1/KNOWN_LIMITATIONS.md`; backlog 1.5.2 —
-  `docs/KOHARU_0_125_0_REVIEW.md`.
+  проверка: Rust 262 + 32 ignored, frontend 422, clippy 0, fmt PASS.
+
+## v1.5.2 (released 2026-12-20)
+
+- Коммит `edf03c6`, тег `v1.5.2`; Linux-only: DEB 12 606 554 Б, AppImage
+  88 939 000 Б, SHA256SUMS, RELEASE_NOTES, KNOWN_LIMITATIONS.
+- Pipeline + tmanga, Magic Wand, параллельный OCR, `range`, CJK-переносы,
+  WebP lossless, PDF, парсер twmanga (CLI+GUI), crash-лог, P0-лимит проекта.
+- Проверка: Rust 326 + 37 ignored, frontend 449, clippy 0, fmt PASS, CI 4/4;
+  ограничения: селекторы twmanga не сверены с живым DOM, GUI-клик парсера и
+  pipeline в headless не прогонялся, проект >250 МП не сохраняется.
 
 ## Pipeline + Magic Wand (2026-12-19)
 
