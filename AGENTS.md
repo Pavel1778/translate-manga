@@ -380,13 +380,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 277 + 32 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  Rust 283 + 33 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   отсортированный список страниц до окна; `0`, `start > end`, `end` за списком —
   ошибка конфига. Применяется в `runner::prepare` через
   `config::apply_range`, нумерация выхода начинается с `001`.
 - OCR в pipeline уже параллельный при `parallel = true` (`par_iter` по
-  страницам или блокам внутри стадии). Последовательным остаётся GUI-путь
-  `ocr_chapter` (`lib.rs`): блокировка документа на страницу, отмена,
-  `ocr-progress`. Это и есть остаток пункта «параллельный OCR главы» в 1.5.2.
+  страницам или блокам внутри стадии).
+- GUI-OCR главы тоже параллельный: `ocr::run_chapter_ocr` (окна
+  `min(threads, 8)`, кроп под локом на окно, отмена на границе страницы и окна,
+  прогресс в порядке страниц). Tesseract запускается с
+  `OMP_THREAD_LIMIT=1`/`OMP_NUM_THREADS=1` — без этого параллельные процессы
+  замедляются до 20× (4 процесса: 11,3 с → 0,20 с). Реальная проверка
+  `real_chapter_ocr_parallel_matches_sequential` (`ZPS_OCR_FIXTURES=1`,
+  24 фикстуры): результат совпадает с последовательным, 32,5 с → 12,4 с на
+  4 vCPU (2,6×; потолок железа — те же 4 процесса tesseract дают 2,5×).
