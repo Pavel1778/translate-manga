@@ -139,4 +139,5 @@ tmanga run /tmp/job/job.toml --json
 - `typeset` — базовый текст; переносы/кинсоку общие с Konva (K-03 закрыт для горизонтали),
   ruby/RTL — K-04.
 - `mask` — бинарная маска без antialias (K-01b).
-- `export` — без `page_start/page_end` в TOML.
+- `export` — срез главой задаётся top-level `range`; `page_start`/`page_end`
+  внутри `[steps.export]` нет.
