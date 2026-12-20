@@ -562,6 +562,8 @@ impl Stage for ExportStage {
             "png" => "png",
             "cbz" => "cbz",
             "psd" => "psd",
+            "webp" => "webp",
+            "pdf" => "pdf",
             other => return Err(format!("export: формат {other} не поддерживается")),
         };
         let options = ExportOptions {
