@@ -1,5 +1,6 @@
 use image::imageops::FilterType;
 use image::{Rgb, RgbImage};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Command;
@@ -613,7 +614,12 @@ fn recognize_psm(image: &RgbImage, language: &str, psm: &str) -> Result<String, 
     let binary = tesseract_binary()
         .ok_or_else(|| "Tesseract не найден. Установите tesseract-ocr.".to_string())?;
     let path = write_temp_png(image)?;
+    // Tesseract's OpenMP workers spin-wait. Pages are already recognised in
+    // parallel, so per-process threads only oversubscribe the CPU: four
+    // concurrent default builds ran ~20x slower than four single-threaded ones.
     let output = Command::new(binary)
+        .env("OMP_THREAD_LIMIT", "1")
+        .env("OMP_NUM_THREADS", "1")
         .arg(&path)
         .arg("stdout")
         .arg("-l")
@@ -1310,6 +1316,97 @@ pub fn is_cancelled(flag: &AtomicBool) -> bool {
     flag.load(Ordering::Relaxed)
 }
 
+/// Result of one chapter OCR pass.
+#[derive(Default)]
+pub struct ChapterOcrOutcome {
+    pub pages: Vec<OcrPageResult>,
+    pub errors: Vec<String>,
+    pub cancelled: bool,
+}
+
+/// Recognise chapter pages in bounded parallel windows.
+///
+/// `crop` runs on the caller's thread, so a document lock is held only while
+/// cropping one window; `recognize` runs on the rayon pool. Results and
+/// progress callbacks stay in `targets` order, and at most `chunk_size`
+/// page bitmaps are alive at once.
+#[allow(clippy::too_many_arguments)]
+pub fn run_chapter_ocr<C, R, P>(
+    targets: &[usize],
+    chunk_size: usize,
+    language: &str,
+    cancel: &AtomicBool,
+    crop: C,
+    recognize: R,
+    mut progress: P,
+) -> ChapterOcrOutcome
+where
+    C: Fn(usize) -> Result<(RgbImage, u32), String>,
+    R: Fn(&RgbImage, usize, &str) -> Result<OcrPageResult, String> + Sync,
+    P: FnMut(usize, usize, usize, Option<&str>),
+{
+    let chunk_size = chunk_size.max(1);
+    let mut outcome = ChapterOcrOutcome::default();
+    let mut done = 0usize;
+    let mut regions_total = 0usize;
+
+    for window in targets.chunks(chunk_size) {
+        if is_cancelled(cancel) {
+            outcome.cancelled = true;
+            break;
+        }
+        let mut prepared: Vec<Result<(RgbImage, u32), String>> = Vec::with_capacity(window.len());
+        let mut stop = false;
+        for &index in window {
+            if is_cancelled(cancel) {
+                stop = true;
+                break;
+            }
+            prepared.push(crop(index));
+        }
+        let batch = &window[..prepared.len()];
+        let results: Vec<Result<OcrPageResult, String>> = batch
+            .par_iter()
+            .zip(prepared.par_iter())
+            .map(|(&index, prepared)| match prepared {
+                Ok((image, offset)) => {
+                    let mut result = recognize(image, index, language);
+                    if let Ok(page) = &mut result {
+                        for region in &mut page.regions {
+                            region.y += *offset as f32;
+                        }
+                    }
+                    result
+                }
+                Err(error) => Err(error.clone()),
+            })
+            .collect();
+        for (&index, result) in batch.iter().zip(results) {
+            match result {
+                Ok(page) => {
+                    regions_total += page.regions.len();
+                    outcome.pages.push(page);
+                }
+                Err(error) => outcome
+                    .errors
+                    .push(format!("Страница {}: {error}", index + 1)),
+            }
+            done += 1;
+            progress(
+                done,
+                index,
+                regions_total,
+                outcome.errors.last().map(String::as_str),
+            );
+        }
+        if stop {
+            outcome.cancelled = true;
+            break;
+        }
+    }
+    outcome
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1853,5 +1950,314 @@ mod tests {
             "unexpected text: {:?}",
             page_text(&result)
         );
+    }
+
+    fn fake_page(index: usize, image: &RgbImage) -> OcrPageResult {
+        OcrPageResult {
+            page_index: index,
+            regions: vec![OcrRegion {
+                id: format!("r{index}"),
+                page_index: index,
+                x: 1.0,
+                y: 1.0,
+                w: 4.0,
+                h: 4.0,
+                text: format!("page {index}"),
+                confidence: 50.0,
+                language: "test".into(),
+                order: 0,
+            }],
+            width: image.width(),
+            height: image.height(),
+            empty: false,
+            elapsed_ms: 0,
+        }
+    }
+
+    fn fake_crop(index: usize) -> Result<(RgbImage, u32), String> {
+        Ok((
+            RgbImage::from_pixel(4, 4, Rgb([index as u8, 0, 0])),
+            index as u32 * 100,
+        ))
+    }
+
+    #[test]
+    fn chapter_ocr_keeps_target_order_and_offsets_regions() {
+        let cancel = AtomicBool::new(false);
+        let targets = [0usize, 1, 2, 3, 4];
+        let events = std::sync::Mutex::new(Vec::new());
+        let outcome = run_chapter_ocr(
+            &targets,
+            2,
+            "test",
+            &cancel,
+            fake_crop,
+            |image, index, _| Ok(fake_page(index, image)),
+            |done, page, regions, error| {
+                events
+                    .lock()
+                    .unwrap()
+                    .push((done, page, regions, error.map(str::to_string)));
+            },
+        );
+        assert!(!outcome.cancelled);
+        assert!(outcome.errors.is_empty());
+        let order: Vec<usize> = outcome.pages.iter().map(|page| page.page_index).collect();
+        assert_eq!(order, targets.to_vec());
+        for page in &outcome.pages {
+            assert_eq!(page.regions[0].y, page.page_index as f32 * 100.0 + 1.0);
+        }
+        let events = events.into_inner().unwrap();
+        assert_eq!(events.len(), targets.len());
+        let done: Vec<usize> = events.iter().map(|event| event.0).collect();
+        assert_eq!(done, vec![1, 2, 3, 4, 5]);
+        let pages: Vec<usize> = events.iter().map(|event| event.1).collect();
+        assert_eq!(pages, targets.to_vec());
+        assert!(events.iter().all(|event| event.3.is_none()));
+    }
+
+    #[test]
+    fn chapter_ocr_crops_one_window_at_a_time() {
+        let cancel = AtomicBool::new(false);
+        let outstanding = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let targets: Vec<usize> = (0..7).collect();
+        let outcome = run_chapter_ocr(
+            &targets,
+            2,
+            "test",
+            &cancel,
+            |index| {
+                let now = outstanding.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(now, Ordering::SeqCst);
+                fake_crop(index)
+            },
+            |image, index, _| {
+                outstanding.fetch_sub(1, Ordering::SeqCst);
+                Ok(fake_page(index, image))
+            },
+            |_, _, _, _| {},
+        );
+        assert_eq!(outcome.pages.len(), 7);
+        assert!(
+            peak.load(Ordering::SeqCst) <= 2,
+            "cropped {} pages before OCR released them",
+            peak.load(Ordering::SeqCst)
+        );
+    }
+
+    #[test]
+    fn chapter_ocr_stops_at_the_next_window_after_cancel() {
+        let cancel = AtomicBool::new(false);
+        let targets: Vec<usize> = (0..10).collect();
+        let outcome = run_chapter_ocr(
+            &targets,
+            2,
+            "test",
+            &cancel,
+            fake_crop,
+            |image, index, _| Ok(fake_page(index, image)),
+            |done, _, _, _| {
+                if done == 1 {
+                    cancel.store(true, Ordering::SeqCst);
+                }
+            },
+        );
+        assert!(outcome.cancelled);
+        assert_eq!(outcome.pages.len(), 2);
+        assert_eq!(outcome.pages[1].page_index, 1);
+    }
+
+    #[test]
+    fn chapter_ocr_stops_mid_window_when_cancel_arrives_during_crop() {
+        let cancel = AtomicBool::new(false);
+        let targets: Vec<usize> = (0..10).collect();
+        let outcome = run_chapter_ocr(
+            &targets,
+            2,
+            "test",
+            &cancel,
+            |index| {
+                if index == 2 {
+                    cancel.store(true, Ordering::SeqCst);
+                }
+                fake_crop(index)
+            },
+            |image, index, _| Ok(fake_page(index, image)),
+            |_, _, _, _| {},
+        );
+        assert!(outcome.cancelled);
+        assert_eq!(
+            outcome
+                .pages
+                .iter()
+                .map(|page| page.page_index)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+    }
+
+    #[test]
+    fn chapter_ocr_records_page_errors_and_keeps_going() {
+        let cancel = AtomicBool::new(false);
+        let targets: Vec<usize> = (0..4).collect();
+        let events = std::sync::Mutex::new(Vec::new());
+        let outcome = run_chapter_ocr(
+            &targets,
+            3,
+            "test",
+            &cancel,
+            |index| {
+                if index == 2 {
+                    Err("crop failed".to_string())
+                } else {
+                    fake_crop(index)
+                }
+            },
+            |image, index, _| {
+                if index == 1 {
+                    Err("tesseract failed".to_string())
+                } else {
+                    Ok(fake_page(index, image))
+                }
+            },
+            |done, page, _, error| {
+                events
+                    .lock()
+                    .unwrap()
+                    .push((done, page, error.map(str::to_string)));
+            },
+        );
+        assert!(!outcome.cancelled);
+        assert_eq!(
+            outcome
+                .pages
+                .iter()
+                .map(|page| page.page_index)
+                .collect::<Vec<_>>(),
+            vec![0, 3]
+        );
+        assert_eq!(
+            outcome.errors,
+            vec![
+                "Страница 2: tesseract failed".to_string(),
+                "Страница 3: crop failed".to_string()
+            ]
+        );
+        let events = events.into_inner().unwrap();
+        assert_eq!(events.len(), 4);
+        assert_eq!(events[1].2.as_deref(), Some("Страница 2: tesseract failed"));
+        assert_eq!(events[2].2.as_deref(), Some("Страница 3: crop failed"));
+    }
+
+    #[test]
+    fn chapter_ocr_runs_pages_concurrently_on_the_pool() {
+        if rayon::current_num_threads() < 2 {
+            return;
+        }
+        let cancel = AtomicBool::new(false);
+        let active = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let targets: Vec<usize> = (0..8).collect();
+        let outcome = run_chapter_ocr(
+            &targets,
+            4,
+            "test",
+            &cancel,
+            fake_crop,
+            |image, index, _| {
+                let now = active.fetch_add(1, Ordering::SeqCst) + 1;
+                peak.fetch_max(now, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                active.fetch_sub(1, Ordering::SeqCst);
+                Ok(fake_page(index, image))
+            },
+            |_, _, _, _| {},
+        );
+        assert_eq!(outcome.pages.len(), 8);
+        assert!(
+            peak.load(Ordering::SeqCst) >= 2,
+            "pages were recognised one at a time"
+        );
+    }
+
+    /// Parallel chapter OCR must return exactly the sequential result and be
+    /// faster on a multi-core machine. Requires Tesseract with `eng`; run with
+    /// `ZPS_OCR_FIXTURES=1`.
+    #[test]
+    #[ignore]
+    fn real_chapter_ocr_parallel_matches_sequential() {
+        if std::env::var("ZPS_OCR_FIXTURES").is_err() {
+            return;
+        }
+        let fixtures: [&[u8]; 8] = [
+            include_bytes!("../tests/fixtures/ocr/english.png"),
+            include_bytes!("../tests/fixtures/ocr/russian.png"),
+            include_bytes!("../tests/fixtures/ocr/chinese.png"),
+            include_bytes!("../tests/fixtures/ocr/japanese.png"),
+            include_bytes!("../tests/fixtures/ocr/korean.png"),
+            include_bytes!("../tests/fixtures/ocr/vertical_japanese.png"),
+            include_bytes!("../tests/fixtures/ocr/vertical_chinese.png"),
+            include_bytes!("../tests/fixtures/ocr/outlined_vertical_caption.png"),
+        ];
+        let pages: Vec<RgbImage> = fixtures
+            .iter()
+            .cycle()
+            .take(24)
+            .map(|bytes| image::load_from_memory(bytes).unwrap().to_rgb8())
+            .collect();
+        let targets: Vec<usize> = (0..pages.len()).collect();
+        let cancel = AtomicBool::new(false);
+
+        let started = Instant::now();
+        let sequential: Vec<OcrPageResult> = targets
+            .iter()
+            .map(|&index| recognize_page_multi(&pages[index], index, "eng").unwrap())
+            .collect();
+        let sequential_ms = started.elapsed().as_millis();
+
+        let started = Instant::now();
+        let outcome = run_chapter_ocr(
+            &targets,
+            rayon::current_num_threads(),
+            "eng",
+            &cancel,
+            |index| Ok((pages[index].clone(), 0)),
+            recognize_page_multi,
+            |_, _, _, _| {},
+        );
+        let parallel_ms = started.elapsed().as_millis();
+
+        assert!(!outcome.cancelled);
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert_eq!(outcome.pages.len(), sequential.len());
+        for (expected, actual) in sequential.iter().zip(&outcome.pages) {
+            assert_eq!(expected.page_index, actual.page_index);
+            assert_eq!(expected.regions.len(), actual.regions.len());
+            for (left, right) in expected.regions.iter().zip(&actual.regions) {
+                assert_eq!(
+                    (left.x, left.y, left.w, left.h, left.confidence, &left.text),
+                    (
+                        right.x,
+                        right.y,
+                        right.w,
+                        right.h,
+                        right.confidence,
+                        &right.text
+                    )
+                );
+            }
+        }
+        println!(
+            "chapter OCR: sequential={sequential_ms}ms parallel={parallel_ms}ms threads={} pages={}",
+            rayon::current_num_threads(),
+            pages.len()
+        );
+        if rayon::current_num_threads() > 1 {
+            assert!(
+                parallel_ms <= sequential_ms,
+                "parallel {parallel_ms}ms is slower than sequential {sequential_ms}ms"
+            );
+        }
     }
 }

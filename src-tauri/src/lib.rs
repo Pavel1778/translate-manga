@@ -1501,6 +1501,11 @@ async fn ocr_region(
     .map_err(|error| format!("Ошибка выполнения: {error}"))?
 }
 
+/// Cap on pages recognised at once: every page in a window holds its own
+/// bitmap and a Tesseract process, so the window stays bounded even on hosts
+/// that report many cores.
+const MAX_PARALLEL_OCR_PAGES: usize = 8;
+
 #[tauri::command]
 async fn ocr_chapter(
     app: tauri::AppHandle,
@@ -1526,77 +1531,64 @@ async fn ocr_chapter(
         let skipped_pages = total - targets.len();
         let target_total = targets.len();
 
-        let mut pages = Vec::new();
-        let mut errors = Vec::new();
-        let mut cancelled = false;
-        let mut total_regions = 0usize;
-        let mut low_confidence = 0usize;
-
-        for (position, index) in targets.iter().copied().enumerate() {
-            if ocr::is_cancelled(&state.ocr_cancel) {
-                cancelled = true;
-                break;
-            }
-            let (crop, offset) = {
+        let outcome = ocr::run_chapter_ocr(
+            &targets,
+            rayon::current_num_threads().min(MAX_PARALLEL_OCR_PAGES),
+            &language,
+            &state.ocr_cancel,
+            |index| {
                 let guard = state.doc.lock().map_err(|_| lock_error())?;
                 let doc = guard.as_ref().ok_or_else(not_open)?;
-                let page = match doc.page_infos.get(index) {
-                    Some(page) => page,
-                    None => break,
-                };
+                let page = doc
+                    .page_infos
+                    .get(index)
+                    .ok_or_else(|| format!("Страница {} не найдена", index + 1))?;
                 let width = page.width.min(doc.original.width()).max(1);
                 let y = page.y.min(doc.original.height().saturating_sub(1));
                 let height = page
                     .height
                     .min(doc.original.height().saturating_sub(y))
                     .max(1);
-                (
+                Ok((
                     image::imageops::crop_imm(&doc.original, 0, y, width, height).to_image(),
                     y,
-                )
-            };
-            match ocr::recognize_page_multi(&crop, index, &language) {
-                Ok(mut result) => {
-                    for region in &mut result.regions {
-                        region.y += offset as f32;
-                    }
-                    total_regions += result.regions.len();
-                    low_confidence += result
-                        .regions
-                        .iter()
-                        .filter(|region| region.confidence < 60.0)
-                        .count();
-                    pages.push(result);
-                }
-                Err(error) => {
-                    errors.push(format!("Страница {}: {error}", index + 1));
-                }
-            }
-            let _ = app.emit(
-                "ocr-progress",
-                ocr::OcrProgress {
-                    done: position + 1,
-                    total: target_total,
-                    page: index,
-                    regions: total_regions,
-                    error: errors.last().cloned(),
-                    cancelled,
-                },
-            );
-        }
+                ))
+            },
+            ocr::recognize_page_multi,
+            |done, page, regions, error| {
+                let _ = app.emit(
+                    "ocr-progress",
+                    ocr::OcrProgress {
+                        done,
+                        total: target_total,
+                        page,
+                        regions,
+                        error: error.map(str::to_string),
+                        cancelled: false,
+                    },
+                );
+            },
+        );
 
-        let processed_pages = pages.len();
-        let empty_pages = pages.iter().filter(|page| page.empty).count();
+        let total_regions: usize = outcome.pages.iter().map(|page| page.regions.len()).sum();
+        let low_confidence = outcome
+            .pages
+            .iter()
+            .flat_map(|page| page.regions.iter())
+            .filter(|region| region.confidence < 60.0)
+            .count();
+        let processed_pages = outcome.pages.len();
+        let empty_pages = outcome.pages.iter().filter(|page| page.empty).count();
         Ok(ocr::OcrChapterResult {
-            pages,
+            pages: outcome.pages,
             total_regions,
             processed_pages,
             empty_pages,
             skipped_pages,
             low_confidence,
-            cancelled,
+            cancelled: outcome.cancelled,
             elapsed_ms: started.elapsed().as_millis() as u64,
-            errors,
+            errors: outcome.errors,
         })
     })
     .await
