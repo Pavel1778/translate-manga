@@ -71,7 +71,10 @@ jobs:
           path = Path(os.environ["REPORT"])
           if path.exists():
               report = json.loads(path.read_text())
-              message = report.get("traceback") or report.get("error") or report.get("status", "unknown")
+              message = str(report.get("error", report.get("status", "unknown")))
+              log = path.parent / "driver.log"
+              if log.exists():
+                  message += "\nDriver log tail:\n" + log.read_text(errors="replace")[-3000:]
               message = str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
               print(f"::error title=Native smoke diagnostic::{message}")
           PYCODE
