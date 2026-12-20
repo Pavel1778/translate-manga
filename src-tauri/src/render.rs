@@ -281,27 +281,184 @@ fn wrap_text(
     max_width: f32,
     spacing: f32,
 ) -> Vec<String> {
+    wrap_with_measure(text, max_width, |candidate| {
+        measure_spaced(font, scale, candidate, spacing)
+    })
+}
+
+/// Han, kana and fullwidth forms break between characters; Korean keeps spaces.
+fn is_cjk(character: char) -> bool {
+    matches!(
+        character as u32,
+        0x2E80..=0x2FDF
+            | 0x3000..=0x30FF
+            | 0x31C0..=0x33FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xF900..=0xFAFF
+            | 0xFE30..=0xFE4F
+            | 0xFF00..=0xFF9F
+            | 0x20000..=0x3FFFF
+    )
+}
+
+/// Characters that must not open a line (closing punctuation, small kana marks).
+fn is_no_line_start(character: char) -> bool {
+    matches!(
+        character,
+        ')' | ']'
+            | '}'
+            | '）'
+            | '］'
+            | '｝'
+            | '」'
+            | '』'
+            | '】'
+            | '〉'
+            | '》'
+            | '〕'
+            | '〗'
+            | '”'
+            | '’'
+            | '、'
+            | '。'
+            | '，'
+            | '．'
+            | '！'
+            | '？'
+            | '：'
+            | '；'
+            | '…'
+            | '・'
+            | ','
+            | '.'
+            | '!'
+            | '?'
+            | ':'
+            | ';'
+            | '々'
+            | '〻'
+            | 'ゝ'
+            | 'ゞ'
+            | 'ヽ'
+            | 'ヾ'
+            | '〃'
+            | '｡'
+            | '､'
+            | '･'
+            | '％'
+    )
+}
+
+/// Characters that must not close a line (opening punctuation and quotes).
+fn is_no_line_end(character: char) -> bool {
+    matches!(
+        character,
+        '(' | '['
+            | '{'
+            | '（'
+            | '［'
+            | '｛'
+            | '「'
+            | '『'
+            | '【'
+            | '〈'
+            | '《'
+            | '〔'
+            | '〖'
+            | '“'
+            | '‘'
+            | '＂'
+    )
+}
+
+/// Whether a line may end after `chars[index]`, mirroring Konva's `wrap="word"`
+/// so the editor and the exported render break lines identically.
+fn is_break_after(chars: &[char], index: usize) -> bool {
+    let current = chars[index];
+    let next = chars.get(index + 1).copied();
+    if current == ' ' || next == Some(' ') {
+        return true;
+    }
+    if current == '-' && next != Some('-') {
+        return true;
+    }
+    match next {
+        Some(next) => {
+            (is_cjk(current) || is_cjk(next)) && !is_no_line_start(next) && !is_no_line_end(current)
+        }
+        None => false,
+    }
+}
+
+/// Greedy wrap with Konva-compatible break opportunities: spaces, dashes and
+/// CJK character boundaries (with kinsoku rules). A token wider than the box is
+/// split between characters instead of overflowing it.
+pub(crate) fn wrap_with_measure(
+    text: &str,
+    max_width: f32,
+    measure: impl Fn(&str) -> f32,
+) -> Vec<String> {
     let mut lines = Vec::new();
     for raw in text.split('\n') {
         if raw.is_empty() {
             lines.push(String::new());
             continue;
         }
-        let mut current = String::new();
-        for word in raw.split(' ') {
-            let candidate = if current.is_empty() {
-                word.to_string()
-            } else {
-                format!("{current} {word}")
-            };
-            if measure_spaced(font, scale, &candidate, spacing) <= max_width || current.is_empty() {
-                current = candidate;
-            } else {
-                lines.push(current);
-                current = word.to_string();
+        let chars: Vec<char> = raw.chars().collect();
+        let total = measure(raw);
+        if total <= max_width {
+            lines.push(raw.to_string());
+            continue;
+        }
+        let per_line = ((chars.len() as f32 * max_width / total.max(0.001)).ceil() as usize).max(1);
+        let mut start = 0;
+        while start < chars.len() {
+            let slice = |end: usize| -> String { chars[start..end].iter().collect() };
+            let fits = |end: usize| measure(&slice(end)) <= max_width;
+            let mut low = start;
+            let mut high = (start + per_line).min(chars.len());
+            while fits(high) {
+                low = high;
+                if high == chars.len() {
+                    break;
+                }
+                high = (high + (high - start)).min(chars.len());
+            }
+            while high - low > 1 {
+                let middle = (low + high) / 2;
+                if fits(middle) {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+            if low == start {
+                // Not even one character fits; keep it rather than drop text.
+                low = start + 1;
+            }
+            if low == chars.len() {
+                lines.push(slice(low).trim_end().to_string());
+                break;
+            }
+            let mut end = low;
+            let mut index = low - 1;
+            loop {
+                if is_break_after(&chars, index) {
+                    end = index + 1;
+                    break;
+                }
+                if index == start {
+                    break;
+                }
+                index -= 1;
+            }
+            lines.push(slice(end).trim_end().to_string());
+            start = end;
+            while start < chars.len() && chars[start].is_whitespace() {
+                start += 1;
             }
         }
-        lines.push(current);
     }
     if lines.is_empty() {
         lines.push(String::new());

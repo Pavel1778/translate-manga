@@ -63,7 +63,7 @@ export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 | `translate` | `provider = "none"` — no-op | остальные провайдеры требуют GUI/ключей |
 | `mask` | `magic_wand` → `cleaner::Mask` | antialias — K-01b |
 | `inpaint` | `cleaner::inpaint_patch` по маске (или по `detect`-блокам) | `radius` пока справочный |
-| `typeset` | рисует текст блоков через `render::render_items` | простой стиль, без ruby/RTL |
+| `typeset` | рисует текст блоков через `render::render_items`; переносы и кинсоку — как в Konva | простой стиль, без ruby/RTL |
 | `export` | `exporter::export_pages`: png/jpg/cbz/psd | срез главы — top-level `range`; `page_start`/`page_end` внутри `export` пока нет |
 
 ## OCR и параллелизм
@@ -133,6 +133,7 @@ tmanga run /tmp/job/job.toml --json
 - `translate` в CLI — только `none` (или `passthrough`); реальные провайдеры
   используют настройки GUI и keyring.
 - `detect` — только ручные боксы; ML-детекция — отдельная задача.
-- `typeset` — базовый текст; ruby/RTL/переносы — K-03/K-04.
+- `typeset` — базовый текст; переносы/кинсоку общие с Konva (K-03 закрыт для горизонтали),
+  ruby/RTL — K-04.
 - `mask` — бинарная маска без antialias (K-01b).
 - `export` — без `page_start/page_end` в TOML.

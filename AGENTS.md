@@ -146,6 +146,10 @@ sudo apt-get install -y pkg-config libglib2.0-dev libgtk-3-dev \
   версии доступны только для просмотра.
 - Вертикальная автоподгонка (`lib/textMetrics.ts` + `render.rs`) считает
   колонки, а не горизонтальные строки; формулы должны совпадать.
+- Горизонтальные переносы — `render::wrap_with_measure`: точки разрыва как в
+  Konva `wrap="word"` (пробел, дефис, границы CJK) с кинсоку
+  (`is_no_line_start`/`is_no_line_end`), длинные слова и CJK режутся посимвольно.
+  Менять правила нужно вместе с Konva, иначе экспорт и редактор разойдутся.
 - PSD-импорт не реализован: `stitcher.rs` явно предупреждает о `.psd` и
   пропускает их. Не заявлять импорт PSD как готовый.
 - Сравнение «до/после» — локальное состояние `CanvasStage`: оригинальные тайлы
@@ -192,6 +196,14 @@ ZPS_SAVE_CHAPTER=/tmp/mts-data/ch69/Глава_69 \
 
 # Реальный LLM (ключ в /tmp/groq_key или GROQ_API_KEY)
 CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_ai_translation_batches
+
+# Параллельный OCR главы против последовательного (нужен tesseract + eng)
+ZPS_OCR_FIXTURES=1 \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_chapter_ocr_parallel_matches_sequential
+
+# Переносы CJK внутри блока (нужен fonts-noto-cjk)
+ZPS_CJK_FONT=1 ZPS_CJK_FONT_OUT=/tmp/cjk-wrap.png \
+  CARGO_TARGET_DIR=/tmp/target cargo test --locked -- --ignored --nocapture real_cjk_text_wraps_inside_the_box
 ```
 
 ## GUI-проверки (Xvfb)
@@ -380,7 +392,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `cleaner::magic_wand` + `Mask` (tolerance, contiguous/global); CLI-стадия
   `mask`; antialias — K-01b.
 - Тесты: pipeline (парсинг/DAG/golden/dry-run/CLI-коды), Magic Wand (5),
-  Rust 283 + 33 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
+  Rust 284 + 34 ignored; clippy 0; fmt PASS. Magic Wand 800×24000:
   30,9 мс (global) / 171,7 мс (contiguous, scanline).
 - `range = [start, end]` в job (top-level, 1-based включительно) сужает
   отсортированный список страниц до окна; `0`, `start > end`, `end` за списком —
