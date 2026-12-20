@@ -29,6 +29,7 @@ import {
   type TextSearchScope,
 } from "../../lib/chapterText";
 import type { TextPreset } from "../../lib/textPresets";
+import { chapterReviewIssues, type ReviewReason } from "../../lib/chapterReview";
 
 interface Props {
   items: Item[];
@@ -43,6 +44,7 @@ interface Props {
   busy?: boolean;
   onFocusItem: (id: string) => void;
   onFocusTranslation: (id: string) => void;
+  onFocusRegion: (id: string) => void;
   onReplace: (
     query: string,
     replacement: string,
@@ -115,6 +117,7 @@ export default function ChapterPanel({
   busy,
   onFocusItem,
   onFocusTranslation,
+  onFocusRegion,
   onReplace,
   onApplyStyle,
   onApplyPreset,
@@ -124,6 +127,7 @@ export default function ChapterPanel({
   onInsertAllTranslations,
   onGoToPage,
 }: Props) {
+  const [reviewPage, setReviewPage] = useState(0);
   const [query, setQuery] = useState("");
   const [replacement, setReplacement] = useState("");
   const [searchScope, setSearchScope] = useState<TextSearchScope>("all");
@@ -159,6 +163,15 @@ export default function ChapterPanel({
     () => planTranslationInsert(translations, regions).length,
     [translations, regions]
   );
+  const reviewIssues = useMemo(() => chapterReviewIssues(regions, translations), [regions, translations]);
+  const reviewPageSize = 50;
+  const reviewLastPage = Math.max(0, Math.ceil(reviewIssues.length / reviewPageSize) - 1);
+  const visibleReviewPage = Math.min(reviewPage, reviewLastPage);
+  const visibleReviewIssues = reviewIssues.slice(visibleReviewPage * reviewPageSize, (visibleReviewPage + 1) * reviewPageSize);
+  const reviewLabels: Record<ReviewReason, string> = {
+    missing: "нет перевода", pending: "ожидает перевода", error: "ошибка перевода", empty: "пустой перевод",
+    "low-confidence": "низкая уверенность OCR (< 60%)",
+  };
   const activePreset = presets.find((preset) => preset.id === presetId) ?? presets[0];
 
   const runReplace = () => {
@@ -222,6 +235,44 @@ export default function ChapterPanel({
             <span>Без региона: {translationStats.orphan}</span>
           )}
         </div>
+      </Section>
+
+      <Section title="Проверка главы" icon={<AlertTriangle size={13} />}>
+        <p className="text-[10px] text-muted">
+          Области для ручной проверки: отсутствующий, ожидающий или пустой перевод, ошибка и низкая уверенность OCR. Исключённые области не учитываются.
+        </p>
+        <div className="max-h-44 overflow-y-auto rounded border border-line/70" aria-label="Области для проверки">
+          {visibleReviewIssues.map((issue) => (
+            <button
+              key={issue.regionId}
+              type="button"
+              className="flex w-full items-start gap-1.5 border-b border-line/50 px-2 py-1.5 text-left last:border-0 hover:bg-panel2/70"
+              onClick={() => onFocusRegion(issue.regionId)}
+            >
+              <span className="shrink-0 font-mono text-muted">стр. {issue.pageIndex + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body">{issue.text || "Пустой текст OCR"}</span>
+                <span className="text-amber-400">{issue.reasons.map((reason) => reviewLabels[reason]).join(" · ")}</span>
+              </span>
+              <ChevronRight size={11} className="mt-0.5 shrink-0 text-muted" />
+            </button>
+          ))}
+          {!reviewIssues.length && (
+            <div className="px-2 py-2 text-center text-muted">
+              {regions.some((region) => !region.excluded) ? "По этим критериям замечаний нет" : "Нет областей для проверки"}
+            </div>
+          )}
+        </div>
+        {reviewIssues.length > reviewPageSize && (
+          <div className="flex items-center justify-between gap-1 text-[10px] text-muted">
+            <button type="button" className="btn h-7 px-2" disabled={visibleReviewPage === 0}
+              onClick={() => setReviewPage(visibleReviewPage - 1)}>Назад</button>
+            <span>Области {visibleReviewPage * reviewPageSize + 1}–{Math.min((visibleReviewPage + 1) * reviewPageSize, reviewIssues.length)} из {reviewIssues.length}</span>
+            <button type="button" className="btn h-7 px-2" disabled={visibleReviewPage === reviewLastPage}
+              onClick={() => setReviewPage(visibleReviewPage + 1)}>Далее</button>
+          </div>
+        )}
+        <p className="text-[10px] text-muted">Список не проверяет смысл перевода или качество вёрстки.</p>
       </Section>
 
       <Section title="Поиск и замена по главе" icon={<Search size={13} />}>
