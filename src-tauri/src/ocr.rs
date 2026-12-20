@@ -1114,7 +1114,7 @@ fn pick_language_read(reads: Vec<LanguageRead>) -> Option<LanguageRead> {
             let use_traditional = reads[tra].confidence >= reads[sim].confidence + 8.0
                 && !(same_glyphs && simplified_is_readable);
             let chosen = if use_traditional { tra } else { sim };
-            Some(reads.into_iter().nth(chosen).expect("chosen read"))
+            reads.into_iter().nth(chosen)
         }
         _ => reads.into_iter().max_by(|a, b| {
             a.score
