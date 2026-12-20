@@ -6287,6 +6287,12 @@ function EditorApp() {
                     busy={!!busy}
                     onFocusItem={focusTextItem}
                     onFocusTranslation={focusTranslation}
+                    onFocusRegion={(id) => {
+                      const region = ocrRegions.find((entry) => entry.id === id);
+                      if (!region) return;
+                      selectRegion(region);
+                      setRightTab("ocr");
+                    }}
                     onReplace={replaceChapterText}
                     onApplyStyle={applyTextStyleToScope}
                     onApplyPreset={applyPresetToScope}
