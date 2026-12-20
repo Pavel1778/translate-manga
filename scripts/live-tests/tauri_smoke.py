@@ -142,8 +142,18 @@ def enter_native_path(title, path, directory=False):
                 # GTK first navigates to the path; a folder chooser then needs
                 # the explicit Open/Select action to accept that directory.
                 time.sleep(0.6)
-                subprocess.run(["xdotool", "key", "--window", window, "alt+o"],
-                               check=True, timeout=10)
+                # Depending on GTK version the accept button is Open or Select.
+                # Use real XTEST key events with input focus rather than XSendEvent.
+                for key in ("alt+o", "alt+s", "Return"):
+                    still_visible = subprocess.run(
+                        ["xdotool", "search", "--onlyvisible", "--name", title],
+                        capture_output=True, text=True, check=False,
+                    ).stdout.split()
+                    if window not in still_visible:
+                        break
+                    subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True, timeout=10)
+                    subprocess.run(["xdotool", "key", "--clearmodifiers", key], check=True, timeout=10)
+                    time.sleep(0.6)
             return
         time.sleep(0.2)
     raise TimeoutError(f"native_dialog_timeout: {title}")
