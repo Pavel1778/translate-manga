@@ -9,6 +9,7 @@ pub mod mt;
 pub mod ocr;
 pub mod offline_mt;
 pub mod pages;
+pub mod parser;
 pub mod pdf;
 pub mod pipeline;
 pub mod project;
