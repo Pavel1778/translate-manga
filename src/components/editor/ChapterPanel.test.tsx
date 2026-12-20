@@ -92,6 +92,7 @@ const setup = (overrides: Partial<Parameters<typeof ChapterPanel>[0]> = {}) => {
     presets: BUILTIN_TEXT_PRESETS,
     onFocusItem: vi.fn(),
     onFocusTranslation: vi.fn(),
+    onFocusRegion: vi.fn(),
     onReplace: vi.fn(() => 2),
     onApplyStyle: vi.fn(() => 1),
     onApplyPreset: vi.fn(() => 1),
@@ -196,5 +197,29 @@ describe("ChapterPanel", () => {
     expect(props.onApplyGlossary).toHaveBeenCalled();
     fireEvent.click(screen.getByTitle("Страница 1: 1/1"));
     expect(props.onGoToPage).toHaveBeenCalledWith(0);
+  });
+});
+
+
+describe("chapter review", () => {
+  it("shows an actionable warning for a missing translation", () => {
+    const props = setup({ translations: [] });
+    expect(screen.getByText(/нет перевода/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /нет перевода/ }));
+    expect(props.onFocusRegion).toHaveBeenCalledWith("r1");
+  });
+
+  it("paginates long review lists and can navigate to the next region", () => {
+    const manyRegions = Array.from({ length: 51 }, (_, index) => ({ ...regions[0], id: `r${index}`, order: index, text: `bubble ${index}` }));
+    const props = setup({ regions: manyRegions, translations: [] });
+    expect(screen.queryByText("bubble 50")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Далее" }));
+    fireEvent.click(screen.getByText("bubble 50"));
+    expect(props.onFocusRegion).toHaveBeenCalledWith("r50");
+  });
+
+  it("does not claim a chapter without OCR is verified", () => {
+    setup({ regions: [], translations: [] });
+    expect(screen.getByText("Нет областей для проверки")).toBeTruthy();
   });
 });
