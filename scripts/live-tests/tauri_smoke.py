@@ -254,7 +254,13 @@ def run_smoke(driver, record, root):
 
     menu_action(driver, "Открыть проект…", "Файл")
     enter_native_path("Открыть проект", project, directory=True)
-    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[role="tab"]')) == 2)
+    try:
+        wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[role="tab"]')) == 2)
+    except Exception as error:
+        windows = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "Открыть проект"],
+                                 capture_output=True, text=True, check=False)
+        text = driver.find_element(By.TAG_NAME, "body").text[-2500:]
+        raise AssertionError(f"Open did not create a new tab; dialog windows={windows.stdout!r}; UI={text}") from error
     wait.until(lambda d: pixel() == painted)
     reopened = invoke_readonly(driver, "document_info", {})
     if (reopened.get("width"), reopened.get("height")) != (info["width"], info["height"]):
