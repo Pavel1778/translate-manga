@@ -3,7 +3,7 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
-## [1.5.3] - не выпущено
+## [1.5.3] - 2026-12-20
 
 ### Исправлено
 
@@ -18,6 +18,10 @@
 - Baseline 78,7 MP: открытие 261 мс, `crop_page` 136 мс, undo 530 мс,
   save/load 268/355 мс, экспорт PNG 180 мс, JPEG-срезы 4,3 с, mobile 7,1 с,
   peak RSS 1 187 МБ. Детали и план — `docs/MEMORY.md`.
+- **Полный roundtrip 78,7 MP пройден** (`real_tall_project_roundtrip`):
+  save 305 мс → close → open 389 мс → render 2 мс → export PNG 82 файла
+  226 мс, peak RSS 513 МБ. Подтверждает, что высокая глава сохраняется,
+  открывается, рисуется и экспортируется (не только save/load).
 
 ## [1.5.2] - 2026-12-20
 

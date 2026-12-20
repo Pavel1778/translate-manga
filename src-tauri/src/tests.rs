@@ -2545,6 +2545,218 @@ fn real_project_save_and_open() {
     );
 }
 
+/// Full user path on a tall chapter: save the project, drop every in-memory
+/// copy (close), reload from disk, render viewport tiles and export PNG pages.
+/// This is the regression guard for the JPEG 65535 px cap fixed in 1.5.2/1.5.3:
+/// a unit test only proves save/load, while this proves the strip survives the
+/// whole roundtrip and still exports.
+///
+///   python3 scripts/gen_bench_chapter.py /tmp/mem-bench/Глава_78MP
+///   ZPS_ROUNDTRIP_CHAPTER=/tmp/mem-bench/Глава_78MP \
+///     CARGO_TARGET_DIR=/tmp/target cargo test --release --locked -- \
+///     --ignored --nocapture real_tall_project_roundtrip
+#[test]
+#[ignore]
+fn real_tall_project_roundtrip() {
+    let path = std::env::var("ZPS_ROUNDTRIP_CHAPTER")
+        .or_else(|_| std::env::var("ZPS_BENCH_CHAPTER"))
+        .or_else(|_| std::env::var("ZPS_SAVE_CHAPTER"))
+        .expect("ZPS_ROUNDTRIP_CHAPTER (or ZPS_BENCH_CHAPTER/ZPS_SAVE_CHAPTER) is required");
+    let root = temp_dir("real-tall-roundtrip");
+    let project_dir = root.join("Tall.zpproj");
+
+    let started = std::time::Instant::now();
+    let stitched = stitcher::stitch_folder(Path::new(&path), false).unwrap();
+    let (width, height) = stitched.image.dimensions();
+    let page_count = stitched.pages;
+    let pixels = u64::from(width) * u64::from(height);
+    println!(
+        "roundtrip open: {width}x{height} px = {} MP, {} pages, {} ms, rss_kb={:?}",
+        pixels / 1_000_000,
+        stitched.pages,
+        started.elapsed().as_millis(),
+        rss_kb()
+    );
+
+    let page_infos: Vec<serde_json::Value> = stitched
+        .page_infos
+        .iter()
+        .map(|page| {
+            json!({
+                "index": page.index,
+                "name": page.name,
+                "path": page.path,
+                "width": page.width,
+                "height": page.height,
+                "y": page.y,
+                "format": page.format,
+                "extension_mismatch": page.extension_mismatch,
+            })
+        })
+        .collect();
+    let meta = json!({ "page_infos": page_infos });
+    let layers = json!({});
+
+    // Save. The tall strip must take the PNG path (JPEG caps at 65535 px).
+    let started = std::time::Instant::now();
+    project::save_project(
+        &project_dir,
+        &stitched.image,
+        &stitched.image,
+        &[],
+        &layers,
+        &meta,
+    )
+    .unwrap();
+    println!(
+        "roundtrip save: {} ms, rss_kb={:?}",
+        started.elapsed().as_millis(),
+        rss_kb()
+    );
+    assert!(
+        project_dir.join("original.png").is_file(),
+        "a {height} px strip must be saved as original.png"
+    );
+    assert!(
+        !project_dir.join("original.jpg").exists(),
+        "no stale JPEG should sit next to the tall PNG"
+    );
+
+    // Close: drop the stitched strip so the reload is a real cold open.
+    drop(stitched);
+
+    let started = std::time::Instant::now();
+    let loaded = project::load_project(&project_dir).unwrap();
+    println!(
+        "roundtrip open-from-project: {} ms, rss_kb={:?}",
+        started.elapsed().as_millis(),
+        rss_kb()
+    );
+    assert_eq!(loaded.clean.dimensions(), (width, height));
+    assert_eq!(loaded.original.dimensions(), (width, height));
+    assert_eq!(
+        loaded.clean.get_pixel(0, 0),
+        loaded.original.get_pixel(0, 0),
+        "both layers were saved identical"
+    );
+    let restored_infos = loaded
+        .meta
+        .get("page_infos")
+        .and_then(|value| value.as_array())
+        .expect("page_infos survive the roundtrip");
+    assert_eq!(restored_infos.len(), page_count);
+
+    // Render: viewport tiles and a thumbnail must come back from the reloaded strip.
+    let started = std::time::Instant::now();
+    let mut tile_bytes = 0usize;
+    let mut non_blank = false;
+    for (tx, ty) in [(0u32, 0u32), (1, 0), (0, 1)] {
+        let x = tx * 640;
+        let y = ty * 640;
+        if x >= width || y >= height {
+            continue;
+        }
+        let w = 640.min(width - x);
+        let h = 640.min(height - y);
+        let tile = pages::crop_imm_rgba(&loaded.clean, x, y, w, h);
+        assert_eq!(tile.len(), (w as usize) * (h as usize) * 4);
+        let (pixels, _) = tile.as_chunks::<4>();
+        let base = [pixels[0][0], pixels[0][1], pixels[0][2]];
+        non_blank |= pixels
+            .iter()
+            .any(|px| px[0] != base[0] || px[1] != base[1] || px[2] != base[2]);
+        tile_bytes += tile.len();
+    }
+    let thumb = pages::page_thumbnail_rgba(&loaded.clean, &page_infos_from_meta(&loaded), 0, 160)
+        .expect("thumbnail");
+    assert!(!thumb.is_empty());
+    println!(
+        "roundtrip render: {} ms, {} KB tiles, thumb {} B, rss_kb={:?}",
+        started.elapsed().as_millis(),
+        tile_bytes / 1024,
+        thumb.len(),
+        rss_kb()
+    );
+    assert!(non_blank, "rendered tiles must not be a single flat color");
+
+    // Export every page to PNG from the reloaded strip.
+    let page_rects: Vec<(u32, u32, u32)> = restored_infos
+        .iter()
+        .map(|page| {
+            (
+                page["y"].as_u64().unwrap() as u32,
+                page["height"].as_u64().unwrap() as u32,
+                page["width"].as_u64().unwrap() as u32,
+            )
+        })
+        .collect();
+    let out = root.join("export");
+    let options = exporter::ExportOptions {
+        format: "png".into(),
+        max_height: 4000,
+        quality: 90,
+        scale: 1.0,
+        zip: false,
+        archive_name: "roundtrip".into(),
+        page_index: None,
+        mobile_width: None,
+        text_boost: None,
+        page_wise: true,
+        page_start: None,
+        page_end: None,
+    };
+    let started = std::time::Instant::now();
+    let export = exporter::export_pages(&loaded.clean, &[], &out, &options, &page_rects).unwrap();
+    println!(
+        "roundtrip export: {} ms, {} files, rss_kb={:?}",
+        started.elapsed().as_millis(),
+        export.files.len(),
+        rss_kb()
+    );
+    assert_eq!(export.files.len(), page_rects.len());
+    for file in &export.files {
+        let mut header = [0u8; 8];
+        let mut handle = std::fs::File::open(file).unwrap();
+        std::io::Read::read_exact(&mut handle, &mut header).unwrap();
+        assert_eq!(
+            &header,
+            b"\x89PNG\r\n\x1a\n",
+            "{} is not a PNG",
+            file.display()
+        );
+    }
+    let first = image::open(&export.files[0]).unwrap();
+    assert_eq!(
+        (first.width(), first.height()),
+        (page_rects[0].2, page_rects[0].1)
+    );
+
+    std::fs::remove_dir_all(&root).ok();
+}
+
+fn page_infos_from_meta(loaded: &project::LoadedProject) -> Vec<stitcher::PageInfo> {
+    loaded
+        .meta
+        .get("page_infos")
+        .and_then(|value| value.as_array())
+        .map(|infos| {
+            infos
+                .iter()
+                .map(|page| stitcher::PageInfo {
+                    index: page["index"].as_u64().unwrap() as usize,
+                    name: page["name"].as_str().unwrap_or_default().to_string(),
+                    path: page["path"].as_str().unwrap_or_default().to_string(),
+                    width: page["width"].as_u64().unwrap() as u32,
+                    height: page["height"].as_u64().unwrap() as u32,
+                    y: page["y"].as_u64().unwrap() as u32,
+                    format: page["format"].as_str().unwrap_or_default().to_string(),
+                    extension_mismatch: page["extension_mismatch"].as_bool().unwrap_or(false),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[test]
 fn export_skips_hidden_and_transparent_text() {
     let dir = temp_dir("export-visibility");
