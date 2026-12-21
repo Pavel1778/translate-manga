@@ -773,7 +773,7 @@ fn text_quality_ratio(text: &str) -> f32 {
 /// Drop regions that are mostly artwork symbols with low confidence. This is
 /// only applied to whole-page OCR; a user-selected region is always returned so
 /// the user can see what Tesseract actually read.
-fn filter_page_noise(mut regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
+fn filter_page_noise(mut regions: Vec<OcrRegion>, page_index: usize) -> Vec<OcrRegion> {
     regions.retain(|region| {
         let total = region.text.chars().filter(|ch| !ch.is_whitespace()).count();
         if total == 0 || region.confidence < 45.0 {
@@ -783,7 +783,10 @@ fn filter_page_noise(mut regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
         !(region.confidence < 60.0 && quality < 0.70)
     });
     for (index, region) in regions.iter_mut().enumerate() {
-        region.id = format!("ocr-page-{index}");
+        // Region ids are used as translation keys across the whole chapter, so
+        // they must include the page; a per-page index alone collides between
+        // pages and mixes up translations/items.
+        region.id = format!("ocr-{page_index}-{index}");
         region.order = index;
     }
     regions
@@ -995,7 +998,7 @@ pub fn recognize_page_multi(
             }
         }
     }
-    let regions = filter_page_noise(merge_regions(regions, page_index));
+    let regions = filter_page_noise(merge_regions(regions, page_index), page_index);
     Ok(OcrPageResult {
         page_index,
         empty: regions.is_empty(),
@@ -1017,7 +1020,8 @@ pub fn recognize_page(
     for candidate in language_candidates(language) {
         match recognize(page, &candidate) {
             Ok(tsv) => {
-                let regions = filter_page_noise(parse_tsv(&tsv, page_index, &candidate));
+                let regions =
+                    filter_page_noise(parse_tsv(&tsv, page_index, &candidate), page_index);
                 let score = weighted_score(&regions);
                 let confidence = average_confidence(&regions);
                 let simplified_is_confident =
@@ -1685,9 +1689,18 @@ mod tests {
             test_region("\\ | ~~ a / | 人 、 W ( 9 . / f iY af ,) ll JB 全 wp", 38.0),
             test_region("~~~", 20.0),
         ];
-        let kept = filter_page_noise(regions);
+        let kept = filter_page_noise(regions, 0);
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].text, "根据爱奇艺阅读");
+    }
+
+    #[test]
+    fn page_noise_filter_ids_include_the_page() {
+        let page0 = filter_page_noise(vec![test_region("第一句话", 90.0)], 0);
+        let page1 = filter_page_noise(vec![test_region("第二句话", 90.0)], 1);
+        assert_eq!(page0[0].id, "ocr-0-0");
+        assert_eq!(page1[0].id, "ocr-1-0");
+        assert_ne!(page0[0].id, page1[0].id);
     }
 
     /// Real chapter region: bubble on page 010. Requires
