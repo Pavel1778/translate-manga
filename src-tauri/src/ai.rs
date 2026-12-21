@@ -983,6 +983,54 @@ fn translation_messages(
     ]
 }
 
+/// Recovers a plain translation when a single-region request ignored the JSON
+/// instruction (small flash models do this for very short fragments).
+fn clean_model_text(content: &str) -> String {
+    let mut text = content.trim();
+    if text.starts_with("```") {
+        if let Some(pos) = text.find('\n') {
+            text = &text[pos + 1..];
+        }
+        text = text.trim_end_matches('`').trim();
+    }
+    text.trim().trim_matches('"').trim().to_string()
+}
+
+/// Maps a model JSON array onto the requested ids. Uses the echoed id when it
+/// matches a request and falls back to position otherwise, so a model that
+/// renumbers ids does not drop translations.
+fn pairs_from_array(
+    array: &[serde_json::Value],
+    requests: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mut by_id: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    let mut by_pos: std::collections::HashMap<usize, &str> = std::collections::HashMap::new();
+    for (index, entry) in array.iter().enumerate() {
+        let text = entry
+            .get("text")
+            .or_else(|| entry.get("translation"))
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .trim();
+        if text.is_empty() {
+            continue;
+        }
+        if let Some(id) = entry.get("id").and_then(|value| value.as_str()) {
+            by_id.insert(id, text);
+        }
+        by_pos.insert(index, text);
+    }
+    let mut output = Vec::new();
+    for (index, (id, _)) in requests.iter().enumerate() {
+        if let Some(text) = by_id.get(id.as_str()) {
+            output.push((id.clone(), (*text).to_string()));
+        } else if let Some(text) = by_pos.get(&index) {
+            output.push((id.clone(), (*text).to_string()));
+        }
+    }
+    output
+}
+
 async fn translate_batch_once(
     provider: &ProviderConfig,
     explicit_key: Option<&str>,
@@ -1005,40 +1053,31 @@ async fn translate_batch_once(
         Some(provider.max_tokens.unwrap_or(2048)),
     )
     .await?;
-    let value = extract_json_array(&outcome.content)
-        .ok_or_else(|| "Модель вернула не JSON-массив переводов".to_string())?;
-    let array = value
-        .as_array()
-        .ok_or_else(|| "Ответ модели не является массивом".to_string())?;
-
-    let mut translated: std::collections::HashMap<String, String> =
-        std::collections::HashMap::new();
-    for (index, entry) in array.iter().enumerate() {
-        let id = entry
-            .get("id")
-            .and_then(|value| value.as_str())
-            .map(str::to_string)
-            .or_else(|| requests.get(index).map(|(id, _)| id.clone()));
-        let text = entry
-            .get("text")
-            .and_then(|value| value.as_str())
-            .or_else(|| entry.get("translation").and_then(|value| value.as_str()))
-            .unwrap_or("");
-        if let Some(id) = id {
-            if !text.trim().is_empty() {
-                translated.insert(id, text.trim().to_string());
-            }
+    let pairs = match extract_json_array(&outcome.content) {
+        Some(value) => {
+            let array = value
+                .as_array()
+                .ok_or_else(|| "Ответ модели не является массивом".to_string())?;
+            pairs_from_array(array, requests)
         }
+        None if requests.len() == 1 => {
+            let text = clean_model_text(&outcome.content);
+            if text.is_empty() {
+                return Err("Модель вернула пустой ответ".into());
+            }
+            vec![(requests[0].0.clone(), text)]
+        }
+        None => return Err("Модель вернула не JSON-массив переводов".to_string()),
+    };
+    if pairs.len() != requests.len() {
+        let missing = requests
+            .iter()
+            .find(|(id, _)| !pairs.iter().any(|(paired, _)| paired == id))
+            .map(|(id, _)| id.clone())
+            .unwrap_or_default();
+        return Err(format!("В ответе модели нет перевода для блока {missing}"));
     }
-
-    let mut output = Vec::with_capacity(requests.len());
-    for (id, _) in requests {
-        let text = translated
-            .remove(id)
-            .ok_or_else(|| format!("В ответе модели нет перевода для блока {id}"))?;
-        output.push((id.clone(), text));
-    }
-    Ok(output)
+    Ok(pairs)
 }
 
 #[cfg(test)]
@@ -1050,6 +1089,36 @@ mod tests {
         let message = http_error(reqwest::StatusCode::PAYMENT_REQUIRED, "no credits");
         assert!(message.contains("402"), "{message}");
         assert!(message.contains("кредит"), "{message}");
+    }
+
+    #[test]
+    fn clean_model_text_strips_fences_and_quotes() {
+        assert_eq!(clean_model_text("```json\n\"Привет\"\n```"), "Привет");
+        assert_eq!(clean_model_text("  Привет  "), "Привет");
+    }
+
+    #[test]
+    fn pairs_from_array_uses_ids_then_position() {
+        let requests = vec![
+            ("a".to_string(), "x".to_string()),
+            ("b".to_string(), "y".to_string()),
+        ];
+        let correct = vec![
+            json!({"id": "b", "text": "B"}),
+            json!({"id": "a", "text": "A"}),
+        ];
+        assert_eq!(
+            pairs_from_array(&correct, &requests),
+            vec![("a".into(), "A".into()), ("b".into(), "B".into())]
+        );
+        let renumbered = vec![
+            json!({"id": "1", "text": "A"}),
+            json!({"id": "2", "text": "B"}),
+        ];
+        assert_eq!(
+            pairs_from_array(&renumbered, &requests),
+            vec![("a".into(), "A".into()), ("b".into(), "B".into())]
+        );
     }
 
     #[test]

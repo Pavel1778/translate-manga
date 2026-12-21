@@ -28,7 +28,7 @@ fn env_or(key: &str, default: &str) -> String {
 }
 
 fn is_watermark(text: &str) -> bool {
-    const MARKERS: [&str; 8] = [
+    const MARKERS: [&str; 18] = [
         "包子",
         "漫畫",
         "漫画",
@@ -37,8 +37,23 @@ fn is_watermark(text: &str) -> bool {
         ".com",
         "工作室",
         "汉化",
+        "原著",
+        "改编",
+        "畅销",
+        "作者",
+        "出品",
+        "版权",
+        "爱奇艺",
+        "iQIYI",
+        "CULTURE",
+        "AN",
     ];
     MARKERS.iter().any(|marker| text.contains(marker))
+}
+
+fn has_cjk(text: &str) -> bool {
+    text.chars()
+        .any(|ch| matches!(ch as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF))
 }
 
 fn looks_like_noise(text: &str) -> bool {
@@ -79,6 +94,11 @@ fn filter_regions(regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
         if looks_like_noise(&region.text) || is_watermark(&region.text) {
             continue;
         }
+        // Bubble dialogue is CJK. Latin-only regions are logos, credits or SFX
+        // and must not be translated as dialogue.
+        if !has_cjk(&region.text) {
+            continue;
+        }
         if region.confidence < 30.0 && region.text.chars().count() < 4 {
             continue;
         }
@@ -90,10 +110,41 @@ fn filter_regions(regions: Vec<OcrRegion>) -> Vec<OcrRegion> {
     kept.sort_by(|left, right| {
         (left.y as i32, left.x as i32).cmp(&(right.y as i32, right.x as i32))
     });
-    for (index, region) in kept.iter_mut().enumerate() {
+    // Tesseract splits a vertical line into single glyphs (e.g. 六 / 全 / 区).
+    // Join nearby glyphs so the model translates the sentence, not each glyph.
+    let mut merged: Vec<OcrRegion> = Vec::new();
+    for region in kept {
+        if let Some(last) = merged.last_mut() {
+            let last_right = last.x + last.w;
+            let region_right = region.x + region.w;
+            let vertical_gap = region.y - (last.y + last.h);
+            let horizontal_gap = if region.x > last_right {
+                region.x - last_right
+            } else if last.x > region_right {
+                last.x - region_right
+            } else {
+                0.0
+            };
+            if vertical_gap <= 30.0 && horizontal_gap <= 48.0 {
+                last.text.push_str(&region.text);
+                let left = last.x.min(region.x);
+                let top = last.y.min(region.y);
+                let right = last_right.max(region_right);
+                let bottom = (last.y + last.h).max(region.y + region.h);
+                last.x = left;
+                last.y = top;
+                last.w = right - left;
+                last.h = bottom - top;
+                last.confidence = last.confidence.min(region.confidence);
+                continue;
+            }
+        }
+        merged.push(region);
+    }
+    for (index, region) in merged.iter_mut().enumerate() {
         region.order = index;
     }
-    kept
+    merged
 }
 
 fn fit_font_size(text: &str, width: f32, height: f32) -> f32 {
@@ -119,6 +170,7 @@ fn build_item(region: &OcrRegion, translation: &str) -> Value {
     let w = (region.w - pad * 2.0).max(24.0);
     let h = (region.h - pad * 2.0).max(20.0);
     let font = fit_font_size(translation, w, h);
+    let font_family = std::env::var("CH69_FONT").unwrap_or_else(|_| "Comic Neue".to_string());
     json!({
         "id": format!("ch69-{}", region.id),
         "kind": "text",
@@ -129,7 +181,7 @@ fn build_item(region: &OcrRegion, translation: &str) -> Value {
         "h": h,
         "rotation": 0,
         "text": translation,
-        "fontFamily": "DejaVu Sans",
+        "fontFamily": font_family,
         "fontSize": font,
         "bold": false,
         "italic": false,
@@ -153,10 +205,12 @@ fn main() {
     let language = env_or("CH69_LANG", "chi_sim");
     let base_url = env_or("CH69_BASE", "https://openrouter.ai/api/v1");
     let model = env_or("CH69_MODEL", "deepseek/deepseek-v4-flash");
+    let kind = env_or("CH69_KIND", "openrouter");
     let api_key = std::env::var("CH69_API_KEY")
         .ok()
         .filter(|value| !value.trim().is_empty())
         .or_else(|| std::env::var("OPENROUTER_API_KEY").ok())
+        .or_else(|| std::env::var("GEMINI_API_KEY").ok())
         .unwrap_or_default();
     let batch: usize = env_or("CH69_BATCH", "6").parse().unwrap_or(6);
     let page_limit: usize = env_or("CH69_PAGES", "0").parse().unwrap_or(0);
@@ -274,9 +328,9 @@ fn main() {
     // ---- translation ----
     println!("== translate ==");
     let provider = ProviderConfig {
-        id: "openrouter".into(),
-        name: "OpenRouter".into(),
-        kind: "openrouter".into(),
+        id: kind.clone(),
+        name: kind.clone(),
+        kind,
         base_url: base_url.clone(),
         model: model.clone(),
         max_tokens: Some(2048),
