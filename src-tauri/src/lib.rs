@@ -2066,8 +2066,7 @@ async fn parser_download(
                 let discovered = parser::discover(&session, &slug_url).await;
                 session.close().await;
                 let discovered = discovered?;
-                let available: Vec<u32> =
-                    discovered.iter().map(|chapter| chapter.number).collect();
+                let available: Vec<u32> = discovered.iter().map(|chapter| chapter.number).collect();
                 let selected = parser::select_chapters(&selector, &available);
                 discovered
                     .into_iter()
