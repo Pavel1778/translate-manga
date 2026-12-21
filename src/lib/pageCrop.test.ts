@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { coversWholePage, cropTargetForRect, pagesIntersecting, pagesLostByCrop, shouldResetSelectionOnPageChange } from "./pageCrop";
+import {
+  coversWholePage,
+  cropPlanForRect,
+  cropTargetForRect,
+  pagesIntersecting,
+  pagesLostByCrop,
+  shouldResetSelectionOnPageChange,
+} from "./pageCrop";
 import type { PageInfo } from "../types";
 
 const page = (index: number, y: number, height: number): PageInfo => ({
@@ -202,5 +209,37 @@ describe("stale selection on page change", () => {
     // prevents that by dropping the rectangle when the page changes.
     expect(shouldResetSelectionOnPageChange(0, 1)).toBe(true);
     expect(target1).not.toBeNull();
+  });
+});
+
+describe("cropPlanForRect", () => {
+  const planPages = [page(0, 0, 800), page(1, 800, 800), page(2, 1600, 800)];
+
+  it("keeps a rectangle inside one page page-local", () => {
+    const plan = cropPlanForRect(planPages, 1, { x: 10, y: 900, w: 200, h: 100 });
+    expect(plan?.mode).toBe("page");
+    if (plan?.mode === "page") {
+      expect(plan.target).toEqual({ pageIndex: 1, x: 10, y: 100, w: 200, h: 100 });
+    }
+  });
+
+  it("crops the whole strip when the rectangle crosses a page seam", () => {
+    expect(cropPlanForRect(planPages, 0, { x: 0, y: 700, w: 800, h: 300 })).toEqual({
+      mode: "strip",
+      rect: { x: 0, y: 700, w: 800, h: 300 },
+    });
+  });
+
+  it("crops the whole strip when the rectangle runs past the page width", () => {
+    const plan = cropPlanForRect(planPages, 0, { x: 0, y: 10, w: 900, h: 100 });
+    expect(plan).toEqual({ mode: "strip", rect: { x: 0, y: 10, w: 800, h: 100 } });
+  });
+
+  it("returns null when the rectangle misses the strip", () => {
+    expect(cropPlanForRect(planPages, 0, { x: 0, y: 5000, w: 100, h: 100 })).toBeNull();
+  });
+
+  it("returns null for a degenerate rectangle", () => {
+    expect(cropPlanForRect(planPages, 0, { x: 0, y: 0, w: 0, h: 100 })).toBeNull();
   });
 });

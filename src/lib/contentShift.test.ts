@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { remapContentAfterVerticalCrop, remapVerticalSpan } from "./contentShift";
+import {
+  remapContentAfterRegionCrop,
+  remapContentAfterVerticalCrop,
+  remapRegionRect,
+  remapVerticalSpan,
+} from "./contentShift";
 import type { Item, OcrRegion, TextItem, TranslationItem } from "../types";
 
 const text = (id: string, y: number, h: number): TextItem => ({
@@ -125,6 +130,73 @@ describe("remapContentAfterVerticalCrop", () => {
       top: 0,
       bottom: 0,
       oldHeight: 1000,
+    });
+    expect(result.items[0]).toBe(items[0]);
+    expect(result.regions[0]).toBe(regions[0]);
+    expect(result.translations[0]).toBe(translations[0]);
+  });
+});
+
+describe("remapRegionRect", () => {
+  it("shifts a rectangle fully inside the crop", () => {
+    expect(remapRegionRect(150, 250, 40, 60, { x: 100, y: 200, w: 200, h: 300 })).toEqual({
+      x: 50,
+      y: 50,
+      w: 40,
+      h: 60,
+    });
+  });
+
+  it("clips a rectangle crossing the crop edge", () => {
+    expect(remapRegionRect(80, 180, 40, 60, { x: 100, y: 200, w: 200, h: 300 })).toEqual({
+      x: 0,
+      y: 0,
+      w: 20,
+      h: 40,
+    });
+  });
+
+  it("drops a rectangle fully outside", () => {
+    expect(remapRegionRect(0, 0, 40, 40, { x: 100, y: 200, w: 200, h: 300 })).toBeNull();
+  });
+});
+
+describe("remapContentAfterRegionCrop", () => {
+  const spec = { x: 100, y: 200, w: 400, h: 400 };
+
+  it("shifts inside content, clips crossing content and drops outside content", () => {
+    const inside = { ...text("inside", 250, 50), x: 120, w: 80 };
+    const outside = { ...text("outside", 10, 30), x: 0, w: 80 };
+    const crossing = { ...text("crossing", 180, 60), x: 80, w: 60 };
+    const rInside = { ...region("r-inside", 250, 50), x: 120, w: 80 };
+    const rOutside = { ...region("r-outside", 10, 30), x: 0, w: 80 };
+    const result = remapContentAfterRegionCrop(
+      [inside, outside, crossing],
+      [rInside, rOutside],
+      [translation("t-in", "r-inside"), translation("t-out", "r-outside")],
+      spec
+    );
+    expect(result.items.map((item) => [item.id, item.x, item.y, item.w, item.h])).toEqual([
+      ["inside", 20, 50, 80, 50],
+      ["crossing", 0, 0, 40, 40],
+    ]);
+    expect(result.regions.map((entry) => [entry.id, entry.x, entry.y, entry.w, entry.h])).toEqual([
+      ["r-inside", 20, 50, 80, 50],
+    ]);
+    expect(result.translations.map((entry) => entry.id)).toEqual(["t-in"]);
+    expect(result.removedItemIds).toEqual(["outside"]);
+    expect(result.removedRegionIds).toEqual(["r-outside"]);
+  });
+
+  it("keeps untouched arrays when the crop is the whole document", () => {
+    const items: Item[] = [text("a", 200, 50)];
+    const regions = [region("r1", 200, 50)];
+    const translations = [translation("t1", "r1")];
+    const result = remapContentAfterRegionCrop(items, regions, translations, {
+      x: 0,
+      y: 0,
+      w: 1000,
+      h: 1000,
     });
     expect(result.items[0]).toBe(items[0]);
     expect(result.regions[0]).toBe(regions[0]);

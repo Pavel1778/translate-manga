@@ -11,6 +11,13 @@ export interface VerticalCropSpec {
   band?: { y0: number; y1: number };
 }
 
+export interface RegionCropSpec {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface RemappedContent {
   items: Item[];
   regions: OcrRegion[];
@@ -50,6 +57,89 @@ export function remapVerticalSpan(
   end = Math.min(end, contentBottom);
   if (end <= start) return null;
   return { y: start - contentTop, h: end - start };
+}
+
+/**
+ * Maps a document rectangle into a whole-strip crop, clipping to the kept
+ * region. Returns null when the rectangle falls completely outside.
+ */
+export function remapRegionRect(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  spec: RegionCropSpec
+): { x: number; y: number; w: number; h: number } | null {
+  const left = Math.max(x, spec.x);
+  const top = Math.max(y, spec.y);
+  const right = Math.min(x + w, spec.x + spec.w);
+  const bottom = Math.min(y + h, spec.y + spec.h);
+  if (right <= left || bottom <= top) return null;
+  return { x: left - spec.x, y: top - spec.y, w: right - left, h: bottom - top };
+}
+
+/**
+ * Remaps vector content after a whole-strip crop (any rectangle, any size).
+ * Blocks and OCR regions shift by the crop origin and are clipped to the kept
+ * area; anything fully outside disappears together with its translation.
+ */
+export function remapContentAfterRegionCrop(
+  items: Item[],
+  regions: OcrRegion[],
+  translations: TranslationItem[],
+  spec: RegionCropSpec
+): RemappedContent {
+  const removedItemIds: string[] = [];
+  const nextItems: Item[] = [];
+  for (const item of items) {
+    const mapped = remapRegionRect(item.x, item.y, item.w, item.h, spec);
+    if (!mapped) {
+      removedItemIds.push(item.id);
+      continue;
+    }
+    nextItems.push(
+      mapped.x === item.x &&
+        mapped.y === item.y &&
+        mapped.w === item.w &&
+        mapped.h === item.h
+        ? item
+        : { ...item, ...mapped }
+    );
+  }
+
+  const removedRegionIds: string[] = [];
+  const nextRegions: OcrRegion[] = [];
+  for (const region of regions) {
+    const mapped = remapRegionRect(region.x, region.y, region.w, region.h, spec);
+    if (!mapped) {
+      removedRegionIds.push(region.id);
+      continue;
+    }
+    nextRegions.push(
+      mapped.x === region.x &&
+        mapped.y === region.y &&
+        mapped.w === region.w &&
+        mapped.h === region.h
+        ? region
+        : { ...region, ...mapped }
+    );
+  }
+
+  const removedRegions = new Set(removedRegionIds);
+  const removedItems = new Set(removedItemIds);
+  const nextTranslations = translations.filter(
+    (translation) =>
+      (!translation.regionId || !removedRegions.has(translation.regionId)) &&
+      (!translation.itemId || !removedItems.has(translation.itemId))
+  );
+
+  return {
+    items: nextItems,
+    regions: nextRegions,
+    translations: nextTranslations,
+    removedItemIds,
+    removedRegionIds,
+  };
 }
 
 export function remapContentAfterVerticalCrop(
