@@ -20,6 +20,7 @@ interface Props {
   cropAspect: number;
   setCropAspect: (value: number) => void;
   onApplySelectionCrop: () => void;
+  onApplyStripCrop: () => void;
   onDeleteSelection: () => void;
   onClearSelection?: () => void;
   onSplit: (orientation: "horizontal" | "vertical", position: number, gap: number) => void;
@@ -114,6 +115,7 @@ export default function PageOpsPanel({
   cropAspect,
   setCropAspect,
   onApplySelectionCrop,
+  onApplyStripCrop,
   onDeleteSelection,
   onClearSelection,
   onSplit,
@@ -205,7 +207,7 @@ export default function PageOpsPanel({
             className="btn btn-primary h-7 flex-1 text-[10px]"
             disabled={!cropRect || busy}
             onClick={onApplySelectionCrop}
-            title="Оставить только выделенную область активной страницы"
+            title="Оставить выделенное: внутри страницы — обрезать страницу, через страницы — обрезать ленту"
           >
             Оставить выделенное
           </button>
@@ -218,6 +220,14 @@ export default function PageOpsPanel({
             Удалить выделенное
           </button>
         </div>
+        <button
+          className="btn h-6 w-full text-[10px]"
+          disabled={!cropRect || busy}
+          onClick={onApplyStripCrop}
+          title="Обрезать всю ленту по выделению: всё вне рамки удаляется, размер и место — любые"
+        >
+          Обрезать ленту (удалить остальное)
+        </button>
         <button
           className="btn h-6 w-full text-[10px]"
           onClick={() => {

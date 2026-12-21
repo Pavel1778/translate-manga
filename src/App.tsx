@@ -151,6 +151,7 @@ import {
 } from "./lib/textPresets";
 import { buildProjectMeta } from "./lib/projectMeta";
 import {
+  remapContentAfterRegionCrop,
   remapContentAfterVerticalCrop,
   type VerticalCropSpec,
 } from "./lib/contentShift";
@@ -159,7 +160,12 @@ import {
   redoHistoryState,
   undoHistoryState,
 } from "./lib/history";
-import { coversWholePage, cropTargetForRect, shouldResetSelectionOnPageChange } from "./lib/pageCrop";
+import {
+  coversWholePage,
+  cropPlanForRect,
+  cropTargetForRect,
+  shouldResetSelectionOnPageChange,
+} from "./lib/pageCrop";
 import { pageIndexAtViewportCenter } from "./lib/pageViewport";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
 import { shouldCoalesce } from "./lib/historyCoalesce";
@@ -764,18 +770,19 @@ function EditorApp() {
     localStorage.setItem(AGENT_KEY, agentMode ? "1" : "0");
   }, [agentMode]);
 
-  // A selection drawn on one page must never be reused on another: after the
-  // active page changes, drop the stale crop/OCR rectangle and split preview so
-  // "Crop"/"Recognise" cannot apply page A's coordinates to page B. The active
-  // tool and any recognised text are left intact — only the rectangle is stale.
+  // OCR is page-local, so a rectangle drawn on one page must not be applied to
+  // another after the active page changes. Crop/rect rectangles are
+  // document-space and may span pages on purpose, so they are kept.
   const prevPageForSelectionRef = useRef(activePage);
   useEffect(() => {
     if (!shouldResetSelectionOnPageChange(prevPageForSelectionRef.current, activePage)) return;
     prevPageForSelectionRef.current = activePage;
-    setCropRect(null);
+    if (tool === "ocr") {
+      setCropRect(null);
+    }
     setSplitPreview(null);
     setMode("idle");
-  }, [activePage]);
+  }, [activePage, tool]);
 
   // Keyboard scrolling (Home/End/PageUp/PageDown) moves the canvas without
   // touching `activePage`; page-local tools would then act on the old page.
@@ -2043,32 +2050,118 @@ function EditorApp() {
   }, [cropRect]);
 
   /**
-   * Crop the page the rectangle sits on. The rectangle is a document-space
-   * selection, so it is mapped to page-local coordinates first; cropping the
-   * whole strip (the old behaviour) deleted every other page of the chapter.
+   * Crop the whole strip to the rectangle (any size, anywhere). Vector content
+   * and OCR regions shift by the crop origin; anything outside is dropped with
+   * its translation. This is the "crop wherever I want" path.
    */
-  const applyCropRect = useCallback(
-    (rect: Selection, label: string) => {
-      const target = cropTargetForRect(pages, activePageRef.current, rect);
-      if (!target) {
-        notify("Не удалось определить страницу для обрезки");
-        return;
+  const applyRegionCrop = useCallback(
+    async (rect: Selection, label: string) => {
+      if (!docRef.current) return;
+      const spec = {
+        x: Math.max(0, Math.round(rect.x)),
+        y: Math.max(0, Math.round(rect.y)),
+        w: Math.max(1, Math.round(rect.w)),
+        h: Math.max(1, Math.round(rect.h)),
+      };
+      const beforeItems = itemsRef.current;
+      const beforeGroups = groupsRef.current;
+      const beforeRegions = ocrRegionsRef.current;
+      const beforeTranslations = translationsRef.current;
+      setBusy(`${label}…`);
+      try {
+        const info = await api.cropRegion(spec.x, spec.y, spec.w, spec.h);
+        const remapped = remapContentAfterRegionCrop(
+          beforeItems,
+          beforeRegions,
+          beforeTranslations,
+          spec
+        );
+        const pagesInfo = info.pages_info ?? [];
+        const regions = remapped.regions.map((region) => {
+          const index = pagesInfo.findIndex(
+            (page) => region.y >= page.y && region.y < page.y + page.height
+          );
+          return index >= 0 && index !== region.pageIndex
+            ? { ...region, pageIndex: index }
+            : region;
+        });
+        applyDocInfo(info);
+        const nextGroups = pruneGroups(beforeGroups, remapped.items);
+        pushHistory({
+          type: "raster-vector",
+          label,
+          before: beforeItems,
+          after: remapped.items,
+          beforeGroups,
+          afterGroups: nextGroups,
+          beforeOcr: beforeRegions,
+          afterOcr: regions,
+          beforeTranslations,
+          afterTranslations: remapped.translations,
+        });
+        itemsRef.current = remapped.items;
+        setItems(remapped.items);
+        groupsRef.current = nextGroups;
+        setGroups(nextGroups);
+        ocrRegionsRef.current = regions;
+        setOcrRegions(regions);
+        translationsRef.current = remapped.translations;
+        setTranslations(remapped.translations);
+        setDirty(true);
+        const removed =
+          remapped.removedItemIds.length || remapped.removedRegionIds.length
+            ? ` Удалено блоков: ${remapped.removedItemIds.length}, OCR-регионов: ${remapped.removedRegionIds.length}.`
+            : "";
+        notify(`${label}: готово. ${info.width}×${info.height} px.${removed}`);
+      } catch (error) {
+        notify(`${label}: ${String(error)}`);
+      } finally {
+        setBusy(null);
       }
-      void runPageOp(label, () =>
-        api.cropPage(target.pageIndex, target.x, target.y, target.w, target.h)
-      );
     },
-    [notify, pages, runPageOp]
+    [applyDocInfo, notify, pushHistory]
   );
 
+  /**
+   * "Keep the selection". Stays page-local while the rectangle is inside one
+   * page (the rest of the chapter survives); once it crosses a page seam it
+   * crops the whole strip instead of silently limiting the user to one page.
+   */
   const applySelectionCrop = useCallback(() => {
     const rect = activeCropRect();
     if (!rect) {
       notify("Сначала выделите область прямоугольником (R)");
       return;
     }
-    applyCropRect(rect, "Обрезка выделения");
-  }, [activeCropRect, applyCropRect, notify]);
+    const plan = cropPlanForRect(pages, activePageRef.current, rect);
+    if (!plan) {
+      notify("Не удалось определить область для обрезки");
+      return;
+    }
+    if (plan.mode === "page") {
+      void runPageOp("Обрезка выделения", () =>
+        api.cropPage(
+          plan.target.pageIndex,
+          plan.target.x,
+          plan.target.y,
+          plan.target.w,
+          plan.target.h
+        )
+      );
+      return;
+    }
+    void applyRegionCrop(plan.rect, "Обрезка ленты по выделению");
+  }, [activeCropRect, applyRegionCrop, notify, pages, runPageOp]);
+
+  /** Explicit whole-strip crop, even when the rectangle fits inside one page. */
+  const applyStripCrop = useCallback(() => {
+    const rect = activeCropRect();
+    if (!rect) {
+      notify("Сначала выделите область прямоугольником (R)");
+      return;
+    }
+    void applyRegionCrop(rect, "Обрезка ленты по выделению");
+  }, [activeCropRect, applyRegionCrop, notify]);
 
   /** Crop mode B: delete the selected rectangle, keep everything around it. */
   const applyDeleteSelection = useCallback(() => {
@@ -5118,7 +5211,10 @@ function EditorApp() {
     switch (target) {
       case "crop":
         return [
-          menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, {
+          menuEntry("Оставить выделенное", applySelectionCrop, {
+            disabled: !hasDoc,
+          }),
+          menuEntry("Обрезать ленту по выделению (удалить остальное)", applyStripCrop, {
             disabled: !hasDoc,
           }),
           menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, {
@@ -5383,7 +5479,8 @@ function EditorApp() {
           shortcut: "C",
           disabled: !hasDoc,
         }),
-        menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Оставить выделенное", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Обрезать ленту по выделению", applyStripCrop, { disabled: !hasDoc }),
         menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, { disabled: !hasDoc }),
         separator,
         menuEntry("Удалить пустые поля страницы", () => transformActivePage("trim"), {
@@ -6064,6 +6161,7 @@ function EditorApp() {
                         cropAspect={cropAspect}
                         setCropAspect={setCropAspect}
                         onApplySelectionCrop={applySelectionCrop}
+                        onApplyStripCrop={applyStripCrop}
                         onDeleteSelection={applyDeleteSelection}
                         onClearSelection={() => {
                           setCropRect(null);
@@ -6372,7 +6470,8 @@ function EditorApp() {
                 ]
               : []),
             menuEntry("Создать текст здесь", () => createTextAt(contextMenu.x, contextMenu.y)),
-            menuEntry("Оставить выделенное (обрезать страницу)", applySelectionCrop),
+            menuEntry("Оставить выделенное", applySelectionCrop),
+            menuEntry("Обрезать ленту по выделению", applyStripCrop),
             menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection),
             menuEntry("Вписать по ширине", () => canvasRef.current?.fitWidth()),
           ]}
