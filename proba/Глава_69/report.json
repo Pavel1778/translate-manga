@@ -1,0 +1,1971 @@
+{
+  "cleaning": {
+    "cleaned": 47,
+    "elapsedMs": 26186,
+    "regions": 47
+  },
+  "elapsedMs": 361522,
+  "exports": {
+    "mobile": {
+      "cuts": 83,
+      "elapsedMs": 24208,
+      "files": 82,
+      "zip": "/tmp/proba_out/exports/mobile/Глава 69 mobile.zip"
+    },
+    "original": {
+      "cuts": 83,
+      "elapsedMs": 7959,
+      "files": 82,
+      "zip": "/tmp/proba_out/exports/original/Глава 69 original.zip"
+    },
+    "translated": {
+      "cuts": 83,
+      "elapsedMs": 9675,
+      "files": 82,
+      "zip": "/tmp/proba_out/exports/translated/Глава 69 translated.zip"
+    },
+    "translated_cbz": {
+      "cuts": 83,
+      "elapsedMs": 9832,
+      "files": 82,
+      "zip": "/tmp/proba_out/exports/translated_cbz/Глава 69 translated_cbz.cbz"
+    },
+    "translated_long": {
+      "cuts": 2,
+      "elapsedMs": 22393,
+      "files": 1,
+      "zip": null
+    },
+    "translated_png": {
+      "cuts": 83,
+      "elapsedMs": 3964,
+      "files": 82,
+      "zip": null
+    }
+  },
+  "import": {
+    "elapsedMs": 6729,
+    "errors": [],
+    "height": 41240,
+    "pages": 82,
+    "pagesInfo": [
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 862,
+        "index": 0,
+        "name": "001.jpg",
+        "path": "/tmp/proba_src/Глава_69/001.jpg",
+        "width": 800,
+        "y": 0
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 550,
+        "index": 1,
+        "name": "002.jpg",
+        "path": "/tmp/proba_src/Глава_69/002.jpg",
+        "width": 800,
+        "y": 862
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 508,
+        "index": 2,
+        "name": "003.jpg",
+        "path": "/tmp/proba_src/Глава_69/003.jpg",
+        "width": 800,
+        "y": 1412
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 3,
+        "name": "004.jpg",
+        "path": "/tmp/proba_src/Глава_69/004.jpg",
+        "width": 800,
+        "y": 1920
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 4,
+        "name": "005.jpg",
+        "path": "/tmp/proba_src/Глава_69/005.jpg",
+        "width": 800,
+        "y": 2407
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 5,
+        "name": "006.jpg",
+        "path": "/tmp/proba_src/Глава_69/006.jpg",
+        "width": 800,
+        "y": 2894
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 6,
+        "name": "007.jpg",
+        "path": "/tmp/proba_src/Глава_69/007.jpg",
+        "width": 800,
+        "y": 3381
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 485,
+        "index": 7,
+        "name": "008.jpg",
+        "path": "/tmp/proba_src/Глава_69/008.jpg",
+        "width": 800,
+        "y": 3868
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 8,
+        "name": "009.jpg",
+        "path": "/tmp/proba_src/Глава_69/009.jpg",
+        "width": 800,
+        "y": 4353
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 9,
+        "name": "010.jpg",
+        "path": "/tmp/proba_src/Глава_69/010.jpg",
+        "width": 800,
+        "y": 4840
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 10,
+        "name": "011.jpg",
+        "path": "/tmp/proba_src/Глава_69/011.jpg",
+        "width": 800,
+        "y": 5327
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 11,
+        "name": "012.jpg",
+        "path": "/tmp/proba_src/Глава_69/012.jpg",
+        "width": 800,
+        "y": 5814
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 12,
+        "name": "013.jpg",
+        "path": "/tmp/proba_src/Глава_69/013.jpg",
+        "width": 800,
+        "y": 6301
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 13,
+        "name": "014.jpg",
+        "path": "/tmp/proba_src/Глава_69/014.jpg",
+        "width": 800,
+        "y": 6788
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 14,
+        "name": "015.jpg",
+        "path": "/tmp/proba_src/Глава_69/015.jpg",
+        "width": 800,
+        "y": 7275
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 15,
+        "name": "016.jpg",
+        "path": "/tmp/proba_src/Глава_69/016.jpg",
+        "width": 800,
+        "y": 7762
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 530,
+        "index": 16,
+        "name": "017.jpg",
+        "path": "/tmp/proba_src/Глава_69/017.jpg",
+        "width": 800,
+        "y": 8249
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 17,
+        "name": "018.jpg",
+        "path": "/tmp/proba_src/Глава_69/018.jpg",
+        "width": 800,
+        "y": 8779
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 18,
+        "name": "019.jpg",
+        "path": "/tmp/proba_src/Глава_69/019.jpg",
+        "width": 800,
+        "y": 9266
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 19,
+        "name": "020.jpg",
+        "path": "/tmp/proba_src/Глава_69/020.jpg",
+        "width": 800,
+        "y": 9753
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 20,
+        "name": "021.jpg",
+        "path": "/tmp/proba_src/Глава_69/021.jpg",
+        "width": 800,
+        "y": 10240
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 21,
+        "name": "022.jpg",
+        "path": "/tmp/proba_src/Глава_69/022.jpg",
+        "width": 800,
+        "y": 10727
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 22,
+        "name": "023.jpg",
+        "path": "/tmp/proba_src/Глава_69/023.jpg",
+        "width": 800,
+        "y": 11214
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 23,
+        "name": "024.jpg",
+        "path": "/tmp/proba_src/Глава_69/024.jpg",
+        "width": 800,
+        "y": 11701
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 24,
+        "name": "025.jpg",
+        "path": "/tmp/proba_src/Глава_69/025.jpg",
+        "width": 800,
+        "y": 12188
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 25,
+        "name": "026.jpg",
+        "path": "/tmp/proba_src/Глава_69/026.jpg",
+        "width": 800,
+        "y": 12675
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 456,
+        "index": 26,
+        "name": "027.jpg",
+        "path": "/tmp/proba_src/Глава_69/027.jpg",
+        "width": 800,
+        "y": 13162
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 27,
+        "name": "028.jpg",
+        "path": "/tmp/proba_src/Глава_69/028.jpg",
+        "width": 800,
+        "y": 13618
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 28,
+        "name": "029.jpg",
+        "path": "/tmp/proba_src/Глава_69/029.jpg",
+        "width": 800,
+        "y": 14105
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 29,
+        "name": "030.jpg",
+        "path": "/tmp/proba_src/Глава_69/030.jpg",
+        "width": 800,
+        "y": 14592
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 30,
+        "name": "031.jpg",
+        "path": "/tmp/proba_src/Глава_69/031.jpg",
+        "width": 800,
+        "y": 15079
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 31,
+        "name": "032.jpg",
+        "path": "/tmp/proba_src/Глава_69/032.jpg",
+        "width": 800,
+        "y": 15566
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 32,
+        "name": "033.jpg",
+        "path": "/tmp/proba_src/Глава_69/033.jpg",
+        "width": 800,
+        "y": 16053
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 33,
+        "name": "034.jpg",
+        "path": "/tmp/proba_src/Глава_69/034.jpg",
+        "width": 800,
+        "y": 16540
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 34,
+        "name": "035.jpg",
+        "path": "/tmp/proba_src/Глава_69/035.jpg",
+        "width": 800,
+        "y": 17027
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 35,
+        "name": "036.jpg",
+        "path": "/tmp/proba_src/Глава_69/036.jpg",
+        "width": 800,
+        "y": 17514
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 36,
+        "name": "037.jpg",
+        "path": "/tmp/proba_src/Глава_69/037.jpg",
+        "width": 800,
+        "y": 18001
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 37,
+        "name": "038.jpg",
+        "path": "/tmp/proba_src/Глава_69/038.jpg",
+        "width": 800,
+        "y": 18488
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 38,
+        "name": "039.jpg",
+        "path": "/tmp/proba_src/Глава_69/039.jpg",
+        "width": 800,
+        "y": 18975
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 39,
+        "name": "040.jpg",
+        "path": "/tmp/proba_src/Глава_69/040.jpg",
+        "width": 800,
+        "y": 19462
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 40,
+        "name": "041.jpg",
+        "path": "/tmp/proba_src/Глава_69/041.jpg",
+        "width": 800,
+        "y": 19949
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 41,
+        "name": "042.jpg",
+        "path": "/tmp/proba_src/Глава_69/042.jpg",
+        "width": 800,
+        "y": 20436
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 42,
+        "name": "043.jpg",
+        "path": "/tmp/proba_src/Глава_69/043.jpg",
+        "width": 800,
+        "y": 20923
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 769,
+        "index": 43,
+        "name": "044.jpg",
+        "path": "/tmp/proba_src/Глава_69/044.jpg",
+        "width": 800,
+        "y": 21410
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 44,
+        "name": "045.jpg",
+        "path": "/tmp/proba_src/Глава_69/045.jpg",
+        "width": 800,
+        "y": 22179
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 45,
+        "name": "046.jpg",
+        "path": "/tmp/proba_src/Глава_69/046.jpg",
+        "width": 800,
+        "y": 22666
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 46,
+        "name": "047.jpg",
+        "path": "/tmp/proba_src/Глава_69/047.jpg",
+        "width": 800,
+        "y": 23153
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 769,
+        "index": 47,
+        "name": "048.jpg",
+        "path": "/tmp/proba_src/Глава_69/048.jpg",
+        "width": 800,
+        "y": 23640
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 48,
+        "name": "049.jpg",
+        "path": "/tmp/proba_src/Глава_69/049.jpg",
+        "width": 800,
+        "y": 24409
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 49,
+        "name": "050.jpg",
+        "path": "/tmp/proba_src/Глава_69/050.jpg",
+        "width": 800,
+        "y": 24896
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 50,
+        "name": "051.jpg",
+        "path": "/tmp/proba_src/Глава_69/051.jpg",
+        "width": 800,
+        "y": 25383
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 51,
+        "name": "052.jpg",
+        "path": "/tmp/proba_src/Глава_69/052.jpg",
+        "width": 800,
+        "y": 25870
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 52,
+        "name": "053.jpg",
+        "path": "/tmp/proba_src/Глава_69/053.jpg",
+        "width": 800,
+        "y": 26357
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 53,
+        "name": "054.jpg",
+        "path": "/tmp/proba_src/Глава_69/054.jpg",
+        "width": 800,
+        "y": 26844
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 54,
+        "name": "055.jpg",
+        "path": "/tmp/proba_src/Глава_69/055.jpg",
+        "width": 800,
+        "y": 27331
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 55,
+        "name": "056.jpg",
+        "path": "/tmp/proba_src/Глава_69/056.jpg",
+        "width": 800,
+        "y": 27818
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 460,
+        "index": 56,
+        "name": "057.jpg",
+        "path": "/tmp/proba_src/Глава_69/057.jpg",
+        "width": 800,
+        "y": 28305
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 57,
+        "name": "058.jpg",
+        "path": "/tmp/proba_src/Глава_69/058.jpg",
+        "width": 800,
+        "y": 28765
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 58,
+        "name": "059.jpg",
+        "path": "/tmp/proba_src/Глава_69/059.jpg",
+        "width": 800,
+        "y": 29252
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 59,
+        "name": "060.jpg",
+        "path": "/tmp/proba_src/Глава_69/060.jpg",
+        "width": 800,
+        "y": 29739
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 60,
+        "name": "061.jpg",
+        "path": "/tmp/proba_src/Глава_69/061.jpg",
+        "width": 800,
+        "y": 30226
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 61,
+        "name": "062.jpg",
+        "path": "/tmp/proba_src/Глава_69/062.jpg",
+        "width": 800,
+        "y": 30713
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 62,
+        "name": "063.jpg",
+        "path": "/tmp/proba_src/Глава_69/063.jpg",
+        "width": 800,
+        "y": 31200
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 460,
+        "index": 63,
+        "name": "064.jpg",
+        "path": "/tmp/proba_src/Глава_69/064.jpg",
+        "width": 800,
+        "y": 31687
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 64,
+        "name": "065.jpg",
+        "path": "/tmp/proba_src/Глава_69/065.jpg",
+        "width": 800,
+        "y": 32147
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 65,
+        "name": "066.jpg",
+        "path": "/tmp/proba_src/Глава_69/066.jpg",
+        "width": 800,
+        "y": 32634
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 66,
+        "name": "067.jpg",
+        "path": "/tmp/proba_src/Глава_69/067.jpg",
+        "width": 800,
+        "y": 33121
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 67,
+        "name": "068.jpg",
+        "path": "/tmp/proba_src/Глава_69/068.jpg",
+        "width": 800,
+        "y": 33608
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 68,
+        "name": "069.jpg",
+        "path": "/tmp/proba_src/Глава_69/069.jpg",
+        "width": 800,
+        "y": 34095
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 69,
+        "name": "070.jpg",
+        "path": "/tmp/proba_src/Глава_69/070.jpg",
+        "width": 800,
+        "y": 34582
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 70,
+        "name": "071.jpg",
+        "path": "/tmp/proba_src/Глава_69/071.jpg",
+        "width": 800,
+        "y": 35069
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 71,
+        "name": "072.jpg",
+        "path": "/tmp/proba_src/Глава_69/072.jpg",
+        "width": 800,
+        "y": 35556
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 72,
+        "name": "073.jpg",
+        "path": "/tmp/proba_src/Глава_69/073.jpg",
+        "width": 800,
+        "y": 36043
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 73,
+        "name": "074.jpg",
+        "path": "/tmp/proba_src/Глава_69/074.jpg",
+        "width": 800,
+        "y": 36530
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 74,
+        "name": "075.jpg",
+        "path": "/tmp/proba_src/Глава_69/075.jpg",
+        "width": 800,
+        "y": 37017
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 75,
+        "name": "076.jpg",
+        "path": "/tmp/proba_src/Глава_69/076.jpg",
+        "width": 800,
+        "y": 37504
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 76,
+        "name": "077.jpg",
+        "path": "/tmp/proba_src/Глава_69/077.jpg",
+        "width": 800,
+        "y": 37991
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 77,
+        "name": "078.jpg",
+        "path": "/tmp/proba_src/Глава_69/078.jpg",
+        "width": 800,
+        "y": 38478
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 78,
+        "name": "079.jpg",
+        "path": "/tmp/proba_src/Глава_69/079.jpg",
+        "width": 800,
+        "y": 38965
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 79,
+        "name": "080.jpg",
+        "path": "/tmp/proba_src/Глава_69/080.jpg",
+        "width": 800,
+        "y": 39452
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 80,
+        "name": "081.jpg",
+        "path": "/tmp/proba_src/Глава_69/081.jpg",
+        "width": 800,
+        "y": 39939
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 814,
+        "index": 81,
+        "name": "082.jpg",
+        "path": "/tmp/proba_src/Глава_69/082.jpg",
+        "width": 800,
+        "y": 40426
+      }
+    ],
+    "warnings": [
+      "001.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "002.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "003.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "004.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "005.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "006.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "007.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "008.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "009.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "010.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "011.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "012.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "013.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "014.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "015.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "016.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "017.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "018.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "019.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "020.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "021.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "022.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "023.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "024.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "025.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "026.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "027.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "028.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "029.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "030.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "031.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "032.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "033.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "034.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "035.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "036.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "037.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "038.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "039.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "040.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "041.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "042.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "043.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "044.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "045.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "046.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "047.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "048.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "049.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "050.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "051.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "052.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "053.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "054.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "055.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "056.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "057.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "058.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "059.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "060.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "061.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "062.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "063.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "064.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "065.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "066.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "067.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "068.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "069.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "070.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "071.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "072.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "073.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "074.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "075.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "076.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "077.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "078.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "079.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "080.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "081.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "082.jpg: реальный формат WebP, расширение .jpg не совпадает"
+    ],
+    "width": 800
+  },
+  "ocr": {
+    "elapsedMs": 201390,
+    "pages": 82,
+    "perPage": [
+      {
+        "elapsedMs": 3189,
+        "kept": 0,
+        "page": 1,
+        "raw": 2,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3696,
+        "kept": 0,
+        "page": 2,
+        "raw": 2,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1241,
+        "kept": 0,
+        "page": 3,
+        "raw": 4,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2568,
+        "kept": 1,
+        "page": 4,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 77.974609375,
+            "h": 53.0,
+            "text": "| 头",
+            "w": 58.0,
+            "x": 326.0,
+            "y": 2354.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3021,
+        "kept": 1,
+        "page": 5,
+        "raw": 2,
+        "regions": [
+          {
+            "confidence": 45.3966178894043,
+            "h": 209.0,
+            "text": "多一上",
+            "w": 218.0,
+            "x": 84.0,
+            "y": 2485.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1826,
+        "kept": 1,
+        "page": 6,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 82.7650375366211,
+            "h": 144.0,
+            "text": "有没有、 _ 4",
+            "w": 590.0,
+            "x": 114.0,
+            "y": 3156.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 4491,
+        "kept": 1,
+        "page": 7,
+        "raw": 10,
+        "regions": [
+          {
+            "confidence": 45.75526428222656,
+            "h": 121.0,
+            "text": "六全区",
+            "w": 101.0,
+            "x": 315.0,
+            "y": 3636.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3463,
+        "kept": 1,
+        "page": 8,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 57.49501037597656,
+            "h": 37.0,
+            "text": "的 ii",
+            "w": 45.0,
+            "x": 491.0,
+            "y": 3892.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2232,
+        "kept": 0,
+        "page": 9,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1781,
+        "kept": 1,
+        "page": 10,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 84.45109558105469,
+            "h": 103.0,
+            "text": "-有多谢你了。",
+            "w": 613.0,
+            "x": 134.0,
+            "y": 5123.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1758,
+        "kept": 1,
+        "page": 11,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 92.47793579101562,
+            "h": 47.0,
+            "text": "还好吗 ?",
+            "w": 180.0,
+            "x": 228.0,
+            "y": 5538.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3249,
+        "kept": 0,
+        "page": 12,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2764,
+        "kept": 0,
+        "page": 13,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3245,
+        "kept": 0,
+        "page": 14,
+        "raw": 2,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1944,
+        "kept": 0,
+        "page": 15,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2402,
+        "kept": 0,
+        "page": 16,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2419,
+        "kept": 1,
+        "page": 17,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 87.98152923583984,
+            "h": 53.0,
+            "text": "多，",
+            "w": 63.0,
+            "x": 178.0,
+            "y": 8387.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2193,
+        "kept": 0,
+        "page": 18,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2281,
+        "kept": 0,
+        "page": 19,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2443,
+        "kept": 0,
+        "page": 20,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2136,
+        "kept": 0,
+        "page": 21,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 742,
+        "kept": 2,
+        "page": 22,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 90.53726196289062,
+            "h": 161.0,
+            "text": "他们不是这间店铺的老板吗 ?",
+            "w": 256.0,
+            "x": 230.0,
+            "y": 10926.0
+          },
+          {
+            "confidence": 49.41643524169922,
+            "h": 18.0,
+            "text": "LAW 一 [一上局",
+            "w": 299.0,
+            "x": 60.0,
+            "y": 11196.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2025,
+        "kept": 0,
+        "page": 23,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3185,
+        "kept": 0,
+        "page": 24,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3287,
+        "kept": 1,
+        "page": 25,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 91.19318389892578,
+            "h": 28.0,
+            "text": "一一",
+            "w": 63.0,
+            "x": 483.0,
+            "y": 12632.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2398,
+        "kept": 1,
+        "page": 26,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 80.40540313720703,
+            "h": 231.0,
+            "text": "人",
+            "w": 96.0,
+            "x": 473.0,
+            "y": 12931.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1020,
+        "kept": 1,
+        "page": 27,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 62.37071990966797,
+            "h": 166.0,
+            "text": "蒋城，我喜欢你，从来束不在乎什么身份啊。",
+            "w": 380.0,
+            "x": 106.0,
+            "y": 13245.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1462,
+        "kept": 1,
+        "page": 28,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 92.67398071289062,
+            "h": 172.0,
+            "text": "尔朋友伤的不\n轻，要不要送\n去医馆看看 ?",
+            "w": 309.0,
+            "x": 61.0,
+            "y": 13794.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2477,
+        "kept": 0,
+        "page": 29,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2753,
+        "kept": 0,
+        "page": 30,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1361,
+        "kept": 1,
+        "page": 31,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 81.05758666992188,
+            "h": 165.0,
+            "text": "薪城，我送你\n和你父母去看\n大夫吧。",
+            "w": 313.0,
+            "x": 167.0,
+            "y": 15320.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3079,
+        "kept": 1,
+        "page": 32,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 65.54631042480469,
+            "h": 148.0,
+            "text": "人",
+            "w": 44.0,
+            "x": 753.0,
+            "y": 15862.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2361,
+        "kept": 0,
+        "page": 33,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2797,
+        "kept": 1,
+        "page": 34,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 66.31858825683594,
+            "h": 175.0,
+            "text": "一和一一",
+            "w": 799.0,
+            "x": 0.0,
+            "y": 16617.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2483,
+        "kept": 0,
+        "page": 35,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2227,
+        "kept": 0,
+        "page": 36,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2480,
+        "kept": 0,
+        "page": 37,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1118,
+        "kept": 2,
+        "page": 38,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 89.92510986328125,
+            "h": 124.0,
+            "text": "多谢这位兄台出手相助。",
+            "w": 280.0,
+            "x": 336.0,
+            "y": 18518.0
+          },
+          {
+            "confidence": 63.407745361328125,
+            "h": 87.0,
+            "text": "上 |",
+            "w": 66.0,
+            "x": 48.0,
+            "y": 18888.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3234,
+        "kept": 0,
+        "page": 39,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3340,
+        "kept": 0,
+        "page": 40,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1928,
+        "kept": 1,
+        "page": 41,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 65.56024169921875,
+            "h": 487.0,
+            "text": "2 到\n在下沐文柏，\n是河转汰家六\n的 = 子。 / 让",
+            "w": 746.0,
+            "x": 54.0,
+            "y": 19949.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 968,
+        "kept": 1,
+        "page": 42,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 79.06727600097656,
+            "h": 102.0,
+            "text": "也是应该的。全 -2",
+            "w": 419.0,
+            "x": 221.0,
+            "y": 20595.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2949,
+        "kept": 0,
+        "page": 43,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2455,
+        "kept": 0,
+        "page": 44,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1904,
+        "kept": 1,
+        "page": 45,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 65.56024169921875,
+            "h": 487.0,
+            "text": "2 到\n在下沐文柏，\n是河转汰家六\n的 = 子。 / 让",
+            "w": 746.0,
+            "x": 54.0,
+            "y": 22179.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 974,
+        "kept": 1,
+        "page": 46,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 79.06727600097656,
+            "h": 102.0,
+            "text": "也是应该的。全 -2",
+            "w": 419.0,
+            "x": 221.0,
+            "y": 22825.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2897,
+        "kept": 0,
+        "page": 47,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2517,
+        "kept": 0,
+        "page": 48,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1481,
+        "kept": 1,
+        "page": 49,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 83.76327514648438,
+            "h": 383.0,
+            "text": "这两位就是我\n的父母。\n多",
+            "w": 612.0,
+            "x": 92.0,
+            "y": 24513.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3376,
+        "kept": 1,
+        "page": 50,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 47.403785705566406,
+            "h": 65.0,
+            "text": "人",
+            "w": 39.0,
+            "x": 104.0,
+            "y": 25033.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2115,
+        "kept": 0,
+        "page": 51,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2680,
+        "kept": 1,
+        "page": 52,
+        "raw": 3,
+        "regions": [
+          {
+            "confidence": 49.782958984375,
+            "h": 28.0,
+            "text": "温肆",
+            "w": 94.0,
+            "x": 211.0,
+            "y": 25907.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3162,
+        "kept": 1,
+        "page": 53,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 96.49222564697266,
+            "h": 84.0,
+            "text": "生气了",
+            "w": 154.0,
+            "x": 132.0,
+            "y": 26357.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3381,
+        "kept": 1,
+        "page": 54,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 92.44598388671875,
+            "h": 48.0,
+            "text": "医馆吧。",
+            "w": 171.0,
+            "x": 282.0,
+            "y": 26863.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3106,
+        "kept": 1,
+        "page": 55,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 76.11888122558594,
+            "h": 53.0,
+            "text": "\\ | 忆 |",
+            "w": 193.0,
+            "x": 530.0,
+            "y": 27344.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2240,
+        "kept": 2,
+        "page": 56,
+        "raw": 2,
+        "regions": [
+          {
+            "confidence": 63.42778778076172,
+            "h": 15.0,
+            "text": "六",
+            "w": 83.0,
+            "x": 64.0,
+            "y": 28170.0
+          },
+          {
+            "confidence": 45.29655075073242,
+            "h": 58.0,
+            "text": "人",
+            "w": 184.0,
+            "x": 84.0,
+            "y": 28247.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2972,
+        "kept": 0,
+        "page": 57,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2815,
+        "kept": 1,
+        "page": 58,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 58.47837448120117,
+            "h": 453.0,
+            "text": "下",
+            "w": 559.0,
+            "x": 0.0,
+            "y": 28799.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3150,
+        "kept": 0,
+        "page": 59,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2990,
+        "kept": 0,
+        "page": 60,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3454,
+        "kept": 1,
+        "page": 61,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 54.718875885009766,
+            "h": 104.0,
+            "text": "和",
+            "w": 60.0,
+            "x": 448.0,
+            "y": 30462.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 669,
+        "kept": 1,
+        "page": 62,
+        "raw": 2,
+        "regions": [
+          {
+            "confidence": 73.84548950195312,
+            "h": 125.0,
+            "text": "沐公子不亏出大户真是",
+            "w": 313.0,
+            "x": 76.0,
+            "y": 30878.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3321,
+        "kept": 0,
+        "page": 63,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2632,
+        "kept": 0,
+        "page": 64,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2886,
+        "kept": 1,
+        "page": 65,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 67.12837219238281,
+            "h": 55.0,
+            "text": "-一 C",
+            "w": 187.0,
+            "x": 478.0,
+            "y": 32527.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1729,
+        "kept": 1,
+        "page": 66,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 96.51325225830078,
+            "h": 103.0,
+            "text": "两位真是",
+            "w": 203.0,
+            "x": 102.0,
+            "y": 32653.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2627,
+        "kept": 0,
+        "page": 67,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 3234,
+        "kept": 1,
+        "page": 68,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 48.494293212890625,
+            "h": 24.0,
+            "text": "下",
+            "w": 15.0,
+            "x": 357.0,
+            "y": 33894.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2165,
+        "kept": 0,
+        "page": 69,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2694,
+        "kept": 0,
+        "page": 70,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2975,
+        "kept": 0,
+        "page": 71,
+        "raw": 1,
+        "regions": []
+      },
+      {
+        "elapsedMs": 1187,
+        "kept": 1,
+        "page": 72,
+        "raw": 3,
+        "regions": [
+          {
+            "confidence": 89.68276977539062,
+            "h": 186.0,
+            "text": "实不相瞒，我们两家父母都有结亲的打算。",
+            "w": 335.0,
+            "x": 55.0,
+            "y": 35797.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2646,
+        "kept": 0,
+        "page": 73,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2086,
+        "kept": 1,
+        "page": 74,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 77.80066680908203,
+            "h": 293.0,
+            "text": "7 只是凑小 4 A\\\n还在上学，\n这种事也只\n能放一放。",
+            "w": 335.0,
+            "x": 465.0,
+            "y": 36530.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2959,
+        "kept": 2,
+        "page": 75,
+        "raw": 4,
+        "regions": [
+          {
+            "confidence": 55.84370040893555,
+            "h": 479.0,
+            "text": "人\n人| 天的",
+            "w": 354.0,
+            "x": 33.0,
+            "y": 37025.0
+          },
+          {
+            "confidence": 61.97502899169922,
+            "h": 36.0,
+            "text": "机",
+            "w": 46.0,
+            "x": 602.0,
+            "y": 37468.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 745,
+        "kept": 1,
+        "page": 76,
+        "raw": 3,
+        "regions": [
+          {
+            "confidence": 89.79931640625,
+            "h": 190.0,
+            "text": "吓坏了，蒋公子要不要跟我一起去外面看看她 ?",
+            "w": 415.0,
+            "x": 236.0,
+            "y": 37504.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 3130,
+        "kept": 2,
+        "page": 77,
+        "raw": 2,
+        "regions": [
+          {
+            "confidence": 48.78877639770508,
+            "h": 113.0,
+            "text": "全",
+            "w": 245.0,
+            "x": 469.0,
+            "y": 37999.0
+          },
+          {
+            "confidence": 54.06494140625,
+            "h": 95.0,
+            "text": "人",
+            "w": 98.0,
+            "x": 665.0,
+            "y": 38212.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2960,
+        "kept": 1,
+        "page": 78,
+        "raw": 2,
+        "regions": [
+          {
+            "confidence": 85.76779174804688,
+            "h": 78.0,
+            "text": "4 人",
+            "w": 134.0,
+            "x": 397.0,
+            "y": 38887.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1507,
+        "kept": 1,
+        "page": 79,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 82.10015869140625,
+            "h": 187.0,
+            "text": "算了，蒋公子 \\\n今天也是伤得\n不轻。",
+            "w": 372.0,
+            "x": 422.0,
+            "y": 39264.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 1557,
+        "kept": 1,
+        "page": 80,
+        "raw": 1,
+        "regions": [
+          {
+            "confidence": 86.22660827636719,
+            "h": 134.0,
+            "text": "又怎么好再\n麻烦你呢。",
+            "w": 310.0,
+            "x": 320.0,
+            "y": 39665.0
+          }
+        ]
+      },
+      {
+        "elapsedMs": 2128,
+        "kept": 0,
+        "page": 81,
+        "raw": 0,
+        "regions": []
+      },
+      {
+        "elapsedMs": 2199,
+        "kept": 0,
+        "page": 82,
+        "raw": 1,
+        "regions": []
+      }
+    ],
+    "regions": 47
+  },
+  "project": {
+    "items": 47,
+    "path": "/tmp/proba_out/chapter69.zpsproj.zpproj",
+    "roundtripOk": true
+  },
+  "translation": {
+    "elapsedMs": 30328,
+    "errors": [],
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "regions": 47,
+    "translated": 47
+  }
+}
