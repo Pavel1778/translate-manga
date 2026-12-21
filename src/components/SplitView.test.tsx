@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocInfo, PageInfo } from "../types";
 import SplitView from "./SplitView";
@@ -79,6 +79,14 @@ const renderSplit = () =>
 const zoomOf = (id: string) =>
   Number(screen.getByTestId(id).getAttribute("data-zoom"));
 
+// The mount effect fits the page to the pane (sets x=20); interacting before it
+// settles makes the pan-sync assertions flaky in CI.
+const waitForFit = async () => {
+  await waitFor(() =>
+    expect(Number(screen.getByTestId("split-left").getAttribute("data-x"))).toBe(20)
+  );
+};
+
 describe("SplitView", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -96,24 +104,27 @@ describe("SplitView", () => {
     expect(screen.getByTestId("split-right").getAttribute("data-editable")).toBe("1");
   });
 
-  it("synchronizes zoom and pan by default", () => {
+  it("synchronizes zoom and pan by default", async () => {
     renderSplit();
+    await waitForFit();
     const before = zoomOf("split-left");
     fireEvent.click(screen.getByText("zoom-split-right"));
     expect(zoomOf("split-left")).toBeCloseTo(before * 2);
     expect(screen.getByTestId("split-left").getAttribute("data-x")).toBe("30");
   });
 
-  it("allows independent zoom when synchronization is disabled", () => {
+  it("allows independent zoom when synchronization is disabled", async () => {
     renderSplit();
+    await waitForFit();
     fireEvent.click(screen.getByTitle("Синхронный зум"));
     const before = zoomOf("split-left");
     fireEvent.click(screen.getByText("zoom-split-right"));
     expect(zoomOf("split-left")).toBeCloseTo(before);
   });
 
-  it("keeps the same world point aligned when only pan is synchronised", () => {
+  it("keeps the same world point aligned when only pan is synchronised", async () => {
     renderSplit();
+    await waitForFit();
     fireEvent.click(screen.getByTitle("Синхронный зум"));
     const leftZoom = zoomOf("split-left");
     fireEvent.click(screen.getByText("zoom-split-right"));
