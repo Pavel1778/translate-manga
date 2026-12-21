@@ -272,19 +272,37 @@ async fn parse_async(args: ParseArgs) -> Result<(), String> {
         )
     } else {
         let slug = args.slug.as_deref().unwrap_or_default();
-        let slug_url = parser::sites::slug_url(slug);
-        let session = parser::BrowserSession::open(&browser_options).await?;
-        let discovered = parser::discover(&session, &slug_url).await;
-        session.close().await;
-        let discovered = discovered?;
         let selector = parser::parse_selector(args.chapters.as_deref().unwrap_or("all"))?;
-        let available: Vec<u32> = discovered.iter().map(|chapter| chapter.number).collect();
-        let selected = parser::select_chapters(&selector, &available);
-        let selected_chapters: Vec<parser::ChapterInfo> = discovered
-            .into_iter()
-            .filter(|chapter| selected.contains(&chapter.number))
-            .collect();
-        (selected_chapters, false)
+        match parser::selector_numbers(&selector) {
+            // Explicit numbers: build the twmanga URLs directly so any chapter
+            // can be fetched, even one that is not linked on the comic page.
+            Some(numbers) => {
+                let chapters = numbers
+                    .into_iter()
+                    .map(|number| parser::ChapterInfo {
+                        number,
+                        title: format!("Глава {number}"),
+                        urls: parser::sites::chapter_urls(slug, number),
+                    })
+                    .collect();
+                (chapters, false)
+            }
+            None => {
+                let slug_url = parser::sites::slug_url(slug);
+                let session = parser::BrowserSession::open(&browser_options).await?;
+                let discovered = parser::discover(&session, &slug_url).await;
+                session.close().await;
+                let discovered = discovered?;
+                let available: Vec<u32> =
+                    discovered.iter().map(|chapter| chapter.number).collect();
+                let selected = parser::select_chapters(&selector, &available);
+                let selected_chapters: Vec<parser::ChapterInfo> = discovered
+                    .into_iter()
+                    .filter(|chapter| selected.contains(&chapter.number))
+                    .collect();
+                (selected_chapters, false)
+            }
+        }
     };
     if chapters.is_empty() {
         return Err("выбранные главы не найдены на странице".into());

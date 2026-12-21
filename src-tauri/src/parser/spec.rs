@@ -81,6 +81,30 @@ fn parse_bounds(value: &str) -> Result<Option<(u32, u32)>, String> {
     Ok(None)
 }
 
+/// Explicit chapter numbers for a `Ranges` selector. `None` means the selector
+/// needs the site's chapter list (`all` / `latest:N`).
+pub fn selector_numbers(selector: &ChapterSelector) -> Option<Vec<u32>> {
+    match selector {
+        ChapterSelector::Ranges(ranges) => {
+            let mut numbers = Vec::new();
+            for range in ranges {
+                let mut number = range.start;
+                while number <= range.end {
+                    numbers.push(number);
+                    match number.checked_add(range.step) {
+                        Some(next) => number = next,
+                        None => break,
+                    }
+                }
+            }
+            numbers.sort_unstable();
+            numbers.dedup();
+            Some(numbers)
+        }
+        _ => None,
+    }
+}
+
 /// Apply a selector to the chapter numbers found on the site.
 pub fn select_chapters(selector: &ChapterSelector, available: &[u32]) -> Vec<u32> {
     match selector {
@@ -209,5 +233,15 @@ mod tests {
             select_chapters(&parse_selector("999").unwrap(), &available),
             Vec::<u32>::new()
         );
+    }
+
+    #[test]
+    fn selector_numbers_expands_explicit_ranges_only() {
+        assert_eq!(
+            selector_numbers(&parse_selector("70-72,75").unwrap()),
+            Some(vec![70, 71, 72, 75])
+        );
+        assert_eq!(selector_numbers(&parse_selector("all").unwrap()), None);
+        assert_eq!(selector_numbers(&parse_selector("latest:3").unwrap()), None);
     }
 }

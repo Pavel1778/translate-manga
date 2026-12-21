@@ -2047,18 +2047,34 @@ async fn parser_download(
             urls: vec![url.clone()],
         }]
     } else {
-        let slug_url = parser::sites::slug_url(request.slug.as_deref().unwrap_or_default());
-        let session = parser::BrowserSession::open(&browser_options).await?;
-        let discovered = parser::discover(&session, &slug_url).await;
-        session.close().await;
-        let discovered = discovered?;
+        let slug = request.slug.as_deref().unwrap_or_default();
         let selector = parser::parse_selector(request.chapters.as_deref().unwrap_or("all"))?;
-        let available: Vec<u32> = discovered.iter().map(|chapter| chapter.number).collect();
-        let selected = parser::select_chapters(&selector, &available);
-        discovered
-            .into_iter()
-            .filter(|chapter| selected.contains(&chapter.number))
-            .collect()
+        match parser::selector_numbers(&selector) {
+            // Explicit numbers: build the twmanga URLs directly so any chapter
+            // can be fetched, even one that is not linked on the comic page.
+            Some(numbers) => numbers
+                .into_iter()
+                .map(|number| parser::ChapterInfo {
+                    number,
+                    title: format!("Глава {number}"),
+                    urls: parser::sites::chapter_urls(slug, number),
+                })
+                .collect(),
+            None => {
+                let slug_url = parser::sites::slug_url(slug);
+                let session = parser::BrowserSession::open(&browser_options).await?;
+                let discovered = parser::discover(&session, &slug_url).await;
+                session.close().await;
+                let discovered = discovered?;
+                let available: Vec<u32> =
+                    discovered.iter().map(|chapter| chapter.number).collect();
+                let selected = parser::select_chapters(&selector, &available);
+                discovered
+                    .into_iter()
+                    .filter(|chapter| selected.contains(&chapter.number))
+                    .collect()
+            }
+        }
     };
     if chapters.is_empty() {
         return Err("выбранные главы не найдены на странице".into());

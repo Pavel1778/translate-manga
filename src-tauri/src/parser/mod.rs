@@ -13,7 +13,7 @@ pub mod spec;
 pub use browser::{BrowserOptions, BrowserSession};
 pub use download::{DownloadOptions, DownloadReport, NoProgress, ProgressSink};
 pub use sites::{ChapterInfo, ImageRef};
-pub use spec::{parse_selector, select_chapters, ChapterRange, ChapterSelector};
+pub use spec::{parse_selector, select_chapters, selector_numbers, ChapterRange, ChapterSelector};
 
 use std::sync::Arc;
 
@@ -105,8 +105,12 @@ pub async fn collect_chapter(
     }
     let mut images = Vec::new();
     for url in urls {
-        let part = collect_part(session, url, options).await?;
-        images.extend(part);
+        // A chapter's second part may not exist; a missing or broken part must
+        // not abort the whole chapter.
+        match collect_part(session, url, options).await {
+            Ok(part) => images.extend(part),
+            Err(error) => eprintln!("часть {url}: {error}"),
+        }
     }
     let mut seen = std::collections::HashSet::new();
     images.retain(|image| seen.insert(image.url.clone()));
