@@ -9,12 +9,15 @@ Node 24.
 
 ## Итог
 
-- **Level 0/1 зелёные:** Rust 330 lib + 1 CLI (38 ignored), clippy 0, fmt PASS,
-  frontend 449, build PASS, `cargo audit` 0 уязвимостей, config 15/15.
+- **Level 0/1 зелёные:** Rust 332 lib + 1 CLI + 3 selftest (38 ignored), clippy 0,
+  fmt PASS, frontend 454, build PASS, `cargo audit` 0 уязвимостей, config 15/15.
 - **P0 roundtrip 78,7 MP** (save → close → open → render → export) — см. Level 2,
   проверяется тестом `real_tall_project_roundtrip`.
 - **Флейк `SplitView` детерминирован** (ожидание mount-эффекта `fit()`); 5/5
   локальных прогонов зелёные.
+- **Self-verification восстановлена из backup** (`a79b5ac`): `verify_all.sh`,
+  `gui_smoke.sh`, `selftest.rs`, `tileCodec.ts`, `append_gui_log` — их не было в
+  published-линии, хотя `AGENTS.md` их описывал. Merge выполнен, тесты зелёные.
 - **BLOCKED:** Windows runtime, macOS, updater signing, реальный `twmanga.com`,
   GUI-клики (нет WebDriver/десктопа/сети/ключа).
 - **Тег 1.5.5 не ставился** — по условию прохода версия/теги меняются только по
@@ -24,10 +27,10 @@ Node 24.
 
 | Пункт | Статус | Доказательство |
 |---|---|---|
-| `cargo test --locked` | PASS (auto) | 330 lib + 1 CLI passed, 38 ignored |
+| `cargo test --locked` | PASS (auto) | 332 lib + 1 CLI + 3 selftest passed, 38 ignored |
 | `cargo clippy --all-targets -- -D warnings` | PASS (auto) | 0 warnings/errors |
 | `cargo fmt --check` | PASS (auto) | без diff |
-| `npm test` | PASS (auto) | 61 файл, 449 тестов |
+| `npm test` | PASS (auto) | 62 файла, 454 теста |
 | `npm run build` | PASS (auto) | `tsc --noEmit && vite build` ok |
 | `tmanga validate job.toml` | PASS (auto) | `ok: stitch -> export`, exit 0 |
 | `tmanga run --dry-run` | PASS (auto) | exit 0, выходной папки не создал |
@@ -121,6 +124,18 @@ Node 24.
 - тесты/clippy/fmt/frontend/config зелёные (см. Level 0/1);
 - `AGENTS.md` = 399 строк (≤ 400);
 - ассеты 1.5.4 опубликованы и записаны в `releases/1.5.4/PUBLISHED.md`.
+
+## Восстановление self-verification (backup)
+
+Backup-ветка `backup/local-self-verification-a79b5ac` содержала систему
+самопроверки, которой не было в `main` (при этом `AGENTS.md` её описывал):
+`scripts/verify_all.sh`, `scripts/gui_smoke.sh`, `docs/VERIFICATION_SYSTEM.md`,
+`src-tauri/tests/selftest.rs`, `pages::tile_payload_rgba` + `src/lib/tileCodec.ts`,
+`append_gui_log`. Выполнен merge; конфликты — только `lib.rs` invoke_handler
+(оставлены и pipeline/parser, и `append_gui_log`) и `AGENTS.md` (взята текущая
+версия, она уже описывает систему). После merge: 332 lib + 1 CLI + 3 selftest
+(38 ignored), clippy 0, fmt PASS, tsc PASS, frontend 454. Backup можно удалить
+после push.
 
 ## Открытые пункты (P1/BLOCKED)
 
