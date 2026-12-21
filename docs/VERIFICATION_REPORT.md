@@ -20,8 +20,8 @@ Node 24.
   published-линии, хотя `AGENTS.md` их описывал. Merge выполнен, тесты зелёные.
 - **BLOCKED:** Windows runtime, macOS, updater signing, реальный `twmanga.com`,
   GUI-клики (нет WebDriver/десктопа/сети/ключа).
-- **Тег 1.5.5 не ставился** — по условию прохода версия/теги меняются только по
-  отдельной просьбе.
+- **1.5.5 выпущен** (тег `v1.5.5`) после зелёного CI на push-коммите; внешние
+  блокеры остаются в `KNOWN_LIMITATIONS`.
 
 ## Level 0 — дымовой тест
 
@@ -114,16 +114,17 @@ Node 24.
 | Updater signing | BLOCKED | нужен `TAURI_SIGNING_PRIVATE_KEY`/pubkey/endpoint владельца; ключ не выдумывается |
 | AppImage FUSE в контейнере | PASS (manual) | обход `scripts/package_appimage_container.sh` (1.5.4) |
 
-## Level 6 — релиз
+## Level 6 — релиз 1.5.5
 
-Не выполнялся: тег/версия меняются только по отдельной просьбе. Состояние
-готовности 1.5.5:
+Выпущен после зелёного CI на push-коммите `a43e965`:
 
-- версии 5 файлов = 1.5.4 (bump не делался);
-- `CHANGELOG.md` содержит 1.5.3 и 1.5.4;
+- версии 5 файлов = 1.5.5;
+- `CHANGELOG.md` содержит 1.5.3, 1.5.4, 1.5.5;
 - тесты/clippy/fmt/frontend/config зелёные (см. Level 0/1);
 - `AGENTS.md` = 399 строк (≤ 400);
-- ассеты 1.5.4 опубликованы и записаны в `releases/1.5.4/PUBLISHED.md`.
+- ассеты 1.5.5: DEB 12 650 506 Б, AppImage 102 832 632 Б, SHA256SUMS; NSIS — CI;
+- ограничения (Windows runtime, updater signing, macOS, twmanga, GUI) — в
+  release notes и `KNOWN_LIMITATIONS`.
 
 ## Восстановление self-verification (backup)
 

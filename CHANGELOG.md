@@ -3,6 +3,35 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.5.5] - 2026-12-21
+
+### Восстановлено
+
+- **Self-verification из backup:** `scripts/verify_all.sh`, `scripts/gui_smoke.sh`,
+  `src-tauri/tests/selftest.rs`, `pages::tile_payload_rgba` + `src/lib/tileCodec.ts`,
+  `append_gui_log` существовали только в `backup/local-self-verification-a79b5ac`,
+  хотя `AGENTS.md` их описывал. Merge восстановил их в `main`.
+
+### Исправлено
+
+- **Флейк `SplitView` pan-sync в CI:** тест теперь ждёт mount-эффект `fit()`
+  (x=20) перед взаимодействием; 5/5 локальных прогонов зелёные.
+
+### Проверка
+
+- P0 roundtrip 78,7 MP: save 291 мс → close → open 721 мс → render 2 мс →
+  export 82 PNG 202 мс, peak RSS 513 МБ.
+- Rust 332 lib + 1 CLI + 3 selftest (38 ignored), clippy 0, fmt PASS; frontend 454;
+  `cargo audit` 0 уязвимостей; `verify_release --config-only` 15/15.
+- Отчёт — `docs/VERIFICATION_REPORT.md`; разрыв синтетика/реальный путь и цель
+  `apply_page_operation` — `docs/MEMORY.md`.
+
+### Ограничения
+
+- Windows NSIS собирается и публикуется CI, **runtime на реальной Windows NOT
+  TESTED**; macOS NOT TESTED; updater signing **BLOCKED** (ключ владельца);
+  реальный `twmanga.com` BLOCKED; GUI-клики BLOCKED (нет WebDriver).
+
 ## [1.5.4] - 2026-12-21
 
 ### Изменено (память и undo)
