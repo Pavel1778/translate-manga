@@ -1,7 +1,8 @@
 # Зато Перевели Studio 1.5.4
 
-Дата: 2026-12-21. Платформа: Linux (DEB, AppImage); Windows NSIS собирается в
-CI (`windows-latest`), runtime на реальной Windows не проверялся.
+Дата: 2026-12-21. Платформа: Linux (DEB, AppImage).
+**Windows NSIS опубликован (собран CI `windows-latest`), но runtime на реальной
+Windows НЕ проверялся** — при проблемах создайте issue. macOS не проверялся.
 
 Релиз про память и undo. Крупные главы стали заметно отзывчивее по Ctrl+Z, а
 лимит проекта поднят с 250 до 600 МП.

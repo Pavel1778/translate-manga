@@ -1,7 +1,8 @@
 # Зато Перевели Studio 1.5.3
 
-Дата: 2026-12-20. Платформа: Linux (DEB, AppImage). Windows/macOS GUI не
-проверялись; Windows проверяется только CI-сборкой.
+Дата: 2026-12-20. Платформа: Linux (DEB, AppImage).
+**Windows NSIS опубликован (собран CI `windows-latest`), но runtime на реальной
+Windows НЕ проверялся** — при проблемах создайте issue. macOS не проверялся.
 
 Патч-релиз к 1.5.2: исправлено сохранение высоких глав (data-loss) и добавлена
 полная проверка roundtrip на 78,7 MP.
