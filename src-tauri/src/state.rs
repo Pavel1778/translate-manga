@@ -97,37 +97,101 @@ pub fn decode_png(bytes: &[u8]) -> Result<RgbImage, String> {
     Ok(decoded.to_rgb8())
 }
 
+/// Undo snapshots are raw RGB compressed with zstd, not PNG. Undo latency is
+/// bound by decoding, and zstd decompress is several times faster than the PNG
+/// inflate+filter path on a full webtoon strip. Layout: `width u32 | height
+/// u32 | zstd frame`; the header carries the geometry PNG used to read from
+/// the IHDR chunk.
+pub fn encode_snapshot(image: &RgbImage) -> Result<Vec<u8>, String> {
+    let compressed = zstd::bulk::compress(image.as_raw(), 1)
+        .map_err(|error| format!("Не удалось сжать снимок истории: {error}"))?;
+    let mut bytes = Vec::with_capacity(8 + compressed.len());
+    bytes.extend_from_slice(&image.width().to_le_bytes());
+    bytes.extend_from_slice(&image.height().to_le_bytes());
+    bytes.extend_from_slice(&compressed);
+    Ok(bytes)
+}
+
+fn snapshot_dims(bytes: &[u8]) -> Result<(u32, u32), String> {
+    if bytes.len() < 8 {
+        return Err("Снимок истории повреждён: нет заголовка".into());
+    }
+    Ok((
+        u32::from_le_bytes(bytes[0..4].try_into().unwrap()),
+        u32::from_le_bytes(bytes[4..8].try_into().unwrap()),
+    ))
+}
+
+pub fn decode_snapshot(bytes: &[u8]) -> Result<RgbImage, String> {
+    let (width, height) = snapshot_dims(bytes)?;
+    util::check_pixel_budget(width, height, "снимок истории")?;
+    let expected = width as usize * height as usize * 3;
+    let raw = zstd::bulk::decompress(&bytes[8..], expected)
+        .map_err(|error| format!("Не удалось восстановить снимок истории: {error}"))?;
+    if raw.len() != expected {
+        return Err(format!(
+            "Снимок истории повреждён: {} байт вместо {expected}",
+            raw.len()
+        ));
+    }
+    RgbImage::from_raw(width, height, raw)
+        .ok_or_else(|| "Не удалось восстановить снимок истории".to_string())
+}
+
+/// Decode a snapshot straight into an existing strip when the geometry matches,
+/// so undo reuses the buffer instead of holding the old and the new full strip
+/// at the same time. Falls back to a fresh allocation when the size changed
+/// (page operations can resize the strip).
+fn decode_snapshot_into(bytes: &[u8], target: &mut RgbImage) -> Result<(), String> {
+    let (width, height) = snapshot_dims(bytes)?;
+    util::check_pixel_budget(width, height, "снимок истории")?;
+    if target.dimensions() != (width, height) {
+        *target = decode_snapshot(bytes)?;
+        return Ok(());
+    }
+    let buffer: &mut [u8] = &mut *target;
+    let written = zstd::bulk::decompress_to_buffer(&bytes[8..], buffer)
+        .map_err(|error| format!("Не удалось восстановить снимок истории: {error}"))?;
+    if written != buffer.len() {
+        return Err(format!(
+            "Снимок истории повреждён: {} байт вместо {}",
+            written,
+            buffer.len()
+        ));
+    }
+    Ok(())
+}
+
 type LayerPair = (Arc<Vec<u8>>, Arc<Vec<u8>>);
 
 /// Encode the clean and original layers, sharing one buffer when they hold the
 /// same pixels (the common case before any cleaning was done).
 fn encode_layer_pair(clean: &RgbImage, original: &RgbImage) -> Result<LayerPair, String> {
     if clean.dimensions() == original.dimensions() && clean.as_raw() == original.as_raw() {
-        let shared = Arc::new(encode_png(clean)?);
+        let shared = Arc::new(encode_snapshot(clean)?);
         return Ok((shared.clone(), shared));
     }
-    let (clean_bytes, original_bytes) = rayon::join(|| encode_png(clean), || encode_png(original));
+    let (clean_bytes, original_bytes) =
+        rayon::join(|| encode_snapshot(clean), || encode_snapshot(original));
     Ok((Arc::new(clean_bytes?), Arc::new(original_bytes?)))
 }
 
-/// Decode the two layer snapshots. When the snapshots share one buffer (the
-/// untouched-layer case) decode once and copy; otherwise decode in parallel.
-fn decode_layer_pair(
-    clean: &Arc<Vec<u8>>,
-    original: &Arc<Vec<u8>>,
-) -> Result<(RgbImage, RgbImage), String> {
-    if Arc::ptr_eq(clean, original) {
-        let image = decode_png(clean)?;
-        let copy = image.clone();
-        return Ok((image, copy));
+/// Restore both layers from their snapshots, reusing the live strips. When the
+/// snapshots share one buffer (the untouched-layer case) decode once and copy;
+/// otherwise decode each in place.
+fn restore_layer_pair(
+    clean_snapshot: &Arc<Vec<u8>>,
+    original_snapshot: &Arc<Vec<u8>>,
+    clean: &mut RgbImage,
+    original: &mut RgbImage,
+) -> Result<(), String> {
+    decode_snapshot_into(clean_snapshot, clean)?;
+    if Arc::ptr_eq(clean_snapshot, original_snapshot) {
+        *original = clean.clone();
+    } else {
+        decode_snapshot_into(original_snapshot, original)?;
     }
-    // Decode both layers in parallel unless the snapshots are very large; two
-    // simultaneous full-strip decodes would double the transient memory.
-    if clean.len().max(original.len()) > 48 * 1024 * 1024 {
-        return Ok((decode_png(clean)?, decode_png(original)?));
-    }
-    let (clean_image, original_image) = rayon::join(|| decode_png(clean), || decode_png(original));
-    Ok((clean_image?, original_image?))
+    Ok(())
 }
 
 pub struct Document {
@@ -232,7 +296,7 @@ impl Document {
                     util::blit(clean, before, *x as i32, *y as i32);
                     true
                 }
-                HistoryEntry::Replace { before, .. } => match decode_png(before) {
+                HistoryEntry::Replace { before, .. } => match decode_snapshot(before) {
                     Ok(image) => {
                         *clean = image;
                         true
@@ -257,10 +321,8 @@ impl Document {
                     before_clean,
                     before_original,
                     ..
-                } => match decode_layer_pair(before_clean, before_original) {
-                    Ok((clean_image, original_image)) => {
-                        *clean = clean_image;
-                        *original = original_image;
+                } => match restore_layer_pair(before_clean, before_original, clean, original) {
+                    Ok(()) => {
                         *page_infos = before_pages.clone();
                         *pages = *before_count;
                         true
@@ -297,7 +359,7 @@ impl Document {
                     util::blit(clean, after, *x as i32, *y as i32);
                     true
                 }
-                HistoryEntry::Replace { after, .. } => match decode_png(after) {
+                HistoryEntry::Replace { after, .. } => match decode_snapshot(after) {
                     Ok(image) => {
                         *clean = image;
                         true
@@ -320,10 +382,8 @@ impl Document {
                     after_clean,
                     after_original,
                     ..
-                } => match decode_layer_pair(after_clean, after_original) {
-                    Ok((clean_image, original_image)) => {
-                        *clean = clean_image;
-                        *original = original_image;
+                } => match restore_layer_pair(after_clean, after_original, clean, original) {
+                    Ok(()) => {
                         *page_infos = after_pages.clone();
                         *pages = *after_count;
                         true
@@ -370,7 +430,7 @@ impl Document {
 
     /// Replace the clean layer only, keeping page metadata.
     pub fn apply_replace(&mut self, new_image: RgbImage, label: &str) {
-        let before = match encode_png(&self.clean) {
+        let before = match encode_snapshot(&self.clean) {
             Ok(bytes) => bytes,
             Err(error) => {
                 eprintln!("{error}");
@@ -378,7 +438,7 @@ impl Document {
             }
         };
         self.clean = new_image;
-        let after = match encode_png(&self.clean) {
+        let after = match encode_snapshot(&self.clean) {
             Ok(bytes) => bytes,
             Err(error) => {
                 eprintln!("{error}");
@@ -709,5 +769,51 @@ mod tests {
         document.ensure_pages();
         assert_eq!(document.pages, 1);
         assert_eq!(document.page_infos[0].height, 7);
+    }
+
+    #[test]
+    fn snapshot_roundtrip_preserves_pixels_and_uses_zstd() {
+        let mut image = image::RgbImage::new(32, 24);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            *pixel = Rgb([(x * 3) as u8, (y * 5) as u8, 77]);
+        }
+        let bytes = encode_snapshot(&image).unwrap();
+        assert_eq!(&bytes[0..4], &32u32.to_le_bytes());
+        assert_eq!(&bytes[4..8], &24u32.to_le_bytes());
+        // zstd frame magic, not a PNG signature.
+        assert_eq!(&bytes[8..12], &[0x28, 0xB5, 0x2F, 0xFD]);
+        let decoded = decode_snapshot(&bytes).unwrap();
+        assert_eq!(decoded.dimensions(), (32, 24));
+        assert_eq!(decoded.get_pixel(31, 23), &Rgb([93, 115, 77]));
+    }
+
+    #[test]
+    fn decode_snapshot_rejects_corrupt_or_oversized_headers() {
+        assert!(decode_snapshot(&[0, 1, 2]).is_err());
+        // Header claims 1e6 x 1e6 = 1e12 px, over the 600 MP budget: reject
+        // before asking zstd for a terabyte buffer.
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&1_000_000u32.to_le_bytes());
+        bytes.extend_from_slice(&1_000_000u32.to_le_bytes());
+        assert!(decode_snapshot(&bytes).unwrap_err().contains("бюджет"));
+    }
+
+    #[test]
+    fn undo_snapshot_restores_pixels_quickly() {
+        let image = image::RgbImage::from_pixel(512, 512, Rgb([10, 20, 30]));
+        let mut document = Document::new(image.clone(), "undo".into(), None, 1, Vec::new());
+        document.ensure_pages();
+        let mut changed = image;
+        changed.put_pixel(0, 0, Rgb([200, 100, 50]));
+        let pages = document.page_infos.clone();
+        document.apply_page_operation(changed.clone(), changed, pages, "edit");
+        let started = std::time::Instant::now();
+        assert!(document.undo());
+        let elapsed = started.elapsed();
+        assert_eq!(document.clean.get_pixel(0, 0), &Rgb([10, 20, 30]));
+        assert!(
+            elapsed.as_millis() < 250,
+            "undo of a 512x512 snapshot took {elapsed:?}"
+        );
     }
 }

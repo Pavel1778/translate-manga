@@ -232,6 +232,21 @@ pub fn natural_cmp(left: &str, right: &str) -> Ordering {
 /// Raise the caps to the same ceiling the rest of the pipeline allows.
 pub const MAX_DECODE_PIXELS: u64 = 600_000_000;
 
+/// Reject an allocation that would exceed the decoder budget before the bytes
+/// are requested, so a corrupt or extreme project fails with a message instead
+/// of an OOM.
+pub fn check_pixel_budget(width: u32, height: u32, label: &str) -> Result<(), String> {
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_DECODE_PIXELS {
+        return Err(format!(
+            "{label}: {width}x{height} px = {} МП превышает бюджет {} МП",
+            pixels / 1_000_000,
+            MAX_DECODE_PIXELS / 1_000_000
+        ));
+    }
+    Ok(())
+}
+
 pub fn decode_limits() -> image::Limits {
     let mut limits = image::Limits::no_limits();
     limits.max_image_width = Some(65_535);
@@ -282,5 +297,12 @@ mod tests {
         assert_eq!(region.get_pixel(2, 1).0, [3, 2, 77, 255]);
         let empty = rgba_region(&image, 10, 10, 5, 5);
         assert_eq!(empty.dimensions(), (1, 1));
+    }
+
+    #[test]
+    fn pixel_budget_accepts_600_mp_and_rejects_above() {
+        assert!(check_pixel_budget(800, 750_000, "strip").is_ok());
+        assert!(check_pixel_budget(800, 750_001, "strip").is_err());
+        assert!(check_pixel_budget(1_000_000, 1_000_000, "strip").is_err());
     }
 }

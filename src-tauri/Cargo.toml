@@ -1,6 +1,6 @@
 [package]
 name = "zato-pereveli-studio"
-version = "1.5.3"
+version = "1.5.4"
 description = "Зато Перевели Studio — сканлейт маньхуа и манхвы"
 authors = ["Zato Pereveli Studio"]
 edition = "2021"
@@ -30,6 +30,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rayon = "1"
+zstd = "0.13"
 tokio = { version = "1", features = ["time", "rt", "rt-multi-thread", "sync", "fs", "macros"] }
 dirs = "6"
 walkdir = "2"

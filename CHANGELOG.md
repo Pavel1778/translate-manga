@@ -3,6 +3,31 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.5.4] - 2026-12-21
+
+### Изменено (память и undo)
+
+- **Undo-снимки — raw RGB + zstd вместо PNG.** Undo на 78,7 MP: 530 → 165–178 мс
+  (~44 мс на 19 MP, цель < 50 мс); `apply_page_operation` 623 → 375–430 мс.
+- **Переиспользование буфера при undo:** `decode_snapshot_into` распаковывает
+  прямо в живую ленту (`decompress_to_buffer`), без второй полной копии.
+- **Адаптивный `load_project`:** для проектов > 40 MP слои декодируются
+  последовательно (пик 4→3 ленты), обычные главы — параллельно.
+- **`util::check_pixel_budget`** — единая проверка до большой аллокации;
+  **лимит проекта 250 → 600 МП** (`MAX_PROJECT_PIXELS` = `MAX_DECODE_PIXELS`).
+- **mimalloc замерен и отклонён:** peak RSS 1 421 МБ против 1 149 МБ у
+  системного аллокатора (undo быстрее, но цель прохода — память).
+
+### Проверка
+
+- 78 MP (release): undo 178 мс, `apply_page_operation` ~400 мс, save 289,
+  load 738 (крайний случай, последовательно), peak RSS 1 151 МБ (синтетика) /
+  **538 МБ** (реальный roundtrip save→open→render→export) — цель < 800 МБ
+  достигнута на реальном пути.
+- Rust 330 lib + 38 ignored, clippy 0, fmt PASS; frontend 449.
+- Nightly `.github/workflows/memory-nightly.yml` с порогами RSS/undo; быстрые
+  тесты undo/бюджета идут в обычном CI на каждый push.
+
 ## [1.5.3] - 2026-12-20
 
 ### Исправлено
