@@ -377,7 +377,9 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - 78,7 MP: open 261 мс, crop 136, undo 530, save/load 268/355, PNG 180,
   JPEG-срезы 4,3 с, mobile 7,1 с, peak RSS 1 187 МБ; цель < 800 МБ.
 - `save_project` падал на ленте >65 535 px (JPEG-лимит): теперь
-  `original.png`, load читает оба формата; детали и план — `docs/MEMORY.md`.
+  `original.png`, load читает оба формата; детали — `docs/MEMORY.md`.
+- 1.5.4: undo raw+zstd 530→178 мс, in-place буфер, лимит 250→600 МП; mimalloc
+  отклонён (peak хуже); цель < 800 МБ на реальном пути (538 МБ) достигнута.
 
 ## Pipeline + Magic Wand (2026-12-19)
 

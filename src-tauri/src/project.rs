@@ -258,7 +258,7 @@ fn save_project_with_limit(
     Ok(directory)
 }
 
-const MAX_PROJECT_PIXELS: u64 = 250_000_000;
+const MAX_PROJECT_PIXELS: u64 = 600_000_000;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
 fn validate_project_limits(
@@ -298,7 +298,11 @@ fn read_manifest(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|error| format!("Не удалось прочитать project.json: {error}"))
 }
 
-fn validate_project_image_header(path: &Path, label: &str, max_pixels: u64) -> Result<(), String> {
+fn validate_project_image_header(
+    path: &Path,
+    label: &str,
+    max_pixels: u64,
+) -> Result<(u32, u32), String> {
     let reader = image::ImageReader::open(path)
         .map_err(|error| format!("Не удалось открыть {label}: {error}"))?;
     let reader = reader
@@ -307,7 +311,8 @@ fn validate_project_image_header(path: &Path, label: &str, max_pixels: u64) -> R
     let (width, height) = reader
         .into_dimensions()
         .map_err(|error| format!("Не удалось прочитать размеры {label}: {error}"))?;
-    validate_project_limits(width, height, label, max_pixels)
+    validate_project_limits(width, height, label, max_pixels)?;
+    Ok((width, height))
 }
 
 fn load_project_image(path: &Path, label: &str, max_pixels: u64) -> Result<RgbImage, String> {
@@ -362,11 +367,26 @@ fn load_project_with_limit(path: &Path, max_pixels: u64) -> Result<LoadedProject
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
             .unwrap_or_else(|| "original".into());
-        let (clean, original) = rayon::join(
-            || load_project_image(&clean_path, "clean.png", max_pixels),
-            || load_project_image(&original_path, &original_label, max_pixels),
-        );
-        (clean?, original?)
+        // Two parallel full-strip decodes hold four strips of transient memory
+        // at the peak (two decode buffers plus the two results). For large
+        // projects decode sequentially to keep the peak at three; ordinary
+        // chapters stay parallel because the extra read is noticeable.
+        let clean_dims = validate_project_image_header(&clean_path, "clean.png", max_pixels)?;
+        let original_dims =
+            validate_project_image_header(&original_path, &original_label, max_pixels)?;
+        let pixels = (u64::from(clean_dims.0) * u64::from(clean_dims.1))
+            .max(u64::from(original_dims.0) * u64::from(original_dims.1));
+        if pixels > 40_000_000 {
+            let clean = load_project_image(&clean_path, "clean.png", max_pixels)?;
+            let original = load_project_image(&original_path, &original_label, max_pixels)?;
+            (clean, original)
+        } else {
+            let (clean, original) = rayon::join(
+                || load_project_image(&clean_path, "clean.png", max_pixels),
+                || load_project_image(&original_path, &original_label, max_pixels),
+            );
+            (clean?, original?)
+        }
     } else {
         let clean = load_project_image(&clean_path, "clean.png", max_pixels)?;
         let original = clean.clone();
@@ -559,9 +579,9 @@ mod project_limit_tests {
 
     #[test]
     fn actual_limit_boundaries_use_checked_u64_arithmetic() {
-        assert!(validate_project_limits(249_999_999, 1, "image", MAX_PROJECT_PIXELS).is_ok());
-        assert!(validate_project_limits(250_000_000, 1, "image", MAX_PROJECT_PIXELS).is_ok());
-        assert!(validate_project_limits(250_000_001, 1, "image", MAX_PROJECT_PIXELS).is_err());
+        assert!(validate_project_limits(599_999_999, 1, "image", MAX_PROJECT_PIXELS).is_ok());
+        assert!(validate_project_limits(600_000_000, 1, "image", MAX_PROJECT_PIXELS).is_ok());
+        assert!(validate_project_limits(600_000_001, 1, "image", MAX_PROJECT_PIXELS).is_err());
         assert!(validate_project_limits(u32::MAX, u32::MAX, "image", MAX_PROJECT_PIXELS).is_err());
     }
 
@@ -583,8 +603,11 @@ mod project_limit_tests {
             include_bytes!("../tests/fixtures/header-250m-plus-one.png"),
         )
         .unwrap();
-        assert!(validate_project_image_header(&at_limit, "clean.png", MAX_PROJECT_PIXELS).is_ok());
-        let error = load_project_image(&over_limit, "clean.png", MAX_PROJECT_PIXELS).unwrap_err();
+        // The fixtures are 250 MP; keep the header test on a 250 MP budget so
+        // it stays independent of the (now larger) production limit.
+        let limit = 250_000_000;
+        assert!(validate_project_image_header(&at_limit, "clean.png", limit).is_ok());
+        let error = load_project_image(&over_limit, "clean.png", limit).unwrap_err();
         assert!(error.contains("слишком большой"), "{error}");
         let _ = std::fs::remove_dir_all(root);
     }

@@ -1,0 +1,64 @@
+name: Memory nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: 78 MP memory and undo thresholds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev pkg-config build-essential \
+            libssl-dev cmake clang libclang-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Frontend build (tauri::generate_context needs dist)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Generate 78.7 MP synthetic chapter
+        run: python3 scripts/gen_bench_chapter.py /tmp/mem-bench/Глава_78MP
+
+      - name: Benchmark with thresholds
+        working-directory: src-tauri
+        env:
+          ZPS_BENCH_CHAPTER: /tmp/mem-bench/Глава_78MP
+          # Headroom over the 1.5.4 baseline (peak ~1.15 GB, undo ~0.16 s on
+          # 78 MP). Raise only with a measured justification in docs/MEMORY.md.
+          ZPS_BENCH_MAX_RSS_MB: "1600"
+          ZPS_BENCH_MAX_UNDO_MS: "400"
+        run: |
+          cargo run --release --locked --example page_ops_bench | tee bench.log
+          grep -q "peak resident memory" bench.log
+
+      - name: Full 78 MP roundtrip
+        working-directory: src-tauri
+        env:
+          ZPS_ROUNDTRIP_CHAPTER: /tmp/mem-bench/Глава_78MP
+        run: |
+          cargo test --release --locked -- --ignored --nocapture real_tall_project_roundtrip

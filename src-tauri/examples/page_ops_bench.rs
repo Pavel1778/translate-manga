@@ -95,6 +95,7 @@ fn main() {
     drop(region);
 
     // Undo snapshot cost, in a throwaway document that is dropped immediately.
+    let undo_ms;
     {
         let mut doc = Document::new(
             image.clone(),
@@ -108,13 +109,15 @@ fn main() {
         report(
             "apply_page_operation (identical layers)",
             start.elapsed(),
-            "2 PNG encodes after dedupe",
+            "2 zstd encodes after dedupe",
         );
         let start = Instant::now();
         let ok = doc.undo();
+        let elapsed = start.elapsed();
+        undo_ms = elapsed.as_secs_f64() * 1000.0;
         report(
-            "undo page operation (PNG decode)",
-            start.elapsed(),
+            "undo page operation (zstd decode, in place)",
+            elapsed,
             if ok { "ok" } else { "FAILED" },
         );
         drop(doc);
@@ -293,6 +296,25 @@ fn main() {
     if peak > 0 {
         println!("{:44} {} MB", "peak resident memory", peak);
     }
+
+    // Nightly CI sets these to catch memory/undo regressions with headroom.
+    enforce_threshold("ZPS_BENCH_MAX_RSS_MB", peak as f64);
+    enforce_threshold("ZPS_BENCH_MAX_UNDO_MS", undo_ms);
+}
+
+fn enforce_threshold(name: &str, value: f64) {
+    let Ok(raw) = std::env::var(name) else {
+        return;
+    };
+    let Ok(limit) = raw.parse::<f64>() else {
+        eprintln!("FAIL: {name}='{raw}' is not a number");
+        std::process::exit(2);
+    };
+    if value > limit {
+        eprintln!("FAIL: {name}: {value:.0} > {limit:.0}");
+        std::process::exit(1);
+    }
+    println!("{name}: {value:.0} <= {limit:.0} OK");
 }
 
 #[cfg(target_os = "linux")]

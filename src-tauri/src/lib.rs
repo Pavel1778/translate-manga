@@ -1643,8 +1643,8 @@ async fn clean_regions(
             );
         }
         let after = doc.clean.clone();
-        let before = state::encode_png(&before)?;
-        let after = state::encode_png(&after)?;
+        let before = state::encode_snapshot(&before)?;
+        let after = state::encode_snapshot(&after)?;
         doc.push(HistoryEntry::Replace {
             before,
             after,
