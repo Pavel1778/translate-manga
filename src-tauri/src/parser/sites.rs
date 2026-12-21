@@ -64,6 +64,31 @@ pub fn slug_url(slug: &str) -> String {
     }
 }
 
+/// Accepts a comic slug or a comic/chapter URL and returns just the slug.
+pub fn comic_slug(value: &str) -> String {
+    let trimmed = value.trim().trim_end_matches('/');
+    if let Some(rest) = trimmed.split("/comic/chapter/").nth(1) {
+        return rest.split('/').next().unwrap_or(rest).to_string();
+    }
+    if let Some(rest) = trimmed.split("/comic/").nth(1) {
+        return rest.split('/').next().unwrap_or(rest).to_string();
+    }
+    trimmed.to_string()
+}
+
+/// twmanga chapter URL scheme: logical chapter `n` lives at `0_{n+1}.html`,
+/// and a chapter may be split into a second part `0_{n+1}_2.html`. Building
+/// the URLs directly lets the parser fetch any chapter, even one that is not
+/// linked on the comic page.
+pub fn chapter_urls(slug: &str, number: u32) -> Vec<String> {
+    let slug = comic_slug(slug);
+    let index = number + 1;
+    vec![
+        format!("https://www.twmanga.com/comic/chapter/{slug}/0_{index}.html"),
+        format!("https://www.twmanga.com/comic/chapter/{slug}/0_{index}_2.html"),
+    ]
+}
+
 /// Only http(s) URLs are allowed; `file:`, `javascript:` and `data:` are refused.
 pub fn validate_url(value: &str) -> Result<Url, String> {
     let url = Url::parse(value).map_err(|error| format!("некорректный URL {value}: {error}"))?;
@@ -287,6 +312,29 @@ mod tests {
                 "https://www.twmanga.com/img/a.jpg",
                 "https://www.twmanga.com/img/b.webp"
             ]
+        );
+    }
+
+    #[test]
+    fn chapter_urls_use_the_twmanga_scheme() {
+        let urls = chapter_urls("shaoshuaimeitianduzaichicu-bianyuewenhua", 69);
+        assert_eq!(
+            urls[0],
+            "https://www.twmanga.com/comic/chapter/shaoshuaimeitianduzaichicu-bianyuewenhua/0_70.html"
+        );
+        assert_eq!(
+            urls[1],
+            "https://www.twmanga.com/comic/chapter/shaoshuaimeitianduzaichicu-bianyuewenhua/0_70_2.html"
+        );
+    }
+
+    #[test]
+    fn comic_slug_accepts_slug_and_urls() {
+        assert_eq!(comic_slug("abc"), "abc");
+        assert_eq!(comic_slug("https://www.twmanga.com/comic/abc"), "abc");
+        assert_eq!(
+            comic_slug("https://www.twmanga.com/comic/chapter/abc/0_70.html"),
+            "abc"
         );
     }
 }
