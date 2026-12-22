@@ -8,6 +8,7 @@ pub mod config;
 pub mod runner;
 pub mod stage;
 
+use crate::page_analysis::PageAnalysis;
 use crate::stitcher::PageInfo;
 use image::RgbImage;
 use serde::Serialize;
@@ -58,6 +59,7 @@ pub struct JobCtx {
     pub strip: Option<RgbImage>,
     pub page_infos: Vec<PageInfo>,
     pub page_paths: Vec<PathBuf>,
+    pub page_analysis: Vec<PageAnalysis>,
     pub masks: Vec<(usize, crate::cleaner::Mask)>,
     pub blocks: Vec<TextBlock>,
     pub paths: JobPaths,
@@ -71,6 +73,7 @@ impl JobCtx {
             strip: None,
             page_infos: Vec::new(),
             page_paths: Vec::new(),
+            page_analysis: Vec::new(),
             masks: Vec::new(),
             blocks: Vec::new(),
             paths,

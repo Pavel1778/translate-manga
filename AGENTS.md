@@ -414,3 +414,29 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   страниц побайтно совпадают с оригиналами.
 - Проверка: Rust 349 + 38 ignored, `cargo fmt --check` PASS. Ограничение —
   Tesseract на стилизованном/разрезанном CJK; манифест это фиксирует.
+
+## Smart localization modules (2026-12-22, local branch `feat/smart-localization`)
+
+- `page_analysis.rs`: content-aware smart crop. `AnalyzeOptions { mode, margin,
+  detect_skew, apply_deskew }`. Cover/Title/Credits/Blank не обрезаются;
+  удаляемая полоса проверяется на foreground (>0.1% → отказ). Duplicates —
+  average hash + mean abs diff <2.5. Skew ±3°. Команды `analyze_pages` /
+  `apply_smart_crops` (пишут копии, оригиналы не меняются).
+- `vision.rs`: `RegionKind` + `detect_bubbles` (light region + dark outline) +
+  `reading_order` (RTL для jpn). Эвристика, не ML.
+- `dialogue.rs`: `DialogueUnit`; межстраничная склейка по позиции/пунктуации.
+- `translation.rs`: `QualityIssue`, `build_instructions`, review prompt,
+  `blocking`; независимый review-проход.
+- `glossary.rs`: JSON-глоссарий, locked-записи, conflicts, apply_locked.
+- `qa.rs`: отдельные scores (detection/translation/cleaning/lettering/
+  composition), `qa/<id>_{original,detection,mask,cleaned,final}.png`.
+- Пайплайн: `stitch = { crop = "smart", crop_margin = 4, deskew = false }`.
+- E2E пример: smart crop, vision, units, glossary, review, QA; `GEMINI_API_KEY`
+  должен быть явно в env (секрет не подставляется сам). Модель по умолчанию
+  `gemini-3.5-flash-lite`, fallback `gemini-3.5-flash`; OpenRouter без кредитов.
+- Правило отбраковки авто-OCR: conf <65 для обычных, <35 для коротких реплик с
+  пунктуацией; cjk<2 без пунктуации — мусор. Это убирает ложные белые панели.
+- Очистка: `clean_box` (кандидат, inset 2) отдельно от `place` (полный пузырь);
+  `restore_long_dark_components` возвращает контур пузыря после заливки.
+- Глава 69 — независимый прогон без манифеста; артефакты в
+  `proba/independent/Глава_69` (если сгенерированы локально).
