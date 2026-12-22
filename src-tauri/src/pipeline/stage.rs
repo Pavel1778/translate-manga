@@ -4,6 +4,7 @@ use super::{JobCtx, Stage, TextBlock};
 use crate::cleaner::{self, MagicWand};
 use crate::exporter::{self, ExportOptions};
 use crate::ocr;
+use crate::page_analysis::{self, AnalyzeOptions, CropMode};
 use crate::render::{self, FontCache};
 use crate::stitcher::PageInfo;
 use crate::util;
@@ -27,6 +28,9 @@ pub fn registered_stages() -> &'static [&'static str] {
 
 pub struct StitchStage {
     direction: String,
+    crop: CropMode,
+    crop_margin: u32,
+    deskew: bool,
 }
 
 impl StitchStage {
@@ -34,8 +38,13 @@ impl StitchStage {
         if step.direction != "vertical" {
             return Err("stitch: поддерживается только direction = \"vertical\"".into());
         }
+        let crop = CropMode::parse(&step.crop)
+            .ok_or_else(|| format!("stitch: неизвестный crop = \"{}\"", step.crop))?;
         Ok(Self {
             direction: step.direction,
+            crop,
+            crop_margin: step.crop_margin,
+            deskew: step.deskew,
         })
     }
 }
@@ -62,6 +71,39 @@ impl Stage for StitchStage {
                 .map_err(|error| format!("stitch: декодирование {}: {error}", path.display()))?;
             pages.push(decoded.to_rgb8());
         }
+        let options = AnalyzeOptions {
+            mode: self.crop,
+            margin: self.crop_margin,
+            detect_skew: self.deskew,
+            apply_deskew: self.deskew,
+            ..Default::default()
+        };
+        let mut analyses = page_analysis::analyze_pages(&pages, &options);
+        if self.deskew {
+            for (page, analysis) in pages.iter_mut().zip(analyses.iter_mut()) {
+                if analysis.skew_degrees.abs() >= 0.6 {
+                    let (rotated, _) = page_analysis::deskew_image(page, analysis);
+                    *page = rotated;
+                    *analysis = page_analysis::analyze_page(page, analysis.index, &options);
+                }
+            }
+        }
+        for (page, analysis) in pages.iter_mut().zip(analyses.iter()) {
+            *page = page_analysis::apply_crop(page, analysis);
+        }
+        let cropped = analyses
+            .iter()
+            .filter(|analysis| analysis.crop.is_some())
+            .count();
+        let blank = analyses.iter().filter(|analysis| analysis.blank).count();
+        let duplicates = analyses
+            .iter()
+            .filter(|analysis| analysis.duplicate_of.is_some())
+            .count();
+        let splits = analyses
+            .iter()
+            .filter(|analysis| analysis.split_candidate)
+            .count();
         let target_width = pages.iter().map(|page| page.width()).max().unwrap_or(1);
         for page in &mut pages {
             if page.width() != target_width {
@@ -95,13 +137,38 @@ impl Stage for StitchStage {
             });
             y += page.height();
         }
-        let notes = vec![format!(
+        let mut notes = vec![format!(
             "stitch: {} страниц, {}x{} ({})",
             pages.len(),
             target_width,
             y,
             self.direction
         )];
+        notes.push(format!(
+            "smart crop: {} cropped, {} blank, {} duplicates, {} split candidates",
+            cropped, blank, duplicates, splits
+        ));
+        for analysis in analyses
+            .iter()
+            .filter(|analysis| {
+                !analysis.notes.is_empty()
+                    || !matches!(analysis.kind, page_analysis::PageKind::Content)
+            })
+            .take(12)
+        {
+            notes.push(format!(
+                "page {}: {:?}{}{}",
+                analysis.index + 1,
+                analysis.kind,
+                if analysis.blank { " blank" } else { "" },
+                if analysis.notes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" — {}", analysis.notes.join("; "))
+                }
+            ));
+        }
+        ctx.page_analysis = analyses;
         ctx.pages = pages;
         ctx.page_infos = page_infos;
         ctx.rebuild_strip();

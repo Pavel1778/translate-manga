@@ -14,8 +14,10 @@ import type {
   OcrPageResult,
   OcrRegionResult,
   OcrStatus,
+  PageAnalysis,
   ProjectInfo,
   ProviderConfig,
+  CropMode,
   RecoveryInfo,
 } from "../types";
 import type {
@@ -620,6 +622,28 @@ export const validatePipeline = (path: string) =>
   invoke<string[]>("pipeline_validate", { path });
 
 export const pipelineStages = () => invoke<string[]>("pipeline_stages");
+
+export const analyzePages = (
+  paths: string[],
+  mode: CropMode = "smart",
+  margin = 4,
+  deskew = false
+) => invoke<PageAnalysis[]>("analyze_pages", { paths, mode, margin, deskew });
+
+export const applySmartCrops = (
+  folder: string,
+  out: string,
+  mode: CropMode = "smart",
+  margin = 4,
+  deskew = false
+) =>
+  invoke<string[]>("apply_smart_crops", {
+    folder,
+    out,
+    mode,
+    margin,
+    deskew,
+  });
 
 export interface ParserRequest {
   slug?: string | null;

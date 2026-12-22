@@ -96,3 +96,25 @@ JPEG long image, PNG, ZIP, CBZ, папка), максимальная высот
 
 Кнопка солнца/луны в верхней панели, **Ctrl+Shift+L** или **Настройки → Оформление**.
 Выбор сохраняется между запусками. В статусной строке показывается FPS.
+
+## Smart localization workflow (2026-12-22)
+
+1. **Импорт** — папка/ZIP/CBZ; страницы не изменяются.
+2. **Smart Crop** — `analyze_pages` показывает `crop` для каждой страницы,
+   `apply_smart_crops` пишет копии в отдельный каталог. Режимы: original, auto,
+   smart, manual; margin и deskew — параметры.
+3. **Анализ и OCR** — vision определяет тип региона; OCR читает только
+   диалоговые типы, SFX/водяные знаки/логотипы пропускаются.
+4. **Диалоги** — `units.json`: продолжение через границу страницы — одна реплика.
+5. **Перевод** — глоссарий + контекст + независимый review; `quality-error`
+   означает, что реплика не прошла проверку и требует внимания.
+6. **Очистка/Lettering** — очищаются только принятые диалоговые боксы; стиль
+   зависит от типа (speech/thought/narration/message).
+7. **QA** — `qa.json` и `qa/*.png`: original/detection/mask/cleaned/final для
+   каждого региона; отдельные оценки detection/translation/cleaning/lettering/
+   composition.
+8. **Экспорт** — PNG/JPG/PDF/CBZ/длинная лента; PDF и PNG из одного renderer.
+
+Подробности: `SMART_PAGE_PROCESSING.md`, `OCR_AND_VISION.md`,
+`TRANSLATION_ENGINE.md`, `IMAGE_CLEANING_AND_LETTERING.md`,
+`EXPORT_AND_COMPOSITION.md`, `QUALITY_ASSURANCE.md`.
