@@ -392,6 +392,126 @@ pub fn inpaint_rect(
     })
 }
 
+fn dilate_binary(mask: &[u8], width: usize, height: usize, grow: usize) -> Vec<u8> {
+    let grow = grow.clamp(1, 6);
+    let mut horizontal = vec![0u8; width * height];
+    for y in 0..height {
+        let row = y * width;
+        for x in 0..width {
+            let start = x.saturating_sub(grow);
+            let end = (x + grow + 1).min(width);
+            if mask[row + start..row + end].iter().any(|value| *value != 0) {
+                horizontal[row + x] = 255;
+            }
+        }
+    }
+    let mut dilated = vec![0u8; width * height];
+    for y in 0..height {
+        let start = y.saturating_sub(grow);
+        let end = (y + grow + 1).min(height);
+        for x in 0..width {
+            if (start..end).any(|row| horizontal[row * width + x] != 0) {
+                dilated[y * width + x] = 255;
+            }
+        }
+    }
+    dilated
+}
+
+/// Remove dialogue glyph strokes while keeping coloured artwork (window frames,
+/// skin, hair) intact. Only near-black, low-chroma pixels count as text, which
+/// avoids masking brown outlines and mid-tone art the way a plain
+/// "differs from blur" mask does. Flat bubble interiors are repainted with the
+/// local background colour; textured areas get a small diffusion inpaint.
+pub fn clean_text_region(
+    image: &mut RgbImage,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Option<Patch> {
+    let (x0, y0, w, h) = clamp_rect(image.width(), image.height(), x, y, width, height)?;
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let (wi, hi) = (w as usize, h as usize);
+    let raw = before.as_raw();
+    let mut mask = vec![0u8; wi * hi];
+    for index in 0..wi * hi {
+        let offset = index * 3;
+        let r = raw[offset] as i32;
+        let g = raw[offset + 1] as i32;
+        let b = raw[offset + 2] as i32;
+        let luma = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;
+        let chroma = r.max(g).max(b) - r.min(g).min(b);
+        if luma < 170.0 && chroma < 25 {
+            mask[index] = 255;
+        }
+    }
+    if !mask.iter().any(|value| *value != 0) {
+        return None;
+    }
+    let mask = dilate_binary(&mask, wi, hi, 2);
+
+    let mut channels: [Vec<u8>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    for index in 0..wi * hi {
+        if mask[index] != 0 {
+            continue;
+        }
+        let offset = index * 3;
+        channels[0].push(raw[offset]);
+        channels[1].push(raw[offset + 1]);
+        channels[2].push(raw[offset + 2]);
+    }
+    if channels[0].len() < 20 {
+        return None;
+    }
+    let mut background = [0u8; 3];
+    for channel in 0..3 {
+        channels[channel].sort_unstable();
+        background[channel] = channels[channel][channels[channel].len() / 2];
+    }
+    let bg_luma =
+        0.299 * background[0] as f64 + 0.587 * background[1] as f64 + 0.114 * background[2] as f64;
+    let mut variance = 0f64;
+    let mut samples = 0f64;
+    for index in 0..wi * hi {
+        if mask[index] != 0 {
+            continue;
+        }
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f64
+            + 0.587 * raw[offset + 1] as f64
+            + 0.114 * raw[offset + 2] as f64;
+        variance += (luma - bg_luma).powi(2);
+        samples += 1.0;
+    }
+    let spread = (variance / samples.max(1.0)).sqrt();
+
+    let filled = if bg_luma >= 195.0 && spread < 24.0 {
+        // Flat bubble: repaint a slightly dilated glyph mask with the local
+        // background so the antialias halo disappears. Only glyph strokes (plus
+        // 4 px) are touched, so a loose OCR box cannot paint a white rectangle
+        // over clothes, skin or a window frame.
+        let fill_mask = dilate_binary(&mask, wi, hi, 4);
+        let mut patch = before.clone();
+        for (index, pixel) in patch.pixels_mut().enumerate() {
+            if fill_mask[index] != 0 {
+                *pixel = Rgb(background);
+            }
+        }
+        patch
+    } else {
+        inpaint_patch(&before, &mask, "telea")
+    };
+    image::imageops::replace(image, &filled, x0 as i64, y0 as i64);
+    let after = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    Some(Patch {
+        x: x0,
+        y: y0,
+        before,
+        after,
+    })
+}
+
 pub fn inpaint_mask(
     image: &mut RgbImage,
     points: &[[f32; 2]],

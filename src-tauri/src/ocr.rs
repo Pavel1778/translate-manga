@@ -776,7 +776,21 @@ fn text_quality_ratio(text: &str) -> f32 {
 fn filter_page_noise(mut regions: Vec<OcrRegion>, page_index: usize) -> Vec<OcrRegion> {
     regions.retain(|region| {
         let total = region.text.chars().filter(|ch| !ch.is_whitespace()).count();
-        if total == 0 || region.confidence < 45.0 {
+        if total == 0 {
+            return false;
+        }
+        // A real CJK line can carry a low confidence when a site watermark
+        // overlaps the bubble. Keep it: the per-region pass and the caller's
+        // sanitizer will still drop pure noise.
+        let cjk = region
+            .text
+            .chars()
+            .filter(|ch| matches!(*ch as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0x3040..=0x30FF))
+            .count();
+        if cjk >= 4 {
+            return true;
+        }
+        if region.confidence < 45.0 {
             return false;
         }
         let quality = text_quality_ratio(&region.text);
