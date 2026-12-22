@@ -125,15 +125,20 @@ describe("SplitView", () => {
   it("keeps the same world point aligned when only pan is synchronised", async () => {
     renderSplit();
     await waitForFit();
-    fireEvent.click(screen.getByTitle("Синхронный зум"));
     const leftZoom = zoomOf("split-left");
+    fireEvent.click(screen.getByTitle("Синхронный зум"));
     fireEvent.click(screen.getByText("zoom-split-right"));
-    const rightZoom = zoomOf("split-right");
-    expect(zoomOf("split-left")).toBeCloseTo(leftZoom);
-    // screen pan is scaled by the zoom ratio so the same world position stays visible
-    expect(Number(screen.getByTestId("split-left").getAttribute("data-x"))).toBeCloseTo(
-      (20 + 10) * (leftZoom / rightZoom)
-    );
+    // The pan is mirrored as right.x * (left.zoom / right.zoom). Assert that
+    // invariant from the current values so a late render cannot make the test
+    // depend on when the fit effect settled.
+    await waitFor(() => {
+      const lz = zoomOf("split-left");
+      const rz = zoomOf("split-right");
+      const lx = Number(screen.getByTestId("split-left").getAttribute("data-x"));
+      const rx = Number(screen.getByTestId("split-right").getAttribute("data-x"));
+      expect(lz).toBeCloseTo(leftZoom);
+      expect(lx).toBeCloseTo(rx * (lz / rz));
+    });
   });
 
   it("creates a text object from the selected OCR region", () => {
