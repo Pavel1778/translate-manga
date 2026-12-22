@@ -151,9 +151,9 @@ Backup-ветка `backup/local-self-verification-a79b5ac` содержала с
 
 | Пункт | Статус | Доказательство |
 |---|---|---|
-| B.1 generic site config | PASS (auto+manual) | `site_config` tests; `--site` dry-run: builtin, JSON, unknown→error |
-| A.3 glossary relevance + dedup | PASS (auto) | `unique_requests_collapse_duplicates`, `irrelevant_glossary_entries_are_omitted`; 344 lib |
-| A.4 DejaVu default | PASS (auto) | `chapter69_pipeline` default font |
+| B.1 generic site config | PASS (auto+manual) | `site_config` tests; `--site` dry-run (builtin/JSON/unknown); **real JSON-config download chapter 70: 86 saved, 7 tiny responses skipped** |
+| A.3 glossary relevance + dedup | PASS (auto) / NOT TESTED (LLM E2E) | `unique_requests_collapse_duplicates`, `irrelevant_glossary_entries_are_omitted`; real LLM E2E with glossary not run |
+| A.4 DejaVu default | PASS (auto+manual) | `chapter69_pipeline` default; DejaVu render verified earlier via OCR psm13 on chapter 70 |
 | A.1 bubble detector (ogkalu ONNX) | BLOCKED | model/runtime not verified in sandbox |
 | A.2 OCR routing (manga-ocr/Paddle) | BLOCKED | crates.io/models not verified |
 | C ML memory/speed | NOT TESTED | after A.1/A.2 |
