@@ -337,6 +337,11 @@ fn main() {
         model: model.clone(),
         max_tokens: Some(2048),
     };
+    let instructions = env_or(
+        "CH69_INSTRUCTIONS",
+        "Пиши естественным литературным русским языком, без кальки и разрыва слов; \
+         сохраняй имена и термины; короткие реплики — живо и разговорно.",
+    );
     let t0 = Instant::now();
     let mut translations: std::collections::HashMap<String, String> =
         std::collections::HashMap::new();
@@ -369,7 +374,7 @@ fn main() {
                 "русский",
                 &[],
                 &context,
-                "",
+                &instructions,
             ));
             match outcome {
                 Ok(pairs) => {
