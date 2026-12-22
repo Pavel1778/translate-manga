@@ -5,6 +5,11 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+// Bundled comic font with full Cyrillic (SIL OFL). Registered in every
+// FontCache so exports are reproducible even when the system lacks the font.
+const EMBEDDED_COMIC_RELIEF: &[u8] = include_bytes!("../assets/fonts/ComicRelief-Regular.ttf");
+const EMBEDDED_COMIC_RELIEF_BOLD: &[u8] = include_bytes!("../assets/fonts/ComicRelief-Bold.ttf");
+
 pub struct FontCache {
     db: Arc<fontdb::Database>,
     cache: HashMap<String, FontArc>,
@@ -19,6 +24,8 @@ impl FontCache {
             .get_or_init(|| {
                 let mut db = fontdb::Database::new();
                 db.load_system_fonts();
+                db.load_font_data(EMBEDDED_COMIC_RELIEF.to_vec());
+                db.load_font_data(EMBEDDED_COMIC_RELIEF_BOLD.to_vec());
                 Arc::new(db)
             })
             .clone();
@@ -86,6 +93,14 @@ impl FontCache {
         } else {
             None
         }
+    }
+
+    /// A font that carries Cyrillic, used for any glyph the primary family is
+    /// missing so text never falls back to `.notdef` boxes.
+    pub fn fallback(&mut self, bold: bool) -> Option<FontArc> {
+        self.get("DejaVu Sans", bold, false)
+            .or_else(|| self.get("Noto Sans", bold, false))
+            .or_else(|| self.get("Liberation Sans", bold, false))
     }
 }
 
@@ -472,16 +487,27 @@ fn draw_text_run(
     x: f32,
     baseline: f32,
     font: &FontArc,
+    fallback: &FontArc,
     scale: PxScale,
     color: [u8; 4],
     text: &str,
     spacing: f32,
 ) {
-    let scaled = font.as_scaled(scale);
     let mut pen_x = x;
     for character in text.chars() {
-        let glyph_id = font.glyph_id(character);
-        if let Some(outline) = font.outline_glyph(glyph_id.with_scale(scale)) {
+        let primary_glyph = font.glyph_id(character);
+        let (face, glyph_id) = if primary_glyph.0 == 0 {
+            let fallback_glyph = fallback.glyph_id(character);
+            if fallback_glyph.0 != 0 {
+                (fallback, fallback_glyph)
+            } else {
+                (font, primary_glyph)
+            }
+        } else {
+            (font, primary_glyph)
+        };
+        let scaled = face.as_scaled(scale);
+        if let Some(outline) = face.outline_glyph(glyph_id.with_scale(scale)) {
             let bounds = outline.px_bounds();
             let origin_x = pen_x + bounds.min.x;
             let origin_y = baseline + bounds.min.y;
@@ -672,6 +698,7 @@ fn draw_vertical_text(
     let Some(font) = fonts.get(&family, bold, italic) else {
         return;
     };
+    let fallback = fonts.fallback(bold).unwrap_or_else(|| font.clone());
     let scale = PxScale::from(size);
     let scaled = font.as_scaled(scale);
     let ascent = scaled.ascent();
@@ -689,6 +716,7 @@ fn draw_vertical_text(
                 start_x + 2.0,
                 baseline + 2.0,
                 &font,
+                &fallback,
                 scale,
                 shadow_color,
                 &character,
@@ -707,6 +735,7 @@ fn draw_vertical_text(
                     start_x + dx,
                     baseline + dy,
                     &font,
+                    &fallback,
                     scale,
                     stroke_color,
                     &character,
@@ -719,6 +748,7 @@ fn draw_vertical_text(
             start_x,
             baseline,
             &font,
+            &fallback,
             scale,
             color,
             &character,
@@ -797,6 +827,7 @@ fn draw_text_item(
     let Some(font) = fonts.get(&family, bold, italic) else {
         return;
     };
+    let fallback = fonts.fallback(bold).unwrap_or_else(|| font.clone());
     let scale = PxScale::from(size);
     let scaled_font = font.as_scaled(scale);
     let ascent = scaled_font.ascent();
@@ -833,6 +864,7 @@ fn draw_text_item(
                 x + 3.0,
                 baseline + 3.0,
                 &font,
+                &fallback,
                 scale,
                 shadow_color,
                 line,
@@ -856,6 +888,7 @@ fn draw_text_item(
                     x + dx,
                     baseline + dy,
                     &font,
+                    &fallback,
                     scale,
                     stroke_color,
                     line,
@@ -868,6 +901,7 @@ fn draw_text_item(
             x,
             baseline,
             &font,
+            &fallback,
             scale,
             color,
             line,
