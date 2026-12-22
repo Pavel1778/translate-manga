@@ -116,3 +116,24 @@ tmanga parse --slug <slug> --chapters latest:5 --out /tmp/x --dry-run
 
 - `chromiumoxide` 0.9 (MIT/Apache-2.0) — CDP-клиент, Chromium не бандлит;
 - `regex` 1, `url` 2, `futures` 0.3 — уже были в дереве транзитивно.
+
+## Site config (универсальный адаптер)
+
+Новый сайт описывается JSON-конфигом, без нового Rust-модуля. Встроенный
+адаптер — `twmanga`; пример конфига — `sites/twmanga.json`.
+
+```bash
+tmanga parse --site twmanga --slug <slug> --chapters 70-80 --out <dir> --headless
+tmanga parse --site sites/mysite.json --slug <slug> --chapters 1-200 --out <dir>
+```
+
+Поля `SiteSpec`: `name`, `base_url`, `comic_url_template` (`{slug}`),
+`chapter_url_template` (`{slug}`, `{index}` = глава + 1), `extra_part_templates`
+(например, `_2.html`), `chapter_href_contains` или `chapter_regex` (discovery),
+`min_width`/`min_height`. Явные диапазоны строят URL напрямую; `all`/`latest:N`
+используют discovery через `parse_chapter_links`.
+
+Ограничения: сбор изображений — общий DOM-путь (Chromium); сайты с
+нестандартной логикой требуют Rust-хука. Проверено: `--site twmanga`,
+`--site sites/twmanga.json`, неизвестный сайт → ошибка; тесты
+`custom_spec_drives_urls_and_discovery`, `images_are_absolutized_and_deduplicated`.
