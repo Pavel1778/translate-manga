@@ -20,17 +20,17 @@ pub struct ImageRef {
     pub height: u32,
 }
 
-fn link_re() -> &'static Regex {
+pub(crate) fn link_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"(?is)<a\b([^>]*)>(.*?)</a>").expect("valid link regex"))
 }
 
-fn href_re() -> &'static Regex {
+pub(crate) fn href_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r#"(?i)href\s*=\s*["']([^"']+)["']"#).expect("valid href regex"))
 }
 
-fn data_chapter_re() -> &'static Regex {
+pub(crate) fn data_chapter_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r#"(?i)data-chapter\s*=\s*["']([^"']+)["']"#).expect("valid data-chapter regex")
@@ -47,7 +47,7 @@ fn chapter_number_in_href_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"(?i)(\d+)(?:_\d+)?\.html?$").expect("valid chapter regex"))
 }
 
-fn image_attr_re() -> &'static Regex {
+pub(crate) fn image_attr_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(r#"(?i)(?:src|data-src|data-original|data-lazy-src)\s*=\s*["']([^"']+)["']"#)
@@ -98,7 +98,7 @@ pub fn validate_url(value: &str) -> Result<Url, String> {
     }
 }
 
-fn absolute(base: &Url, href: &str) -> Option<String> {
+pub(crate) fn absolute(base: &Url, href: &str) -> Option<String> {
     let href = href.trim();
     if href.is_empty()
         || href.starts_with("data:")
@@ -110,7 +110,7 @@ fn absolute(base: &Url, href: &str) -> Option<String> {
     base.join(href).ok().map(|url| url.to_string())
 }
 
-fn strip_tags(value: &str) -> String {
+pub(crate) fn strip_tags(value: &str) -> String {
     let text = tag_re().replace_all(value, " ");
     text.replace("&nbsp;", " ")
         .replace("&amp;", "&")

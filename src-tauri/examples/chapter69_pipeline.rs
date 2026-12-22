@@ -170,7 +170,9 @@ fn build_item(region: &OcrRegion, translation: &str) -> Value {
     let w = (region.w - pad * 2.0).max(24.0);
     let h = (region.h - pad * 2.0).max(20.0);
     let font = fit_font_size(translation, w, h);
-    let font_family = std::env::var("CH69_FONT").unwrap_or_else(|_| "Comic Neue".to_string());
+    // DejaVu Sans is the default: readable and OCR-verifiable. Comic Neue is a
+    // stylistic option (Tesseract cannot read it back for verification).
+    let font_family = std::env::var("CH69_FONT").unwrap_or_else(|_| "DejaVu Sans".to_string());
     json!({
         "id": format!("ch69-{}", region.id),
         "kind": "text",

@@ -146,3 +146,14 @@ Backup-ветка `backup/local-self-verification-a79b5ac` содержала с
 4. **Реальный `twmanga.com`** — BLOCKED (вход/капча/сеть).
 5. **GUI-клики** — BLOCKED (WebDriver). План: ручной чек-лист `docs/GUI_CHECKLIST.md`.
 6. **`cargo llvm-cov` / `cargo deny`** — NOT TESTED (инструменты не установлены).
+
+## Phase A/B status (2026-12-21)
+
+| Пункт | Статус | Доказательство |
+|---|---|---|
+| B.1 generic site config | PASS (auto+manual) | `site_config` tests; `--site` dry-run: builtin, JSON, unknown→error |
+| A.3 glossary relevance + dedup | PASS (auto) | `unique_requests_collapse_duplicates`, `irrelevant_glossary_entries_are_omitted`; 344 lib |
+| A.4 DejaVu default | PASS (auto) | `chapter69_pipeline` default font |
+| A.1 bubble detector (ogkalu ONNX) | BLOCKED | model/runtime not verified in sandbox |
+| A.2 OCR routing (manga-ocr/Paddle) | BLOCKED | crates.io/models not verified |
+| C ML memory/speed | NOT TESTED | after A.1/A.2 |

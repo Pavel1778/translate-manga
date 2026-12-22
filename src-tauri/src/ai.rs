@@ -845,6 +845,25 @@ pub(crate) fn extract_json_array(content: &str) -> Option<Value> {
     serde_json::from_str::<Value>(&trimmed[start..=end]).ok()
 }
 
+/// Collapse identical source texts so the model translates each once; the
+/// mapping restores one entry per request and keeps duplicates consistent.
+fn unique_requests(requests: &[(String, String)]) -> (Vec<(String, String)>, Vec<usize>) {
+    let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut unique: Vec<(String, String)> = Vec::new();
+    let mut mapping = Vec::with_capacity(requests.len());
+    for (_, text) in requests {
+        if let Some(&index) = seen.get(text.as_str()) {
+            mapping.push(index);
+        } else {
+            let index = unique.len();
+            seen.insert(text.as_str(), index);
+            unique.push((format!("u{index}"), text.clone()));
+            mapping.push(index);
+        }
+    }
+    (unique, mapping)
+}
+
 pub async fn translate_batch(
     provider: &ProviderConfig,
     explicit_key: Option<&str>,
@@ -854,18 +873,37 @@ pub async fn translate_batch(
     context: &str,
     instructions: &str,
 ) -> Result<Vec<(String, String)>, String> {
-    let mut output = Vec::with_capacity(requests.len());
+    let (unique, mapping) = unique_requests(requests);
+    let mut translated = Vec::with_capacity(unique.len());
     translate_batch_into(
         provider,
         explicit_key,
-        requests,
+        &unique,
         target,
         glossary,
         context,
         instructions,
-        &mut output,
+        &mut translated,
     )
     .await?;
+    let mut by_index: std::collections::HashMap<usize, String> = std::collections::HashMap::new();
+    for (id, text) in translated {
+        if let Some(index) = id
+            .strip_prefix('u')
+            .and_then(|value| value.parse::<usize>().ok())
+        {
+            by_index.insert(index, text);
+        }
+    }
+    let mut output = Vec::with_capacity(requests.len());
+    for (position, (id, _)) in requests.iter().enumerate() {
+        let index = mapping[position];
+        let text = by_index
+            .get(&index)
+            .cloned()
+            .ok_or_else(|| format!("В ответе модели нет перевода для блока {id}"))?;
+        output.push((id.clone(), text));
+    }
     Ok(output)
 }
 
@@ -936,12 +974,23 @@ fn translation_messages(
     context: &str,
     instructions: &str,
 ) -> Vec<serde_json::Value> {
-    let glossary_text = if glossary.is_empty() {
+    // Only glossary entries whose source occurs in this batch are sent: a full
+    // chapter glossary in every request wastes tokens and confuses the model.
+    let relevant_glossary: Vec<&(String, String)> = glossary
+        .iter()
+        .filter(|(source, _)| {
+            requests
+                .iter()
+                .any(|(_, text)| text.contains(source.as_str()))
+        })
+        .take(64)
+        .collect();
+    let glossary_text = if relevant_glossary.is_empty() {
         String::new()
     } else {
         format!(
             "\nГлоссарий (обязательно соблюдать):\n{}",
-            glossary
+            relevant_glossary
                 .iter()
                 .map(|(source, value)| format!("- {source} => {value}"))
                 .collect::<Vec<_>>()
@@ -1174,5 +1223,31 @@ mod tests {
         let messages = translation_messages(&[], "русский", &[], "", "   ");
         let system = message_text(&messages, "system");
         assert!(!system.contains("Дополнительные инструкции"), "{system}");
+    }
+
+    #[test]
+    fn unique_requests_collapse_duplicates() {
+        let requests = vec![
+            ("a".to_string(), "same".to_string()),
+            ("b".to_string(), "other".to_string()),
+            ("c".to_string(), "same".to_string()),
+        ];
+        let (unique, mapping) = unique_requests(&requests);
+        assert_eq!(unique.len(), 2);
+        assert_eq!(mapping, vec![0, 1, 0]);
+        assert_eq!(unique[0].1, "same");
+    }
+
+    #[test]
+    fn irrelevant_glossary_entries_are_omitted() {
+        let requests = vec![("a".to_string(), "你好".to_string())];
+        let glossary = vec![
+            ("你好".to_string(), "Привет".to_string()),
+            ("再见".to_string(), "Пока".to_string()),
+        ];
+        let messages = translation_messages(&requests, "русский", &glossary, "", "");
+        let user = message_text(&messages, "user");
+        assert!(user.contains("你好 => Привет"), "{user}");
+        assert!(!user.contains("再见 => Пока"), "{user}");
     }
 }
