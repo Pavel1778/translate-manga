@@ -3,6 +3,32 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [Unreleased] — 1.5.7
+
+### Добавлено (ML, ветка `release/ml-ort`)
+
+- **Feature-флаг `ml`:** дефолтная сборка без ML остаётся лёгкой; `--features ml`
+  подключает `ort` 2.0.0-rc.15 с явным `Environment` и `load-dynamic` (общий
+  `libonnxruntime.so` из `ORT_DYLIB_PATH`). Статический ONNX Runtime не годится:
+  его protobuf конфликтует с `sentencepiece-sys` из `ct2rs` на линковке.
+  `ort`/`manga-ocr-rs` в crates.io доступны (sparse-index 200; прошлый 403 —
+  рейт-лимит web-API).
+- **A.1 детектор** `ogkalu/comic-text-and-bubble-detector`
+  (`detector-v4-s_int8.onnx`, 11 МБ, RT-DETR-v2, 640×640): классы `bubble` /
+  `text_bubble` / `text_free`. Модель не в бандле — грузится из
+  `ZPS_ML_DETECTOR`, `$ZPS_DATA_DIR/ml/` или `./models/`.
+- **OCR с детектором** включается `ZPS_ML_OCR=1` и наличием модели; иначе —
+  прежняя эвристика Tesseract. Геометрические рамки `text_bubble`/`text_free`
+  заменяют эвристику «только облачка».
+- **CI job `ml-check`:** `cargo check --features ml`, загрузка shared ONNX
+  Runtime 1.22.0, unit-тесты `ml::` с `ORT_DYLIB_PATH`; библиотека кэшируется.
+
+### Ограничения
+
+- A.2 (manga-ocr JA / PaddleOCR ZH-KO) не подключён — **E2E NOT TESTED**.
+- Детектор сверен с эталонным Python-прогоном на страницах главы 70; полный
+  E2E OCR с детектором в CI не гоняется.
+
 ## [1.5.6] - 2026-12-21
 
 ### Добавлено
