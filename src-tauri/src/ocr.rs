@@ -1009,6 +1009,25 @@ pub fn recognize_page_multi(
     })
 }
 
+/// Page recogniser used by the chapter runner. Uses the ONNX detector when the
+/// `ml` feature is compiled, `ZPS_ML_OCR=1`, and a model is present; otherwise
+/// it runs the Tesseract heuristic unchanged.
+pub fn recognize_page_auto(
+    page: &RgbImage,
+    page_index: usize,
+    language: &str,
+) -> Result<OcrPageResult, String> {
+    #[cfg(feature = "ml")]
+    {
+        if crate::ml::ocr_enabled() {
+            if let Some(detector) = crate::ml::shared_detector() {
+                return crate::ml::ocr::recognize_page_ml(page, page_index, language, &detector);
+            }
+        }
+    }
+    recognize_page_multi(page, page_index, language)
+}
+
 pub fn recognize_page(
     page: &RgbImage,
     page_index: usize,

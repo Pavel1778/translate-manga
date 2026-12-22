@@ -5,6 +5,8 @@ pub mod cleaner;
 pub mod crash;
 pub mod documents;
 pub mod exporter;
+#[cfg(feature = "ml")]
+pub mod ml;
 pub mod mt;
 pub mod ocr;
 pub mod offline_mt;
@@ -1481,7 +1483,7 @@ async fn ocr_page(
                 y,
             )
         };
-        let mut result = ocr::recognize_page_multi(&crop, page_index, &language)?;
+        let mut result = ocr::recognize_page_auto(&crop, page_index, &language)?;
         for region in &mut result.regions {
             region.y += offset as f32;
         }
@@ -1584,7 +1586,7 @@ async fn ocr_chapter(
                     y,
                 ))
             },
-            ocr::recognize_page_multi,
+            ocr::recognize_page_auto,
             |done, page, regions, error| {
                 let _ = app.emit(
                     "ocr-progress",
