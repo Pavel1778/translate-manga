@@ -132,6 +132,7 @@ fn run(mut args: impl Iterator<Item = String>) -> ExitCode {
 struct ParseArgs {
     slug: Option<String>,
     url: Option<String>,
+    site: Option<String>,
     chapters: Option<String>,
     out: PathBuf,
     profile: PathBuf,
@@ -148,6 +149,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> ExitCode {
     let mut parsed = ParseArgs {
         slug: None,
         url: None,
+        site: None,
         chapters: None,
         out: PathBuf::new(),
         profile: PathBuf::from(".twmanga-profile"),
@@ -171,6 +173,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> ExitCode {
             },
             "--url" => match value() {
                 Ok(value) => parsed.url = Some(value),
+                Err(error) => return usage_error(&error),
+            },
+            "--site" => match value() {
+                Ok(value) => parsed.site = Some(value),
                 Err(error) => return usage_error(&error),
             },
             "--chapters" => match value() {
@@ -251,7 +257,12 @@ async fn parse_async(args: ParseArgs) -> Result<(), String> {
         executable: parser::browser::default_executable(),
         ..BrowserOptions::default()
     };
-    let collect_options = CollectOptions::default();
+    let spec = parser::site_config::load(args.site.as_deref().unwrap_or("twmanga"))?;
+    let collect_options = CollectOptions {
+        min_width: spec.min_width,
+        min_height: spec.min_height,
+        ..CollectOptions::default()
+    };
     let post_options = PostOptions {
         split_tall: args.split_tall,
         max_height: args.max_height.max(1),
@@ -282,15 +293,15 @@ async fn parse_async(args: ParseArgs) -> Result<(), String> {
                     .map(|number| parser::ChapterInfo {
                         number,
                         title: format!("Глава {number}"),
-                        urls: parser::sites::chapter_urls(slug, number),
+                        urls: spec.chapter_urls(slug, number),
                     })
                     .collect();
                 (chapters, false)
             }
             None => {
-                let slug_url = parser::sites::slug_url(slug);
+                let slug_url = spec.comic_url(slug);
                 let session = parser::BrowserSession::open(&browser_options).await?;
-                let discovered = parser::discover(&session, &slug_url).await;
+                let discovered = parser::discover_with(&session, &slug_url, &spec).await;
                 session.close().await;
                 let discovered = discovered?;
                 let available: Vec<u32> = discovered.iter().map(|chapter| chapter.number).collect();
@@ -403,7 +414,8 @@ fn usage() {
     eprintln!("tmanga validate <job.toml>");
     eprintln!("tmanga stages");
     eprintln!("tmanga parse --slug <slug|url> --chapters 70-80,latest:5 --out <dir>");
-    eprintln!("            [--profile <dir>] [--headless] [--workers N] [--dry-run] [--json]");
+    eprintln!("            [--site twmanga|<name>|sites/<name>.json] [--profile <dir>]");
+    eprintln!("            [--headless] [--workers N] [--dry-run] [--json]");
     eprintln!("            [--split-tall --max-height 4000] [--merge-full]");
     eprintln!("tmanga parse --url <chapter-url> --out <dir> [--headless] [--json]");
 }

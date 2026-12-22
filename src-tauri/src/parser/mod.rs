@@ -7,6 +7,7 @@ pub mod cache;
 pub mod collect;
 pub mod download;
 pub mod postprocess;
+pub mod site_config;
 pub mod sites;
 pub mod spec;
 
@@ -43,15 +44,24 @@ pub struct PostOptions {
     pub merge_full: bool,
 }
 
-/// Read the chapter list from a manga page.
-pub async fn discover(
+/// Read the chapter list from a manga page with a specific site adapter.
+pub async fn discover_with(
     session: &BrowserSession,
     slug_url: &str,
+    spec: &site_config::SiteSpec,
 ) -> Result<Vec<ChapterInfo>, String> {
     let url = sites::validate_url(slug_url)?;
     session.goto(url.as_str()).await?;
     let html = session.html().await?;
-    Ok(sites::parse_chapter_links(&html, url.as_str()))
+    Ok(spec.parse_chapter_links(&html, url.as_str()))
+}
+
+/// Read the chapter list from a manga page using the built-in twmanga adapter.
+pub async fn discover(
+    session: &BrowserSession,
+    slug_url: &str,
+) -> Result<Vec<ChapterInfo>, String> {
+    discover_with(session, slug_url, &site_config::SiteSpec::builtin_twmanga()).await
 }
 
 /// Collect image URLs for one chapter part: DOM first, scroll only if needed,
