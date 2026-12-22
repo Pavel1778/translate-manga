@@ -1677,7 +1677,7 @@ fn ocr_tsv_groups_words_into_blocks() {
     assert_eq!(regions.len(), 2);
     assert_eq!(regions[0].text, "Привет мир\nВторая");
     assert_eq!(regions[0].page_index, 3);
-    assert_eq!(regions[0].id, "ocr-3-1-1");
+    assert_eq!(regions[0].id, "ocr-3-1-1-0");
     assert!((regions[0].confidence - 80.5).abs() < 0.01);
     assert_eq!(regions[0].x, 10.0);
     assert_eq!(regions[0].y, 20.0);
@@ -4032,4 +4032,80 @@ fn load_project_reports_the_original_layer_error_after_a_valid_clean_layer() {
     let error = project::load_project(&directory).unwrap_err();
     assert!(error.contains("original.jpg"), "unexpected error: {error}");
     let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn ocr_tsv_splits_lines_far_apart_into_separate_regions() {
+    // One Tesseract block can contain two bubbles; a large line gap must split
+    // them so the translation is not centred between the bubbles.
+    let tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n\
+5\t1\t1\t1\t1\t1\t10\t20\t60\t20\t92.0\t第一行\n\
+5\t1\t1\t1\t2\t1\t10\t300\t60\t20\t92.0\t第二行\n";
+    let regions = crate::ocr::parse_tsv(tsv, 0, "chi_sim");
+    assert_eq!(regions.len(), 2);
+    assert!(regions[0].text.contains("第一行"));
+    assert!(regions[1].text.contains("第二行"));
+}
+
+#[test]
+fn bundled_font_covers_russian_letters_and_punctuation() {
+    let mut cache = render::FontCache::new();
+    assert!(cache
+        .families()
+        .iter()
+        .any(|family| family == render::BUNDLED_FONT_FAMILY));
+    let text = "Съешь же ещё этих мягких французских булок, да выпей чаю. Ёё «…»!?";
+    assert_eq!(
+        cache.missing_glyphs(render::BUNDLED_FONT_FAMILY, false, false, text),
+        0
+    );
+    assert_eq!(
+        cache.missing_glyphs(render::BUNDLED_FONT_FAMILY, true, false, text),
+        0
+    );
+}
+
+#[test]
+fn fit_font_size_stays_inside_the_box() {
+    let mut cache = render::FontCache::new();
+    let text = "Это довольно длинная реплика, которая должна поместиться в облачко.";
+    let font = cache
+        .get_for_text(render::BUNDLED_FONT_FAMILY, false, false, text)
+        .expect("bundled font");
+    let size = render::fit_font_size(&font, text, 220.0, 120.0, 1.12, 10.0, 48.0);
+    assert!(size > 10.0 && size <= 48.0);
+}
+
+#[test]
+fn erase_text_region_cleans_a_flat_bubble_without_touching_the_border() {
+    let mut image = RgbImage::from_pixel(200, 120, Rgb([252, 252, 252]));
+    for y in 35..75 {
+        for x in 60..140 {
+            image.put_pixel(x, y, Rgb([20, 20, 20]));
+        }
+    }
+    let border_before = *image.get_pixel(2, 2);
+    let report = cleaner::erase_text_region(&mut image, 0, 0, 200, 120, "telea").expect("report");
+    assert!(report.applied, "flat white bubble must be cleaned");
+    let restored = *image.get_pixel(100, 55);
+    assert!(
+        restored[0] > 200 && restored[1] > 200 && restored[2] > 200,
+        "text stroke should be replaced by the bubble background: {restored:?}"
+    );
+    assert_eq!(*image.get_pixel(2, 2), border_before);
+}
+
+#[test]
+fn erase_text_region_rejects_a_dark_artwork_box() {
+    let mut image = RgbImage::from_pixel(160, 120, Rgb([70, 70, 70]));
+    for y in 20..100 {
+        for x in 20..140 {
+            image.put_pixel(x, y, Rgb([15, 15, 15]));
+        }
+    }
+    let report = cleaner::erase_text_region(&mut image, 0, 0, 160, 120, "telea").expect("report");
+    assert!(
+        !report.applied,
+        "a dark, mostly-text box must be left for manual review"
+    );
 }
