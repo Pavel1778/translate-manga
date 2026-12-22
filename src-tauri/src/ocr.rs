@@ -177,6 +177,21 @@ fn is_cjk_like(ch: char) -> bool {
     is_cjk(ch) || is_cjk_punctuation(ch)
 }
 
+/// Strokes Tesseract reports as "text" on artwork: box drawing, math symbols,
+/// slashes and a few ASCII punctuation marks. A real dialogue line is built
+/// from CJK glyphs, so these can be dropped from a mixed block.
+fn is_symbol_noise(ch: char) -> bool {
+    ch.is_whitespace()
+        || matches!(
+            ch,
+            '|' | '/' | '\\' | '+' | '-' | '=' | '<' | '>' | '~' | '_' | '^' | '`'
+        )
+        || matches!(
+            ch as u32,
+            0x2500..=0x257F | 0x25A0..=0x25FF | 0x2600..=0x26FF | 0x2190..=0x21FF
+        )
+}
+
 fn needs_space(previous: char, next: char) -> bool {
     !(is_cjk_like(previous) && is_cjk_like(next))
 }
@@ -538,7 +553,23 @@ pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion>
             words.retain(|word| {
                 let glyphs: Vec<char> =
                     word.text.chars().filter(|ch| !ch.is_whitespace()).collect();
-                !(glyphs.len() == 1 && !is_cjk(glyphs[0]) && word.confidence < 5.0)
+                if glyphs.len() == 1 && !is_cjk(glyphs[0]) && word.confidence < 5.0 {
+                    return false;
+                }
+                // Artwork edges leak into a dialogue block as `|`, `+`, `-`,
+                // `~`, `1 1` or a lone Latin letter. Once the block has real
+                // CJK text those tokens only widen the box and poison the
+                // translation, so drop the obvious ones.
+                if glyphs.iter().all(|ch| is_symbol_noise(*ch)) && word.confidence < 80.0 {
+                    return false;
+                }
+                if glyphs.iter().all(|ch| ch.is_ascii_alphanumeric())
+                    && glyphs.len() <= 2
+                    && word.confidence < 45.0
+                {
+                    return false;
+                }
+                true
             });
         }
         if words.is_empty() {
@@ -552,44 +583,112 @@ pub fn parse_tsv(tsv: &str, page_index: usize, language: &str) -> Vec<OcrRegion>
                 _ => lines.push((word.line, vec![word])),
             }
         }
-        let text = lines
+
+        // A sparse pass can put two separate bubbles (for example a cut-off
+        // bubble at the top of the page and a full one below it) into one
+        // block. Split the block when the gap between lines is much larger
+        // than the usual line pitch, otherwise the translation is centred
+        // between the bubbles and lands on the artwork.
+        let line_boxes: Vec<(f32, f32, f32, f32)> = lines
             .iter()
             .map(|(_, list)| {
-                let words: Vec<&str> = list.iter().map(|word| word.text.as_str()).collect();
-                join_line_words(&words)
+                let top = list.iter().map(|word| word.top).fold(f32::MAX, f32::min);
+                let bottom = list
+                    .iter()
+                    .map(|word| word.top + word.height)
+                    .fold(f32::MIN, f32::max);
+                let left = list.iter().map(|word| word.left).fold(f32::MAX, f32::min);
+                let right = list
+                    .iter()
+                    .map(|word| word.left + word.width)
+                    .fold(f32::MIN, f32::max);
+                (top, bottom, left, right)
             })
-            .collect::<Vec<_>>()
-            .join("\n");
-        if text.trim().is_empty() {
-            continue;
-        }
-        let left = words.iter().map(|word| word.left).fold(f32::MAX, f32::min);
-        let top = words.iter().map(|word| word.top).fold(f32::MAX, f32::min);
-        let right = words
+            .collect();
+        let mut heights: Vec<f32> = line_boxes
             .iter()
-            .map(|word| word.left + word.width)
-            .fold(f32::MIN, f32::max);
-        let bottom = words
-            .iter()
-            .map(|word| word.top + word.height)
-            .fold(f32::MIN, f32::max);
-        if right - left < 2.0 || bottom - top < 2.0 {
-            continue;
+            .map(|(top, bottom, _, _)| (bottom - top).max(1.0))
+            .collect();
+        heights.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let median_height = heights.get(heights.len() / 2).copied().unwrap_or(20.0);
+        let split_gap = (median_height * 1.4).max(24.0);
+        let mut clusters: Vec<Vec<usize>> = Vec::new();
+        for (index, (top, _, _, _)) in line_boxes.iter().enumerate() {
+            let start_new = match clusters.last() {
+                Some(cluster) => {
+                    let previous = *cluster.last().unwrap();
+                    let previous_bottom = line_boxes[previous].1;
+                    top - previous_bottom > split_gap
+                }
+                None => true,
+            };
+            if start_new {
+                clusters.push(vec![index]);
+            } else {
+                clusters.last_mut().unwrap().push(index);
+            }
         }
-        let confidence =
-            words.iter().map(|word| word.confidence).sum::<f32>() / words.len().max(1) as f32;
-        regions.push(OcrRegion {
-            id: format!("ocr-{page_index}-{block}-{par}"),
-            page_index,
-            x: left,
-            y: top,
-            w: right - left,
-            h: bottom - top,
-            text,
-            confidence,
-            language: language.to_string(),
-            order: regions.len(),
-        });
+
+        for (cluster_index, cluster) in clusters.iter().enumerate() {
+            let cluster_words: Vec<&Word> = cluster
+                .iter()
+                .flat_map(|line| lines[*line].1.iter().copied())
+                .collect();
+            if cluster_words.is_empty() {
+                continue;
+            }
+            let text = cluster
+                .iter()
+                .map(|line| {
+                    let words: Vec<&str> = lines[*line]
+                        .1
+                        .iter()
+                        .map(|word| word.text.as_str())
+                        .collect();
+                    join_line_words(&words)
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            if text.trim().is_empty() {
+                continue;
+            }
+            let left = cluster_words
+                .iter()
+                .map(|word| word.left)
+                .fold(f32::MAX, f32::min);
+            let top = cluster_words
+                .iter()
+                .map(|word| word.top)
+                .fold(f32::MAX, f32::min);
+            let right = cluster_words
+                .iter()
+                .map(|word| word.left + word.width)
+                .fold(f32::MIN, f32::max);
+            let bottom = cluster_words
+                .iter()
+                .map(|word| word.top + word.height)
+                .fold(f32::MIN, f32::max);
+            if right - left < 2.0 || bottom - top < 2.0 {
+                continue;
+            }
+            let confidence = cluster_words
+                .iter()
+                .map(|word| word.confidence)
+                .sum::<f32>()
+                / cluster_words.len().max(1) as f32;
+            regions.push(OcrRegion {
+                id: format!("ocr-{page_index}-{block}-{par}-{cluster_index}"),
+                page_index,
+                x: left,
+                y: top,
+                w: right - left,
+                h: bottom - top,
+                text,
+                confidence,
+                language: language.to_string(),
+                order: regions.len(),
+            });
+        }
     }
 
     regions.sort_by(|left, right| {
@@ -608,6 +707,19 @@ fn write_temp_png(image: &RgbImage) -> Result<PathBuf, String> {
         .save(&path)
         .map_err(|error| format!("Не удалось сохранить временное изображение: {error}"))?;
     Ok(path)
+}
+
+/// Runs one Tesseract segmentation mode and returns parsed regions. The
+/// pipeline uses it to union several passes (sparse/block) instead of keeping
+/// only the single best page read: a block pass often sees a cut-off bubble
+/// that the sparse pass drops.
+pub fn recognize_raw(
+    image: &RgbImage,
+    language: &str,
+    psm: &str,
+) -> Result<Vec<OcrRegion>, String> {
+    let tsv = recognize_psm(image, language, psm)?;
+    Ok(parse_tsv(&tsv, 0, language))
 }
 
 fn recognize_psm(image: &RgbImage, language: &str, psm: &str) -> Result<String, String> {
@@ -776,11 +888,29 @@ fn text_quality_ratio(text: &str) -> f32 {
 fn filter_page_noise(mut regions: Vec<OcrRegion>, page_index: usize) -> Vec<OcrRegion> {
     regions.retain(|region| {
         let total = region.text.chars().filter(|ch| !ch.is_whitespace()).count();
-        if total == 0 || region.confidence < 45.0 {
+        if total == 0 {
             return false;
         }
+        let cjk = cjk_count(std::slice::from_ref(region));
         let quality = text_quality_ratio(&region.text);
-        !(region.confidence < 60.0 && quality < 0.70)
+        // A one-word reply (`嗯。`, `好。`) is real dialogue even when Tesseract
+        // is only moderately sure. It is short, so the generic confidence gate
+        // used to throw it away and leave the bubble untranslated.
+        if cjk >= 1 && quality >= 0.9 && region.confidence >= 25.0 {
+            return true;
+        }
+        if region.confidence < 45.0 {
+            return false;
+        }
+        if region.confidence < 60.0 && quality < 0.70 {
+            return false;
+        }
+        // One or two glyphs spread over a large box is artwork, not a caption:
+        // a real glyph is roughly a square of its own height.
+        if cjk <= 2 && region.w * region.h > 14_000.0 && region.confidence < 85.0 {
+            return false;
+        }
+        true
     });
     for (index, region) in regions.iter_mut().enumerate() {
         // Region ids are used as translation keys across the whole chapter, so

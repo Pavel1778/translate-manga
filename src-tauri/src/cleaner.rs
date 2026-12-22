@@ -392,6 +392,272 @@ pub fn inpaint_rect(
     })
 }
 
+/// Result of a smart erase. `mask_fraction` is the share of the box that looked
+/// like text; a high value means the box is mostly artwork and was left alone.
+#[derive(Debug, Clone, Copy)]
+pub struct EraseReport {
+    pub applied: bool,
+    pub mask_fraction: f32,
+    pub background_luma: f32,
+    pub uniform: bool,
+}
+
+/// Fills each masked stroke with the mean of the unmasked pixels in a local
+/// window. This follows the bubble's shading (grey at the top, white in the
+/// centre) instead of pasting one global colour, which produced bright blobs.
+fn local_background_fill(image: &mut RgbImage, mask: &[u8], radius: i32, fallback: [u8; 3]) {
+    let width = image.width() as i32;
+    let height = image.height() as i32;
+    let raw = image.as_raw().to_vec();
+    let mut output = raw.clone();
+    for y in 0..height {
+        for x in 0..width {
+            let index = (y * width + x) as usize;
+            if mask.get(index).copied().unwrap_or(0) == 0 {
+                continue;
+            }
+            let mut sum = [0u32; 3];
+            let mut samples = 0u32;
+            for dy in -radius..=radius {
+                let ny = y + dy;
+                if ny < 0 || ny >= height {
+                    continue;
+                }
+                for dx in -radius..=radius {
+                    let nx = x + dx;
+                    if nx < 0 || nx >= width {
+                        continue;
+                    }
+                    let other = (ny * width + nx) as usize;
+                    if mask.get(other).copied().unwrap_or(0) != 0 {
+                        continue;
+                    }
+                    let offset = other * 3;
+                    sum[0] += raw[offset] as u32;
+                    sum[1] += raw[offset + 1] as u32;
+                    sum[2] += raw[offset + 2] as u32;
+                    samples += 1;
+                }
+            }
+            let offset = index * 3;
+            if samples >= 4 {
+                output[offset] = (sum[0] / samples) as u8;
+                output[offset + 1] = (sum[1] / samples) as u8;
+                output[offset + 2] = (sum[2] / samples) as u8;
+            } else {
+                output[offset] = fallback[0];
+                output[offset + 1] = fallback[1];
+                output[offset + 2] = fallback[2];
+            }
+        }
+    }
+    image.as_mut().copy_from_slice(&output);
+}
+
+/// Erases only the text strokes inside a box and never diffuses the whole
+/// rectangle. Flat, light backgrounds (white speech bubbles) are filled with
+/// their local colour; busy backgrounds fall back to diffusion inpainting of
+/// the masked strokes only. Boxes that are mostly "text" are rejected instead
+/// of blurring a character's clothing.
+pub fn erase_text_region(
+    image: &mut RgbImage,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    method: &str,
+) -> Option<EraseReport> {
+    let (x0, y0, w, h) = clamp_rect(image.width(), image.height(), x, y, width, height)?;
+    if w < 3 || h < 3 {
+        return None;
+    }
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let mut mask = text_mask(&before, 20.0, 2);
+    let count = (w * h) as usize;
+    let masked = mask.iter().filter(|value| **value != 0).count();
+    let mask_fraction = masked as f32 / count.max(1) as f32;
+
+    let mut sum = [0f64; 3];
+    let mut samples = 0f64;
+    let mut histograms = [[0u32; 256]; 3];
+    let raw = before.as_raw();
+    for index in 0..count {
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            continue;
+        }
+        let offset = index * 3;
+        for channel in 0..3 {
+            sum[channel] += raw[offset + channel] as f64;
+            histograms[channel][raw[offset + channel] as usize] += 1;
+        }
+        samples += 1.0;
+    }
+    if samples < 10.0 {
+        return Some(EraseReport {
+            applied: false,
+            mask_fraction,
+            background_luma: 0.0,
+            uniform: false,
+        });
+    }
+    let mean = [
+        (sum[0] / samples) as u8,
+        (sum[1] / samples) as u8,
+        (sum[2] / samples) as u8,
+    ];
+    let mut background = [255u8; 3];
+    for channel in 0..3 {
+        let mut running = 0f64;
+        for (value, frequency) in histograms[channel].iter().enumerate() {
+            running += *frequency as f64;
+            if running * 2.0 >= samples {
+                background[channel] = value as u8;
+                break;
+            }
+        }
+    }
+    let mean_luma = 0.299 * mean[0] as f64 + 0.587 * mean[1] as f64 + 0.114 * mean[2] as f64;
+    let mut variance = 0f64;
+    for index in 0..count {
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            continue;
+        }
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f64
+            + 0.587 * raw[offset + 1] as f64
+            + 0.114 * raw[offset + 2] as f64;
+        variance += (luma - mean_luma).powi(2);
+    }
+    let std_dev = (variance / samples).sqrt();
+    let uniform = std_dev < 18.0;
+
+    // More than half the box being "text" means the detector landed on a
+    // pattern, a face or clothing. Diffusion there produces the large smudges
+    // seen on pages 20 and 36; skip it and report the box for manual review.
+    // A flat, light bubble is safe to clean even when the glyphs fill most of
+    // the tight box, because masked pixels are painted with the bubble colour.
+    let flat_light = mean_luma >= 215.0;
+    if flat_light {
+        // `text_mask` misses the core of thick strokes (the blurred reference is
+        // dark there too). On a light bubble a plain luminance threshold covers
+        // the whole glyph; a margin keeps the bubble outline intact.
+        for y in 3..h.saturating_sub(3) {
+            for x in 10..w.saturating_sub(10) {
+                let index = (y * w + x) as usize;
+                let offset = index * 3;
+                let luma = 0.299 * raw[offset] as f32
+                    + 0.587 * raw[offset + 1] as f32
+                    + 0.114 * raw[offset + 2] as f32;
+                if luma < 200.0 {
+                    // Only dark pixels whose neighbourhood is mostly light are
+                    // dialogue inside the bubble. Dark night sky outside the
+                    // outline must stay untouched.
+                    let mut light = 0u32;
+                    let mut total = 0u32;
+                    for dy in -7i32..=7 {
+                        let ny = y as i32 + dy;
+                        if ny < 0 || ny >= h as i32 {
+                            continue;
+                        }
+                        for dx in -7i32..=7 {
+                            let nx = x as i32 + dx;
+                            if nx < 0 || nx >= w as i32 {
+                                continue;
+                            }
+                            let other = (ny as usize * w as usize + nx as usize) * 3;
+                            let other_luma = 0.299 * raw[other] as f32
+                                + 0.587 * raw[other + 1] as f32
+                                + 0.114 * raw[other + 2] as f32;
+                            if other_luma >= 200.0 {
+                                light += 1;
+                            }
+                            total += 1;
+                        }
+                    }
+                    if total > 0 && light * 3 >= total * 2 {
+                        mask[index] = 255;
+                    }
+                }
+            }
+        }
+        // Grow the mask through connected dark pixels so the core of a thick
+        // stroke is removed too, not just its light-adjacent rim.
+        let mut stack: Vec<usize> = (0..count).filter(|index| mask[*index] != 0).collect();
+        while let Some(index) = stack.pop() {
+            let x = index % w as usize;
+            let y = index / w as usize;
+            for (nx, ny) in [
+                (x as i32 - 1, y as i32),
+                (x as i32 + 1, y as i32),
+                (x as i32, y as i32 - 1),
+                (x as i32, y as i32 + 1),
+            ] {
+                if nx < 10 || ny < 3 || nx >= w as i32 - 10 || ny >= h as i32 - 3 {
+                    continue;
+                }
+                let other = ny as usize * w as usize + nx as usize;
+                if mask[other] != 0 {
+                    continue;
+                }
+                let offset = other * 3;
+                let luma = 0.299 * raw[offset] as f32
+                    + 0.587 * raw[offset + 1] as f32
+                    + 0.114 * raw[offset + 2] as f32;
+                if luma < 200.0 {
+                    mask[other] = 255;
+                    stack.push(other);
+                }
+            }
+        }
+    }
+    let mask_fraction =
+        mask.iter().filter(|value| **value != 0).count() as f32 / count.max(1) as f32;
+    if !flat_light && mean_luma < 120.0 {
+        return Some(EraseReport {
+            applied: false,
+            mask_fraction,
+            background_luma: mean_luma as f32,
+            uniform,
+        });
+    }
+    if mask_fraction > 0.5 && !flat_light {
+        return Some(EraseReport {
+            applied: false,
+            mask_fraction,
+            background_luma: mean_luma as f32,
+            uniform,
+        });
+    }
+
+    let mut filled = if flat_light {
+        let mut patch = before.clone();
+        local_background_fill(&mut patch, &mask, 14, background);
+        patch
+    } else {
+        let mut patch = inpaint_patch(&before, &mask, method);
+        flatten_uniform_background(&mut patch, &mask);
+        patch
+    };
+    // Keep the untouched border identical: only the masked interior is
+    // replaced, so no rectangular seam or tint shift appears.
+    for index in 0..count {
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            continue;
+        }
+        let offset = index * 3;
+        for channel in 0..3 {
+            filled.as_mut()[offset + channel] = raw[offset + channel];
+        }
+    }
+    image::imageops::replace(image, &filled, x0 as i64, y0 as i64);
+    Some(EraseReport {
+        applied: true,
+        mask_fraction,
+        background_luma: mean_luma as f32,
+        uniform,
+    })
+}
+
 pub fn inpaint_mask(
     image: &mut RgbImage,
     points: &[[f32; 2]],

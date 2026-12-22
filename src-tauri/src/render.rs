@@ -5,6 +5,15 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+/// Comic-style font bundled with the app. Comic Neue has no Cyrillic glyphs at
+/// all, so every Russian character used to render as a `.notdef` box; Balsamiq
+/// Sans keeps the hand-drawn look and covers Latin, Cyrillic and punctuation.
+pub const BUNDLED_FONT_FAMILY: &str = "Balsamiq Sans";
+pub const FALLBACK_FONT_FAMILY: &str = "DejaVu Sans";
+
+const BUNDLED_REGULAR: &[u8] = include_bytes!("../assets/fonts/BalsamiqSans-Regular.ttf");
+const BUNDLED_BOLD: &[u8] = include_bytes!("../assets/fonts/BalsamiqSans-Bold.ttf");
+
 pub struct FontCache {
     db: Arc<fontdb::Database>,
     cache: HashMap<String, FontArc>,
@@ -19,6 +28,11 @@ impl FontCache {
             .get_or_init(|| {
                 let mut db = fontdb::Database::new();
                 db.load_system_fonts();
+                // Load the bundled faces explicitly: a fresh sandbox may have no
+                // Comic-like family installed, and a name-only query would then
+                // silently fall back to a font without Cyrillic coverage.
+                db.load_font_data(BUNDLED_REGULAR.to_vec());
+                db.load_font_data(BUNDLED_BOLD.to_vec());
                 Arc::new(db)
             })
             .clone();
@@ -87,6 +101,50 @@ impl FontCache {
             None
         }
     }
+
+    /// Resolves a font that actually contains every glyph in `text`. A missing
+    /// family or a subset font (Comic Neue ships without Cyrillic) must never
+    /// reach the rasterizer, where each absent glyph becomes a `.notdef` box.
+    pub fn get_for_text(
+        &mut self,
+        family: &str,
+        bold: bool,
+        italic: bool,
+        text: &str,
+    ) -> Option<FontArc> {
+        let mut best: Option<(FontArc, usize)> = None;
+        for candidate in [family, BUNDLED_FONT_FAMILY, FALLBACK_FONT_FAMILY] {
+            let Some(font) = self.get(candidate, bold, italic) else {
+                continue;
+            };
+            let missing = missing_glyphs(&font, text);
+            if missing == 0 {
+                return Some(font);
+            }
+            if best
+                .as_ref()
+                .map(|(_, fewest)| missing < *fewest)
+                .unwrap_or(true)
+            {
+                best = Some((font, missing));
+            }
+        }
+        best.map(|(font, _)| font)
+    }
+
+    /// Number of non-whitespace characters the resolved font cannot draw.
+    pub fn missing_glyphs(&mut self, family: &str, bold: bool, italic: bool, text: &str) -> usize {
+        self.get(family, bold, italic)
+            .map(|font| missing_glyphs(&font, text))
+            .unwrap_or_else(|| text.chars().filter(|ch| !ch.is_whitespace()).count())
+    }
+}
+
+fn missing_glyphs(font: &FontArc, text: &str) -> usize {
+    text.chars()
+        .filter(|character| !character.is_whitespace() && !character.is_control())
+        .filter(|character| font.glyph_id(*character).0 == 0)
+        .count()
 }
 
 impl Default for FontCache {
@@ -466,6 +524,39 @@ pub(crate) fn wrap_with_measure(
     lines
 }
 
+/// Largest font size (in 0.5 px steps) whose real glyph metrics fit `text`
+/// inside the given box. `autoFit` in the renderer uses an estimated glyph
+/// ratio; this helper measures the actual face so the pipeline can pick a size
+/// that fills the bubble without overflowing or splitting words.
+pub fn fit_font_size(
+    font: &FontArc,
+    text: &str,
+    max_width: f32,
+    max_height: f32,
+    line_spacing: f32,
+    min_size: f32,
+    max_size: f32,
+) -> f32 {
+    let min_size = min_size.max(4.0);
+    let mut size = max_size.max(min_size);
+    while size > min_size {
+        let scale = PxScale::from(size);
+        let scaled = font.as_scaled(scale);
+        let line_height =
+            (scaled.ascent() - scaled.descent() + scaled.line_gap()) * line_spacing.max(0.6);
+        let lines = wrap_text(font, scale, text, max_width.max(1.0), 0.0);
+        let fits_height = lines.len() as f32 * line_height <= max_height + 0.5;
+        let fits_width = lines
+            .iter()
+            .all(|line| measure_spaced(font, scale, line, 0.0) <= max_width + 0.5);
+        if fits_height && fits_width {
+            return size;
+        }
+        size -= 0.5;
+    }
+    min_size
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_text_run(
     layer: &mut RgbaImage,
@@ -669,7 +760,7 @@ fn draw_vertical_text(
         &align,
     );
 
-    let Some(font) = fonts.get(&family, bold, italic) else {
+    let Some(font) = fonts.get_for_text(&family, bold, italic, &text) else {
         return;
     };
     let scale = PxScale::from(size);
@@ -794,7 +885,7 @@ fn draw_text_item(
         return;
     }
 
-    let Some(font) = fonts.get(&family, bold, italic) else {
+    let Some(font) = fonts.get_for_text(&family, bold, italic, &text) else {
         return;
     };
     let scale = PxScale::from(size);
