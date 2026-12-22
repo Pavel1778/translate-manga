@@ -1,0 +1,524 @@
+[
+  {
+    "id": "unit-0",
+    "region_ids": [
+      "bub-0"
+    ],
+    "page_start": 5,
+    "page_end": 5,
+    "text": "有没有受伤",
+    "kind": "speech",
+    "bbox": {
+      "x": 23,
+      "y": 3147,
+      "w": 366,
+      "h": 232
+    },
+    "speaker": null,
+    "order": 0,
+    "translation": "Ты не ранен?",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-1",
+    "region_ids": [
+      "bub-1"
+    ],
+    "page_start": 9,
+    "page_end": 9,
+    "text": "没什么，多谢你了。",
+    "kind": "speech",
+    "bbox": {
+      "x": 454,
+      "y": 4842,
+      "w": 324,
+      "h": 289
+    },
+    "speaker": null,
+    "order": 1,
+    "translation": "Ничего, спасибо большое.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-2",
+    "region_ids": [
+      "bub-2"
+    ],
+    "page_start": 10,
+    "page_end": 10,
+    "text": "还好吗 共",
+    "kind": "speech",
+    "bbox": {
+      "x": 226,
+      "y": 5374,
+      "w": 158,
+      "h": 51
+    },
+    "speaker": null,
+    "order": 2,
+    "translation": "Всё в порядке?",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-3",
+    "region_ids": [
+      "bub-3"
+    ],
+    "page_start": 16,
+    "page_end": 16,
+    "text": "爹 娘",
+    "kind": "speech",
+    "bbox": {
+      "x": 186,
+      "y": 8211,
+      "w": 56,
+      "h": 59
+    },
+    "speaker": null,
+    "order": 3,
+    "translation": "Отец, матушка!",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-4",
+    "region_ids": [
+      "bub-4"
+    ],
+    "page_start": 21,
+    "page_end": 21,
+    "text": "他们不是这",
+    "kind": "speech",
+    "bbox": {
+      "x": 296,
+      "y": 10517,
+      "w": 194,
+      "h": 57
+    },
+    "speaker": null,
+    "order": 4,
+    "translation": "Они не отсюда",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-5",
+    "region_ids": [
+      "bub-5"
+    ],
+    "page_start": 21,
+    "page_end": 21,
+    "text": "板嗎",
+    "kind": "speech",
+    "bbox": {
+      "x": 279,
+      "y": 10633,
+      "w": 55,
+      "h": 49
+    },
+    "speaker": null,
+    "order": 5,
+    "translation": "босс?",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-6",
+    "region_ids": [
+      "bub-6"
+    ],
+    "page_start": 22,
+    "page_end": 22,
+    "text": "难进这具的定他的家他为什么要隐瞒",
+    "kind": "speech",
+    "bbox": {
+      "x": 0,
+      "y": 10809,
+      "w": 427,
+      "h": 249
+    },
+    "speaker": null,
+    "order": 6,
+    "translation": "Как трудно проникнуть в его разум, узнать его истинный дом... Почему он всё скрывает?",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-7",
+    "region_ids": [
+      "bub-7"
+    ],
+    "page_start": 27,
+    "page_end": 27,
+    "text": "你朋友傷的不輕 要不要送去醫館看看",
+    "kind": "speech",
+    "bbox": {
+      "x": 56,
+      "y": 13375,
+      "w": 318,
+      "h": 113
+    },
+    "speaker": null,
+    "order": 7,
+    "translation": "Твой друг серьёзно ранен. Может, отведём его к врачу?",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-8",
+    "region_ids": [
+      "bub-8"
+    ],
+    "page_start": 30,
+    "page_end": 30,
+    "text": "蒋城，我送你天昌和你父母去看大夫吧。多归",
+    "kind": "speech",
+    "bbox": {
+      "x": 162,
+      "y": 14664,
+      "w": 319,
+      "h": 57
+    },
+    "speaker": null,
+    "order": 8,
+    "translation": "Цзян Чэн, давай я отведу тебя, Тянь Чана и твоих родителей к лекарю.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-9",
+    "region_ids": [
+      "bub-9"
+    ],
+    "page_start": 37,
+    "page_end": 37,
+    "text": "多谢这位元合出手相助。",
+    "kind": "speech",
+    "bbox": {
+      "x": 267,
+      "y": 17705,
+      "w": 394,
+      "h": 242
+    },
+    "speaker": null,
+    "order": 9,
+    "translation": "Большое спасибо мастеру Юаньхэ за помощь.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-10",
+    "region_ids": [
+      "bub-10"
+    ],
+    "page_start": 40,
+    "page_end": 40,
+    "text": "在下沐文柏 是河輻沐家以的二子",
+    "kind": "speech",
+    "bbox": {
+      "x": 51,
+      "y": 19438,
+      "w": 337,
+      "h": 114
+    },
+    "speaker": null,
+    "order": 10,
+    "translation": "Я Му Вэньбо, второй сын семьи Му из Хэфу.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-11",
+    "region_ids": [
+      "bub-11"
+    ],
+    "page_start": 41,
+    "page_end": 41,
+    "text": "朋友 ,帮忙也是应该的。",
+    "kind": "speech",
+    "bbox": {
+      "x": 96,
+      "y": 19653,
+      "w": 457,
+      "h": 320
+    },
+    "speaker": null,
+    "order": 11,
+    "translation": "Друг мой, помогать друг другу — это само собой разумеющееся.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-12",
+    "region_ids": [
+      "bub-12"
+    ],
+    "page_start": 43,
+    "page_end": 43,
+    "text": "河围沐家那个有名的大富商。",
+    "kind": "speech",
+    "bbox": {
+      "x": 56,
+      "y": 20943,
+      "w": 425,
+      "h": 336
+    },
+    "speaker": null,
+    "order": 12,
+    "translation": "Тот самый знаменитый и богатый купец из семьи Му из Хэвэя.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-13",
+    "region_ids": [
+      "bub-13"
+    ],
+    "page_start": 44,
+    "page_end": 44,
+    "text": "在下沐文柏 是河輻沐家以的二子",
+    "kind": "speech",
+    "bbox": {
+      "x": 51,
+      "y": 21668,
+      "w": 337,
+      "h": 114
+    },
+    "speaker": null,
+    "order": 13,
+    "translation": "Я Му Вэньбо, второй сын семьи Му из Хэфу.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-14",
+    "region_ids": [
+      "bub-14"
+    ],
+    "page_start": 45,
+    "page_end": 45,
+    "text": "朋友 ,帮忙也是应该的。",
+    "kind": "speech",
+    "bbox": {
+      "x": 96,
+      "y": 21883,
+      "w": 457,
+      "h": 320
+    },
+    "speaker": null,
+    "order": 14,
+    "translation": "Друг, помогать — это само собой разумеющееся.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-15",
+    "region_ids": [
+      "bub-15"
+    ],
+    "page_start": 47,
+    "page_end": 47,
+    "text": "河围沐家那个有名的大富商。",
+    "kind": "speech",
+    "bbox": {
+      "x": 56,
+      "y": 23173,
+      "w": 425,
+      "h": 336
+    },
+    "speaker": null,
+    "order": 15,
+    "translation": "Тот самый знаменитый и богатый купец из семьи Му в Хэвэе.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-16",
+    "region_ids": [
+      "bub-16"
+    ],
+    "page_start": 48,
+    "page_end": 48,
+    "text": "这两位融是我的父母。",
+    "kind": "speech",
+    "bbox": {
+      "x": 320,
+      "y": 23626,
+      "w": 440,
+      "h": 306
+    },
+    "speaker": null,
+    "order": 16,
+    "translation": "А это мои родители.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-17",
+    "region_ids": [
+      "bub-17"
+    ],
+    "page_start": 48,
+    "page_end": 48,
+    "text": "这两位就是我的父母。多",
+    "kind": "speech",
+    "bbox": {
+      "x": 227,
+      "y": 23895,
+      "w": 482,
+      "h": 218
+    },
+    "speaker": null,
+    "order": 17,
+    "translation": "А это мои родители.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-18",
+    "region_ids": [
+      "bub-18"
+    ],
+    "page_start": 52,
+    "page_end": 52,
+    "text": "生气了",
+    "kind": "speech",
+    "bbox": {
+      "x": 128,
+      "y": 25503,
+      "w": 160,
+      "h": 58
+    },
+    "speaker": null,
+    "order": 18,
+    "translation": "Разозлился",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-19",
+    "region_ids": [
+      "bub-19"
+    ],
+    "page_start": 53,
+    "page_end": 53,
+    "text": "人和- 人 [一一人医饱吧。",
+    "kind": "speech",
+    "bbox": {
+      "x": 214,
+      "y": 25974,
+      "w": 325,
+      "h": 163
+    },
+    "speaker": null,
+    "order": 19,
+    "translation": "",
+    "status": "new"
+  },
+  {
+    "id": "unit-20",
+    "region_ids": [
+      "bub-20"
+    ],
+    "page_start": 62,
+    "page_end": 62,
+    "text": "融定驳定。",
+    "kind": "speech",
+    "bbox": {
+      "x": 267,
+      "y": 30102,
+      "w": 284,
+      "h": 138
+    },
+    "speaker": null,
+    "order": 20,
+    "translation": "Решение вынесено, ходатайство отклонено.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-21",
+    "region_ids": [
+      "bub-21"
+    ],
+    "page_start": 65,
+    "page_end": 65,
+    "text": "两位真是过和营了。",
+    "kind": "speech",
+    "bbox": {
+      "x": 25,
+      "y": 31472,
+      "w": 372,
+      "h": 231
+    },
+    "speaker": null,
+    "order": 21,
+    "translation": "Вы двое действительно перешли все границы.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-22",
+    "region_ids": [
+      "bub-22"
+    ],
+    "page_start": 71,
+    "page_end": 71,
+    "text": "们两家父母都",
+    "kind": "speech",
+    "bbox": {
+      "x": 53,
+      "y": 34692,
+      "w": 316,
+      "h": 58
+    },
+    "speaker": null,
+    "order": 22,
+    "translation": "",
+    "status": "new"
+  },
+  {
+    "id": "unit-23",
+    "region_ids": [
+      "bub-23"
+    ],
+    "page_start": 73,
+    "page_end": 73,
+    "text": "只是凌小還在上學 這種事也只能放一放。",
+    "kind": "speech",
+    "bbox": {
+      "x": 460,
+      "y": 35422,
+      "w": 265,
+      "h": 227
+    },
+    "speaker": null,
+    "order": 23,
+    "translation": "Только вот Лин Сяо ещё учится, так что подобные вещи пока придётся отложить.",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-24",
+    "region_ids": [
+      "bub-24"
+    ],
+    "page_start": 75,
+    "page_end": 75,
+    "text": "不要跟我一起去外",
+    "kind": "speech",
+    "bbox": {
+      "x": 232,
+      "y": 36414,
+      "w": 422,
+      "h": 56
+    },
+    "speaker": null,
+    "order": 24,
+    "translation": "Не ходи со мной на улицу",
+    "status": "translation-cache"
+  },
+  {
+    "id": "unit-25",
+    "region_ids": [
+      "bub-25",
+      "bub-26",
+      "bub-27"
+    ],
+    "page_start": 78,
+    "page_end": 79,
+    "text": "今天也是伤得不轻又怎么好再及人炽你呢。全又怎么好再采烦你呢。",
+    "kind": "speech",
+    "bbox": {
+      "x": 272,
+      "y": 37943,
+      "w": 517,
+      "h": 710
+    },
+    "speaker": null,
+    "order": 25,
+    "translation": "Я и сегодня сильно изранен, как я могу снова тебя обременять?",
+    "status": "translation-cache"
+  }
+]

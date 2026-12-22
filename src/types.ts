@@ -466,3 +466,36 @@ export const TOOL_SHORTCUTS: Partial<Record<Tool, string>> = {
   "shape-ellipse": "3",
   line: "4",
 };
+
+export interface CropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type CropMode = "original" | "auto" | "smart" | "manual";
+
+export type PageKind =
+  | "cover"
+  | "title"
+  | "credits"
+  | "content"
+  | "blank"
+  | "unknown";
+
+export interface PageAnalysis {
+  index: number;
+  width: number;
+  height: number;
+  kind: PageKind;
+  blank: boolean;
+  mode: CropMode;
+  crop: CropRect | null;
+  content: CropRect;
+  confidence: number;
+  skew_degrees: number;
+  duplicate_of: number | null;
+  split_candidate: boolean;
+  notes: string[];
+}

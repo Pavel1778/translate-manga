@@ -33,6 +33,14 @@ pub struct StepsConfig {
 pub struct StitchStep {
     #[serde(default = "vertical")]
     pub direction: String,
+    /// `original`, `auto`, `smart` or `manual`.
+    #[serde(default = "auto")]
+    pub crop: String,
+    #[serde(default = "default_crop_margin")]
+    pub crop_margin: u32,
+    /// Estimate skew and rotate only when a confident angle is found.
+    #[serde(default)]
+    pub deskew: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -106,6 +114,14 @@ pub struct ExportStep {
 
 fn vertical() -> String {
     "vertical".into()
+}
+
+fn auto() -> String {
+    "auto".into()
+}
+
+fn default_crop_margin() -> u32 {
+    4
 }
 fn manual() -> String {
     "manual".into()

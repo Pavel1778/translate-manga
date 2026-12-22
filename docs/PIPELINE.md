@@ -158,3 +158,27 @@ tmanga run /tmp/job/job.toml --json
 - `export` — срез главой задаётся top-level `range`; `page_start`/`page_end`
   внутри `[steps.export]` нет.
 - `webp` — только lossless; `pdf` — JPEG внутри и лимит 14400 units на сторону.
+
+## Smart page processing (2026-12-22)
+
+```toml
+[steps]
+stitch = { direction = "vertical", crop = "smart", crop_margin = 4, deskew = false }
+```
+
+- `crop`: `original`, `auto`, `smart`, `manual`.
+- `crop_margin`: безопасный отступ вокруг контента.
+- `deskew`: оценка/поворот ±3° (SMART).
+- `StitchStage` пишет в отчёт `smart crop: N cropped, M blank, ...` и сохраняет
+  `PageAnalysis` в `JobCtx::page_analysis`.
+- Кроп не применяется к Cover/Title/Credits/Blank и не удаляет полосу с
+  foreground.
+- Детали: `SMART_PAGE_PROCESSING.md`.
+
+## Дополнительные данные E2E
+
+Полный headless пример (`examples/chapter69_pipeline.rs`) сохраняет:
+`ocr.json`, `units.json`, `translations.json`, `glossary.json`, `qa.json`,
+`qa/<id>_{original,detection,mask,cleaned,final}.png`, `report.json`.
+Vision/диалоги/QA описаны в `OCR_AND_VISION.md`, `TRANSLATION_ENGINE.md`,
+`QUALITY_ASSURANCE.md`.

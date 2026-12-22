@@ -459,6 +459,192 @@ fn local_background_fill(image: &mut RgbImage, mask: &[u8], radius: i32, fallbac
 /// their local colour; busy backgrounds fall back to diffusion inpainting of
 /// the masked strokes only. Boxes that are mostly "text" are rejected instead
 /// of blurring a character's clothing.
+/// Number of glyph-like dark pixels in a box. Long/thin components (bubble
+/// outline, panel rules) are excluded, so this measures remaining text.
+pub fn text_pixel_count(image: &RgbImage, x: i32, y: i32, width: u32, height: u32) -> u32 {
+    let Some((x0, y0, w, h)) = clamp_rect(image.width(), image.height(), x, y, width, height)
+    else {
+        return 0;
+    };
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let width = w as usize;
+    let height = h as usize;
+    let count = width * height;
+    let raw = before.as_raw();
+    let mut dark = vec![false; count];
+    for index in 0..count {
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f32
+            + 0.587 * raw[offset + 1] as f32
+            + 0.114 * raw[offset + 2] as f32;
+        dark[index] = luma < 150.0;
+    }
+    let mut visited = vec![false; count];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut cells: Vec<usize> = Vec::new();
+    let mut text_pixels = 0u32;
+    for start in 0..count {
+        if !dark[start] || visited[start] {
+            continue;
+        }
+        stack.clear();
+        cells.clear();
+        stack.push(start);
+        visited[start] = true;
+        let (mut x0b, mut y0b, mut x1b, mut y1b) = (width, height, 0usize, 0usize);
+        while let Some(index) = stack.pop() {
+            cells.push(index);
+            let px = index % width;
+            let py = index / width;
+            x0b = x0b.min(px);
+            x1b = x1b.max(px);
+            y0b = y0b.min(py);
+            y1b = y1b.max(py);
+            if px > 0 {
+                let other = index - 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if px + 1 < width {
+                let other = index + 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if py > 0 {
+                let other = index - width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if py + 1 < height {
+                let other = index + width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+        }
+        let bw = x1b - x0b + 1;
+        let bh = y1b - y0b + 1;
+        if cells.len() < count / 5
+            && bw as f32 <= width as f32 * 0.55
+            && bh as f32 <= height as f32 * 0.55
+        {
+            text_pixels += cells.len() as u32;
+        }
+    }
+    text_pixels
+}
+
+/// Red-on-dark preview of the text mask the cleaner would use. Intended for QA.
+pub fn text_mask_preview(
+    image: &RgbImage,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Option<RgbImage> {
+    let (x0, y0, w, h) = clamp_rect(image.width(), image.height(), x, y, width, height)?;
+    if w < 3 || h < 3 {
+        return None;
+    }
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let mask = text_mask(&before, 20.0, 2);
+    Some(RgbImage::from_fn(w, h, |px, py| {
+        let index = (py * w + px) as usize;
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            Rgb([255, 40, 40])
+        } else {
+            Rgb([30, 30, 30])
+        }
+    }))
+}
+
+/// Restores long/thin dark structures (bubble outlines, panel rules) that the
+/// mask may have swallowed. Text strokes are short components and stay erased.
+fn restore_long_dark_components(original: &RgbImage, filled: &mut RgbImage, mask: &[u8]) {
+    let width = original.width() as usize;
+    let height = original.height() as usize;
+    let count = width * height;
+    let raw = original.as_raw();
+    let mut dark = vec![false; count];
+    for index in 0..count {
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f32
+            + 0.587 * raw[offset + 1] as f32
+            + 0.114 * raw[offset + 2] as f32;
+        dark[index] = luma < 150.0;
+    }
+    let mut visited = vec![false; count];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut cells: Vec<usize> = Vec::new();
+    for start in 0..count {
+        if !dark[start] || visited[start] {
+            continue;
+        }
+        stack.clear();
+        cells.clear();
+        stack.push(start);
+        visited[start] = true;
+        let (mut x0, mut y0, mut x1, mut y1) = (width, height, 0usize, 0usize);
+        while let Some(index) = stack.pop() {
+            cells.push(index);
+            let x = index % width;
+            let y = index / width;
+            x0 = x0.min(x);
+            x1 = x1.max(x);
+            y0 = y0.min(y);
+            y1 = y1.max(y);
+            if x > 0 {
+                let other = index - 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if x + 1 < width {
+                let other = index + 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if y > 0 {
+                let other = index - width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if y + 1 < height {
+                let other = index + width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+        }
+        let bw = x1 - x0 + 1;
+        let bh = y1 - y0 + 1;
+        if bw as f32 > width as f32 * 0.55 || bh as f32 > height as f32 * 0.55 {
+            for &index in &cells {
+                if mask.get(index).copied().unwrap_or(0) == 0 {
+                    continue;
+                }
+                let offset = index * 3;
+                filled.as_mut()[offset] = raw[offset];
+                filled.as_mut()[offset + 1] = raw[offset + 1];
+                filled.as_mut()[offset + 2] = raw[offset + 2];
+            }
+        }
+    }
+}
+
 pub fn erase_text_region(
     image: &mut RgbImage,
     x: i32,
@@ -638,6 +824,7 @@ pub fn erase_text_region(
         flatten_uniform_background(&mut patch, &mask);
         patch
     };
+    restore_long_dark_components(&before, &mut filled, &mask);
     // Keep the untouched border identical: only the masked interior is
     // replaced, so no rectangular seam or tint shift appears.
     for index in 0..count {
