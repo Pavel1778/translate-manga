@@ -11,6 +11,8 @@
   `proba/final/Глава_70.pdf` (85 страниц), `proba/final/Глава_70_длинный.png`
   (800×41041).
 - Данные: `proba/report/{manifest,ocr,translations,items,report}.json`.
+- Автоматический OCR-прогон (35 найденных регионов, до ручной фиксации)
+  сохранён отдельно: `proba/report/ocr_auto.json`.
 
 ## 1. Причина квадратов вместо кириллицы
 
