@@ -3,7 +3,7 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
-## [1.5.6] - не выпущено
+## [1.5.6] - 2026-12-21
 
 ### Добавлено
 
