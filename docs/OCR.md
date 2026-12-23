@@ -143,7 +143,7 @@ Windows: установите Tesseract-OCR и отметьте нужные я�
 - Обводочная подпись `抬头` остаётся OPEN (`格/头`, conf 45.2).
 - История OCR-рамок и batch behavior не менялись; см. v1.4.5.
 
-## Intelligent OCR routing (план, BLOCKED)
+## Intelligent OCR routing (в работе: ветка `release/ml-ort`)
 
 Цель — не один OCR на всё, а маршрутизация по исходному языку:
 
@@ -153,10 +153,48 @@ Windows: установите Tesseract-OCR и отметьте нужные я�
 | Chinese/Korean | PaddleOCR (ONNX) | DBNet + SVTR | Apache-2.0 |
 | остальные | Tesseract | текущий (`chi_sim` + vertical) | Apache-2.0 |
 
-**Статус: BLOCKED / NOT TESTED** в песочнице. Причины: `manga-ocr-rs` на
-crates.io не подтвердился (403), `ort`/модели не проверены, модели тянутся по
-требованию (сотни МБ). Реализовывать «вслепую» без модели и без E2E нельзя —
-это было бы непроверенное за проверенное.
+**Статус: в работе в ветке `release/ml-ort`, по умолчанию выключено.**
+
+- `ort` 2.0.0-rc.15 и `manga-ocr-rs` 1.0.0 в реестре crates.io доступны
+  (sparse-index 200; прежний 403 у web-API был рейт-лимитом). `ort` собирается
+  с `load-dynamic`: статический ONNX Runtime тянет собственный protobuf и на
+  линковке конфликтует с `sentencepiece-sys` из `ct2rs` (duplicate protobuf
+  symbols), поэтому общий `libonnxruntime.so` грузится в рантайме из
+  `ORT_DYLIB_PATH`. `Environment` инициализируется (unit-тест
+  `ml::env::tests::environment_initialises`); детектор в реальной сборке
+  повторяет эталон Python (стр. 035: `bubble 0.961`, `text_bubble 0.919`).
+- A.1 детектор `ogkalu/comic-text-and-bubble-detector` (`detector-v4-s_int8.onnx`,
+  11,1 МБ, RT-DETR-v2, вход 640×640, классы `bubble` / `text_bubble` /
+  `text_free`) реализован в `src-tauri/src/ml/detector.rs` за feature-флагом
+  `ml`. Сверен с эталонным Python-прогоном на страницах главы 70: боксы и
+  оценки совпадают (напр. стр. 035: `bubble 0.954`, `text_bubble 0.917`).
+- Модель **не входит в бандл**: ищется в `ZPS_ML_DETECTOR`, `$ZPS_DATA_DIR/ml/`
+  или `./models/`. Дефолтная сборка без `--features ml` не тянет `ort` и
+  остаётся лёгкой.
+- OCR использует детектор только при `ZPS_ML_OCR=1` и наличии модели; иначе —
+  прежняя эвристика Tesseract. Геометрический детектор заменяет эвристику
+  «только облачка» (CJK + отсев кредитов/латиницы + склейка вертикальных
+  глифов) на реальные рамки `text_bubble`/`text_free`.
+- A.2 (manga-ocr JA / PaddleOCR ZH-KO) — следующий шаг после подтверждения
+  `ort` в CI (`ml-check`). Маршрутизация `ml/routing.rs` заготовлена и покрыта
+  тестами, но сами модели не подключены: **E2E NOT TESTED**.
+
+CI: job `ml-check` собирает `--features ml`, качает shared ONNX Runtime 1.22.0,
+запускает unit-тесты `ml::` с `ORT_DYLIB_PATH`; библиотека кэшируется.
+
+Для запуска ML-сборки нужен `libonnxruntime.so` (он не в бандле): укажите
+`ORT_DYLIB_PATH=/path/libonnxruntime.so` или положите библиотеку рядом с
+бинарником. Сборка без `--features ml` её не требует.
+
+Скачать модель (11,1 МБ, не в бандле):
+
+```bash
+mkdir -p models && curl -L -o models/detector-v4-s_int8.onnx \
+  https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/main/detector-v4-s_int8.onnx
+```
+
+Запуск на одной странице: `cargo run --features ml --example ml_detect -- page.png`.
+
 
 План включения: feature-flag `ml-ocr`; ленивая загрузка модели; CPU-fallback на
 Tesseract; E2E на японской фикстуре до включения по умолчанию; модели — не в

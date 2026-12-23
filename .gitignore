@@ -30,3 +30,9 @@ releases/*/*.AppImage
 
 # Parser browser profile (cookies/cache), never commit
 .twmanga-profile/
+
+# ML models are downloaded on demand, never committed (11 MB+)
+models/
+
+# Local review artifacts (stitched PNG/PDF), not build inputs
+proba/_review/

@@ -44,6 +44,15 @@ chromiumoxide = "0.9"
 futures = "0.3"
 regex = "1"
 url = "2"
+# Optional ML inference (ONNX Runtime). Enabled only by `--features ml`; the
+# default build stays light and CPU-only. `load-dynamic` loads a shared
+# `libonnxruntime.so` at runtime (ORT_DYLIB_PATH) instead of statically linking
+# one — a static ONNX Runtime bundles its own protobuf and clashes with
+# `sentencepiece-sys` (ct2rs) at link time.
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = [
+  "std",
+  "load-dynamic",
+] }
 
 [dev-dependencies]
 tiny_http = "0.12"
@@ -51,6 +60,13 @@ tiny_http = "0.12"
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# A.1 bubble/text detector via ONNX Runtime. Off by default so the base binary
+# stays small; models are never bundled (loaded from disk on demand).
+ml = ["dep:ort"]
+
+[[example]]
+name = "ml_detect"
+required-features = ["ml"]
 
 [profile.release]
 panic = "abort"
