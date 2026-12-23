@@ -15,6 +15,9 @@
 //!   CH69_PAGES        limit to the first N pages (default 0 = all)
 //!   CH69_PAGES_LIST   comma separated 1-based page numbers (control run)
 //!   CH69_FONT         font family for items (default "Balsamiq Sans")
+//!   CH69_KIND         provider kind; "offline" uses local Argos zh→en→ru
+//!   CH69_MANIFEST_TEXT_ONLY  take manifest text but translate it automatically
+//!   CH69_TRANSLATIONS_EDIT   JSON {id: text} post-edit of machine output
 //!
 //! The pipeline is deliberately bubble-first: OCR regions are validated against
 //! the page (a light, uniform bubble with dark strokes), split when one Tesseract
@@ -23,13 +26,17 @@
 //! cleaner erases text strokes instead of diffusing a rectangle, and every item
 //! is fitted with the real font metrics of a bundled Cyrillic-capable face.
 
+use ab_glyph::{Font, PxScale, ScaleFont};
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zato_pereveli_studio_lib::ai_settings::ProviderConfig;
-use zato_pereveli_studio_lib::{ai, cleaner, exporter, ocr, project, render, stitcher, util};
+use zato_pereveli_studio_lib::{
+    ai, chapter, cleaner, exporter, manga, ocr, offline_mt, project, render, smart_crop, stitcher,
+    textfit, util, visualqa,
+};
 
 fn env_or(key: &str, default: &str) -> String {
     std::env::var(key)
@@ -58,7 +65,7 @@ fn has_cjk(text: &str) -> bool {
 }
 
 fn is_watermark(text: &str) -> bool {
-    const MARKERS: [&str; 35] = [
+    const MARKERS: [&str; 43] = [
         "包子",
         "漫畫",
         "漫画",
@@ -93,13 +100,29 @@ fn is_watermark(text: &str) -> bool {
         "著作權",
         "剧本",
         "主笔",
+        "脚本",
         "平台编辑",
+        "责任编辑",
+        "编辑",
+        "編輯",
+        "腳本",
+        "責任編輯",
+        "編劇",
+        "主編",
     ];
     MARKERS.iter().any(|marker| text.contains(marker))
 }
 
 /// Drops strokes Tesseract reports on artwork and collapses spaces between CJK.
 fn clean_text(text: &str) -> String {
+    text.split('\n')
+        .map(clean_text_line)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn clean_text_line(text: &str) -> String {
     let mut filtered = String::new();
     for ch in text.chars() {
         let noise = matches!(
@@ -130,7 +153,8 @@ fn clean_text(text: &str) -> String {
         pending_space = false;
         out.push(ch);
     }
-    out.split_whitespace()
+    let line = out
+        .split_whitespace()
         .filter(|token| token.chars().any(|ch| ch.is_alphanumeric() || is_cjk(ch)))
         .filter(|token| {
             // In a CJK line, a short Latin/digit token is almost always artwork
@@ -139,9 +163,40 @@ fn clean_text(text: &str) -> String {
             has_cjk || token.chars().filter(|ch| ch.is_alphanumeric()).count() > 3
         })
         .collect::<Vec<_>>()
-        .join(" ")
-        .trim()
-        .to_string()
+        .join(" ");
+    if is_noise_line(&line) {
+        String::new()
+    } else {
+        line
+    }
+    .trim()
+    .to_string()
+}
+
+/// Lines that are almost certainly artwork/credits, not dialogue. Mirrors the
+/// classification filters the local line had: a CJK line with mostly Latin or
+/// a handful of glyphs on a busy background is noise. Short CJK-only replies
+/// ("嗯", "啊") are kept: they are valid dialogue.
+fn is_noise_line(text: &str) -> bool {
+    if text.is_empty() || is_watermark(text) {
+        return true;
+    }
+    let visible = text.chars().filter(|ch| !ch.is_whitespace()).count();
+    if visible == 0 {
+        return true;
+    }
+    let cjk = cjk_count(text);
+    if cjk == 0 {
+        return true;
+    }
+    let latin = text.chars().filter(|ch| ch.is_ascii_alphabetic()).count();
+    if latin >= 2 && cjk < 6 {
+        return true;
+    }
+    if visible > 6 && (cjk as f32 / visible as f32) < 0.3 {
+        return true;
+    }
+    false
 }
 
 #[derive(Clone, Debug)]
@@ -182,6 +237,21 @@ struct Bubble {
     reocr: bool,
     translation: String,
     status: String,
+    kind: String,
+}
+
+/// One layout shared by the fit check and the renderer. `rect` is page-local
+/// for `page`; the renderer receives `lines` verbatim and must not re-wrap.
+#[derive(Clone, Debug)]
+struct BubbleLayout {
+    source: &'static str,
+    page: usize,
+    polygon: Option<textfit::Polygon>,
+    fits: bool,
+    size: f32,
+    lines: Vec<String>,
+    rect: textfit::Rect,
+    reason: String,
 }
 
 fn region_gap(a: &Region, b: &Region) -> (f32, f32) {
@@ -862,6 +932,7 @@ fn cluster_to_bubble(region: Region, index: usize) -> Bubble {
         reocr: false,
         translation: String::new(),
         status: "new".to_string(),
+        kind: "Speech".to_string(),
     }
 }
 
@@ -906,6 +977,58 @@ fn translation_is_bad(source: &str, target: &str) -> Option<&'static str> {
     None
 }
 
+/// Flags that justify one more translation with a stronger instruction.
+/// Cosmetic `fragment` is reported but does not trigger a rewrite.
+fn needs_retry(source: &str, target: &str) -> bool {
+    manga::qa_flags(source, target).iter().any(|flag| {
+        matches!(
+            *flag,
+            "untranslated_cjk" | "truncated" | "idiom_miss" | "too_short" | "ocr_noise"
+        )
+    })
+}
+
+/// Sort bubbles with the canonical `manga::sort_reading_order` (page, y, then x
+/// or right-to-left x) and keep the pipeline's `Bubble` payloads.
+fn apply_reading_order(bubbles: &mut Vec<Bubble>, right_to_left: bool) {
+    if bubbles.len() < 2 {
+        return;
+    }
+    let mut regions: Vec<ocr::OcrRegion> = bubbles
+        .iter()
+        .enumerate()
+        .map(|(index, bubble)| ocr::OcrRegion {
+            id: index.to_string(),
+            page_index: bubble.page,
+            x: bubble.x,
+            y: bubble.y,
+            w: bubble.w,
+            h: bubble.h,
+            text: String::new(),
+            confidence: bubble.conf,
+            language: String::new(),
+            order: index,
+        })
+        .collect();
+    manga::sort_reading_order(&mut regions, right_to_left);
+    let order: Vec<usize> = regions
+        .iter()
+        .filter_map(|region| region.id.parse::<usize>().ok())
+        .collect();
+    let mut taken: Vec<Option<Bubble>> = bubbles.drain(..).map(Some).collect();
+    for index in order {
+        if let Some(bubble) = taken.get_mut(index).and_then(Option::take) {
+            bubbles.push(bubble);
+        }
+    }
+}
+
+/// Local Argos/CTranslate2 translation (zh→en→ru pivot). Free and offline,
+/// used when no API quota is available.
+fn translate_offline(text: &str, glossary: &[(String, String)]) -> Result<String, String> {
+    offline_mt::translate_with_glossary(offline_mt::cache(), "zh", "ru", text, glossary)
+}
+
 fn translate_call(
     provider: &ProviderConfig,
     key: &str,
@@ -935,6 +1058,12 @@ fn translate_call(
     Err(last_error)
 }
 
+const BASE_TRANSLATION_INSTRUCTIONS: &str =
+    "Переведи реплику китайской маньхуа на естественный литературный русский. \
+     Переводи реплику целиком, не обрывай предложение и не добавляй многоточие, если его нет в оригинале. \
+     Не оставляй китайские иероглифы: имена собственные транслитерируй кириллицей по пиньиню. \
+     Сохраняй смысл, эмоцию и краткость. Не добавляй пояснений и кавычек.";
+
 fn translate_with_retry(
     provider: &ProviderConfig,
     key: &str,
@@ -943,10 +1072,7 @@ fn translate_with_retry(
     glossary: &[(String, String)],
     context: &str,
 ) -> Result<String, String> {
-    let base_instructions = "Переведи реплику китайской маньхуа на естественный литературный русский. \
-        Переводи реплику целиком, не обрывай предложение и не добавляй многоточие, если его нет в оригинале. \
-        Не оставляй китайские иероглифы: имена собственные транслитерируй кириллицей по пиньиню. \
-        Сохраняй смысл, эмоцию и краткость. Не добавляй пояснений и кавычек.";
+    let base_instructions = BASE_TRANSLATION_INSTRUCTIONS;
     let requests = vec![(id.to_string(), source.to_string())];
     let first = translate_call(
         provider,
@@ -983,6 +1109,131 @@ fn translate_with_retry(
     Ok(text)
 }
 
+fn measure_font(font: &ab_glyph::FontArc, text: &str, size: f32) -> f32 {
+    let scaled = font.as_scaled(PxScale::from(size));
+    text.chars()
+        .map(|ch| scaled.h_advance(font.glyph_id(ch)))
+        .sum()
+}
+
+fn bubble_local_rect(bubble: &Bubble, page_y: u32) -> textfit::Rect {
+    textfit::Rect {
+        x: bubble.x,
+        y: bubble.y - page_y as f32,
+        w: bubble.w,
+        h: bubble.h,
+    }
+}
+
+fn ellipse_polygon(rect: textfit::Rect) -> textfit::Polygon {
+    textfit::Polygon::ellipse(
+        rect.x + rect.w / 2.0,
+        rect.y + rect.h / 2.0,
+        (rect.w / 2.0 - 3.0).max(4.0),
+        (rect.h / 2.0 - 3.0).max(4.0),
+        48,
+    )
+}
+
+/// Approximate the real bubble interior with the connected light region around
+/// the bubble centre. Falls back to an inscribed ellipse when no clean interior
+/// is found.
+fn bubble_polygon(page: &image::RgbImage, bubble: &Bubble, page_y: u32) -> textfit::Polygon {
+    let local = bubble_local_rect(bubble, page_y);
+    let fallback = ellipse_polygon(local);
+    let x0 = local.x.max(0.0) as u32;
+    let y0 = local.y.max(0.0) as u32;
+    let x1 = ((local.x + local.w) as u32).min(page.width());
+    let y1 = ((local.y + local.h) as u32).min(page.height());
+    if x1 <= x0 + 6 || y1 <= y0 + 6 {
+        return fallback;
+    }
+    let crop = image::imageops::crop_imm(page, x0, y0, x1 - x0, y1 - y0).to_image();
+    let (cw, ch) = crop.dimensions();
+    let mut seed = None;
+    'outer: for radius in 0..=10u32 {
+        for dy in -(radius as i32)..=radius as i32 {
+            for dx in -(radius as i32)..=radius as i32 {
+                let px = cw as i32 / 2 + dx;
+                let py = ch as i32 / 2 + dy;
+                if px < 0 || py < 0 || px >= cw as i32 || py >= ch as i32 {
+                    continue;
+                }
+                let pixel = crop.get_pixel(px as u32, py as u32);
+                let luma =
+                    0.299 * pixel[0] as f32 + 0.587 * pixel[1] as f32 + 0.114 * pixel[2] as f32;
+                if luma > 190.0 {
+                    seed = Some((px as u32, py as u32));
+                    break 'outer;
+                }
+            }
+        }
+    }
+    let Some(seed) = seed else {
+        return fallback;
+    };
+    let Ok(mask) = cleaner::magic_wand(
+        &crop,
+        &cleaner::MagicWand {
+            seed,
+            tolerance: 32,
+            contiguous: true,
+        },
+    ) else {
+        return fallback;
+    };
+    let mut lefts = Vec::new();
+    let mut rights = Vec::new();
+    for y in 0..ch {
+        let mut left = None;
+        let mut right = None;
+        for x in 0..cw {
+            if mask.get(x, y) != 0 {
+                if left.is_none() {
+                    left = Some(x);
+                }
+                right = Some(x);
+            }
+        }
+        if let (Some(left), Some(right)) = (left, right) {
+            if right > left + 2 {
+                lefts.push((x0 as f32 + left as f32, y0 as f32 + y as f32));
+                rights.push((x0 as f32 + right as f32, y0 as f32 + y as f32));
+            }
+        }
+    }
+    if lefts.len() < 5 {
+        return fallback;
+    }
+    let mut points = lefts;
+    points.extend(rights.into_iter().rev());
+    let mut min_x = f32::MAX;
+    let mut min_y = f32::MAX;
+    let mut max_x = f32::MIN;
+    let mut max_y = f32::MIN;
+    for (x, y) in &points {
+        min_x = min_x.min(*x);
+        min_y = min_y.min(*y);
+        max_x = max_x.max(*x);
+        max_y = max_y.max(*y);
+    }
+    let polygon_area = (max_x - min_x).max(0.0) * (max_y - min_y).max(0.0);
+    // A seed inside a letter hole or a tiny light patch gives a useless
+    // polygon; require a meaningful part of the bubble box.
+    if polygon_area < 0.35 * (local.w * local.h).max(1.0)
+        || (max_x - min_x) < local.w * 0.4
+        || (max_y - min_y) < local.h * 0.4
+    {
+        return fallback;
+    }
+    let polygon = textfit::Polygon::new(points);
+    // A self-intersecting or degenerate outline makes containment meaningless.
+    if polygon.validate().is_err() {
+        return fallback;
+    }
+    polygon
+}
+
 fn main() {
     let chapter = PathBuf::from(env_or("CH69_CHAPTER", "/tmp/ch69/Глава_69"));
     let out = PathBuf::from(env_or("CH69_OUT", "/tmp/ch69/out"));
@@ -990,6 +1241,7 @@ fn main() {
     let language = env_or("CH69_LANG", "chi_auto");
     let base_url = env_or("CH69_BASE", "https://generativelanguage.googleapis.com");
     let kind = env_or("CH69_KIND", "gemini");
+    let offline_kind = kind == "offline";
     let model = env_or("CH69_MODEL", "gemini-3.5-flash");
     let api_key = std::env::var("CH69_API_KEY")
         .ok()
@@ -1035,6 +1287,41 @@ fn main() {
     } else {
         stitched.page_infos.len()
     };
+
+    // --- chapter assembly (before OCR: cross-page logic uses this map) ---
+    let mut page_stats = Vec::with_capacity(total_pages);
+    for index in 0..total_pages {
+        let crop = page_crop(&stitched.image, &stitched.page_infos, index);
+        page_stats.push(chapter::page_stats(&crop));
+    }
+    let page_inputs: Vec<(usize, u32, u32, u32)> = (0..total_pages)
+        .map(|index| {
+            let page = &stitched.page_infos[index];
+            (index, page.width, page.height, page.y)
+        })
+        .collect();
+    let direction = if language.starts_with("jpn") {
+        chapter::ReadingDirection::RightToLeft
+    } else {
+        chapter::ReadingDirection::LeftToRight
+    };
+    let chapter_map = chapter::build_chapter_map(&page_inputs, &page_stats, direction);
+    let chapter_validation = chapter_map.validate();
+    std::fs::write(
+        out.join("chapter_map.json"),
+        serde_json::to_string_pretty(&chapter_map).unwrap_or_default(),
+    )
+    .ok();
+    report["chapterMap"] = json!({
+        "pages": chapter_map.pages.len(),
+        "stripHeight": chapter_map.strip_height,
+        "valid": chapter_validation.is_ok(),
+        "error": chapter_validation.as_ref().err(),
+        "kinds": chapter_map.pages.iter().map(|page| format!("{:?}", page.kind)).collect::<Vec<_>>(),
+    });
+    if let Err(error) = &chapter_validation {
+        println!("chapter map invalid: {error}");
+    }
 
     println!("== ocr ==");
     let t0 = Instant::now();
@@ -1179,6 +1466,24 @@ fn main() {
                 });
             merged_indices.insert(i);
             merged_indices.insert(j);
+            // The chapter map decides which page carries the text: the part of
+            // the union with the most height, in page-local coordinates.
+            let parts = chapter_map.split_rect_across_pages(union_x, union_y, union_w, union_h);
+            let (text_page, place) = parts
+                .iter()
+                .max_by(|a, b| {
+                    a.1 .3
+                        .partial_cmp(&b.1 .3)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|(page, (px, py, pw, ph))| {
+                    let strip_y = chapter_map
+                        .page(*page)
+                        .map(|node| node.strip_y)
+                        .unwrap_or(0) as f32;
+                    (*page, (*px, strip_y + *py, *pw, *ph))
+                })
+                .unwrap_or((top.page, (union_x, union_y, union_w, union_h)));
             extra_bubbles.push(Bubble {
                 id: format!("bub-{}-{}", top.page, bottom.page),
                 page: top.page,
@@ -1188,12 +1493,13 @@ fn main() {
                 h: union_h,
                 text,
                 conf,
-                place: (union_x, union_y, union_w, union_h),
-                text_page: top.page,
+                place,
+                text_page,
                 cross_page: true,
                 reocr: true,
                 translation: String::new(),
                 status: "cross-page".to_string(),
+                kind: "Speech".to_string(),
             });
             cross_page += 1;
             break;
@@ -1243,6 +1549,7 @@ fn main() {
     // reviewed manifest can supply the exact text and box for a bubble (or a
     // human translation). The rest of the pipeline is unchanged, which keeps
     // rendering, cleaning and export reproducible.
+    let text_only = std::env::var("CH69_MANIFEST_TEXT_ONLY").is_ok();
     if let Ok(path) = std::env::var("CH69_MANIFEST") {
         if let Ok(text) = std::fs::read_to_string(&path) {
             if let Ok(entries) = serde_json::from_str::<Value>(&text) {
@@ -1260,24 +1567,27 @@ fn main() {
                         if w <= 0.0 || h <= 0.0 {
                             continue;
                         }
-                        let mut place = (x, y, w, h);
-                        let mut text_page = page;
-                        let mut crosses = false;
-                        if page + 1 < stitched.page_infos.len() {
-                            let seam = stitched.page_infos[page + 1].y as f32;
-                            if y < seam && y + h > seam {
-                                crosses = true;
-                                let top_h = seam - y;
-                                let bottom_h = y + h - seam;
-                                if top_h >= bottom_h {
-                                    place = (x, y, w, (top_h - 2.0).max(24.0));
-                                    text_page = page;
-                                } else {
-                                    place = (x, seam + 2.0, w, (bottom_h - 2.0).max(24.0));
-                                    text_page = page + 1;
-                                }
-                            }
-                        }
+                        // Split the curated box with the chapter map instead of
+                        // guessing at the seam: the page with the largest part
+                        // gets the text, and `place` is that part.
+                        let parts = chapter_map.split_rect_across_pages(x, y, w, h);
+                        let crosses = parts.len() > 1;
+                        let (text_page, place) = parts
+                            .iter()
+                            .max_by(|a, b| {
+                                a.1 .3
+                                    .partial_cmp(&b.1 .3)
+                                    .unwrap_or(std::cmp::Ordering::Equal)
+                            })
+                            .map(|(part_page, (px, py, pw, ph))| {
+                                let strip_y = chapter_map
+                                    .page(*part_page)
+                                    .map(|node| node.strip_y)
+                                    .unwrap_or(0)
+                                    as f32;
+                                (*part_page, (*px, strip_y + *py, *pw, *ph))
+                            })
+                            .unwrap_or((page, (x, y, w, h)));
                         curated.push(Bubble {
                             id: entry["id"].as_str().unwrap_or("bub-manifest").to_string(),
                             page,
@@ -1291,8 +1601,17 @@ fn main() {
                             text_page,
                             cross_page: crosses,
                             reocr: false,
-                            translation: entry["translation"].as_str().unwrap_or("").to_string(),
-                            status: "manifest".to_string(),
+                            translation: if text_only {
+                                String::new()
+                            } else {
+                                entry["translation"].as_str().unwrap_or("").to_string()
+                            },
+                            status: if text_only {
+                                "manifest-text".to_string()
+                            } else {
+                                "manifest".to_string()
+                            },
+                            kind: "Speech".to_string(),
                         });
                     }
                     if !curated.is_empty() {
@@ -1303,6 +1622,77 @@ fn main() {
             }
         }
     }
+
+    // --- text classification (integrated from the local line) ---
+    // Remote pipeline already rejects watermarks and non-bubble boxes; the
+    // classifier adds explicit kinds and confidence for the report, and drops
+    // any decoration/SFX/logo that slipped through. Curated manifest entries
+    // are always kept: they are human-checked dialogue.
+    let mut classification_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut classified: Vec<Bubble> = Vec::new();
+    for bubble in final_bubbles.drain(..) {
+        let page = &stitched.page_infos[bubble.page];
+        let region = ocr::OcrRegion {
+            id: bubble.id.clone(),
+            page_index: bubble.page,
+            x: bubble.x,
+            y: bubble.y,
+            w: bubble.w,
+            h: bubble.h,
+            text: bubble.text.clone(),
+            confidence: bubble.conf,
+            language: language.clone(),
+            order: 0,
+        };
+        let class = manga::classify(&region, page.y, page.height);
+        *classification_counts
+            .entry(format!("{:?}", class.kind))
+            .or_insert(0) += 1;
+        let mut bubble = bubble;
+        bubble.kind = format!("{:?}", class.kind);
+        if bubble.status == "manifest" || class.translate {
+            classified.push(bubble);
+        }
+    }
+    final_bubbles = classified;
+    // Reading order is part of the chapter model, not an accident of the OCR
+    // order: zh/ko read left-to-right, ja right-to-left.
+    apply_reading_order(&mut final_bubbles, language.starts_with("jpn"));
+
+    // --- smart-crop proposals (dry run) ---
+    let mut crop_proposals = Vec::new();
+    let mut crop_ok = 0usize;
+    for index in 0..total_pages {
+        let crop = page_crop(&stitched.image, &stitched.page_infos, index);
+        let page_y = stitched.page_infos[index].y;
+        let protected: Vec<smart_crop::Rect> = final_bubbles
+            .iter()
+            .filter(|bubble| bubble.page == index)
+            .map(|bubble| smart_crop::Rect {
+                x: bubble.x.max(0.0) as u32,
+                y: (bubble.y - page_y as f32).max(0.0) as u32,
+                w: bubble.w.max(1.0) as u32,
+                h: bubble.h.max(1.0) as u32,
+            })
+            .collect();
+        let proposal =
+            smart_crop::propose_crop(&crop, index, &protected, smart_crop::CropMode::Smart, 12);
+        if !proposal.rejected {
+            crop_ok += 1;
+        }
+        crop_proposals.push(proposal);
+    }
+    std::fs::write(
+        out.join("crop_proposals.json"),
+        serde_json::to_string_pretty(&crop_proposals).unwrap_or_default(),
+    )
+    .ok();
+    report["smartCrop"] = json!({
+        "pages": crop_proposals.len(),
+        "proposed": crop_ok,
+        "rejected": crop_proposals.len() - crop_ok,
+        "applied": false,
+    });
 
     let bubbles_json: Vec<Value> = final_bubbles
         .iter()
@@ -1333,6 +1723,7 @@ fn main() {
         "pages": if use_manifest { total_pages } else { page_indices.len() },
         "rawRegions": raw_region_count,
         "bubbles": final_bubbles.len(),
+        "classification": classification_counts,
         "rejected": rejected,
         "crossPageMerged": cross_page,
         "reocrImproved": reocr_count,
@@ -1355,7 +1746,7 @@ fn main() {
         model: model.clone(),
         max_tokens: Some(4096),
     };
-    let glossary: Vec<(String, String)> = vec![
+    let mut glossary: Vec<(String, String)> = vec![
         ("杨娜".into(), "Ян На".into()),
         ("穆儿".into(), "Му Эр".into()),
         ("阿成".into(), "А Чэн".into()),
@@ -1363,6 +1754,16 @@ fn main() {
         ("嫁给我".into(), "выйди за меня замуж".into()),
         ("门禁".into(), "комендантский час".into()),
     ];
+    // Optional per-chapter glossary; the built-in list stays as a floor.
+    if let Ok(text) = std::fs::read_to_string(out.join("glossary.json")) {
+        if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&text) {
+            for (source, target) in map {
+                if !glossary.iter().any(|(existing, _)| existing == &source) {
+                    glossary.push((source, target));
+                }
+            }
+        }
+    }
     let t0 = Instant::now();
     let mut translation_errors: Vec<String> = Vec::new();
     let mut translated_count = 0usize;
@@ -1392,20 +1793,66 @@ fn main() {
                     .collect::<Vec<_>>()
                     .join(" | ")
             );
+            // API providers translate the whole chunk in one request; free
+            // tiers rate-limit per request, so 4 calls instead of 23 matters.
+            if !offline_kind {
+                let pending: Vec<(String, String)> = chunk
+                    .iter()
+                    .filter(|index| final_bubbles[**index].translation.trim().is_empty())
+                    .map(|index| {
+                        (
+                            final_bubbles[*index].id.clone(),
+                            final_bubbles[*index].text.clone(),
+                        )
+                    })
+                    .collect();
+                if !pending.is_empty() {
+                    match translate_call(
+                        &provider,
+                        &api_key,
+                        &pending,
+                        &glossary,
+                        &context,
+                        BASE_TRANSLATION_INSTRUCTIONS,
+                    ) {
+                        Ok(pairs) => {
+                            for (id, text) in pairs {
+                                if text.trim().is_empty() {
+                                    continue;
+                                }
+                                if let Some(index) =
+                                    chunk.iter().find(|index| final_bubbles[**index].id == id)
+                                {
+                                    if final_bubbles[*index].translation.trim().is_empty() {
+                                        final_bubbles[*index].translation = text;
+                                        final_bubbles[*index].status = "translated".into();
+                                    }
+                                }
+                            }
+                        }
+                        Err(error) => translation_errors.push(format!("batch {page}: {error}")),
+                    }
+                }
+            }
             for index in chunk {
                 let bubble = &final_bubbles[*index];
                 if !bubble.translation.trim().is_empty() {
                     translated_count += 1;
                     continue;
                 }
-                match translate_with_retry(
-                    &provider,
-                    &api_key,
-                    &bubble.id,
-                    &bubble.text,
-                    &glossary,
-                    &context,
-                ) {
+                let result = if offline_kind {
+                    translate_offline(&bubble.text, &glossary)
+                } else {
+                    translate_with_retry(
+                        &provider,
+                        &api_key,
+                        &bubble.id,
+                        &bubble.text,
+                        &glossary,
+                        &context,
+                    )
+                };
+                match result {
                     Ok(text) => {
                         final_bubbles[*index].translation = text;
                         final_bubbles[*index].status = "translated".into();
@@ -1419,7 +1866,78 @@ fn main() {
             }
             println!("translated page {page} ({} bubbles)", chunk.len());
         }
+
+        // QA retry pass: curated manifest replies are never rewritten, and a
+        // reply gets at most one extra attempt.
+        let retry: Vec<usize> = (0..final_bubbles.len())
+            .filter(|index| {
+                let bubble = &final_bubbles[*index];
+                bubble.status != "manifest"
+                    && !bubble.translation.trim().is_empty()
+                    && needs_retry(&bubble.text, &bubble.translation)
+            })
+            .collect();
+        if !retry.is_empty() {
+            println!("QA retry: {} replies", retry.len());
+        }
+        for index in retry {
+            let source = final_bubbles[index].text.clone();
+            let id = final_bubbles[index].id.clone();
+            let page = final_bubbles[index].page + 1;
+            let context = format!(
+                "Глава 70 китайской маньхуа, страница {page}. Переведи реплику целиком, \
+                 сохрани смысл, эмоцию и краткость."
+            );
+            let strict = "Предыдущий перевод отклонён проверкой качества. Переведи заново: \
+                          без китайских иероглифов, без обрыва и без выдуманных деталей.";
+            let retried = if offline_kind {
+                translate_offline(&source, &glossary)
+            } else {
+                translate_call(
+                    &provider,
+                    &api_key,
+                    &[(id.clone(), source.clone())],
+                    &glossary,
+                    &context,
+                    strict,
+                )
+                .map(|pairs| {
+                    pairs
+                        .into_iter()
+                        .find(|(key, _)| key == &id)
+                        .map(|(_, value)| value)
+                        .unwrap_or_default()
+                })
+            };
+            match retried {
+                Ok(value) if !value.trim().is_empty() => {
+                    final_bubbles[index].translation = value;
+                    final_bubbles[index].status = "retried".into();
+                }
+                Ok(_) => {}
+                Err(error) => translation_errors.push(format!("retry {id}: {error}")),
+            }
+        }
     }
+    // Optional post-edit of machine translations (traceable: ids + status).
+    if let Ok(path) = std::env::var("CH69_TRANSLATIONS_EDIT") {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&text) {
+                for bubble in final_bubbles.iter_mut() {
+                    if let Some(value) = map.get(&bubble.id) {
+                        if !value.trim().is_empty() {
+                            bubble.translation = value.clone();
+                            bubble.status = "edited".into();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    translated_count = final_bubbles
+        .iter()
+        .filter(|bubble| !bubble.translation.trim().is_empty())
+        .count();
     let translate_ms = t0.elapsed().as_millis() as u64;
     if stage != "ocr" && stage != "clean" && stage != "export" {
         let map: BTreeMap<String, String> = final_bubbles
@@ -1448,10 +1966,206 @@ fn main() {
         translate_ms
     );
 
+    // --- one layout for verification and rendering ---
+    // The fitter returns size, lines and the exact block rectangle; the render
+    // loop below feeds those lines to the renderer verbatim, so "fits" describes
+    // what is actually drawn instead of a separate diagnostic guess.
+    let line_spacing = 1.12f32;
+    let fit_style = textfit::FitStyle {
+        padding: 5.0,
+        min_size: 12.0,
+        max_size: 48.0,
+        line_spacing,
+    };
+    let mut layout_fonts = render::FontCache::new();
+    let mut layouts: HashMap<String, BubbleLayout> = HashMap::new();
+    let mut fit_total = 0usize;
+    let mut fit_checked = 0usize;
+    let mut fit_ok = 0usize;
+    let mut fit_skipped = 0usize;
+    let mut missing_font = 0usize;
+    let mut fit_misses: Vec<Value> = Vec::new();
+    let mut missing_glyphs = 0usize;
+    for bubble in &final_bubbles {
+        fit_total += 1;
+        let translation = bubble.translation.trim();
+        if translation.is_empty() {
+            fit_skipped += 1;
+            continue;
+        }
+        let Some(font) = layout_fonts.get_for_text(&font_family, false, false, translation) else {
+            missing_font += 1;
+            fit_misses.push(json!({"id": bubble.id, "page": bubble.page + 1, "reason": "no font"}));
+            continue;
+        };
+        missing_glyphs += visualqa::missing_glyphs(&font, translation);
+        let cross_page = bubble.cross_page || bubble.page != bubble.text_page;
+        let (polygon, source, polygon_page) = if cross_page {
+            let page = &stitched.page_infos[bubble.text_page];
+            let local = textfit::Rect {
+                x: bubble.place.0,
+                y: bubble.place.1 - page.y as f32,
+                w: bubble.place.2,
+                h: bubble.place.3,
+            };
+            (
+                textfit::Polygon::from_rect(local),
+                "cross-page",
+                bubble.text_page,
+            )
+        } else {
+            let page = &stitched.page_infos[bubble.page];
+            let crop = page_crop(&stitched.image, &stitched.page_infos, bubble.page);
+            (
+                bubble_polygon(&crop, bubble, page.y),
+                "polygon",
+                bubble.page,
+            )
+        };
+        let line_height = |size: f32| {
+            let scaled = font.as_scaled(PxScale::from(size));
+            (scaled.ascent() - scaled.descent() + scaled.line_gap()) * line_spacing
+        };
+        let result = textfit::fit_text_with(
+            translation,
+            &polygon,
+            &fit_style,
+            |text, size| measure_font(&font, text, size),
+            line_height,
+        );
+        fit_checked += 1;
+        if result.fits {
+            fit_ok += 1;
+        } else {
+            fit_misses.push(json!({
+                "id": bubble.id,
+                "page": bubble.page + 1,
+                "source": source,
+                "reason": result.reason,
+                "size": result.size,
+            }));
+        }
+        layouts.insert(
+            bubble.id.clone(),
+            BubbleLayout {
+                source,
+                page: polygon_page,
+                polygon: Some(polygon),
+                fits: result.fits,
+                size: result.size,
+                lines: result.lines,
+                rect: result.rect,
+                reason: result.reason.to_string(),
+            },
+        );
+    }
+    report["textFit"] = json!({
+        "total": fit_total,
+        "checked": fit_checked,
+        "fits": fit_ok,
+        "misses": fit_misses.len(),
+        "skipped": fit_skipped,
+        "missingFont": missing_font,
+        "missesList": fit_misses,
+        "missingGlyphs": missing_glyphs,
+        "rendererUsesVerifiedLayout": true,
+    });
+    println!(
+        "text fit: {fit_ok}/{fit_checked} checked, {fit_skipped} skipped, {missing_font} missing font, {} misses, {missing_glyphs} missing glyphs",
+        fit_misses.len()
+    );
+    // The verified layout is an artifact: size, lines, block and outline can be
+    // inspected without re-running the fitter.
+    let layout_json: Vec<Value> = final_bubbles
+        .iter()
+        .filter_map(|bubble| {
+            layouts.get(&bubble.id).map(|layout| {
+                json!({
+                    "id": bubble.id,
+                    "page": layout.page + 1,
+                    "source": layout.source,
+                    "fits": layout.fits,
+                    "size": layout.size,
+                    "rect": layout.rect,
+                    "lines": layout.lines,
+                    "polygon": layout.polygon.as_ref().map(|polygon| polygon.points().to_vec()),
+                })
+            })
+        })
+        .collect();
+    std::fs::write(
+        out.join("text_layout.json"),
+        serde_json::to_string_pretty(&layout_json).unwrap_or_default(),
+    )
+    .ok();
+
+    // --- dialogue units: the shared model used by QA, reports and the UI ---
+    let dialogue_units: Vec<manga::DialogueUnit> = final_bubbles
+        .iter()
+        .map(|bubble| manga::DialogueUnit {
+            id: bubble.id.clone(),
+            region_ids: vec![bubble.id.clone()],
+            page_start: bubble.page,
+            page_end: bubble.text_page,
+            x: bubble.x,
+            y: bubble.y,
+            w: bubble.w,
+            h: bubble.h,
+            text: bubble.text.clone(),
+            translation: bubble.translation.clone(),
+            kind: bubble.kind.clone(),
+            confidence: bubble.conf,
+            cross_page: bubble.cross_page,
+            qa_flags: manga::qa_flags(&bubble.text, &bubble.translation)
+                .iter()
+                .map(|flag| (*flag).to_string())
+                .collect(),
+            status: bubble.status.clone(),
+        })
+        .collect();
+    std::fs::write(
+        out.join("dialogue_units.json"),
+        serde_json::to_string_pretty(&dialogue_units).unwrap_or_default(),
+    )
+    .ok();
+    report["dialogueUnits"] = json!({
+        "count": dialogue_units.len(),
+        "crossPage": dialogue_units.iter().filter(|unit| unit.cross_page).count(),
+    });
+
+    let mut qa_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut needs_review: Vec<Value> = Vec::new();
+    for bubble in &final_bubbles {
+        if bubble.translation.trim().is_empty() {
+            continue;
+        }
+        let flags = manga::qa_flags(&bubble.text, &bubble.translation);
+        for flag in &flags {
+            *qa_counts.entry((*flag).to_string()).or_insert(0) += 1;
+        }
+        if !flags.is_empty() {
+            needs_review.push(json!({
+                "id": bubble.id,
+                "page": bubble.page + 1,
+                "flags": flags,
+                "source": bubble.text,
+                "target": bubble.translation,
+            }));
+        }
+    }
+    report["quality"] = json!({
+        "bubbles": final_bubbles.len(),
+        "translated": translated_count,
+        "flags": qa_counts,
+        "needsReview": needs_review,
+    });
+
     println!("== clean ==");
     let mut clean = stitched.image.clone();
     let mut erase_rejected: Vec<Value> = Vec::new();
     let mut erase_applied = 0usize;
+    let mut protected_ink = 0usize;
+    let mut protected_list: Vec<Value> = Vec::new();
     let t0 = Instant::now();
     for bubble in &final_bubbles {
         let pad = 4.0;
@@ -1468,12 +2182,23 @@ fn main() {
             })),
             None => erase_rejected.push(json!({"id": bubble.id, "page": bubble.page + 1})),
         }
+        let protected = cleaner::protect_border_ink(&mut clean, &stitched.image, (x, y, w, h));
+        if protected > 0 {
+            protected_ink += protected;
+            protected_list.push(json!({
+                "id": bubble.id,
+                "page": bubble.page + 1,
+                "pixels": protected,
+            }));
+        }
     }
     let clean_ms = t0.elapsed().as_millis() as u64;
     report["cleaning"] = json!({
         "bubbles": final_bubbles.len(),
         "applied": erase_applied,
         "rejected": erase_rejected,
+        "protectedInk": protected_ink,
+        "protectedList": protected_list,
         "elapsedMs": clean_ms,
     });
     println!("erased {} / {} boxes", erase_applied, final_bubbles.len());
@@ -1483,10 +2208,13 @@ fn main() {
     let mut min_font = f32::MAX;
     let mut max_font = 0f32;
     let mut overflow: Vec<Value> = Vec::new();
+    let mut unrendered: Vec<Value> = Vec::new();
     let mut untranslated_cjk = 0usize;
     let mut truncated = 0usize;
     let mut fragment = 0usize;
     let mut skipped = 0usize;
+    let mut ink_reports: Vec<Value> = Vec::new();
+    let mut ink_outside_items = 0usize;
     for bubble in &final_bubbles {
         let translation = bubble.translation.trim();
         if translation.is_empty() {
@@ -1506,72 +2234,44 @@ fn main() {
             skipped += 1;
             continue;
         }
-        let Some(font) = fonts.get_for_text(&font_family, false, false, translation) else {
+        let Some(layout) = layouts.get(&bubble.id) else {
             skipped += 1;
             continue;
         };
-        let padding = 5.0;
-        let (place_x, place_y, place_w, place_h) = bubble.place;
-        let text_page = &stitched.page_infos[bubble.text_page];
-        let page_width = text_page.width as f32;
-        let page_bottom = (text_page.y + text_page.height) as f32;
-        let item_x = (place_x - 10.0).max(0.0);
-        let base_w = ((place_w + 20.0).max(30.0)).min((page_width - item_x - 12.0).max(30.0));
-        let mut item_y = if bubble.cross_page {
-            place_y + 1.0
-        } else {
-            place_y - 8.0
-        };
-        let mut base_h = if bubble.cross_page {
-            (place_h - 2.0).max(24.0)
-        } else {
-            (place_h + 16.0).max(24.0)
-        };
-        if item_y + base_h > page_bottom - 2.0 {
-            base_h = (page_bottom - item_y - 2.0).max(24.0);
+        if !layout.fits {
+            overflow.push(json!({
+                "id": bubble.id,
+                "page": bubble.page + 1,
+                "source": layout.source,
+                "reason": layout.reason,
+                "fontSize": layout.size,
+            }));
         }
-        if item_y < text_page.y as f32 {
-            item_y = text_page.y as f32 + 1.0;
+        let page_y = stitched.page_infos[layout.page].y as f32;
+        if layout.rect.w < 2.0 || layout.rect.h < 2.0 {
+            unrendered.push(json!({
+                "id": bubble.id,
+                "page": bubble.page + 1,
+                "reason": "empty safe area",
+            }));
+            skipped += 1;
+            continue;
         }
-        let line_spacing = 1.12;
-        let mut font_size = render::fit_font_size(
-            &font,
-            translation,
-            base_w - padding * 2.0,
-            base_h - padding * 2.0,
-            line_spacing,
-            12.0,
-            48.0,
-        );
-        if font_size <= 12.5 {
-            font_size = render::fit_font_size(
-                &font,
-                translation,
-                base_w - padding * 2.0,
-                base_h * 1.35 - padding * 2.0,
-                line_spacing,
-                12.0,
-                48.0,
-            );
-            if font_size <= 12.5 {
-                overflow
-                    .push(json!({"id": bubble.id, "page": bubble.page + 1, "fontSize": font_size}));
-            }
-        }
-        min_font = min_font.min(font_size);
-        max_font = max_font.max(font_size);
-        items.push(json!({
+        min_font = min_font.min(layout.size);
+        max_font = max_font.max(layout.size);
+        let item = json!({
             "id": format!("item-{}", bubble.id),
             "kind": "text",
             "name": format!("p{}", bubble.text_page + 1),
-            "x": item_x,
-            "y": item_y,
-            "w": base_w,
-            "h": base_h,
+            "x": layout.rect.x,
+            "y": layout.rect.y + page_y,
+            "w": layout.rect.w,
+            "h": layout.rect.h,
             "rotation": 0,
             "text": translation,
+            "lines": &layout.lines,
             "fontFamily": font_family,
-            "fontSize": font_size,
+            "fontSize": layout.size,
             "bold": false,
             "italic": false,
             "color": "#111111",
@@ -1579,16 +2279,33 @@ fn main() {
             "strokeWidth": 0,
             "shadow": false,
             "align": "center",
-            "verticalAlign": "middle",
+            "verticalAlign": "top",
             "lineSpacing": line_spacing,
-            "padding": padding,
+            "padding": 0,
             "autoFit": false,
             "bgColor": "#ffffff",
             "bgAlpha": 0,
             "opacity": 1,
             "layer": "text",
-            "page": bubble.page + 1,
-        }));
+            "page": bubble.text_page + 1,
+        });
+        if let (Some(polygon), Some(layer)) = (
+            layout.polygon.as_ref(),
+            render::render_item_layer(&item, page_y as i32, &mut fonts),
+        ) {
+            let ink = visualqa::glyph_ink_inside(&layer.image, layer.dx, layer.dy, polygon);
+            if ink.outside_pixels > 0 {
+                ink_outside_items += 1;
+            }
+            ink_reports.push(json!({
+                "id": bubble.id,
+                "page": layout.page + 1,
+                "inkPixels": ink.ink_pixels,
+                "outsidePixels": ink.outside_pixels,
+                "outsideFraction": ink.outside_fraction,
+            }));
+        }
+        items.push(item);
     }
     std::fs::write(
         out.join("items.json"),
@@ -1607,10 +2324,13 @@ fn main() {
         "minFontSize": if min_font.is_finite() { json!(min_font) } else { json!(0) },
         "maxFontSize": max_font,
         "overflow": overflow,
+        "unrendered": unrendered,
         "missingGlyphs": missing_glyphs,
         "untranslatedCjk": untranslated_cjk,
         "truncated": truncated,
         "fragment": fragment,
+        "inkOutsideItems": ink_outside_items,
+        "inkChecks": ink_reports,
     });
 
     println!("== project ==");
@@ -1688,6 +2408,125 @@ fn main() {
         export_report["long"] = json!({"path": long_path.display().to_string(), "ok": long_ok});
     }
     report["exports"] = export_report;
+
+    // --- visual QA: compare rendered pages with the originals ---
+    // Two independent signals: changed pixels outside the allowed boxes (area)
+    // and bubble outlines that lost ink (page 62 failure mode, invisible to the
+    // area metric because the change sits inside the allowed box).
+    let mut qa_pages = Vec::new();
+    let mut qa_damage_pages = 0usize;
+    let mut max_outside_of_changed = 0f32;
+    let mut max_page_area = 0f32;
+    let mut erased_ink_total = 0u64;
+    for index in 0..total_pages {
+        let original = page_crop(&stitched.image, &stitched.page_infos, index);
+        let path = pages_dir.join(format!("{:03}.png", index + 1));
+        let Ok(final_image) = image::open(&path) else {
+            continue;
+        };
+        let final_rgb = final_image.to_rgb8();
+        if final_rgb.width() != original.width() || final_rgb.height() != original.height() {
+            continue;
+        }
+        let diff = visualqa::compare_pages(&original, &final_rgb);
+        let page_y = stitched.page_infos[index].y;
+        let page_height = stitched.page_infos[index].height;
+        let page_top = page_y as f32;
+        let page_bottom = (page_y + page_height) as f32;
+        // Generous boxes for the area metric: the cleaner works on box + 4 px
+        // and may cross a page seam, so pad before the overlap test.
+        let allowed: Vec<(u32, u32, u32, u32)> = final_bubbles
+            .iter()
+            .filter_map(|bubble| {
+                let pad = 32.0;
+                let top = (bubble.y - pad).max(page_top);
+                let bottom = (bubble.y + bubble.h + pad).min(page_bottom);
+                if bottom <= top {
+                    return None;
+                }
+                Some((
+                    (bubble.x - pad).max(0.0) as u32,
+                    (top - page_top).max(0.0) as u32,
+                    (bubble.w + pad * 2.0) as u32,
+                    ((bottom - top) + pad * 2.0) as u32,
+                ))
+            })
+            .collect();
+        let damage = visualqa::cleaning_damage(&original, &final_rgb, &allowed);
+        // Ink may only disappear inside the lettering area. The polygon cannot
+        // be used here: a magic-wand interior can be smaller than the bubble and
+        // then the original lettering itself looks like "outline".
+        // Pad before the overlap test: the cleaner erases a box + 4 px, so a
+        // bubble that starts on the next page can legally touch this page's
+        // last rows. One extra pixel covers the antialiased edge.
+        // The cleaner may change the whole OCR box; border-connected ink (the
+        // bubble outline) is restored by `cleaner::protect_border_ink`, so the
+        // allowed boxes stay the padded OCR boxes.
+        let pad = 5.0;
+        let mut text_boxes: Vec<(u32, u32, u32, u32)> = Vec::new();
+        for bubble in &final_bubbles {
+            let (bx, by, bw, bh) = (bubble.x, bubble.y, bubble.w, bubble.h);
+            let box_top = (by - pad).max(page_top);
+            let box_bottom = (by + bh + pad).min(page_bottom);
+            if box_bottom <= box_top {
+                continue;
+            }
+            let width = (bw + pad * 2.0).min(stitched.image.width() as f32 - bx + pad);
+            text_boxes.push((
+                (bx - pad).max(0.0) as u32,
+                (box_top - page_top).max(0.0) as u32,
+                width.max(1.0) as u32,
+                (box_bottom - box_top) as u32,
+            ));
+        }
+        let erosion = visualqa::erased_ink(&original, &final_rgb, &text_boxes);
+        erased_ink_total += erosion.erased_pixels;
+        // A ratio needs a floor: a handful of antialiased pixels on a clean
+        // page is not damage, while 1% of the page always is.
+        const MIN_DAMAGE_PIXELS: u64 = 64;
+        let damaged = (damage.outside_of_changed > 0.05
+            && damage.changed_outside >= MIN_DAMAGE_PIXELS)
+            || damage.page_area_fraction > 0.01
+            || erosion.erased_pixels > 0;
+        if damaged {
+            qa_damage_pages += 1;
+        }
+        max_outside_of_changed = max_outside_of_changed.max(damage.outside_of_changed);
+        max_page_area = max_page_area.max(damage.page_area_fraction);
+        qa_pages.push(json!({
+            "page": index + 1,
+            "changedFraction": diff.changed_fraction,
+            "meanAbsDiff": diff.mean_abs_diff,
+            "changedPixels": damage.changed_pixels,
+            "changedOutside": damage.changed_outside,
+            "outsideOfChanged": damage.outside_of_changed,
+            "pageAreaFraction": damage.page_area_fraction,
+            "erasedInk": erosion.erased_pixels,
+            "erasedInkInsideLettering": erosion.erased_inside,
+            "damaged": damaged,
+        }));
+    }
+    std::fs::write(
+        out.join("visual_qa.json"),
+        serde_json::to_string_pretty(&qa_pages).unwrap_or_default(),
+    )
+    .ok();
+    report["visualQa"] = json!({
+        "pages": qa_pages.len(),
+        "damagePages": qa_damage_pages,
+        "maxOutsideOfChanged": max_outside_of_changed,
+        "maxPageAreaFraction": max_page_area,
+        "erasedInk": erased_ink_total,
+        "inkOutsideItems": ink_outside_items,
+    });
+    println!(
+        "visual QA: {} pages, {} damage flags, max outside-of-changed {:.4}, max page area {:.4}, {erased_ink_total} erased ink pixels outside lettering",
+        qa_pages.len(),
+        qa_damage_pages,
+        max_outside_of_changed,
+        max_page_area
+    );
+
     report["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
     std::fs::write(
         out.join("report.json"),
