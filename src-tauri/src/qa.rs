@@ -87,6 +87,8 @@ pub struct ChapterQa {
     pub lettering_skipped: usize,
     pub cleaning: CleaningStats,
     pub cleaning_rejected: usize,
+    /// OCR regions kept for review but not translated (single-glyph noise).
+    pub ocr_fragments: usize,
     pub duplicate_pages: Vec<usize>,
     pub blank_pages: Vec<usize>,
     pub order_notes: Vec<String>,
@@ -326,6 +328,17 @@ impl ChapterQa {
         }
     }
 
+    /// Fragments are reported, never silently dropped, and never translated.
+    pub fn with_ocr_fragments(mut self, count: usize) -> Self {
+        self.ocr_fragments = count;
+        if count > 0 {
+            self.problems.push(format!(
+                "{count} OCR fragments need review (kept, not translated)"
+            ));
+        }
+        self
+    }
+
     pub fn blocking(&self) -> bool {
         self.missing_glyphs > 0
             || self.untranslated_cjk > 0
@@ -506,6 +519,23 @@ mod tests {
         assert_eq!(qa.scores["lettering"].score, 0.0);
         assert_eq!(qa.scores["cleaning"].score, 1.0);
         assert!(qa.scores["cleaning"].basis.contains("0 regions"));
+    }
+
+    #[test]
+    fn fragments_are_reported_not_dropped() {
+        let qa = ChapterQa::from_parts(
+            vec![page(1, 1)],
+            vec![region("a", vec![], true)],
+            CleaningStats::default(),
+            0,
+            vec![],
+        )
+        .with_ocr_fragments(3);
+        assert_eq!(qa.ocr_fragments, 3);
+        assert!(qa
+            .problems
+            .iter()
+            .any(|problem| problem.contains("OCR fragments")));
     }
 
     #[test]
