@@ -162,3 +162,23 @@ crates.io не подтвердился (403), `ort`/модели не пров�
 Tesseract; E2E на японской фикстуре до включения по умолчанию; модели — не в
 бандл. «Только облачка» сейчас — эвристика (CJK + отсев кредитов/латиницы +
 склейка вертикальных глифов), а не геометрический детектор пузырей.
+
+## Понимание страницы и качество перевода (2026-12-22, обновлено)
+
+- `src-tauri/src/manga.rs` — классификация текста (`Speech` / `Thought` /
+  `Narration` / `Message` / `Sign` / `Sfx` / `Decoration` / `Watermark` / `Logo` /
+  `Unknown`), порядок чтения (zh/ko LTR, ja RTL), связывание реплик через
+  границу страниц, QA-флаги (`untranslated_cjk`, `truncated`, `fragment`,
+  `too_short`, `ocr_noise`, `idiom_miss`) и модель `DialogueUnit`.
+- Пайплайн главы применяет `sort_reading_order` к итоговым пузырям, пишет
+  `dialogue_units.json`, делает один QA-retry для автоматических реплик
+  (курируемый манифест не перезаписывается) и фильтрует OCR-мусор/watermark.
+- Документы: `docs/MANGA_OCR_RESEARCH.md`,
+  `docs/MASTER_TRANSLATION_ISSUE_REGISTRY.md`,
+  `docs/MANGA_TRANSLATION_QUALITY_GUIDELINES.md`,
+  `docs/TRANSLATION_PIPELINE_ARCHITECTURE.md`,
+  `docs/TRANSLATION_ACCEPTANCE_CRITERIA.md`. Навык:
+  `.agents/skills/manga-translation/SKILL.md`.
+- Ограничение: OCR Router 2.0 не реализован. Единственный проверенный движок —
+  Tesseract; ветка `release/ml-ort` содержит feature-gated ONNX-детектор и
+  скелет маршрутизации, но PaddleOCR/Manga-OCR не подключены и не проверены.
