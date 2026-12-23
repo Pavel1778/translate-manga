@@ -503,11 +503,11 @@ impl Stage for OcrStage {
             }
         }
 
-        let (kept, empty, dropped) = classify_blocks(ctx);
+        let (kept, empty, fragments, dropped) = classify_blocks(ctx);
         let with_text = kept.len();
         ctx.blocks = kept;
         let mut notes = vec![format!(
-            "ocr: {with_text} блоков с текстом, {empty} пустых (OCR не прочитал), {dropped} явно нерелевантных"
+            "ocr: {with_text} блоков с текстом, {empty} пустых (OCR не прочитал), {fragments} фрагментов (<2 CJK), {dropped} явно нерелевантных"
         )];
         if reused > 0 {
             notes.push(format!(
@@ -519,15 +519,42 @@ impl Stage for OcrStage {
 }
 
 /// Drops empty and non-translatable regions; records the vision kind.
-fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize) {
+pub(crate) fn is_cjk(ch: char) -> bool {
+    matches!(ch, '\u{4e00}'..='\u{9fff}' | '\u{3400}'..='\u{4dbf}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')
+}
+
+/// A CJK region with a single glyph and no punctuation is an OCR fragment of a
+/// larger bubble or background noise; the project has always rejected it.
+pub(crate) fn is_cjk_fragment(text: &str, language: &str) -> bool {
+    let cjk_language = language.starts_with("chi")
+        || language.starts_with("jpn")
+        || language.starts_with("kor")
+        || language.starts_with("zh")
+        || language.starts_with("ja");
+    if !cjk_language {
+        return false;
+    }
+    let cjk = text.chars().filter(|ch| is_cjk(*ch)).count();
+    let punctuation = text
+        .chars()
+        .any(|ch| matches!(ch, '。' | '！' | '？' | '…' | '!' | '?' | '，' | ','));
+    cjk < 2 && !punctuation
+}
+
+fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize, usize) {
     let page_count = ctx.pages.len();
     let language = ctx.language.clone();
     let mut kept = Vec::new();
     let mut empty = 0usize;
+    let mut fragments = 0usize;
     let mut dropped = 0usize;
     for block in std::mem::take(&mut ctx.blocks) {
         if block.text.trim().is_empty() {
             empty += 1;
+            continue;
+        }
+        if is_cjk_fragment(&block.text, &language) {
+            fragments += 1;
             continue;
         }
         let Some(page) = ctx.pages.get(block.page) else {
@@ -564,7 +591,7 @@ fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize) {
             kept.push(next);
         }
     }
-    (kept, empty, dropped)
+    (kept, empty, fragments, dropped)
 }
 
 fn recognize_block(pages: &[RgbImage], block: &TextBlock, lang: &str) -> Result<TextBlock, String> {
