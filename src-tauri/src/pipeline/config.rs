@@ -73,6 +73,9 @@ pub struct OcrStep {
     /// Reuse OCR of the canonical page for exact duplicate pages.
     #[serde(default = "yes")]
     pub reuse_duplicates: bool,
+    /// Read detected bubbles per block when the page pass finds almost nothing.
+    #[serde(default = "yes")]
+    pub fallback: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -368,6 +368,7 @@ pub struct OcrStage {
     lang: String,
     parallel: bool,
     reuse_duplicates: bool,
+    fallback: bool,
 }
 
 impl OcrStage {
@@ -376,6 +377,7 @@ impl OcrStage {
             lang: step.lang,
             parallel: step.parallel,
             reuse_duplicates: step.reuse_duplicates,
+            fallback: step.fallback,
         }
     }
 }
@@ -436,7 +438,7 @@ impl Stage for OcrStage {
                 // Page segmentation misses isolated bubbles far more often than
                 // character recognition fails. When it found little, read the
                 // bubbles the CPU detector sees and keep whatever has text.
-                if found < 2 {
+                if self.fallback && found < 2 {
                     for rect in vision::detect_bubbles(&ctx.pages[index])
                         .into_iter()
                         .take(40)
@@ -503,11 +505,17 @@ impl Stage for OcrStage {
             }
         }
 
-        let (kept, empty, fragments, dropped) = classify_blocks(ctx);
+        let raw_dir = ctx.paths.job_dir.clone();
+        write_blocks(&raw_dir, "ocr_blocks_raw.json", &ctx.blocks);
+        let (kept, fragments, empty, dropped) = classify_blocks(ctx);
+        write_blocks(&raw_dir, "ocr_blocks.json", &kept);
+        write_blocks(&raw_dir, "ocr_fragments.json", &fragments);
+        let fragment_count = fragments.len();
+        ctx.ocr_fragments = fragments;
         let with_text = kept.len();
         ctx.blocks = kept;
         let mut notes = vec![format!(
-            "ocr: {with_text} блоков с текстом, {empty} пустых (OCR не прочитал), {fragments} фрагментов (<2 CJK), {dropped} явно нерелевантных"
+            "ocr: {with_text} блоков с текстом, {empty} пустых (OCR не прочитал), {fragment_count} фрагментов (<2 CJK, сохранены для проверки), {dropped} явно нерелевантных"
         )];
         if reused > 0 {
             notes.push(format!(
@@ -519,7 +527,26 @@ impl Stage for OcrStage {
 }
 
 /// Drops empty and non-translatable regions; records the vision kind.
-pub(crate) fn is_cjk(ch: char) -> bool {
+pub(crate) fn write_blocks(dir: &Path, name: &str, blocks: &[TextBlock]) {
+    let artifact = json!({
+        "blocks": blocks.iter().map(|block| json!({
+            "page": block.page,
+            "x": block.x,
+            "y": block.y,
+            "w": block.w,
+            "h": block.h,
+            "text": block.text,
+            "confidence": block.confidence,
+            "kind": block.kind,
+        })).collect::<Vec<_>>(),
+    });
+    let _ = std::fs::write(
+        dir.join(name),
+        serde_json::to_vec_pretty(&artifact).unwrap_or_default(),
+    );
+}
+
+fn is_cjk(ch: char) -> bool {
     matches!(ch, '\u{4e00}'..='\u{9fff}' | '\u{3400}'..='\u{4dbf}' | '\u{3040}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')
 }
 
@@ -541,12 +568,12 @@ pub(crate) fn is_cjk_fragment(text: &str, language: &str) -> bool {
     cjk < 2 && !punctuation
 }
 
-fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize, usize) {
+fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, Vec<TextBlock>, usize, usize) {
     let page_count = ctx.pages.len();
     let language = ctx.language.clone();
     let mut kept = Vec::new();
+    let mut fragments: Vec<TextBlock> = Vec::new();
     let mut empty = 0usize;
-    let mut fragments = 0usize;
     let mut dropped = 0usize;
     for block in std::mem::take(&mut ctx.blocks) {
         if block.text.trim().is_empty() {
@@ -554,7 +581,10 @@ fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize, usize) {
             continue;
         }
         if is_cjk_fragment(&block.text, &language) {
-            fragments += 1;
+            let mut fragment = block;
+            fragment.translatable = false;
+            fragment.kind = "fragment".into();
+            fragments.push(fragment);
             continue;
         }
         let Some(page) = ctx.pages.get(block.page) else {
@@ -591,7 +621,7 @@ fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, usize, usize, usize) {
             kept.push(next);
         }
     }
-    (kept, empty, fragments, dropped)
+    (kept, fragments, empty, dropped)
 }
 
 fn recognize_block(pages: &[RgbImage], block: &TextBlock, lang: &str) -> Result<TextBlock, String> {
@@ -1228,7 +1258,8 @@ impl Stage for QaStage {
                 cleaned: block.cleaned,
             });
         }
-        let qa = ChapterQa::from_parts(pages, regions, ctx.cleaning, missing_glyphs, Vec::new());
+        let qa = ChapterQa::from_parts(pages, regions, ctx.cleaning, missing_glyphs, Vec::new())
+            .with_ocr_fragments(ctx.ocr_fragments.len());
         let bytes = serde_json::to_vec_pretty(&qa)
             .map_err(|error| format!("qa: не удалось сериализовать отчёт: {error}"))?;
         std::fs::write(&self.out, bytes)

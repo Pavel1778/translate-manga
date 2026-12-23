@@ -210,14 +210,27 @@ describe("WindowViewer", () => {
   it("mirrors zoom between panes while sync is on", async () => {
     render(<WindowViewer params={params} />);
     await screen.findByTestId("viewer-left");
+    // The invariant is "the other pane mirrors the source", not "left doubles
+    // its old value": a fit effect can re-render both panes between a pre-read
+    // and the click, which made the old assertion timing-dependent.
     const leftBefore = Number(
       screen.getByTestId("viewer-left").getAttribute("data-zoom")
     );
+    const rightBefore = Number(
+      screen.getByTestId("viewer-right").getAttribute("data-zoom")
+    );
     fireEvent.click(screen.getByText("zoom-viewer-right"));
     await waitFor(() => {
-      expect(
-        Number(screen.getByTestId("viewer-left").getAttribute("data-zoom"))
-      ).toBeCloseTo(leftBefore * 2);
+      const left = Number(
+        screen.getByTestId("viewer-left").getAttribute("data-zoom")
+      );
+      const right = Number(
+        screen.getByTestId("viewer-right").getAttribute("data-zoom")
+      );
+      expect(right).toBeCloseTo(rightBefore * 2);
+      expect(left).toBeCloseTo(right);
+      expect(left).toBeGreaterThan(0);
+      expect(left).not.toBeCloseTo(leftBefore);
     });
   });
 });
