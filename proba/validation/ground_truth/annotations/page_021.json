@@ -4,6 +4,34 @@
   "image_width": 800,
   "image_height": 487,
   "reading_direction": "rtl",
-  "notes": "TODO: hand-annotate. Selected because: medium density: 3-5 detections (mixed layout)",
-  "bubbles": []
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
+  "bubbles": [
+    {
+      "id": "ch70-05",
+      "bbox": [
+        160,
+        193,
+        520,
+        200
+      ],
+      "kind": "speech",
+      "bubble_bbox_confirmed": false,
+      "text_regions": [
+        {
+          "id": "ch70-05-text",
+          "bbox": [
+            160,
+            193,
+            520,
+            200
+          ],
+          "language": "zh",
+          "transcript": "没想到你身手那么好，今天多亏你出现。",
+          "translation": "Не думал, что ты так ловко справляешься. Хорошо, что ты сегодня появилась."
+        }
+      ]
+    }
+  ]
 }

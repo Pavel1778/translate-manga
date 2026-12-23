@@ -10,9 +10,19 @@ Three independent annotations are required. They are **not** interchangeable:
 
 ## Status
 
-`validation_report.json` → **`pending`**: the 10 page files are templates with
-real image sizes and an empty `bubbles` array. Nothing has been annotated yet,
-and no OCR output was copied into them.
+`validation_report.json` → **`ok`**: 22 pages, 17 text regions, 0 errors.
+
+Source: `proba/report/manifest.json` (23 bubbles whose text was verified by hand
+during the curated run), imported by `scripts/dev-env/import_manifest_gt.py`.
+Every imported page is marked `annotation_scope: "text_only"` and every bubble
+`bubble_bbox_confirmed: false`, because the manifest annotates **text boxes**,
+not bubble contours. This is ground truth for text detection and recognition,
+**not** for bubble detection.
+
+6 boxes could not be mapped onto the source pages and are excluded; they are
+listed with their coordinates in `needs_correction.json`. The 10 manual
+templates (pages 3, 10, 11, 12, 13, 20, 21, 22, 36, 40) remain for hand
+annotation of bubble contours.
 
 ## Selected pages (not the first ten)
 

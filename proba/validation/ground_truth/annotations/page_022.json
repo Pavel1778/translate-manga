@@ -4,6 +4,8 @@
   "image_width": 800,
   "image_height": 487,
   "reading_direction": "rtl",
-  "notes": "TODO: hand-annotate. Selected because: single detection",
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
   "bubbles": []
 }
