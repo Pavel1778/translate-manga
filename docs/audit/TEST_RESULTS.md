@@ -84,6 +84,45 @@ Consequence: `OcrStage` now falls back to `vision::detect_bubbles` + per-block
 OCR when the page pass returns fewer than two regions. `detect_blocks.json` is
 written next to the job so the boxes are auditable.
 
+
+## Real chapter 70 (85 pages, Tesseract 5.5, `chi_sim`)
+
+Job: `stitch(crop=smart) -> detect(auto, chi_sim) -> ocr(chi_sim, parallel,
+reuse_duplicates) -> translate(none) -> typeset -> qa -> export(png)`.
+Source: `proba/original/Глава_70` (85 webp). Output: `/tmp/ch70`, 162 s debug.
+
+| Metric | Before fragment filter | After fragment filter |
+| --- | --- | --- |
+| Detected bubbles | 315 on 76/85 pages | 315 |
+| OCR regions kept | 297 | **78** |
+| Kept with >= 2 CJK | 74 (24.9%) | **74 (94.9%)** |
+| Dropped as <2-CJK fragments | 0 | 219 |
+| Empty OCR | 18 | 18 |
+| Mean confidence | 33.5 | 38.2 |
+| Pages with a kept region | 75 | 52 |
+
+Smart crop: 13 pages cropped, 0 blank, 0 duplicates; 6 crops refused with the
+reason ("one side would remove 49% ... allowed 30%").
+
+The filter (`is_cjk_fragment`, covered by
+`pipeline::tests::single_glyph_cjk_regions_are_dropped_as_fragments`) removes
+single-glyph OCR noise, so precision of the kept regions rises from 25% to 95%
+on this chapter. Recall is still limited: only 52 of 85 pages produce a
+plausible dialogue region, and mean confidence is 38 — Tesseract on stylised CJK
+remains the bottleneck.
+
+## Real chapter translation — NOT DONE
+
+`translate` with `provider = "gemini"`, `model = "gemini-3.5-flash-lite"`:
+
+- the model name is valid (confirmed via the models endpoint);
+- every call returns `429 You exceeded your current quota ... free_tier_requests`.
+
+The Gemini free-tier daily quota for this key is exhausted, and OpenRouter has
+no credits in this environment. A local LLM (Ollama) is not installed. The
+chapter was therefore processed through OCR/QA/export only; **no translation of
+chapter 70 was produced and none is claimed**.
+
 ## Not run
 
 - `cargo test --locked` (all targets): only `--lib` was executed; the ignored
