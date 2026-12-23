@@ -91,3 +91,63 @@ silently drops `main`'s pipeline features.
 3. Land `integration/universal-engine-rc` as one reviewed change **after** the
    restored features and the regenerated artifacts are accepted.
 4. Integrate `release/ml-ort` later, behind an OCR Router interface.
+
+## 7. Parallel branch `feat/manga-studio-production-engine` (found on origin)
+
+After a later `git fetch`, the branch the first audit called
+`feat/smart-localization` is present on origin:
+
+| Ref | Commit | Content |
+|---|---|---|
+| `origin/feat/manga-studio-production-engine` | `6eb2ea3` | `c9d69ba` (smart crop/vision/dialogue/QA), `141d4fa` (pipeline stages, honest QA), `6eb2ea3` (measured OCR ground truth, block fallback, detect artifact) |
+| merge-base with this RC | `1807246` | both branches start from published main |
+| distance | ours 6 ahead, theirs 3 ahead | parallel, not ancestors |
+
+### File overlap
+
+72 files changed here, 187 there, only **8 overlap**:
+`AGENTS.md`, `docs/DEVELOPMENT_GUIDE.md`, `docs/MASTER_ISSUE_REGISTRY.md`,
+`docs/USER_GUIDE.md`, `src-tauri/examples/chapter69_pipeline.rs`,
+`src-tauri/src/cleaner.rs`, `src-tauri/src/lib.rs`, `src/lib/api.ts`.
+
+A dry `git merge-tree` against the RC reports **6 conflicted files**:
+`AGENTS.md`, `docs/DEVELOPMENT_GUIDE.md` (add/add), `docs/USER_GUIDE.md`,
+`src-tauri/examples/chapter69_pipeline.rs`, `src-tauri/src/lib.rs`,
+`src/lib/api.ts`. `cleaner.rs` auto-merges. Everything else (their
+`page_analysis.rs`, `vision.rs`, `dialogue.rs`, `translation.rs`, `qa.rs`,
+`glossary.rs`, pipeline stages, ground-truth example; our `chapter.rs`,
+`smart_crop.rs`, `textfit.rs`, `visualqa.rs`, `analysis.rs`, chapter artifacts)
+is complementary.
+
+### Their measured OCR baseline (important)
+
+`proba/metrics/ocr_ground_truth.json` on a synthetic, known page:
+
+- page-level precision **0.600**, recall **0.375**, CER **0.757**;
+- block-level CER **0.010** with 8/8 blocks.
+
+Conclusion recorded there: page segmentation, not glyph recognition, is the
+bottleneck. That is the baseline any PaddleOCR/Manga-OCR work must beat.
+
+Their `KNOWN_LIMITATIONS.md` independently confirms: Tesseract only, heuristic
+bubble detection, smart crop without UI, no ChapterMap, flaky WindowViewer
+unexplained, chapter 69/70 not re-run. This RC covers ChapterMap, the chapter 70
+run, the WindowViewer cause and outline protection; their branch covers pipeline
+stages, vision/dialogue/translation modules and the ground-truth harness.
+
+### Recommended manual integration (not automatic)
+
+1. Keep this RC as the base for chapter model, lettering, cleaning protection and
+   chapter 70 artifacts.
+2. Port their `page_analysis`, `vision`, `dialogue`, `translation`, `qa`,
+   `glossary`, pipeline stages and `ocr_ground_truth` example.
+3. Resolve the 6 conflict files deliberately:
+   - `lib.rs`/`api.ts`: union of commands (theirs adds pipeline/localization
+     commands, ours adds `analyze_chapter`);
+   - `chapter69_pipeline.rs`: decide one pipeline driver, keep both reports;
+   - `cleaner.rs`: verify the auto-merge keeps `protect_border_ink`;
+   - docs: merge, do not overwrite.
+4. Re-run both test suites and the ground-truth example; re-run chapter 70 with
+   the merged driver.
+5. Never merge automatically: the two drivers encode different design decisions
+   (their stage DAG vs our headless chapter driver).
