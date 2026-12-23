@@ -93,3 +93,10 @@ dark/spiky bubbles keep Chinese text (page 45, ch71); long Russian fails to fit 
 So `untranslatedCjk=0` (items) ≠ Chinese-free pixels. A true **CJK-Zero** pass must also decide
 watermarks/SFX/credits (erase vs translate), not only dialogue bubbles. Plan+algorithm:
 `docs/translation/CJK_ZERO_PASS_PLAN.md`. Queue keeps translating remaining chapters meanwhile.
+
+## UPDATE — CJK-Zero erased-applied (proof of concrete progress)
+`scripts/dev-env/cjk_zero_apply.py` (implemented): box-local, background-colour fill of glyph
+strokes only, skips textured art. Applied to ch71: **331 → 127 detectable CJK** (84 boxes erased,
+189 skipped); PDF regenerated (88p). ch70 left untouched (reference). **Still not zero**: dark
+white-on-dark glyphs are invisible to tesseract, textured regions skipped — these need the
+engine-level detector+inpaint pass. Queue continues translating the rest.
