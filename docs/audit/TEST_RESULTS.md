@@ -1,0 +1,75 @@
+# Test results (2026-12-22)
+
+All commands were run in `/workspace/project/translate-manga` on branch
+`feat/manga-studio-production-engine`.
+
+## Rust
+
+| Command | Exit | Result | Duration |
+| --- | --- | --- | --- |
+| `cargo fmt --check` | 0 | PASS | - |
+| `cargo check --locked --all-targets` | 0 | PASS (lib, bins, examples, tests) | - |
+| `cargo test --locked --lib` | 0 | **394 passed, 0 failed, 38 ignored** | 52.53 s |
+
+Baseline before the rework was 380 passed / 38 ignored. The 14 new tests:
+
+| Test | What it proves |
+| --- | --- |
+| `qa::tests::rolled_back_cleaning_never_scores_one` | rollback lowers the cleaning score |
+| `qa::tests::untranslated_regions_are_not_reported_as_overflow` | skipped != overflow |
+| `qa::tests::nothing_translated_means_zero_lettering_score` | no translation cannot score 1.0 |
+| `page_analysis::tests::transform_round_trips_a_cropped_box` | crop mapping |
+| `page_analysis::tests::transform_clips_boxes_outside_the_crop` | clipping |
+| `page_analysis::tests::transform_rejects_degenerate_input` | zero/NaN guards |
+| `page_analysis::tests::transform_handles_resized_pages` | resize scale |
+| `page_analysis::tests::rect_intersection_is_empty_for_disjoint_boxes` | geometry |
+| `page_analysis::tests::pages_that_differ_in_small_text_are_not_duplicates` | no false duplicate |
+| `pipeline::tests::manual_detect_applies_right_to_left_reading_order` | RTL order wired |
+| `pipeline::tests::translate_stage_refuses_to_fake_a_provider` | no silent fallback |
+| `pipeline::tests::qa_stage_reports_rollback_and_skips_honestly` | QA stage + JSON |
+| `pipeline::tests::typeset_cleans_the_original_strokes_before_lettering` | pixels erased before drawing |
+| `pipeline::tests::qa_step_requires_ocr_in_the_dag` | DAG validation |
+
+## Frontend
+
+| Command | Exit | Result | Duration |
+| --- | --- | --- | --- |
+| `npx tsc --noEmit` | 0 | PASS | - |
+| `npm test` | 0 | **62 files, 464 passed, 0 failed** | 19.36 s |
+
+The previously flaky `WindowViewer > mirrors zoom between panes while sync is on`
+did not fail: 1 full run + 6 isolated runs under four busy CPU cores all passed.
+The cause is still not proven, so it stays open (see KNOWN_LIMITATIONS).
+
+## End-to-end pipeline (real CLI, real Tesseract)
+
+Fixture: `/tmp/e2e-ch`, 3 synthetic 800x1200 pages; page 3 is a byte copy of
+page 2. Job: `stitch(crop=original) -> detect(auto, eng) -> ocr(eng, parallel,
+reuse_duplicates) -> translate(ollama mock, review) -> typeset(clean, auto_fit)
+-> qa -> export(png|pdf)`.
+
+| Run | Result |
+| --- | --- |
+| `tmanga run job.toml` (provider `none`) | 3 pages, 3 detected blocks, 3 OCR texts, 1 empty, 1 exact duplicate reused, 3 exported |
+| `tmanga run job_ollama.toml` (local mock Ollama on 127.0.0.1:11888) | `translate: 3 из 3 реплик`, `typeset: очищено 3 из 3`, `qa: переведено 3, пропущено 0`, 3 PNG |
+| `tmanga run job_pdf.toml` | `out_pdf/e2e.pdf`: 3 pages, 3 `/DCTDecode` images, 141 276 bytes |
+
+Notes:
+
+- The mock provider returns `MOCK: <request text>`; it verifies the HTTP path,
+  prompt construction, JSON parsing and assignment — not translation quality.
+- Page 1's bubble produced an empty OCR result and is now reported as
+  `1 пустых (OCR не прочитал)` instead of being silently merged with page 2.
+- `qa.json` for the mock run: `translated 3, skipped 0, rendered 3`,
+  `cleaning {attempted 3, succeeded 3, rolled_back 0}`, scores all 1.0.
+- Debug build: 8.7 s for 3 pages (2.4 s OCR, 2.5 s typeset). Not a performance
+  measurement of a release build.
+
+## Not run
+
+- `cargo test --locked` (all targets): only `--lib` was executed; the ignored
+  real-chapter tests need `ZPS_*` fixtures that are not in the repository.
+- GUI click-through of the pipeline dialog: the pipeline itself was executed
+  through the same `runner::run_job` the command calls, but not via a click.
+- Chapter 69/70 re-run: the source pages are not in the repository, so no new
+  chapter artifacts were produced.

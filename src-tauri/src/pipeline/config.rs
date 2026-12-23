@@ -25,7 +25,16 @@ pub struct StepsConfig {
     pub mask: Option<MaskStep>,
     pub inpaint: Option<InpaintStep>,
     pub typeset: Option<TypesetStep>,
+    pub qa: Option<QaStep>,
     pub export: Option<ExportStep>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QaStep {
+    /// File name for the QA report, written next to the job config.
+    #[serde(default = "qa_out")]
+    pub out: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -46,9 +55,13 @@ pub struct StitchStep {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DetectStep {
+    /// `manual` reads boxes from JSON, `auto` uses `vision::detect_bubbles`.
     #[serde(default = "manual")]
     pub mode: String,
     pub boxes: Option<String>,
+    /// Language tag for reading order (`jpn` reads right-to-left).
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -57,6 +70,9 @@ pub struct OcrStep {
     pub lang: String,
     #[serde(default)]
     pub parallel: bool,
+    /// Reuse OCR of the canonical page for exact duplicate pages.
+    #[serde(default = "yes")]
+    pub reuse_duplicates: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -64,6 +80,21 @@ pub struct OcrStep {
 pub struct TranslateStep {
     pub provider: String,
     pub target: Option<String>,
+    /// Model override; the provider default is used when omitted.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// API base URL override (provider default otherwise).
+    #[serde(default)]
+    pub base_url: Option<String>,
+    /// Environment variable that holds the API key.
+    #[serde(default)]
+    pub api_key_env: Option<String>,
+    /// Scene context handed to the translator.
+    #[serde(default)]
+    pub context: Option<String>,
+    /// Run the independent review pass over the draft.
+    #[serde(default)]
+    pub review: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -97,6 +128,9 @@ pub struct TypesetStep {
     pub auto_fit: bool,
     #[serde(default = "default_font_size")]
     pub font_size: f32,
+    /// Erase the original strokes inside each block before drawing the translation.
+    #[serde(default = "yes")]
+    pub clean: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -137,6 +171,9 @@ fn png() -> String {
 }
 fn out() -> String {
     "out".into()
+}
+fn qa_out() -> String {
+    "qa.json".into()
 }
 fn default_tolerance() -> u8 {
     32

@@ -440,3 +440,33 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `restore_long_dark_components` возвращает контур пузыря после заливки.
 - Глава 69 — независимый прогон без манифеста; артефакты в
   `proba/independent/Глава_69` (если сгенерированы локально).
+
+## Production engine pass (2026-12-22, branch `feat/manga-studio-production-engine`)
+
+- Ветка создана от `c9d69ba`; ничего не запушено, не смерджено и не удалено.
+- `qa.rs`: `CleaningStats { attempted, succeeded, incomplete, rejected, rolled_back }`.
+  `cleaning = succeeded / attempted` (1.0 только если чистить было нечего, и в
+  basis это сказано); `lettering = rendered / translated`; пропущенные реплики
+  считаются `lettering_skipped`, а не overflow. Откат никогда не считается
+  очисткой — `qa.json` показывает реальные пиксели.
+- `page_analysis.rs`: `RectF` + `PageTransform` (`to_source`/`to_output`,
+  `with_target_width`) — обрезка и resize имеют явное преобразование координат.
+  `duplicate_of` теперь только для побайтово идентичных страниц; похожие
+  страницы получают `similar_to` и не переиспользуются (иначе чужой текст).
+- `pipeline`: `detect` понимает `mode = "auto"` (`vision::detect_bubbles`) и
+  сортирует блоки через `vision::reading_order` (`jpn` — справа налево);
+  `ocr` умеет `reuse_duplicates` и отдельно считает пустой OCR; `translate`
+  реально работает (ollama/openai/openrouter/anthropic/gemini, `model`,
+  `base_url`, `api_key_env`, `context`, `review`) через `dialogue::build_units`
+  + `ai::translate_batch` + `glossary.json`, пишет `dialogue_units.json` и
+  `translations.json`; `typeset` по умолчанию (`clean = true`) стирает
+  оригинальные штрихи до отрисовки, `auto_fit` считает кегль и пропускает блок
+  при кегле < 10 px; новая стадия `qa` пишет `qa.json` (требует `ocr` в DAG).
+- Проверки: Rust 394 passed / 0 failed / 38 ignored, `cargo fmt --check` PASS,
+  frontend 464/464, `tsc` PASS. E2E на 3 синтетических страницах: detect auto 3
+  блока, OCR 3 текста + 1 пустой, 1 точный дубликат переиспользован, translate
+  3/3 (локальный mock Ollama + review), typeset очищено 3/3, `qa.json`
+  translated 3, PDF 3 страницы.
+- Ограничения: Tesseract — единственный OCR-движок (router без моделей был бы
+  фикцией); UI-preview smart crop не сделан; главы 69/70 не перепрогонялись —
+  исходных страниц в репозитории нет. Отчёт: `docs/audit/*`.

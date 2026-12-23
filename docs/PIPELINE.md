@@ -36,17 +36,18 @@ range = [10, 20]            # необязательно: страницы 10..2
 
 [steps]
 stitch    = { direction = "vertical" }
-detect    = { mode = "manual", boxes = "boxes/ch12.json" }
-ocr       = { lang = "ja", parallel = true }
-translate = { provider = "none", target = "ru" }
+detect    = { mode = "auto", language = "jpn" }
+ocr       = { lang = "jpn", parallel = true, reuse_duplicates = true }
+translate = { provider = "ollama", model = "qwen2.5", target = "ru", context = "сцена в школе", review = true }
 mask      = { mode = "magic_wand", page = 0, seed = [120, 80], tolerance = 32, contiguous = true }
 inpaint   = { method = "telea", radius = 3 }
-typeset   = { font = "Noto Sans JP", auto_fit = true, font_size = 24 }
+typeset   = { font = "Noto Sans JP", auto_fit = true, font_size = 24, clean = true }
+qa        = { out = "qa.json" }
 export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 ```
 
 - Порядок ключей в `[steps]` не задаёт порядок выполнения: стадии всегда идут
-  `stitch → detect → ocr → translate → mask → inpaint → typeset → export`.
+  `stitch → detect → ocr → translate → mask → inpaint → typeset → qa → export`.
 - Все структуры — `#[serde(deny_unknown_fields)]`: опечатка в ключе — ошибка
   конфига (код `2`).
 - `pages` раскрывается через `glob` (или читается из папки) и сортируется
@@ -63,13 +64,14 @@ export    = { format = "png", out = "out/ch12", quality = 90, scale = 1.0 }
 | Стадия | Что делает | Ограничения |
 | --- | --- | --- |
 | `stitch` | декодирует страницы, выравнивает по ширине, склеивает вертикально | только `vertical` |
-| `detect` | читает ручные боксы из JSON (`[{page,x,y,w,h}]`) | ML-детекция не подключена |
-| `ocr` | page OCR (`recognize_page_multi`) или OCR по блокам; `parallel` — `par_iter` по страницам/блокам внутри стадии | Tesseract CLI; GUI-OCR главы пока последовательный |
-| `translate` | `provider = "none"` — no-op | остальные провайдеры требуют GUI/ключей |
+| `detect` | `mode = "auto"` — `vision::detect_bubbles` по страницам; `mode = "manual"` — боксы из JSON (`[{page,x,y,w,h}]`); оба режима сортируются `vision::reading_order` (`jpn` — справа налево) | эвристика, не ML |
+| `ocr` | page OCR (`recognize_page_multi`) или OCR по блокам; `parallel` — `par_iter`; `reuse_duplicates` копирует текст точных дубликатов с канонической страницы; `vision::classify` отбрасывает только явные watermark/logo/SFX/decoration | Tesseract CLI; пустой OCR считается отдельно и не скрывается |
+| `translate` | `dialogue::build_units` → `ai::translate_batch` с глоссарием (`glossary.json` рядом с job), контекстом и инструкциями `translation::build_instructions`; `review = true` — независимый проход; пишет `dialogue_units.json` и `translations.json` | ключ из `api_key_env` или `OPENAI/OPENROUTER/ANTHROPIC/GEMINI_API_KEY`; `provider = "none"` — no-op |
 | `mask` | `magic_wand` → `cleaner::Mask` | antialias — K-01b |
 | `inpaint` | `cleaner::inpaint_patch` по маске (или по `detect`-блокам) | `radius` пока справочный |
-| `typeset` | рисует текст блоков через `render::render_items`; переносы и кинсоку — как в Konva | простой стиль, без ruby/RTL |
-| `export` | `exporter::export_pages`: png/jpg/cbz/psd | срез главы — top-level `range`; `page_start`/`page_end` внутри `export` пока нет |
+| `typeset` | `clean = true` стирает оригинальные штрихи в блоке (`cleaner::erase_text_region`), `auto_fit` подбирает кегль `render::fit_font_size`; блок с кеглем < 10 px не рисуется и попадает в отчёт | простой стиль, без ruby/RTL |
+| `qa` | `qa::ChapterQa` → `qa.json`: `cleaning` = очищено/попыток, `lettering` = отрисовано/переведено, отдельно `lettering_skipped`, `rolled_back`, `missing_glyphs` | требует `ocr` в DAG |
+| `export` | `exporter::export_pages`: png/jpg/cbz/psd/webp/pdf | срез главы — top-level `range`; `page_start`/`page_end` внутри `export` пока нет |
 
 ## Форматы экспорта
 
