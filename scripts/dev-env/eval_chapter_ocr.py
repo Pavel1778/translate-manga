@@ -95,6 +95,7 @@ def load_blocks(path):
     return [
         {
             "rect": (b["x"], b["y"], b["w"], b["h"]),
+            "textRect": tuple(b["textBox"]) if b.get("textBox") else None,
             "page": b["page"],
             "text": b.get("text", ""),
             "confidence": b.get("confidence", 0.0),
@@ -117,6 +118,8 @@ def main():
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--page-base", default="auto", choices=["auto", "0", "1"])
+    parser.add_argument("--use-text-box", action="store_true",
+                        help="compare text-tight OCR boxes (textBox) instead of bubble boxes")
     args = parser.parse_args()
 
     names, heights = page_heights(args.source)
@@ -127,6 +130,12 @@ def main():
         manifest = json.load(handle)
 
     detections = load_blocks(os.path.join(args.run, "detect_blocks.json"))
+    if args.use_text_box:
+        detections = [
+            {**d, "rect": d["textRect"]}
+            for d in detections
+            if d.get("textRect")
+        ]
     raw = load_blocks(os.path.join(args.run, "ocr_blocks_raw.json"))
     kept = load_blocks(os.path.join(args.run, "ocr_blocks.json"))
 
