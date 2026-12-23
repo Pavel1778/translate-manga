@@ -151,3 +151,31 @@ stages, vision/dialogue/translation modules and the ground-truth harness.
    the merged driver.
 5. Never merge automatically: the two drivers encode different design decisions
    (their stage DAG vs our headless chapter driver).
+
+## 8. Deliberate merge result (branch `integration/universal-engine-merged`)
+
+The two lines were merged by hand (not automatically) on 2026-12-23:
+
+- base: `integration/universal-engine-rc`; merged:
+  `origin/feat/manga-studio-production-engine` (`6eb2ea3`);
+- resolution: our headless chapter driver stays the acceptance path; their
+  `page_analysis`, `vision`, `dialogue`, `translation`, `qa`, `glossary`,
+  pipeline `qa` stage + extended config and `ocr_ground_truth` example are
+  added; `lib.rs`/`api.ts` expose the union of commands; `cleaner.rs`
+  auto-merged and keeps `protect_border_ink`;
+- docs merged by hand; the API key in their `USER_GUIDE.md` was redacted.
+
+Verification on the merged tree:
+
+| Check | Result |
+|---|---|
+| `cargo check --locked --all-targets` | PASS |
+| `cargo test --locked --lib` | **443 passed, 0 failed, 38 ignored** |
+| `cargo fmt --check` | PASS |
+| `npx tsc --noEmit` | PASS |
+| `npx vitest run` | **466 passed / 63 files** |
+
+Published snapshot (clean history, no secret):
+`integration/universal-engine-merged-publish` at `8ad87f8`. The local merge
+branch keeps the full history but must not be pushed: its ancestors still
+contain the old GCP key.
