@@ -83,3 +83,13 @@ dark/spiky bubbles keep Chinese text (page 45, ch71); long Russian fails to fit 
   art damage; they are flagged, never silently passed as ready. A pixel-level CJK re-OCR of the
   final pages is not yet wired into QA (only `untranslatedCjk` of items is reported) — recommended
   next hardening step.
+
+## UPDATE — final-image CJK audit (reality check, HEAD after 25580e5)
+`scripts/dev-env/cjk_zero_scan.py` re-OCRs the rendered PNGs (chi_sim). Results:
+- **chapter 70** (curated "ready"): 14 pages, **163 CJK chars** — mostly NON-dialogue
+  (site watermark 包子漫畫 / 變月文化 logo, SFX, credits) that the curated manifest correctly
+  did not translate, plus cover pages.
+- **chapter 71**: 21 pages, **331 CJK chars** — dark/spiky bubbles left in original + watermarks/SFX.
+So `untranslatedCjk=0` (items) ≠ Chinese-free pixels. A true **CJK-Zero** pass must also decide
+watermarks/SFX/credits (erase vs translate), not only dialogue bubbles. Plan+algorithm:
+`docs/translation/CJK_ZERO_PASS_PLAN.md`. Queue keeps translating remaining chapters meanwhile.
