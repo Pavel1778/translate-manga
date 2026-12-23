@@ -27,6 +27,9 @@ Date: 2026-12-23. No OCR Router 2.0 was implemented in this pass.
   text-box domain; 0.696/0.174/0.000 in the bubble domain. A missed bubble
   outside the manifest is still unmeasured, so this is a lower bound, not full
   recall.
+- **No independent OCR ground truth.** Precision/recall cannot be computed:
+  a missed bubble has no annotation. "23/23 translated" means 23 found bubbles,
+  not 23/23 real bubbles.
 - **No panel/bubble detector** beyond heuristics; `release/ml-ort` contains a
   feature-gated ONNX text/bubble detector (A.1) and a routing skeleton (A.2)
   whose `available_engine` is still Tesseract. It is not merged.
