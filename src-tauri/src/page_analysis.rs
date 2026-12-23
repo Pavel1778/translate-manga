@@ -77,6 +77,11 @@ pub struct PageAnalysis {
     pub confidence: f32,
     pub skew_degrees: f32,
     pub duplicate_of: Option<usize>,
+    /// Perceptually similar page that is *not* an exact copy. Reported only:
+    /// its OCR and translation are never reused, because small text changes
+    /// would otherwise leak the canonical page's dialogue.
+    #[serde(default)]
+    pub similar_to: Option<usize>,
     pub split_candidate: bool,
     pub notes: Vec<String>,
 }
@@ -562,6 +567,7 @@ pub fn analyze_page(image: &RgbImage, index: usize, options: &AnalyzeOptions) ->
         confidence,
         skew_degrees,
         duplicate_of: None,
+        similar_to: None,
         split_candidate,
         notes,
     }
@@ -579,15 +585,24 @@ pub fn analyze_pages(images: &[RgbImage], options: &AnalyzeOptions) -> Vec<PageA
             let same_size = (analyses[index].width as i32 - analyses[other].width as i32).abs()
                 <= 2
                 && (analyses[index].height as i32 - analyses[other].height as i32).abs() <= 2;
-            if same_size
-                && hash_distance(hashes[index], hashes[other]) <= 6
-                && mean_abs_difference(&images[index], &images[other]) < 2.5
-            {
+            if !same_size {
+                continue;
+            }
+            if images[index].as_raw() == images[other].as_raw() {
                 analyses[index].duplicate_of = Some(other);
                 analyses[index]
                     .notes
-                    .push(format!("duplicate of page {}", other + 1));
+                    .push(format!("exact duplicate of page {}", other + 1));
                 break;
+            }
+            if analyses[index].similar_to.is_none()
+                && hash_distance(hashes[index], hashes[other]) <= 6
+                && mean_abs_difference(&images[index], &images[other]) < 2.5
+            {
+                analyses[index].similar_to = Some(other);
+                analyses[index]
+                    .notes
+                    .push(format!("similar to page {} (not reused)", other + 1));
             }
         }
     }
@@ -631,6 +646,133 @@ pub fn validate_page_order(names: &[String]) -> Vec<String> {
         }
     }
     notes
+}
+
+/// A rectangle in continuous page coordinates (OCR boxes, bubbles, masks).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RectF {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl RectF {
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn from_crop(rect: CropRect) -> Self {
+        Self {
+            x: rect.x as f32,
+            y: rect.y as f32,
+            w: rect.w as f32,
+            h: rect.h as f32,
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        [self.x, self.y, self.w, self.h]
+            .iter()
+            .all(|value| value.is_finite())
+            && self.w > 0.0
+            && self.h > 0.0
+    }
+
+    pub fn right(&self) -> f32 {
+        self.x + self.w
+    }
+
+    pub fn bottom(&self) -> f32 {
+        self.y + self.h
+    }
+
+    pub fn intersect(&self, other: &RectF) -> Option<RectF> {
+        let x = self.x.max(other.x);
+        let y = self.y.max(other.y);
+        let right = self.right().min(other.right());
+        let bottom = self.bottom().min(other.bottom());
+        if right <= x || bottom <= y {
+            return None;
+        }
+        Some(RectF::new(x, y, right - x, bottom - y))
+    }
+}
+
+/// Maps page coordinates through a crop (and an optional uniform resize).
+///
+/// The editor keeps every entity in original page coordinates; OCR runs on the
+/// cropped pixels. Without this transform a crop silently shifts every box, so
+/// the mapping is stored next to the analysis and applied explicitly.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PageTransform {
+    pub source: (u32, u32),
+    pub output: (u32, u32),
+    pub offset: (f32, f32),
+    pub scale: f32,
+}
+
+impl PageTransform {
+    pub fn identity(width: u32, height: u32) -> Self {
+        Self {
+            source: (width, height),
+            output: (width, height),
+            offset: (0.0, 0.0),
+            scale: 1.0,
+        }
+    }
+
+    pub fn from_analysis(analysis: &PageAnalysis) -> Self {
+        match analysis.crop {
+            Some(crop) => Self {
+                source: (analysis.width, analysis.height),
+                output: (crop.w.max(1), crop.h.max(1)),
+                offset: (crop.x as f32, crop.y as f32),
+                scale: 1.0,
+            },
+            None => Self::identity(analysis.width, analysis.height),
+        }
+    }
+
+    /// Resizes the cropped page to `target_width`; scale follows.
+    pub fn with_target_width(mut self, target_width: u32) -> Self {
+        if target_width == 0 {
+            return self;
+        }
+        self.scale = target_width as f32 / self.output.0.max(1) as f32;
+        self.output.0 = target_width;
+        self.output.1 = (self.output.1 as f32 * self.scale).round().max(1.0) as u32;
+        self
+    }
+
+    /// Cropped pixels -> original page coordinates.
+    pub fn to_source(&self, rect: RectF) -> RectF {
+        RectF::new(
+            self.offset.0 + rect.x / self.scale,
+            self.offset.1 + rect.y / self.scale,
+            rect.w / self.scale,
+            rect.h / self.scale,
+        )
+    }
+
+    /// Original page coordinates -> cropped pixels, clipped to the output.
+    pub fn to_output(&self, rect: RectF) -> Option<RectF> {
+        if !rect.is_valid() || self.scale <= 0.0 {
+            return None;
+        }
+        let local = RectF::new(
+            (rect.x - self.offset.0) * self.scale,
+            (rect.y - self.offset.1) * self.scale,
+            rect.w * self.scale,
+            rect.h * self.scale,
+        );
+        local.intersect(&RectF::new(
+            0.0,
+            0.0,
+            self.output.0 as f32,
+            self.output.1 as f32,
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -735,6 +877,19 @@ mod tests {
     }
 
     #[test]
+    fn pages_that_differ_in_small_text_are_not_duplicates() {
+        let mut first = white(400, 600);
+        black_rect(&mut first, 50, 100, 300, 40);
+        let mut second = first.clone();
+        black_rect(&mut second, 60, 300, 24, 6);
+        let analyses = analyze_pages(&[first, second], &AnalyzeOptions::default());
+        assert_eq!(
+            analyses[1].duplicate_of, None,
+            "a page with different text must not reuse another page's OCR"
+        );
+    }
+
+    #[test]
     fn deskew_estimate_detects_a_small_rotation() {
         let mut image = white(300, 300);
         for line in 0..8 {
@@ -759,5 +914,80 @@ mod tests {
         assert!(validate_page_order(&names)
             .iter()
             .any(|note| note.contains("duplicate")));
+    }
+
+    #[test]
+    fn transform_round_trips_a_cropped_box() {
+        let transform = PageTransform {
+            source: (800, 1200),
+            output: (700, 1100),
+            offset: (50.0, 100.0),
+            scale: 1.0,
+        };
+        let source = RectF::new(120.0, 260.0, 200.0, 90.0);
+        let output = transform.to_output(source).unwrap();
+        assert_eq!(output, RectF::new(70.0, 160.0, 200.0, 90.0));
+        assert_eq!(transform.to_source(output), source);
+    }
+
+    #[test]
+    fn transform_clips_boxes_outside_the_crop() {
+        let transform = PageTransform {
+            source: (800, 1200),
+            output: (700, 1100),
+            offset: (50.0, 100.0),
+            scale: 1.0,
+        };
+        assert!(transform
+            .to_output(RectF::new(0.0, 0.0, 40.0, 40.0))
+            .is_none());
+        let clipped = transform
+            .to_output(RectF::new(40.0, 90.0, 40.0, 40.0))
+            .unwrap();
+        assert_eq!(clipped, RectF::new(0.0, 0.0, 30.0, 30.0));
+    }
+
+    #[test]
+    fn transform_rejects_degenerate_input() {
+        let transform = PageTransform::identity(800, 1200);
+        assert!(transform
+            .to_output(RectF::new(10.0, 10.0, 0.0, 40.0))
+            .is_none());
+        assert!(transform
+            .to_output(RectF::new(f32::NAN, 10.0, 10.0, 10.0))
+            .is_none());
+        let zero_scale = PageTransform {
+            scale: 0.0,
+            ..PageTransform::identity(10, 10)
+        };
+        assert!(zero_scale
+            .to_output(RectF::new(0.0, 0.0, 5.0, 5.0))
+            .is_none());
+    }
+
+    #[test]
+    fn transform_handles_resized_pages() {
+        let transform = PageTransform {
+            source: (1600, 2400),
+            output: (700, 1100),
+            offset: (100.0, 200.0),
+            scale: 1.0,
+        }
+        .with_target_width(1400);
+        assert!((transform.scale - 2.0).abs() < 1e-6);
+        let output = transform
+            .to_output(RectF::new(150.0, 250.0, 100.0, 50.0))
+            .unwrap();
+        assert_eq!(output, RectF::new(100.0, 100.0, 200.0, 100.0));
+        let back = transform.to_source(output);
+        assert!((back.x - 150.0).abs() < 1e-3 && (back.w - 100.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn rect_intersection_is_empty_for_disjoint_boxes() {
+        let a = RectF::new(0.0, 0.0, 10.0, 10.0);
+        let b = RectF::new(20.0, 20.0, 5.0, 5.0);
+        assert!(a.intersect(&b).is_none());
+        assert_eq!(a.intersect(&a), Some(a));
     }
 }

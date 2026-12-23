@@ -25,8 +25,20 @@ pub struct TextBlock {
     pub y: f32,
     pub w: f32,
     pub h: f32,
+    /// Source text as recognised by OCR.
     pub text: String,
+    /// Final Russian text; empty means "do not letter this block".
+    pub translation: String,
     pub confidence: f32,
+    /// `vision::RegionKind` label.
+    pub kind: String,
+    pub translatable: bool,
+    /// Final cleaning state of this block in the output image.
+    pub cleaned: bool,
+    /// Whether the translation was lettered inside the box.
+    pub fits: bool,
+    /// Font size actually used by the renderer.
+    pub font_size: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +74,10 @@ pub struct JobCtx {
     pub page_analysis: Vec<PageAnalysis>,
     pub masks: Vec<(usize, crate::cleaner::Mask)>,
     pub blocks: Vec<TextBlock>,
+    pub units: Vec<crate::dialogue::DialogueUnit>,
+    pub cleaning: crate::qa::CleaningStats,
+    pub glossary: Option<crate::glossary::Glossary>,
+    pub language: String,
     pub paths: JobPaths,
     pub params: StageParams,
 }
@@ -76,9 +92,21 @@ impl JobCtx {
             page_analysis: Vec::new(),
             masks: Vec::new(),
             blocks: Vec::new(),
+            units: Vec::new(),
+            cleaning: Default::default(),
+            glossary: None,
+            language: "chi_sim".into(),
             paths,
             params,
         }
+    }
+
+    /// Pages whose pixels duplicate an earlier page, mapped to the canonical page.
+    pub fn duplicate_map(&self) -> Vec<Option<usize>> {
+        self.page_analysis
+            .iter()
+            .map(|analysis| analysis.duplicate_of)
+            .collect()
     }
 
     /// Rebuild the vertical strip after a stage changed one or more pages.
@@ -144,7 +172,16 @@ impl Pipeline {
             stages.push(Box::new(stage::StitchStage::new(step.clone())?));
         }
         if let Some(step) = &config.steps.detect {
-            stages.push(Box::new(stage::DetectStage::new(step.clone(), job_dir)));
+            let language = step
+                .language
+                .clone()
+                .or_else(|| config.steps.ocr.as_ref().map(|ocr| ocr.lang.clone()))
+                .unwrap_or_else(|| "chi_sim".to_string());
+            stages.push(Box::new(stage::DetectStage::new(
+                step.clone(),
+                job_dir,
+                &language,
+            )));
         }
         if let Some(step) = &config.steps.ocr {
             stages.push(Box::new(stage::OcrStage::new(step.clone())));
@@ -160,6 +197,9 @@ impl Pipeline {
         }
         if let Some(step) = &config.steps.typeset {
             stages.push(Box::new(stage::TypesetStage::new(step.clone())));
+        }
+        if let Some(step) = &config.steps.qa {
+            stages.push(Box::new(stage::QaStage::new(step.clone(), job_dir)));
         }
         if let Some(step) = &config.steps.export {
             stages.push(Box::new(stage::ExportStage::new(step.clone(), job_dir)));
@@ -205,6 +245,9 @@ fn validate_stage_names(names: &[&'static str]) -> Result<(), String> {
     }
     if names.iter().any(|name| *name != "stitch") && !has("stitch") {
         return Err("Стадии detect/ocr/mask/inpaint/typeset/export требуют stitch".into());
+    }
+    if has("qa") && !has("ocr") {
+        return Err("qa требует ocr".into());
     }
     if has("inpaint") && !has("mask") && !has("detect") {
         return Err("inpaint требует mask или detect".into());
@@ -501,5 +544,231 @@ inpaint = { method = "telea" }
             assert_eq!(pixel, colors[index + 1]);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn context(dir: &Path) -> JobCtx {
+        let paths = JobPaths::new(dir, &dir.join("out"));
+        JobCtx::new(
+            paths,
+            StageParams {
+                job_dir: dir.to_path_buf(),
+                job_id: "test".into(),
+            },
+        )
+    }
+
+    #[test]
+    fn manual_detect_applies_right_to_left_reading_order() {
+        let dir = fixture_dir("detect-order");
+        std::fs::write(
+            dir.join("boxes.json"),
+            r#"{"boxes":[
+                {"page":0,"x":10,"y":10,"w":40,"h":20},
+                {"page":0,"x":200,"y":12,"w":40,"h":20},
+                {"page":0,"x":100,"y":14,"w":40,"h":20}
+            ]}"#,
+        )
+        .unwrap();
+        let mut ctx = context(&dir);
+        ctx.pages = vec![RgbImage::from_pixel(400, 200, Rgb([255, 255, 255]))];
+        let step = super::config::DetectStep {
+            mode: "manual".into(),
+            boxes: Some("boxes.json".into()),
+            language: Some("jpn".into()),
+        };
+        let stage = stage::DetectStage::new(step, &dir, "jpn");
+        stage.run(&mut ctx).unwrap();
+        let xs: Vec<f32> = ctx.blocks.iter().map(|block| block.x).collect();
+        assert_eq!(xs, vec![200.0, 100.0, 10.0]);
+        assert_eq!(ctx.language, "jpn");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn translate_stage_refuses_to_fake_a_provider() {
+        let dir = fixture_dir("translate-none");
+        let mut ctx = context(&dir);
+        ctx.blocks = vec![TextBlock {
+            page: 0,
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            text: "你好".into(),
+            ..Default::default()
+        }];
+        let none = stage::TranslateStage::new(super::config::TranslateStep {
+            provider: "none".into(),
+            target: None,
+            model: None,
+            base_url: None,
+            api_key_env: None,
+            context: None,
+            review: false,
+        });
+        let notes = none.run(&mut ctx).unwrap();
+        assert!(notes[0].contains("не выполняется"));
+        assert!(ctx.blocks[0].translation.is_empty());
+
+        let gemini = stage::TranslateStage::new(super::config::TranslateStep {
+            provider: "gemini".into(),
+            target: Some("ru".into()),
+            model: Some("some-model".into()),
+            base_url: None,
+            api_key_env: Some("ZPS_TEST_MISSING_KEY".into()),
+            context: None,
+            review: false,
+        });
+        let error = gemini.run(&mut ctx).unwrap_err();
+        assert!(error.contains("API-ключ"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn qa_stage_reports_rollback_and_skips_honestly() {
+        let dir = fixture_dir("qa-stage");
+        let mut ctx = context(&dir);
+        ctx.pages = vec![RgbImage::from_pixel(100, 100, Rgb([255, 255, 255]))];
+        let options = crate::page_analysis::AnalyzeOptions::default();
+        ctx.page_analysis = vec![crate::page_analysis::analyze_page(
+            &ctx.pages[0],
+            0,
+            &options,
+        )];
+        ctx.blocks = vec![
+            TextBlock {
+                page: 0,
+                x: 10.0,
+                y: 10.0,
+                w: 50.0,
+                h: 20.0,
+                text: "你好".into(),
+                translation: "Привет".into(),
+                confidence: 0.9,
+                kind: "speech".into(),
+                translatable: true,
+                cleaned: true,
+                fits: true,
+                font_size: 20.0,
+            },
+            TextBlock {
+                page: 0,
+                x: 10.0,
+                y: 40.0,
+                w: 50.0,
+                h: 20.0,
+                text: "再见".into(),
+                confidence: 0.9,
+                kind: "speech".into(),
+                translatable: true,
+                cleaned: false,
+                fits: false,
+                font_size: 0.0,
+                ..Default::default()
+            },
+        ];
+        ctx.cleaning = crate::qa::CleaningStats {
+            attempted: 2,
+            succeeded: 1,
+            incomplete: 0,
+            rejected: 0,
+            rolled_back: 1,
+        };
+        let qa_step = super::config::QaStep {
+            out: "qa.json".into(),
+        };
+        let stage = stage::QaStage::new(qa_step, &dir);
+        stage.run(&mut ctx).unwrap();
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("qa.json")).unwrap()).unwrap();
+        assert_eq!(value["translated"], 1);
+        assert_eq!(value["skipped"], 1);
+        assert_eq!(value["overflow"], 0);
+        assert_eq!(value["lettering_skipped"], 1);
+        assert!((value["scores"]["cleaning"]["score"].as_f64().unwrap() - 0.5).abs() < 1e-6);
+        assert!(value["scores"]["lettering"]["basis"]
+            .as_str()
+            .unwrap()
+            .contains("skipped"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn typeset_cleans_the_original_strokes_before_lettering() {
+        let dir = fixture_dir("typeset-clean");
+        let mut original = RgbImage::from_pixel(200, 100, Rgb([255, 255, 255]));
+        for x in (12..48).step_by(4) {
+            for y in 12..28 {
+                original.put_pixel(x, y, Rgb([0, 0, 0]));
+                original.put_pixel(x + 1, y, Rgb([0, 0, 0]));
+            }
+        }
+        let block = TextBlock {
+            page: 0,
+            x: 8.0,
+            y: 8.0,
+            w: 60.0,
+            h: 26.0,
+            text: "HELLO".into(),
+            translation: "Привет".into(),
+            confidence: 0.9,
+            kind: "speech".into(),
+            translatable: true,
+            ..Default::default()
+        };
+        let mean_luma = |image: &RgbImage| {
+            let mut sum = 0u64;
+            let mut count = 0u64;
+            for y in 10..30 {
+                for x in 10..50 {
+                    sum += image.get_pixel(x, y)[0] as u64;
+                    count += 1;
+                }
+            }
+            sum as f32 / count as f32
+        };
+
+        let mut keep = context(&dir);
+        keep.pages = vec![original.clone()];
+        keep.blocks = vec![block.clone()];
+        let without = stage::TypesetStage::new(super::config::TypesetStep {
+            font: "Noto Sans".into(),
+            auto_fit: true,
+            font_size: 24.0,
+            clean: false,
+        });
+        without.run(&mut keep).unwrap();
+
+        let mut clean = context(&dir);
+        clean.pages = vec![original];
+        clean.blocks = vec![block];
+        let with = stage::TypesetStage::new(super::config::TypesetStep {
+            font: "Noto Sans".into(),
+            auto_fit: true,
+            font_size: 24.0,
+            clean: true,
+        });
+        let notes = with.run(&mut clean).unwrap();
+
+        assert_eq!(clean.cleaning.attempted, 1);
+        assert_eq!(clean.cleaning.succeeded, 1);
+        assert!(clean.blocks[0].cleaned);
+        assert!(clean.blocks[0].fits);
+        assert!(clean.blocks[0].font_size >= 10.0);
+        let delta = mean_luma(&clean.pages[0]) - mean_luma(&keep.pages[0]);
+        assert!(
+            delta > 40.0,
+            "the original strokes must be erased before lettering, delta={delta}"
+        );
+        assert!(notes.iter().any(|note| note.contains("очищено")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn qa_step_requires_ocr_in_the_dag() {
+        let config: JobConfig =
+            toml::from_str("id=\"x\"\npages=\"*.png\"\n[steps]\nstitch={}\nqa={}\nexport={}\n")
+                .unwrap();
+        assert!(Pipeline::from_config(&config, Path::new(".")).is_err());
     }
 }

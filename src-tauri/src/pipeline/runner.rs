@@ -23,6 +23,13 @@ pub fn prepare(path: &Path) -> Result<PreparedJob, String> {
     };
     let mut ctx = JobCtx::new(paths, params);
     ctx.page_paths = page_paths;
+    if let Some(ocr) = &config.steps.ocr {
+        ctx.language = ocr.lang.clone();
+    }
+    let glossary_path = job_dir.join("glossary.json");
+    if glossary_path.exists() {
+        ctx.glossary = Some(crate::glossary::Glossary::load(&glossary_path)?);
+    }
     let pipeline = Pipeline::from_config(&config, job_dir)?;
     pipeline.validate()?;
     Ok(PreparedJob {

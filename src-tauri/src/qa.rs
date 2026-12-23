@@ -43,17 +43,49 @@ pub struct Score {
     pub basis: String,
 }
 
+/// Final state of the cleaning pass per region.
+///
+/// A region that was erased and then restored from the original counts as
+/// `rolled_back`, never as `succeeded`: the score must describe the pixels that
+/// ended up in the output, not the intent of the cleaner.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct CleaningStats {
+    pub attempted: usize,
+    pub succeeded: usize,
+    pub incomplete: usize,
+    pub rejected: usize,
+    pub rolled_back: usize,
+}
+
+impl CleaningStats {
+    /// Regions that were erased and kept erased.
+    pub fn effective(&self) -> usize {
+        self.succeeded
+    }
+
+    fn unfinished(&self) -> usize {
+        self.incomplete + self.rejected + self.rolled_back
+    }
+
+    fn denominator(&self) -> usize {
+        self.attempted.max(self.succeeded + self.unfinished())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ChapterQa {
     pub pages: Vec<PageQa>,
     pub regions: Vec<RegionQa>,
     pub translated: usize,
+    pub rendered: usize,
     pub skipped: usize,
     pub untranslated_cjk: usize,
     pub truncated: usize,
     pub fragment: usize,
     pub missing_glyphs: usize,
     pub overflow: usize,
+    pub lettering_skipped: usize,
+    pub cleaning: CleaningStats,
     pub cleaning_rejected: usize,
     pub duplicate_pages: Vec<usize>,
     pub blank_pages: Vec<usize>,
@@ -66,23 +98,31 @@ impl ChapterQa {
     pub fn from_parts(
         pages: Vec<PageQa>,
         regions: Vec<RegionQa>,
-        cleaning_rejected: usize,
+        cleaning: CleaningStats,
         missing_glyphs: usize,
         order_notes: Vec<String>,
     ) -> Self {
         let mut qa = Self {
             pages,
             regions,
-            cleaning_rejected,
+            cleaning,
+            cleaning_rejected: cleaning.rejected,
             missing_glyphs,
             order_notes,
             ..Default::default()
         };
         for region in &qa.regions {
-            if !region.translation.trim().is_empty() {
+            let translated = !region.translation.trim().is_empty();
+            if translated {
                 qa.translated += 1;
+                if region.fits {
+                    qa.rendered += 1;
+                } else {
+                    qa.overflow += 1;
+                }
             } else {
                 qa.skipped += 1;
+                qa.lettering_skipped += 1;
             }
             for issue in &region.issues {
                 match issue {
@@ -94,9 +134,6 @@ impl ChapterQa {
                     QualityIssue::TooLong => qa.overflow += 1,
                     _ => {}
                 }
-            }
-            if !region.fits {
-                qa.overflow += 1;
             }
         }
         qa.duplicate_pages = qa
@@ -164,33 +201,46 @@ impl ChapterQa {
                 ),
             },
         );
-        let cleaning = if self.regions.is_empty() {
-            0.0
+        let cleaning_denominator = self.cleaning.denominator();
+        let cleaning = if cleaning_denominator == 0 {
+            1.0
         } else {
-            1.0 - self.cleaning_rejected as f32 / self.regions.len() as f32
+            self.cleaning.succeeded as f32 / cleaning_denominator as f32
         };
         self.scores.insert(
             "cleaning".into(),
             Score {
                 score: cleaning.clamp(0.0, 1.0),
-                basis: format!(
-                    "{} cleaning boxes rejected for manual review",
-                    self.cleaning_rejected
-                ),
+                basis: if cleaning_denominator == 0 {
+                    "0 regions needed cleaning".to_string()
+                } else {
+                    format!(
+                        "{} of {} regions cleaned and kept; {} rolled back to original, {} rejected, {} incomplete",
+                        self.cleaning.succeeded,
+                        cleaning_denominator,
+                        self.cleaning.rolled_back,
+                        self.cleaning.rejected,
+                        self.cleaning.incomplete
+                    )
+                },
             },
         );
-        let lettering = if self.regions.is_empty() {
+        let lettering = if self.translated == 0 {
             0.0
         } else {
-            1.0 - self.overflow as f32 / self.regions.len() as f32
+            self.rendered as f32 / self.translated as f32
         };
         self.scores.insert(
             "lettering".into(),
             Score {
                 score: lettering.clamp(0.0, 1.0),
                 basis: format!(
-                    "{} overflowing items, {} missing glyphs",
-                    self.overflow, self.missing_glyphs
+                    "{} of {} translated regions lettered without overflow; {} overflow, {} skipped (no translation), {} missing glyphs",
+                    self.rendered,
+                    self.translated,
+                    self.overflow,
+                    self.lettering_skipped,
+                    self.missing_glyphs
                 ),
             },
         );
@@ -246,10 +296,28 @@ impl ChapterQa {
                 self.fragment
             ));
         }
-        if self.cleaning_rejected > 0 {
+        if self.cleaning.rejected > 0 {
             self.problems.push(format!(
                 "{} cleaning boxes need manual review",
-                self.cleaning_rejected
+                self.cleaning.rejected
+            ));
+        }
+        if self.cleaning.rolled_back > 0 {
+            self.problems.push(format!(
+                "{} cleaning boxes were rolled back to the original pixels",
+                self.cleaning.rolled_back
+            ));
+        }
+        if self.cleaning.incomplete > 0 {
+            self.problems.push(format!(
+                "{} regions were not fully cleaned",
+                self.cleaning.incomplete
+            ));
+        }
+        if self.rendered < self.translated {
+            self.problems.push(format!(
+                "{} translated regions were not lettered",
+                self.translated - self.rendered
             ));
         }
         if !self.order_notes.is_empty() {
@@ -334,9 +402,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn cjk_issue_lowers_translation_score() {
-        let pages = vec![PageQa {
+    fn page(regions: usize, translated: usize) -> PageQa {
+        PageQa {
             page: 0,
             width: 100,
             height: 100,
@@ -344,11 +411,21 @@ mod tests {
             blank: false,
             crop: None,
             duplicate_of: None,
-            regions: 1,
-            translated: 1,
-        }];
+            regions,
+            translated,
+        }
+    }
+
+    #[test]
+    fn cjk_issue_lowers_translation_score() {
         let regions = vec![region("a", vec![QualityIssue::UntranslatedCjk], true)];
-        let qa = ChapterQa::from_parts(pages, regions, 0, 0, vec![]);
+        let qa = ChapterQa::from_parts(
+            vec![page(1, 1)],
+            regions,
+            CleaningStats::default(),
+            0,
+            vec![],
+        );
         assert!(qa.blocking());
         assert!(qa.scores["translation"].score < 1.0);
         assert!(qa.scores["translation"].basis.contains("untranslated"));
@@ -356,20 +433,79 @@ mod tests {
 
     #[test]
     fn clean_chapter_has_no_blockers() {
-        let pages = vec![PageQa {
-            page: 0,
-            width: 100,
-            height: 100,
-            kind: PageKind::Content,
-            blank: false,
-            crop: None,
-            duplicate_of: None,
-            regions: 1,
-            translated: 1,
-        }];
-        let qa = ChapterQa::from_parts(pages, vec![region("a", vec![], true)], 0, 0, vec![]);
+        let qa = ChapterQa::from_parts(
+            vec![page(1, 1)],
+            vec![region("a", vec![], true)],
+            CleaningStats::default(),
+            0,
+            vec![],
+        );
         assert!(!qa.blocking());
         assert!(qa.problems.is_empty());
+    }
+
+    #[test]
+    fn rolled_back_cleaning_never_scores_one() {
+        let stats = CleaningStats {
+            attempted: 10,
+            succeeded: 7,
+            incomplete: 0,
+            rejected: 0,
+            rolled_back: 3,
+        };
+        let qa = ChapterQa::from_parts(
+            vec![page(1, 1)],
+            vec![region("a", vec![], true)],
+            stats,
+            0,
+            vec![],
+        );
+        assert!((qa.scores["cleaning"].score - 0.7).abs() < 1e-6);
+        assert!(qa.scores["cleaning"].basis.contains("rolled back"));
+        assert!(qa
+            .problems
+            .iter()
+            .any(|problem| problem.contains("rolled back")));
+    }
+
+    #[test]
+    fn untranslated_regions_are_not_reported_as_overflow() {
+        let regions = vec![
+            region("a", vec![], true),
+            RegionQa {
+                translation: String::new(),
+                fits: false,
+                ..region("b", vec![], false)
+            },
+        ];
+        let qa = ChapterQa::from_parts(
+            vec![page(2, 1)],
+            regions,
+            CleaningStats::default(),
+            0,
+            vec![],
+        );
+        assert_eq!(qa.translated, 1);
+        assert_eq!(qa.rendered, 1);
+        assert_eq!(qa.skipped, 1);
+        assert_eq!(qa.lettering_skipped, 1);
+        assert_eq!(qa.overflow, 0);
+        assert!((qa.scores["lettering"].score - 1.0).abs() < 1e-6);
+        assert!(qa.scores["lettering"].basis.contains("skipped"));
+    }
+
+    #[test]
+    fn nothing_translated_means_zero_lettering_score() {
+        let qa = ChapterQa::from_parts(
+            vec![page(1, 0)],
+            vec![region("a", vec![], false)],
+            CleaningStats::default(),
+            0,
+            vec![],
+        );
+        assert_eq!(qa.scores["lettering"].score, 0.0);
+        assert_eq!(qa.scores["cleaning"].score, 1.0);
+        assert!(qa.scores["cleaning"].basis.contains("0 regions"));
     }
 
     #[test]
