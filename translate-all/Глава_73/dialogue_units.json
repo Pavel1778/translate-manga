@@ -11,7 +11,7 @@
     "w": 312.0,
     "h": 76.0,
     "text": "局辣\n答区区",
-    "translation": "Обожаю острые закуски.",
+    "translation": "Небольшая заминка.",
     "kind": "Speech",
     "confidence": 39.72937,
     "crossPage": false,
@@ -30,7 +30,7 @@
     "w": 712.0,
     "h": 44.0,
     "text": "大生上",
-    "translation": "Да Шэн поднимается.",
+    "translation": "Великое множество.",
     "kind": "Speech",
     "confidence": 85.52332,
     "crossPage": false,
@@ -87,7 +87,7 @@
     "w": 201.0,
     "h": 47.0,
     "text": "今天多亏了",
-    "translation": "Сегодня благодаря",
+    "translation": "Сегодня спасибо",
     "kind": "Speech",
     "confidence": 92.44818,
     "crossPage": false,
@@ -106,14 +106,12 @@
     "w": 322.0,
     "h": 85.0,
     "text": "个妇多 可人\n健朗，这都是",
-    "translation": "Какая же она прелестная\nи здоровая, это всё...",
+    "translation": "Вам, она такая бодрая и здоровая, всё благодаря",
     "kind": "Narration",
     "confidence": 68.94805,
     "crossPage": false,
-    "qaFlags": [
-      "truncated"
-    ],
-    "status": "retried"
+    "qaFlags": [],
+    "status": "translated"
   },
   {
     "id": "bub-8",
@@ -146,7 +144,7 @@
     "w": 256.0,
     "h": 48.0,
     "text": "少苑在门外革\n着 说是有要",
-    "translation": "Шао Юань ждет за дверью и говорит, что есть срочное",
+    "translation": "Шао Юань ждет за дверью и говорит, что есть",
     "kind": "Narration",
     "confidence": 66.18839,
     "crossPage": false,
@@ -165,11 +163,13 @@
     "w": 17.0,
     "h": 18.0,
     "text": "让",
-    "translation": "Пусть",
+    "translation": "пусть",
     "kind": "Speech",
     "confidence": 96.7686,
     "crossPage": false,
-    "qaFlags": [],
+    "qaFlags": [
+      "fragment"
+    ],
     "status": "translated"
   },
   {
@@ -184,7 +184,7 @@
     "w": 42.0,
     "h": 44.0,
     "text": "他回",
-    "translation": "вернется",
+    "translation": "он вернется",
     "kind": "Speech",
     "confidence": 83.24507,
     "crossPage": false,
@@ -205,13 +205,11 @@
     "w": 229.0,
     "h": 47.0,
     "text": "有然是有要 ATEE 下\n紧的事，快\n叫他进来吧。",
-    "translation": "дело, скорее впустите его.",
+    "translation": "У него наверняка какое-то срочное дело, скорее впустите его.",
     "kind": "Speech",
     "confidence": 70.66747,
     "crossPage": false,
-    "qaFlags": [
-      "fragment"
-    ],
+    "qaFlags": [],
     "status": "translated"
   },
   {
@@ -226,7 +224,7 @@
     "w": 697.0,
     "h": 33.0,
     "text": "温画诗遂转两",
-    "translation": "Вэнь Хуаши тут же обернулась",
+    "translation": "Вэнь Хуаши тут же повернулась",
     "kind": "Speech",
     "confidence": 33.019184,
     "crossPage": false,
@@ -264,7 +262,7 @@
     "w": 212.0,
     "h": 47.0,
     "text": "文柏，你这\n是怎么了",
-    "translation": "Вэньбай, что с тобой такое?",
+    "translation": "Вэнь Бo, что с тобой такое?",
     "kind": "Speech",
     "confidence": 91.71121,
     "crossPage": false,
@@ -302,7 +300,7 @@
     "w": 554.0,
     "h": 255.0,
     "text": "我和三小姐本来虹一\n清清白白，却\n文柏粗心肌出误",
-    "translation": "Мы с третьей мисс изначально были чисты друг перед другом, но из-за оплошности Вэньбая",
+    "translation": "Мы с третьей мисс были чисты перед друг другом, но из-за оплошности Вэньбая",
     "kind": "Speech",
     "confidence": 64.34976,
     "crossPage": false,
@@ -321,7 +319,7 @@
     "w": 28.0,
     "h": 29.0,
     "text": "人",
-    "translation": "люди",
+    "translation": "вышло недоразумение",
     "kind": "Speech",
     "confidence": 64.51132,
     "crossPage": false,
@@ -380,7 +378,7 @@
     "w": 208.0,
     "h": 45.0,
     "text": "别人看见又要",
-    "translation": "Если кто-нибудь увидит, снова",
+    "translation": "Если кто-то увидит, снова",
     "kind": "Speech",
     "confidence": 95.267685,
     "crossPage": false,
@@ -418,7 +416,7 @@
     "w": 255.0,
     "h": 47.0,
     "text": "我就一直这样\n、不起来。",
-    "translation": "Я так и буду\nлежать.",
+    "translation": "То я так и буду\nздесь стоять.",
     "kind": "Speech",
     "confidence": 85.865776,
     "crossPage": false,
@@ -437,7 +435,7 @@
     "w": 211.0,
     "h": 47.0,
     "text": "闲话不是你",
-    "translation": "Сплетни — это не то",
+    "translation": "Сплетни не твои",
     "kind": "Narration",
     "confidence": 95.85185,
     "crossPage": false,
@@ -456,7 +454,7 @@
     "w": 295.0,
     "h": 47.0,
     "text": "沐家二小子人品",
-    "translation": "Характер второго сыновья семьи Му",
+    "translation": "Репутация второго молодого господина Му",
     "kind": "Speech",
     "confidence": 93.11588,
     "crossPage": false,
@@ -475,9 +473,220 @@
     "w": 128.0,
     "h": 46.0,
     "text": "值得托付。",
-    "translation": "Ему можно доверять.",
+    "translation": "Ему можно довериться.",
     "kind": "Speech",
     "confidence": 93.84312,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-27",
+    "regionIds": [
+      "bub-27"
+    ],
+    "pageStart": 51,
+    "pageEnd": 51,
+    "x": 261.0,
+    "y": 24667.0,
+    "w": 295.0,
+    "h": 47.0,
+    "text": "沐家二小子人品",
+    "translation": "Второй сынишка семьи Му порядочный человек",
+    "kind": "Speech",
+    "confidence": 93.11588,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-28",
+    "regionIds": [
+      "bub-28"
+    ],
+    "pageStart": 51,
+    "pageEnd": 51,
+    "x": 304.0,
+    "y": 24765.0,
+    "w": 128.0,
+    "h": 46.0,
+    "text": "值得托付。",
+    "translation": "Ему можно довериться.",
+    "kind": "Speech",
+    "confidence": 93.84312,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-29",
+    "regionIds": [
+      "bub-29"
+    ],
+    "pageStart": 57,
+    "pageEnd": 57,
+    "x": 27.0,
+    "y": 27288.0,
+    "w": 316.0,
+    "h": 116.0,
+    "text": "国\n沐锦柔屋内中蕊",
+    "translation": "В комнате Му Цзиньроу, Чжун Жуй:",
+    "kind": "Speech",
+    "confidence": 60.723545,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-30",
+    "regionIds": [
+      "bub-30"
+    ],
+    "pageStart": 57,
+    "pageEnd": 57,
+    "x": 220.0,
+    "y": 27718.0,
+    "w": 280.0,
+    "h": 95.0,
+    "text": "你倒是瞒着姐姐\n做了一件了不得",
+    "translation": "А ты умудрилась за спиной у сестры сотворить кое-что невероятное",
+    "kind": "Speech",
+    "confidence": 83.845604,
+    "crossPage": true,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-31",
+    "regionIds": [
+      "bub-31"
+    ],
+    "pageStart": 63,
+    "pageEnd": 63,
+    "x": 346.0,
+    "y": 30289.0,
+    "w": 331.0,
+    "h": 46.0,
+    "text": "那些有关我和三小",
+    "translation": "Всё то, что касалось меня и третьего младшего",
+    "kind": "Speech",
+    "confidence": 94.92542,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-32",
+    "regionIds": [
+      "bub-32"
+    ],
+    "pageStart": 63,
+    "pageEnd": 63,
+    "x": 344.0,
+    "y": 30385.0,
+    "w": 269.0,
+    "h": 46.0,
+    "text": "遍大街小巷呢。",
+    "translation": "по всем улицам и переулкам.",
+    "kind": "Speech",
+    "confidence": 84.07918,
+    "crossPage": false,
+    "qaFlags": [
+      "fragment"
+    ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-33",
+    "regionIds": [
+      "bub-33"
+    ],
+    "pageStart": 65,
+    "pageEnd": 65,
+    "x": 27.0,
+    "y": 31095.0,
+    "w": 719.0,
+    "h": 194.0,
+    "text": "老太太和督军\n一做那面自然好说，\n主资 移。我现在倒是担",
+    "translation": "Если госпожа и дуцзюнь возьмутся за это дело, всё, конечно, уладится, а капитал перейдет. Но сейчас меня беспокоит",
+    "kind": "Narration",
+    "confidence": 64.011314,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-34",
+    "regionIds": [
+      "bub-34"
+    ],
+    "pageStart": 66,
+    "pageEnd": 66,
+    "x": 177.0,
+    "y": 31682.0,
+    "w": 254.0,
+    "h": 48.0,
+    "text": "你看今天那个\n沐晚，摆明了\n人",
+    "translation": "Ты видел сегодняшнюю Му Вань? Она явно",
+    "kind": "Speech",
+    "confidence": 83.96663,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-35",
+    "regionIds": [
+      "bub-35"
+    ],
+    "pageStart": 77,
+    "pageEnd": 77,
+    "x": 305.0,
+    "y": 36891.0,
+    "w": 39.0,
+    "h": 40.0,
+    "text": "太太来了",
+    "translation": "Госпожа пришла.",
+    "kind": "Speech",
+    "confidence": 93.80414,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-36",
+    "regionIds": [
+      "bub-36"
+    ],
+    "pageStart": 81,
+    "pageEnd": 81,
+    "x": 207.0,
+    "y": 38731.0,
+    "w": 21.0,
+    "h": 55.0,
+    "text": "从从，本电",
+    "translation": "Цунцун, этот телеграфный",
+    "kind": "Speech",
+    "confidence": 26.896736,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-37",
+    "regionIds": [
+      "bub-37"
+    ],
+    "pageStart": 81,
+    "pageEnd": 81,
+    "x": 369.0,
+    "y": 38870.0,
+    "w": 270.0,
+    "h": 46.0,
+    "text": "她不是刚病了，\n跑来我这做什\n么",
+    "translation": "Она же только что болела, что её принесло ко мне?",
+    "kind": "Speech",
+    "confidence": 93.87691,
     "crossPage": false,
     "qaFlags": [],
     "status": "translated"

@@ -30,7 +30,7 @@
     "w": 712.0,
     "h": 44.0,
     "text": "大生上",
-    "translation": "Господин Дашэн.",
+    "translation": "Бабушка",
     "kind": "Speech",
     "confidence": 85.52332,
     "crossPage": false,
@@ -49,7 +49,7 @@
     "w": 261.0,
     "h": 169.0,
     "text": "上\n奶奶头疼\n好些了吗",
-    "translation": "У бабушки болела голова, ей уже лучше?",
+    "translation": "Бабушка, у вас голова болит? Вам уже лучше?",
     "kind": "Speech",
     "confidence": 80.39437,
     "crossPage": false,
@@ -68,7 +68,7 @@
     "w": 236.0,
     "h": 47.0,
     "text": "昨日中秋夜，\n你去哪里了",
-    "translation": "Вчера, в ночь Праздника середины осени, где ты пропадал?",
+    "translation": "Вчера вечером, в праздник Середины осени, куда ты ходила?",
     "kind": "Speech",
     "confidence": 92.09073,
     "crossPage": false,
@@ -87,7 +87,7 @@
     "w": 296.0,
     "h": 160.0,
     "text": "。这么快老太太就\n知道昨天的事情\n”了 难道",
-    "translation": "Неужели старуха так быстро узнала о вчерашнем? Неужели",
+    "translation": "Старая госпожа узнала о вчерашнем так быстро? Неужели",
     "kind": "Speech",
     "confidence": 76.32071,
     "crossPage": false,
@@ -165,13 +165,11 @@
     "w": 349.0,
     "h": 47.0,
     "text": "我是没什么，可二\n这放着团圆饭不\n吃跑去找一个女",
-    "translation": "Мне-то всё равно, но вон Второй... бросить праздничный ужин и побежать к какой-то девчонке...",
+    "translation": "Мне-то всё равно, но вон Второй... бросил праздничный ужин и побежал к какой-то девчонке!",
     "kind": "Speech",
     "confidence": 82.22549,
     "crossPage": false,
-    "qaFlags": [
-      "truncated"
-    ],
+    "qaFlags": [],
     "status": "retried"
   },
   {
@@ -205,7 +203,7 @@
     "w": 296.0,
     "h": 47.0,
     "text": "来的监视桂花苑\n的眼线，是时候\n做个判断了。",
-    "translation": "Пора уже разобраться с соглядатаяим, приставленными следить за двориком Гуйхуа.",
+    "translation": "Пора бы уже сделать выводы насчет шпионов, присланных следить за двориком Гуйхуа.",
     "kind": "Speech",
     "confidence": 90.06139,
     "crossPage": false,
@@ -243,7 +241,7 @@
     "w": 497.0,
     "h": 116.0,
     "text": "昨天可是你们全\n在伺候少夫人",
-    "translation": "Вчера же вы все\nприслуживали молодой госпоже",
+    "translation": "Вчера же вы все прислуживали молодой госпоже",
     "kind": "Speech",
     "confidence": 86.76865,
     "crossPage": false,
@@ -262,12 +260,12 @@
     "w": 224.0,
     "h": 49.0,
     "text": "回老夫人，\n了",
-    "translation": "Докладываю госпоже,\nвсё сделано.",
+    "translation": "Отвечая госпожой старосте, всё готово",
     "kind": "Speech",
     "confidence": 85.27731,
     "crossPage": false,
     "qaFlags": [],
-    "status": "retried"
+    "status": "translated"
   },
   {
     "id": "bub-15",
@@ -281,13 +279,11 @@
     "w": 339.0,
     "h": 95.0,
     "text": "弃我们奴婢出身，\n还和我们一起吃饭",
-    "translation": "не брезгует нашим служанкиным происхождением\nи даже ест вместе с нами",
+    "translation": "Не брезгует нашим служанкиным происхождением и даже ест с нами за одним столом",
     "kind": "Narration",
     "confidence": 87.04444,
     "crossPage": true,
-    "qaFlags": [
-      "fragment"
-    ],
+    "qaFlags": [],
     "status": "translated"
   },
   {
@@ -302,7 +298,7 @@
     "w": 228.0,
     "h": 47.0,
     "text": "回房间休息。",
-    "translation": "Иди в комнату отдыхать.",
+    "translation": "Возвращайся в комнату отдыхать",
     "kind": "Speech",
     "confidence": 92.249985,
     "crossPage": false,
@@ -362,6 +358,238 @@
     "translation": "Что?",
     "kind": "Speech",
     "confidence": 89.94584,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-20",
+    "regionIds": [
+      "bub-20"
+    ],
+    "pageStart": 55,
+    "pageEnd": 55,
+    "x": 496.0,
+    "y": 26377.0,
+    "w": 30.0,
+    "h": 16.0,
+    "text": "量去看看",
+    "translation": "Нужно пойти посмотреть.",
+    "kind": "Speech",
+    "confidence": 70.62425,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-21",
+    "regionIds": [
+      "bub-21"
+    ],
+    "pageStart": 59,
+    "pageEnd": 59,
+    "x": 487.0,
+    "y": 28341.0,
+    "w": 20.0,
+    "h": 20.0,
+    "text": "去看看。有 和",
+    "translation": "Иди посмотри.",
+    "kind": "Speech",
+    "confidence": 61.888443,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-22",
+    "regionIds": [
+      "bub-22"
+    ],
+    "pageStart": 60,
+    "pageEnd": 60,
+    "x": 304.0,
+    "y": 29034.0,
+    "w": 254.0,
+    "h": 95.0,
+    "text": "如果出了什么\n事，你去找三",
+    "translation": "Если что-то случится, иди к Сан.",
+    "kind": "Speech",
+    "confidence": 93.00664,
+    "crossPage": true,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-23",
+    "regionIds": [
+      "bub-23"
+    ],
+    "pageStart": 73,
+    "pageEnd": 73,
+    "x": 233.0,
+    "y": 34360.0,
+    "w": 119.0,
+    "h": 47.0,
+    "text": "没用，没能替",
+    "translation": "Бесполезно, не смогла защитить.",
+    "kind": "Speech",
+    "confidence": 90.00053,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-24",
+    "regionIds": [
+      "bub-24"
+    ],
+    "pageStart": 75,
+    "pageEnd": 75,
+    "x": 216.0,
+    "y": 34856.0,
+    "w": 296.0,
+    "h": 47.0,
+    "text": "齐大夫，我儿媳于\n好端端的怎么会尼一\n突然小产",
+    "translation": "Доктор Ци, почему моя невестка, у которой всё было хорошо, вдруг выкинула?",
+    "kind": "Speech",
+    "confidence": 82.58782,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-25",
+    "regionIds": [
+      "bub-25"
+    ],
+    "pageStart": 76,
+    "pageEnd": 76,
+    "x": 115.0,
+    "y": 35136.0,
+    "w": 25.0,
+    "h": 25.0,
+    "text": "人",
+    "translation": "Люди",
+    "kind": "Speech",
+    "confidence": 68.1506,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-26",
+    "regionIds": [
+      "bub-26"
+    ],
+    "pageStart": 77,
+    "pageEnd": 77,
+    "x": 454.0,
+    "y": 35903.0,
+    "w": 296.0,
+    "h": 48.0,
+    "text": "实不相瞒，我也\n觉得四姨太小产\n之事太过蹊跷。",
+    "translation": "Если честно, я тоже считаю выкидыш четвертой госпожи крайне подозрительным.",
+    "kind": "Speech",
+    "confidence": 92.247055,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-27",
+    "regionIds": [
+      "bub-27"
+    ],
+    "pageStart": 79,
+    "pageEnd": 79,
+    "x": 133.0,
+    "y": 36709.0,
+    "w": 192.0,
+    "h": 48.0,
+    "text": "应是之前服",
+    "translation": "Должно быть, она ранее приняла",
+    "kind": "Speech",
+    "confidence": 95.25485,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-28",
+    "regionIds": [
+      "bub-28"
+    ],
+    "pageStart": 80,
+    "pageEnd": 80,
+    "x": 354.0,
+    "y": 37074.0,
+    "w": 131.0,
+    "h": 48.0,
+    "text": "滑胎药",
+    "translation": "средство для прерывания беременности",
+    "kind": "Speech",
+    "confidence": 88.92022,
+    "crossPage": false,
+    "qaFlags": [
+      "fragment"
+    ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-29",
+    "regionIds": [
+      "bub-29"
+    ],
+    "pageStart": 82,
+    "pageEnd": 82,
+    "x": 238.0,
+    "y": 38094.0,
+    "w": 157.0,
+    "h": 47.0,
+    "text": "没错，四姨太服",
+    "translation": "Верно, четвертая госпожа приняла",
+    "kind": "Speech",
+    "confidence": 91.07324,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-30",
+    "regionIds": [
+      "bub-30"
+    ],
+    "pageStart": 82,
+    "pageEnd": 82,
+    "x": 112.0,
+    "y": 38190.0,
+    "w": 295.0,
+    "h": 48.0,
+    "text": "孩子在腹中就已",
+    "translation": "ребенок во чреве уже",
+    "kind": "Speech",
+    "confidence": 91.95896,
+    "crossPage": false,
+    "qaFlags": [
+      "fragment"
+    ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-31",
+    "regionIds": [
+      "bub-31"
+    ],
+    "pageStart": 86,
+    "pageEnd": 86,
+    "x": 517.0,
+    "y": 39567.0,
+    "w": 213.0,
+    "h": 47.0,
+    "text": "和定炮，一是\n是她在葡萄\n派里放了毒",
+    "translation": "Клянусь пушкой Хэ, это она подбросила яд в виноградный пирог!",
+    "kind": "Narration",
+    "confidence": 78.5714,
     "crossPage": false,
     "qaFlags": [],
     "status": "translated"
