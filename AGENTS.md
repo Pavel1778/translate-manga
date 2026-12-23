@@ -560,3 +560,31 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Ограничения: Tesseract — единственный OCR-движок (router без моделей был бы
   фикцией); UI-preview smart crop не сделан; главы 69/70 не перепрогонялись —
   исходных страниц в репозитории нет. Отчёт: `docs/audit/*`.
+
+## Branch consolidation + chapter 70 (2026-12-23, `main`)
+
+- В `main` сведены и удалены все ветки: `integration/universal-engine-merged-publish`
+  (универсальный localization-движок: `analysis`, `chapter`, `manga`, `smart_crop`,
+  `textfit`, `visualqa`, `dialogue`, `qa`, `translation`, `vision`,
+  `page_analysis`, диалог «Анализ главы»), `feat/ocr-validation` (GT-разметка,
+  импорт манифеста, A/B fallback), `integration/universal-engine-rc-publish`
+  (приёмка гл. 70) и `release/ml-ort` (ONNX-детектор под `--features ml`).
+  `feat/manga-studio-production-engine` вошла предком `ocr-validation`.
+  В репозитории осталась одна ветка `main`.
+- Сведение: код = супермножество (merged-publish); `lib.rs` несёт все модули
+  (включая `#[cfg(feature="ml")] pub mod ml;`), `api.ts` — объединение команд
+  (`analyzeChapter`, `analyzePages`, `applySmartCrops`); драйвер
+  `examples/chapter69_pipeline.rs` — приёмочный (2537 строк). Документация —
+  обе стороны, секретов нет.
+- Проверка: Rust **450 passed / 38 ignored**, frontend **466 (63 файла)**, `tsc`,
+  `vite build`, `fmt`, `cargo check --locked` — всё PASS. Сборка Rust требует
+  `cmake` (для `sentencepiece-sys`) + системные зависимости Tauri.
+- Глава 70 переведена заново объединённым движком: 23/23 реплики, text fit 23/23,
+  0 missing glyphs, visual QA 0 damage / 0 erased ink; `proba/final` и
+  `proba/report/*.json` перезаписаны (85 PNG + PDF 85 стр. + длинный PNG).
+  Живой Gemini (`gemini-flash-lite-latest`) перевёл 3/3 авто-пузыря — перевод
+  не заблокирован; качество упирается в OCR. Авто-доказательство:
+  `proba/report/auto_gemini/`.
+- Что осталось для «полного» приложения (не блокеры): полный GUI-workflow
+  редактирования, Apple/Windows реалы, внешний security-аудит, ротация старого
+  GCP-ключа, OCR router (Manga-OCR/PaddleOCR), blind-глава без манифеста.
