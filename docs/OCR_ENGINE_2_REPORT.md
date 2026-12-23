@@ -22,14 +22,21 @@ Date: 2026-12-23. No OCR Router 2.0 was implemented in this pass.
 - **No multi-engine router.** `PaddleOCR` and `Manga-OCR` are not integrated,
   their weights are not installed, and no inference has been run. There is no
   candidate comparison, no calibrated confidence across engines.
-- **No independent OCR ground truth.** Precision/recall cannot be computed:
-  a missed bubble has no annotation. "23/23 translated" means 23 found bubbles,
-  not 23/23 real bubbles.
+- **Recall is measured only against a partial annotation.** Chapter 70 manifest:
+  23 text boxes. Detection recall is 0.696@IoU0.3, 0.435@0.5, 0.304@0.75 in the
+  text-box domain; 0.696/0.174/0.000 in the bubble domain. A missed bubble
+  outside the manifest is still unmeasured, so this is a lower bound, not full
+  recall.
 - **No panel/bubble detector** beyond heuristics; `release/ml-ort` contains a
   feature-gated ONNX text/bubble detector (A.1) and a routing skeleton (A.2)
   whose `available_engine` is still Tesseract. It is not merged.
 
 ## Measured behaviour
+
+- Synthetic ground truth (`ocr_ground_truth`): page-level precision 0.600,
+  recall 0.375, CER 0.757; block-level CER 0.010 (segmentation is the bottleneck).
+- Chapter 70 (partial manifest): see the table above; text-tight boxes double
+  matching at IoU 0.5.
 
 - Chapter 70, automatic OCR on pages 1–8 (`chi_sim+eng`): 9 raw regions, 3 kept,
   2 bubbles. The first pages are credits/title pages; the manifest exists
