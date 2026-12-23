@@ -1,0 +1,37 @@
+{
+  "page_id": "page_029",
+  "image": "proba/original/Глава_70/029.webp",
+  "image_width": 800,
+  "image_height": 487,
+  "reading_direction": "rtl",
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
+  "bubbles": [
+    {
+      "id": "ch70-08",
+      "bbox": [
+        510,
+        275,
+        190,
+        135
+      ],
+      "kind": "speech",
+      "bubble_bbox_confirmed": false,
+      "text_regions": [
+        {
+          "id": "ch70-08-text",
+          "bbox": [
+            510,
+            275,
+            190,
+            135
+          ],
+          "language": "zh",
+          "transcript": "嗯。",
+          "translation": "Угу."
+        }
+      ]
+    }
+  ]
+}

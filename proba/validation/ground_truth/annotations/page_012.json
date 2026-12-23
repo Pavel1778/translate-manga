@@ -4,6 +4,34 @@
   "image_width": 800,
   "image_height": 487,
   "reading_direction": "rtl",
-  "notes": "TODO: hand-annotate. Selected because: dense page: 10 detections",
-  "bubbles": []
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
+  "bubbles": [
+    {
+      "id": "ch70-02",
+      "bbox": [
+        366,
+        304,
+        190,
+        135
+      ],
+      "kind": "speech",
+      "bubble_bbox_confirmed": false,
+      "text_regions": [
+        {
+          "id": "ch70-02-text",
+          "bbox": [
+            366,
+            304,
+            190,
+            135
+          ],
+          "language": "zh",
+          "transcript": "你的脚没事吧？",
+          "translation": "Твоя нога в порядке?"
+        }
+      ]
+    }
+  ]
 }
