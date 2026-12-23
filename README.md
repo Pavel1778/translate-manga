@@ -6,7 +6,52 @@
 
 Интерфейс полностью на русском языке, тёмная и светлая темы в духе Figma / Linear.
 
-## Статус релиза 1.4.9 (Linux)
+## Актуальный статус — 1.6.1 (Release Candidate, ветка `release/v1.6.1-quality-closure`)
+
+Единый `main` (база `v1.6.0`, `d21d29a`) + ветка 1.6.1. Вся разработка сведена в одну
+линию; перевод движка, GUI, качество и распространение закрыты по факту проверок.
+
+**Что умеет приложение**
+- Импорт главы (папка / ZIP / CBZ), склейка ленты, проект `.zpproj`, автосейв и
+  восстановление (`session.json`), несколько документов во вкладках.
+- OCR (локальный Tesseract `chi_sim`/`jpn`/`kor`), классификация реплик, порядок чтения,
+  межстраничные пузыри; ручная правка OCR.
+- Перевод: Gemini / OpenAI / OpenRouter / Anthropic / Ollama и офлайн (CTranslate2/Argos);
+  глоссарий, контекст, QA; статусы source/translation.
+- Очистка/inpainting (Magic Wand, Telea), слои, история (undo/redo), вертикальный текст,
+  автоподгонка шрифта (Balsamiq Sans, полная кириллица).
+- Split View, панель «Глава», «Анализ главы», smart crop (предложения), visual QA.
+- Экспорт: PNG / JPEG / WebP / PDF / CBZ / PSD, постраничный диапазон.
+
+**Готовые переводы (в репозитории)**
+- Папка **`translate-all/`**: `Глава_69` (82 стр., автоматический OCR+Gemini, 24/28 реплик)
+  и `Глава_70` (85 стр., курируемый манифест, 23/23, visual QA 0 damage). В каждой —
+  `pages/`, PDF, длинный PNG, `glossary.md`, `translations.json`, `ocr.json`, QA.
+  Это все главы, исходники которых есть в репозитории (исходники глав 71+ отсутствуют).
+
+**Skill для агентов**
+- **`skill-translate/`** — переносимый Agent Skill (`SKILL.md` + `references/`): по папке
+  главы агент выполняет OCR → фрагменты → глоссарий → перевод → QA → очистку → типы →
+  PNG/PDF с честными гейтами качества.
+
+**Установка (Linux x86_64)**
+```bash
+sudo dpkg -i zato-pereveli-studio_1.6.1_amd64.deb   # deb
+./zato-pereveli-studio_1.6.1_amd64.AppImage          # AppImage (FUSE) или APPIMAGE_EXTRACT_AND_RUN=1
+```
+
+**Проверка 1.6.1**
+- Rust: `cargo fmt/check/clippy/test` — зелёные (450 passed, 38 ignored, clippy `-D warnings`).
+- Frontend: `tsc` + `vite build` + **466** тестов (63 файла).
+- GUI (собранные артефакты): запуск, импорт главы 70 (85 стр.), переключение «До/После»,
+  навигация до страницы 85/85, сохранённый `session.json`.
+- Безопасность: реального GCP-ключа в репозитории нет; импорт ZIP защищён от path traversal.
+- RC: `artifacts/delivery/release-1.6.1/` (deb + AppImage + SHA256SUMS + manifest + docs).
+
+Подробности: `docs/release/FINAL_1_6_1_CLOSURE_REPORT.md`, `artifacts/delivery/reports/`,
+`docs/security/SECURITY_CLOSURE_1_6_1.md`. v1.6.1 **не опубликован** без разрешения владельца.
+
+## История (архив): статус релиза 1.4.9 (Linux)
 
 - **Профили манги:** язык OCR, целевой язык, уровень контекста, инструкции для
   ИИ, глоссарий и стиль текста сохраняются одним профилем и применяются в один

@@ -618,3 +618,32 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   librsvg2-dev libssl-dev` и (для OCR) `tesseract-ocr-*`.
 - Delivery: `artifacts/delivery/` (application/, chapter70/, reports/, checksums/),
   отчёт — `docs/release/FINAL_PRODUCT_REPORT.md`, заметки — `RELEASE_NOTES_1.6.0.md`.
+
+## v1.6.1 Quality & Distribution Closure (2026-12-23, branch `release/v1.6.1-quality-closure`)
+
+- База `v1.6.0` = `d21d29a`. Ветка `release/v1.6.1-quality-closure`, checkpoint `58ca178`.
+  Тег `v1.6.0` и его assets не тронуты; history не переписывалась; **не опубликовано**.
+- **Исходный код идентичен 1.6.0** (`git diff d21d29a HEAD -- src-tauri/src examples src`
+  пуст). В 1.6.1 менялись только версии (4 строки в package.json/Cargo.toml/Cargo.lock/
+  tauri.conf.json) + docs/artifacts. Поэтому Rust 450/38 + clippy 0 с `d21d29a` применимы,
+  а релизная сборка 1.6.1 собрала тот же код.
+- **translate-all/**: `Глава_69` (82 стр., авто OCR+Gemini, 24/28) и `Глава_70`
+  (85 стр., курируемый манифест 23/23, QA 0 damage) — все главы, чьи исходники есть в репо.
+  Глав 71+ в репозитории нет.
+- **skill-translate/**: переносимый Agent Skill (+ копия в `.agents/skills/skill-translate/`).
+  Отдельный репозиторий создан: https://github.com/Pavel1778/skill-translate (нужен PAT —
+  OAuth-токен `GITHUB_TOKEN` не умеет создавать репозитории).
+- **Security**: реального GCP-ключа в этом репо нет (только литерал `AIza…` в тексте);
+  ZIP-импорт защищён (`archive.rs::safe_relative_path`, symlink reject, self-cleaning TempDir).
+  См. `docs/security/SECURITY_CLOSURE_1_6_1.md`.
+- **RC 1.6.1**: deb `efdb4690…` (14 423 600 Б), AppImage `58adf294…` (104 487 416 Б, собран
+  без FUSE, запуск через `APPIMAGE_EXTRACT_AND_RUN=1`). `sha256sum -c` OK; deb ставится,
+  импортирует гл. 70; AppImage запускается и импортирует гл. 70. Каталог
+  `artifacts/delivery/release-1.6.1/`. AppImage в git не кладётся (`.gitignore`).
+- **GUI E2E**: частичный — запуск/импорт/«До-После»/навигация (End→85/85)/`session.json`
+  через xdotool+скриншоты; backend — интеграционными тестами. Полный WebDriver-обход не
+  автоматизирован. Отчёт: `artifacts/delivery/reports/gui_e2e_report.md`.
+- **Замечание по окружению**: песочница несколько раз пересоздавалась под тяжёлой сборкой
+  (терялись `/tmp/target` и apt-пакеты; `/workspace` и toolchain целы). Перед сборкой ставить
+  apt-зависимости и `tesseract`; проверять `git status` после каждого рестарта.
+- Итоговый отчёт: `docs/release/FINAL_1_6_1_CLOSURE_REPORT.md`; README обновлён под 1.6.1.

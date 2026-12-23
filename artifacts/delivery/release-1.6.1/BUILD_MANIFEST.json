@@ -1,0 +1,29 @@
+{
+  "product": "Manga Translation Studio",
+  "version": "1.6.1",
+  "base_commit": "d21d29a",
+  "branch": "release/v1.6.1-quality-closure",
+  "built_at_utc": "2026-12-23",
+  "target": "x86_64-unknown-linux-gnu",
+  "rust": "1.100.1",
+  "node": "24.22.3",
+  "artifacts": [
+    {
+      "name": "zato-pereveli-studio_1.6.1_amd64.deb",
+      "format": "deb",
+      "size_bytes": 14423600,
+      "sha256": "efdb46907bf45050200bd78897df0c62fe670a82255974494f88f98e535dde01",
+      "install": "sudo dpkg -i zato-pereveli-studio_1.6.1_amd64.deb",
+      "smoke": "installed + launched (Xvfb), chapter import verified"
+    },
+    {
+      "name": "zato-pereveli-studio_1.6.1_amd64.AppImage",
+      "format": "AppImage",
+      "size_bytes": 104487416,
+      "sha256": "58adf294fdb820c3a1663f44e253ca16a8053037d55aa605861000cce600f612",
+      "run": "APPIMAGE_EXTRACT_AND_RUN=1 ./zato-pereveli-studio_1.6.1_amd64.AppImage",
+      "note": "This container has no /dev/fuse, so the AppImage was built and run in extraction mode. FUSE mount execution not verified here."
+    }
+  ],
+  "note": "AppImage is not committed to git (release asset); it lives in artifacts/delivery/release-1.6.1/ on the build host and is git-ignored."
+}
