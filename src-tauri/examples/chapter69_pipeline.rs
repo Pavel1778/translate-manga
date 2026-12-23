@@ -32,7 +32,7 @@ use zato_pereveli_studio_lib::ai_settings::ProviderConfig;
 use zato_pereveli_studio_lib::dialogue::{self, DialogueRegion, PageSpan};
 use zato_pereveli_studio_lib::glossary::{Glossary, GlossaryEntry, GlossaryKind};
 use zato_pereveli_studio_lib::page_analysis::{self, AnalyzeOptions, CropMode, CropRect};
-use zato_pereveli_studio_lib::qa::{self, ChapterQa, PageQa, RegionQa};
+use zato_pereveli_studio_lib::qa::{self, ChapterQa, CleaningStats, PageQa, RegionQa};
 use zato_pereveli_studio_lib::translation;
 use zato_pereveli_studio_lib::vision::{self, RegionKind};
 use zato_pereveli_studio_lib::{ai, cleaner, exporter, ocr, project, render, stitcher, util};
@@ -191,6 +191,13 @@ struct Bubble {
     status: String,
     kind: RegionKind,
     speaker: Option<String>,
+}
+
+fn is_rolled_back(bubble: &Bubble) -> bool {
+    matches!(
+        bubble.status.as_str(),
+        "partial-bubble" | "outline-damaged" | "cleaning-incomplete"
+    )
 }
 
 fn region_gap(a: &Region, b: &Region) -> (f32, f32) {
@@ -2774,7 +2781,7 @@ fn main() {
                     bubble.conf / 100.0
                 },
                 fits: fits && font_size >= 12.0,
-                cleaned: cleaned_ids.contains(&bubble.id),
+                cleaned: cleaned_ids.contains(&bubble.id) && !is_rolled_back(bubble),
             }
         })
         .collect();
@@ -2785,13 +2792,19 @@ fn main() {
             .map(|page| page.name.clone())
             .collect::<Vec<_>>(),
     );
-    let chapter_qa = ChapterQa::from_parts(
-        qa_pages,
-        qa_regions,
-        erase_rejected.len(),
-        missing_glyphs,
-        order_notes,
-    );
+    let rolled_back = final_bubbles
+        .iter()
+        .filter(|bubble| is_rolled_back(bubble))
+        .count();
+    let cleaning = CleaningStats {
+        attempted: erase_applied + erase_rejected.len(),
+        succeeded: erase_applied.saturating_sub(rolled_back),
+        incomplete: 0,
+        rejected: erase_rejected.len(),
+        rolled_back,
+    };
+    let chapter_qa =
+        ChapterQa::from_parts(qa_pages, qa_regions, cleaning, missing_glyphs, order_notes);
     std::fs::write(
         out.join("qa.json"),
         serde_json::to_string_pretty(&chapter_qa).unwrap_or_default(),
