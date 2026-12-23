@@ -237,6 +237,9 @@ def main():
     present = present_chapters()
     scope = parse_selector(a.chapters, present)
     force = {int(x) for x in a.force.split(",") if x.strip()} if a.force else set()
+    if not (os.path.isfile(TM) and os.path.isfile(PIPE)):
+        log(f"FATAL: binaries missing (TM={TM} PIPE={PIPE}); rebuild before running. Aborting without touching status.")
+        return
     status = load_status()
     log(f"QUEUE start scope={len(scope)} chapters force={sorted(force)} pipeline=chapter69_pipeline gemini:gemini-flash-lite-latest (no paid)")
     if a.dry:

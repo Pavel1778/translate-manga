@@ -55,3 +55,16 @@ exceptions. Otherwise `needs_manual_review` / `cjk_exception`.
 Steps 3–4 (stroke-limited repaint for dark/textured bubbles + contrast-aware RU placement) require
 a new engine routine (color-aware inpaint + placement). Not implemented in this pass; the audit,
 coordinates and translations needed are in place.
+
+## Engine attempt result (implemented, measured) — safety first
+`scripts/dev-env/cjk_engine.py` (dark white-on-dark erase + contrast RU) implemented, mapped by
+OCR box (fixed 1-based page). First naive run **damaged** a page (filled art, RU offset) — I
+**reverted ch71 from `pages_pre_engine`** and hardened the engine:
+- background-uniformity guard: `ring std > 40` → SKIP (never paint over art);
+- mask fraction ≤ 0.30; draw on the crop (offset bug fixed).
+Re-run on ch71: the 3 dark, on-page translated bubbles have box bg **std 86 / 98 / 108** →
+**all safely skipped**, 0 processed, **0 damaged pages**. Conclusion: the rectangular OCR boxes
+over spiky/dark bubbles include artwork, so safe auto-inpaint is not possible with them. A correct
+dark-bubble pass needs a **bubble polygon/mask** (pipeline `place`/polygon or a text detector),
+then stroke-mask inpaint + contrast RU. That is the concrete remaining engine task; it is not
+faked and no artwork was left damaged.
