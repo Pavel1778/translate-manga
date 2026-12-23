@@ -414,3 +414,80 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   страниц побайтно совпадают с оригиналами.
 - Проверка: Rust 349 + 38 ignored, `cargo fmt --check` PASS. Ограничение —
   Tesseract на стилизованном/разрезанном CJK; манифест это фиксирует.
+
+## Universal engine: аудит 1eae26d и правки (2026-12-22)
+
+- Ветка `integration/universal-engine` (база `integration/translation-quality`
+  / `6d4d0c0`). Модули `chapter.rs`, `smart_crop.rs`, `textfit.rs`,
+  `visualqa.rs` + стадии в `examples/chapter69_pipeline.rs`.
+- Внешний аудит 1eae26d указал четыре блокера; они закрыты:
+  - `cleaning_damage` → `DamageReport` (changed/outside/outsideOfChanged/
+    pageAreaFraction). Пайплайн флагует по `erased_ink` — тёмные пиксели,
+    ставшие светлыми **вне** боксов текста (+4 px чистильщика и перекрытие
+    шва страницы). Метрика площади не видит стр. 62 по определению.
+  - `contour_preservation` по полигону magic-wand в пайплайне не используется:
+    внутренность маски бывает меньше пузыря, и оригинальные буквы выглядят
+    «потерянным контуром» (стр. 12: 44/44 ложных). Оставлена как API с тестами.
+  - Один layout: `textfit::fit_text_with` + `render::layout_text`; item несёт
+    `lines`, рендер их не переносит. После отрисовки `glyph_ink_inside`
+    проверяет реальные пиксели глифов (глава 70: 23/23, 0 вне полигона).
+    `text_layout.json` — артефакт layout'а.
+  - `rect_inside_polygon` точный (Liang–Barsky: ребро не входит в открытую
+    внутренность), `inscribed_rect` проверяет каждого кандидата,
+    `Polygon::validate` отбрасывает самопересечения/вырождение, `bubble_polygon`
+    падает в эллипс при плохом контуре.
+  - `ChapterMap` строится до OCR, валидируется (перекрытия, пропуски,
+    переполнение `strip_y + height`, нулевые размеры) и используется для
+    межстраничного размещения (`split_rect_across_pages`) в авто-мердже и
+    манифесте.
+  - `textFit` = total/checked/fits/misses/skipped/missingFont.
+- Проверка: Rust 391 + 38 ignored (было 378), fmt PASS. Глава 70 curated:
+  23/23 fit, 0 ink outside, visual QA 85 стр., 0 флагов, `erasedInk 0`;
+  63/85 страниц побайтно совпадают с прошлым curated-рендером (22 текстовые
+  изменились из-за нового прямоугольника), стр. 62 больше не вылезает.
+- Открыто: рендер не клипуется полигоном (проверка, не клип), OCR recall QA,
+  panel detection/reading order, blind-глава, применение smart crop с
+  пересчётом координат; confidence обрезки не калиброван.
+
+## Universal engine RC: восстановление и глава 70 (2026-12-23)
+
+- Ветка `integration/universal-engine-rc` от `1784fce`. `origin/main` после
+  `git fetch` = `1807246`, он предок `1784fce` → вливание в опубликованный main
+  fast-forward. Локальный `main` (`0e59397`) — отдельный коммит, уже сведённый
+  в `6d4d0c0`; его не сливать. Ветки `feat/smart-localization`/`c9d69ba` нет.
+- Восстановлено в пайплайне: `sort_reading_order` (ja RTL), `DialogueUnit` →
+  `dialogue_units.json`, QA-retry по `manga::qa_flags` (манифест не
+  перезаписывается), watermark-фильтры (включая традиционные `編輯`/`腳本`),
+  офлайн-перевод `CH69_KIND=offline` (Argos zh→en→ru), пост-редактура
+  `CH69_TRANSLATIONS_EDIT`, `CH69_MANIFEST_TEXT_ONLY`.
+- Очистка: `restore_border_connected_ink` возвращает длинные/крупные тёмные
+  компоненты, связанные с границей OCR-бокса (контур пузыря, рисунок). Без
+  этого стр. 62 теряла контур; ограничение чистки только областью текста
+  оставляло китайские остатки. Итог: контур цел, остатков нет (проверено
+  визуально на 11/12/21/45/62).
+- Приложение: `analysis.rs` + команда `analyze_chapter` (карта главы, типы
+  страниц, предложения crop без OCR) и диалог «Файл → Анализ главы…» с
+  предупреждением, что crop не применяется и защита неизвестна без OCR.
+- Глава 70: курируемый OCR (23) + офлайн-перевод + редактура всех 23 реплик.
+  Артефакты — `/workspace/project/chapter70_final` (pages/, chapter.pdf 85 стр.,
+  chapter_long.png, JSON, visual/). Метрики: textFit 23/23, ink outside 0,
+  erasedInk 0, damage 0, QA-флаги 0, protectedInk 20 687 px, 55/85 страниц
+  побайтно равны оригиналу (30 изменены: 23 с текстом + 7 у шва).
+- Проверка: Rust 398 + 38 ignored, frontend 466 (63 файла), `tsc` OK, fmt PASS.
+- `cleaner::protect_border_ink` + 3 regression-теста (контур/глиф/рисунок);
+  `smart_crop::CropTransform` с round-trip тестами (применение crop по-прежнему
+  выключено); WindowViewer больше не сбрасывает пользовательский зум при
+  позднем snapshot, тест проверяет инвариант панелей.
+- Открыто: OCR Router 2.0 (PaddleOCR/Manga-OCR), recall на ground truth,
+  panel detection/reading order, применение crop с пересчётом координат,
+  полный UI-workflow, blind-глава.
+
+## Секреты в документации (2026-12-23)
+
+- В `docs/USER_GUIDE.md` и `docs/TRANSLATION_ACCEPTANCE_CRITERIA.md` был
+  закоммичен реальный GCP API key (коммиты `6d4d0c0` и `1eae26d`). В HEAD
+  значение заменено на `...`, но оно остаётся в локальной истории этих веток.
+  Ключ считать скомпрометированным и ротировать.
+- Ветки с этими коммитами не пушить: GitHub push protection блокирует пуш.
+  Для публикации используется `integration/universal-engine-rc-publish` —
+  один коммит от `1807246` с очищенным деревом.
