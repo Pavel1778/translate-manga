@@ -1,0 +1,37 @@
+{
+  "page_id": "page_044",
+  "image": "proba/original/Глава_70/046.webp",
+  "image_width": 800,
+  "image_height": 487,
+  "reading_direction": "rtl",
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
+  "bubbles": [
+    {
+      "id": "ch70-12",
+      "bbox": [
+        60,
+        0,
+        300,
+        170
+      ],
+      "kind": "speech",
+      "bubble_bbox_confirmed": false,
+      "text_regions": [
+        {
+          "id": "ch70-12-text",
+          "bbox": [
+            60,
+            0,
+            300,
+            170
+          ],
+          "language": "zh",
+          "transcript": "怎么办，已经过了门禁时间。",
+          "translation": "Что же делать? Комендантский час уже наступил."
+        }
+      ]
+    }
+  ]
+}

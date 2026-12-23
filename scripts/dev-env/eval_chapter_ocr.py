@@ -132,10 +132,11 @@ def main():
     if args.use_text_box:
         # Text-domain evaluation: the OCR blocks carry textBox (union of lines).
         kept_blocks = load_blocks(os.path.join(args.run, "ocr_blocks.json"))
+        # Page-pass regions have no textBox (only per-block OCR sets it); the
+        # block rect is already a Tesseract line/word union, so it is used then.
         detections = [
-            {**d, "rect": d["textRect"]}
+            {**d, "rect": d.get("textRect") or d["rect"]}
             for d in kept_blocks
-            if d.get("textRect")
         ]
     else:
         detections = load_blocks(os.path.join(args.run, "detect_blocks.json"))

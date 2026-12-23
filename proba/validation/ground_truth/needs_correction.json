@@ -1,0 +1,78 @@
+{
+  "reason": "curated manifest boxes that do not fit the source page",
+  "count": 6,
+  "boxes": [
+    {
+      "id": "ch70-01",
+      "page": 11,
+      "local_bbox": [
+        425,
+        390,
+        300,
+        145
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    },
+    {
+      "id": "ch70-06",
+      "page": 22,
+      "local_bbox": [
+        420,
+        180,
+        345,
+        475
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    },
+    {
+      "id": "ch70-07",
+      "page": 28,
+      "local_bbox": [
+        396,
+        -8,
+        350,
+        175
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    },
+    {
+      "id": "ch70-14",
+      "page": 45,
+      "local_bbox": [
+        130,
+        342,
+        340,
+        220
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    },
+    {
+      "id": "ch70-15",
+      "page": 52,
+      "local_bbox": [
+        540,
+        376,
+        260,
+        170
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    },
+    {
+      "id": "ch70-18",
+      "page": 58,
+      "local_bbox": [
+        520,
+        391,
+        220,
+        140
+      ],
+      "page_height": 487,
+      "reason": "bbox falls outside the page in the source geometry"
+    }
+  ]
+}
