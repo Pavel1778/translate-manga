@@ -193,7 +193,6 @@ fn main() {
     let mut used = vec![false; result.regions.len()];
     let mut matched = 0usize;
     let mut cer_sum = 0f64;
-    let mut cer_chars = 0usize;
     let mut wer_sum = 0usize;
     let mut wer_words = 0usize;
     let mut rows = Vec::new();
@@ -230,7 +229,6 @@ fn main() {
         let read_chars = normalize(&recognized);
         let distance = levenshtein(&truth_chars, &read_chars);
         cer_sum += distance as f64 / truth_chars.len().max(1) as f64;
-        cer_chars += truth_chars.len();
         let truth_words = words(sample.text);
         let read_words = words(&recognized);
         let word_distance = levenshtein(

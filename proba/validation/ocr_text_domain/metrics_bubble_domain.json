@@ -1,0 +1,136 @@
+{
+  "source": "proba/original/Глава_70",
+  "run": "/tmp/val_text",
+  "pages": 85,
+  "pageBase": 1,
+  "groundTruthBubbles": 23,
+  "annotationNote": "manifest is a partial annotation; unmatched detections are not proven false positives",
+  "detections": 313,
+  "recognition": {
+    "matched": 5,
+    "cer": 0.1708205128205128,
+    "exactMatch": 1,
+    "emptyAfterFiltering": 0,
+    "keptByFilter": 5,
+    "meanConfidence": 0.0,
+    "rows": [
+      {
+        "id": "ch70-11",
+        "page": 37,
+        "truth": "凌家确实不是我们能高攀得上的，你也得为家里多想想。",
+        "ocr": "凌家确实不是\n我们能高驳得\n上的，你也得\n为家里多想想。",
+        "cer": 0.04,
+        "iou": 0.5214497041420119
+      },
+      {
+        "id": "ch70-12",
+        "page": 44,
+        "truth": "怎么办，已经过了门禁时间。",
+        "ocr": "乓双耸，已\n经过了门禁\n时间。",
+        "cer": 0.23076923076923078,
+        "iou": 0.5849630096920342
+      },
+      {
+        "id": "ch70-16",
+        "page": 54,
+        "truth": "那不行！你的脚还受伤呢。",
+        "ocr": "那不行 ! 你\n的脚还受伤\n了昵 zs",
+        "cer": 0.4166666666666667,
+        "iou": 0.5564171388806044
+      },
+      {
+        "id": "ch70-22",
+        "page": 74,
+        "truth": "你要干什么！",
+        "ocr": "你要干\n什么 !",
+        "cer": 0.16666666666666666,
+        "iou": 0.5119065010956902
+      },
+      {
+        "id": "ch70-23",
+        "page": 80,
+        "truth": "谢谢……",
+        "ocr": "谢谢 ……",
+        "cer": 0.0,
+        "iou": 0.5009107468123861
+      }
+    ]
+  },
+  "detection@0.3": {
+    "iou": 0.3,
+    "tp": 17,
+    "fn": 6,
+    "unmatchedDetections": 79,
+    "precisionAgainstPartialAnnotation": 0.17708333333333334,
+    "recall": 0.7391304347826086,
+    "f1AgainstPartialAnnotation": 0.2857142857142857
+  },
+  "detection@0.5": {
+    "iou": 0.5,
+    "tp": 5,
+    "fn": 18,
+    "unmatchedDetections": 91,
+    "precisionAgainstPartialAnnotation": 0.052083333333333336,
+    "recall": 0.21739130434782608,
+    "f1AgainstPartialAnnotation": 0.08403361344537814,
+    "recognition": {
+      "matched": 5,
+      "cer": 0.1708205128205128,
+      "exactMatch": 1,
+      "emptyAfterFiltering": 0,
+      "keptByFilter": 5,
+      "meanConfidence": 0.0,
+      "rows": [
+        {
+          "id": "ch70-11",
+          "page": 37,
+          "truth": "凌家确实不是我们能高攀得上的，你也得为家里多想想。",
+          "ocr": "凌家确实不是\n我们能高驳得\n上的，你也得\n为家里多想想。",
+          "cer": 0.04,
+          "iou": 0.5214497041420119
+        },
+        {
+          "id": "ch70-12",
+          "page": 44,
+          "truth": "怎么办，已经过了门禁时间。",
+          "ocr": "乓双耸，已\n经过了门禁\n时间。",
+          "cer": 0.23076923076923078,
+          "iou": 0.5849630096920342
+        },
+        {
+          "id": "ch70-16",
+          "page": 54,
+          "truth": "那不行！你的脚还受伤呢。",
+          "ocr": "那不行 ! 你\n的脚还受伤\n了昵 zs",
+          "cer": 0.4166666666666667,
+          "iou": 0.5564171388806044
+        },
+        {
+          "id": "ch70-22",
+          "page": 74,
+          "truth": "你要干什么！",
+          "ocr": "你要干\n什么 !",
+          "cer": 0.16666666666666666,
+          "iou": 0.5119065010956902
+        },
+        {
+          "id": "ch70-23",
+          "page": 80,
+          "truth": "谢谢……",
+          "ocr": "谢谢 ……",
+          "cer": 0.0,
+          "iou": 0.5009107468123861
+        }
+      ]
+    }
+  },
+  "detection@0.75": {
+    "iou": 0.75,
+    "tp": 0,
+    "fn": 23,
+    "unmatchedDetections": 96,
+    "precisionAgainstPartialAnnotation": 0.0,
+    "recall": 0.0,
+    "f1AgainstPartialAnnotation": 0.0
+  }
+}
