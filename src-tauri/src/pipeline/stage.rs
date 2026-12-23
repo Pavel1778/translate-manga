@@ -526,9 +526,15 @@ impl Stage for OcrStage {
     }
 }
 
-/// Drops empty and non-translatable regions; records the vision kind.
-pub(crate) /// Union of the OCR line boxes, in the coordinates of the cropped block.
-fn lines_box(lines: &[ocr::OcrLine]) -> Option<(f32, f32, f32, f32)> {
+/// Union of the OCR lines as a fraction of the cropped region (0..1).
+///
+/// `OcrLine` stores normalized coordinates, so the caller maps the result back
+/// to page pixels with the block box.
+pub(crate) fn lines_box(
+    lines: &[ocr::OcrLine],
+    _width: u32,
+    _height: u32,
+) -> Option<(f32, f32, f32, f32)> {
     let first = lines.first()?;
     let mut x0 = first.x;
     let mut y0 = first.y;
@@ -540,7 +546,12 @@ fn lines_box(lines: &[ocr::OcrLine]) -> Option<(f32, f32, f32, f32)> {
         x1 = x1.max(line.x + line.w);
         y1 = y1.max(line.y + line.h);
     }
-    Some((x0, y0, (x1 - x0).max(1.0), (y1 - y0).max(1.0)))
+    Some((
+        x0,
+        y0,
+        (x1 - x0).max(f32::EPSILON),
+        (y1 - y0).max(f32::EPSILON),
+    ))
 }
 
 fn write_blocks(dir: &Path, name: &str, blocks: &[TextBlock]) {
@@ -585,6 +596,7 @@ pub(crate) fn is_cjk_fragment(text: &str, language: &str) -> bool {
     cjk < 2 && !punctuation
 }
 
+/// Drops empty and non-translatable regions; records the vision kind.
 fn classify_blocks(ctx: &mut JobCtx) -> (Vec<TextBlock>, Vec<TextBlock>, usize, usize) {
     let page_count = ctx.pages.len();
     let language = ctx.language.clone();
@@ -658,12 +670,13 @@ fn recognize_block(pages: &[RgbImage], block: &TextBlock, lang: &str) -> Result<
     let mut next = block.clone();
     next.text = result.text;
     next.confidence = result.confidence;
-    if let Some(bounds) = lines_box(&result.lines) {
+    if let Some(bounds) = lines_box(&result.lines, result.width, result.height) {
+        // OcrLine coordinates are normalized to 0..1 of the cropped region.
         next.text_box = Some([
-            block.x + bounds.0,
-            block.y + bounds.1,
-            bounds.2,
-            bounds.3,
+            block.x + bounds.0 * block.w,
+            block.y + bounds.1 * block.h,
+            (bounds.2 * block.w).max(1.0),
+            (bounds.3 * block.h).max(1.0),
         ]);
     }
     Ok(next)
