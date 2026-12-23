@@ -1,25 +1,37 @@
 pub mod ai;
 pub mod ai_settings;
+pub mod analysis;
 pub mod archive;
+pub mod chapter;
 pub mod cleaner;
 pub mod crash;
+pub mod dialogue;
 pub mod documents;
 pub mod exporter;
+pub mod glossary;
+pub mod manga;
 pub mod mt;
 pub mod ocr;
 pub mod offline_mt;
+pub mod page_analysis;
 pub mod pages;
 pub mod parser;
 pub mod pdf;
 pub mod pipeline;
 pub mod project;
 pub mod psd;
+pub mod qa;
 pub mod recovery;
 pub mod render;
 mod secrets;
+pub mod smart_crop;
 pub mod state;
 pub mod stitcher;
+pub mod textfit;
+pub mod translation;
 pub mod util;
+pub mod vision;
+pub mod visualqa;
 pub mod windows;
 
 #[cfg(test)]
@@ -1889,6 +1901,116 @@ async fn ai_translate_batch(
         .collect())
 }
 
+fn page_analysis_options(
+    mode: Option<String>,
+    margin: Option<u32>,
+    deskew: Option<bool>,
+) -> page_analysis::AnalyzeOptions {
+    page_analysis::AnalyzeOptions {
+        mode: mode
+            .as_deref()
+            .and_then(page_analysis::CropMode::parse)
+            .unwrap_or(page_analysis::CropMode::Smart),
+        margin: margin.unwrap_or(4),
+        detect_skew: deskew.unwrap_or(false),
+        apply_deskew: deskew.unwrap_or(false),
+        ..Default::default()
+    }
+}
+
+fn decode_page(path: &str) -> Result<image::RgbImage, String> {
+    let mut reader = image::ImageReader::open(path)
+        .map_err(|error| format!("Не удалось открыть {path}: {error}"))?
+        .with_guessed_format()
+        .map_err(|error| format!("Формат {path}: {error}"))?;
+    reader.limits(util::decode_limits());
+    reader
+        .decode()
+        .map(|image| image.to_rgb8())
+        .map_err(|error| format!("Декодирование {path}: {error}"))
+}
+
+/// Analyse one or more pages and return crop/blank/duplicate/skew decisions
+/// without changing any file. The UI draws the returned rectangles as a preview.
+#[tauri::command]
+fn analyze_pages(
+    paths: Vec<String>,
+    mode: Option<String>,
+    margin: Option<u32>,
+    deskew: Option<bool>,
+) -> Result<Vec<page_analysis::PageAnalysis>, String> {
+    let options = page_analysis_options(mode, margin, deskew);
+    let images: Vec<image::RgbImage> = paths
+        .iter()
+        .map(|path| decode_page(path))
+        .collect::<Result<_, _>>()?;
+    Ok(page_analysis::analyze_pages(&images, &options))
+}
+
+/// Write cropped copies of a folder to `out`. Originals are never modified.
+#[tauri::command]
+fn apply_smart_crops(
+    folder: String,
+    out: String,
+    mode: Option<String>,
+    margin: Option<u32>,
+    deskew: Option<bool>,
+) -> Result<Vec<String>, String> {
+    let options = page_analysis_options(mode, margin, deskew);
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(&folder)
+        .map_err(|error| format!("Не удалось прочитать {folder}: {error}"))?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| {
+            path.extension()
+                .and_then(|extension| extension.to_str())
+                .map(|extension| {
+                    matches!(
+                        extension.to_ascii_lowercase().as_str(),
+                        "png" | "jpg" | "jpeg" | "webp" | "bmp" | "tif" | "tiff"
+                    )
+                })
+                .unwrap_or(false)
+        })
+        .collect();
+    entries.sort_by(|left, right| {
+        util::natural_cmp(
+            &left.file_name().unwrap_or_default().to_string_lossy(),
+            &right.file_name().unwrap_or_default().to_string_lossy(),
+        )
+    });
+    let mut images = Vec::with_capacity(entries.len());
+    for path in &entries {
+        images.push(decode_page(&path.display().to_string())?);
+    }
+    let analyses = page_analysis::analyze_pages(&images, &options);
+    std::fs::create_dir_all(&out).map_err(|error| format!("Не удалось создать {out}: {error}"))?;
+    let mut written = Vec::new();
+    for (index, ((path, image), analysis)) in entries
+        .iter()
+        .zip(images.iter())
+        .zip(analyses.iter())
+        .enumerate()
+    {
+        let (image, angle) = if deskew.unwrap_or(false) {
+            page_analysis::deskew_image(image, analysis)
+        } else {
+            (image.clone(), 0.0)
+        };
+        let _ = angle;
+        let cropped = page_analysis::apply_crop(&image, analysis);
+        let stem = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().to_string())
+            .unwrap_or_else(|| format!("page-{:03}", index + 1));
+        let target = std::path::Path::new(&out).join(format!("{stem}.png"));
+        cropped
+            .save(&target)
+            .map_err(|error| format!("Сохранение {}: {error}", target.display()))?;
+        written.push(target.display().to_string());
+    }
+    Ok(written)
+}
+
 /// Run a TOML job through the same pipeline the `tmanga` CLI uses.
 #[tauri::command]
 async fn pipeline_run(path: String) -> Result<pipeline::PipelineReport, String> {
@@ -1904,6 +2026,13 @@ async fn pipeline_run(path: String) -> Result<pipeline::PipelineReport, String> 
 fn pipeline_validate(path: String) -> Result<Vec<String>, String> {
     pipeline::runner::validate_job(std::path::Path::new(&path))
         .map(|stages| stages.into_iter().map(str::to_string).collect())
+}
+
+/// Read-only chapter analysis for the app: page kinds, chapter map and
+/// smart-crop proposals. Does not run OCR and does not apply any crop.
+#[tauri::command]
+fn analyze_chapter(path: String) -> Result<analysis::ChapterAnalysis, String> {
+    analysis::analyze_chapter(std::path::Path::new(&path))
 }
 
 /// Names of the stages the pipeline can run.
@@ -2208,9 +2337,12 @@ pub fn run() {
             load_document_session,
             startup_path,
             startup_paths,
+            analyze_pages,
+            apply_smart_crops,
             pipeline_run,
             pipeline_validate,
             pipeline_stages,
+            analyze_chapter,
             parser_download,
             parser_cancel,
             append_gui_log,
