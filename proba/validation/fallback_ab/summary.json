@@ -1,0 +1,59 @@
+{
+  "commit": "head of feat/manga-studio-production-engine (130502f + local A/B docs)",
+  "source": "proba/original/Глава_70 (85 pages)",
+  "config": {
+    "crop": "original",
+    "detect": "none",
+    "ocr_lang": "chi_sim",
+    "parallel": true,
+    "reuse_duplicates": true,
+    "only_difference": "ocr.fallback"
+  },
+  "runs": {
+    "off": {
+      "exit": 0,
+      "seconds": 101,
+      "text_blocks": 54,
+      "empty": 0,
+      "fragments": 61,
+      "non_relevant": 7
+    },
+    "on": {
+      "exit": 0,
+      "seconds": 299,
+      "text_blocks": 106,
+      "empty": 0,
+      "fragments": 199,
+      "non_relevant": 7
+    }
+  },
+  "recall_all23": {
+    "off": {
+      "0.3": 0.391,
+      "0.5": 0.391,
+      "0.75": 0.217
+    },
+    "on": {
+      "0.3": 0.652,
+      "0.5": 0.478,
+      "0.75": 0.304
+    }
+  },
+  "recall_valid17": {
+    "off": {
+      "0.3": "8/17",
+      "0.5": "8/17",
+      "0.75": "5/17"
+    },
+    "on": {
+      "0.3": "11/17",
+      "0.5": "10/17",
+      "0.75": "5/17"
+    }
+  },
+  "cer": {
+    "off": 0.236,
+    "on": 0.261
+  },
+  "note": "GT imported from proba/report/manifest.json; 6 of 23 boxes fall outside the page and are excluded in needs_correction.json; precision NOT MEASURED"
+}
