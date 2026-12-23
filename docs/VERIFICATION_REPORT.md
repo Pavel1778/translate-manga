@@ -154,6 +154,6 @@ Backup-ветка `backup/local-self-verification-a79b5ac` содержала с
 | B.1 generic site config | PASS (auto+manual) | `site_config` tests; `--site` dry-run (builtin/JSON/unknown); **real JSON-config download chapter 70: 86 saved, 7 tiny responses skipped** |
 | A.3 glossary relevance + dedup | PASS (auto) / NOT TESTED (LLM E2E) | `unique_requests_collapse_duplicates`, `irrelevant_glossary_entries_are_omitted`; real LLM E2E with glossary not run |
 | A.4 DejaVu default | PASS (auto+manual) | `chapter69_pipeline` default; DejaVu render verified earlier via OCR psm13 on chapter 70 |
-| A.1 bubble detector (ogkalu ONNX) | BLOCKED | model/runtime not verified in sandbox |
-| A.2 OCR routing (manga-ocr/Paddle) | BLOCKED | crates.io/models not verified |
+| A.1 bubble detector (ogkalu ONNX) | IN PROGRESS (`release/ml-ort`), NOT default | `ort` 2.0.0-rc.15 with `load-dynamic`; `Environment` init test passes; Rust detector matches reference Python on ch70 pages (035: `bubble 0.961`, `text_bubble 0.919`). Gated by `--features ml` + `ZPS_ML_OCR=1`; E2E OCR NOT TESTED |
+| A.2 OCR routing (manga-ocr/Paddle) | NOT TESTED (scaffolded) | `ort`/`manga-ocr-rs` available (index 200); `ml/routing.rs` tested; models not wired |
 | C ML memory/speed | NOT TESTED | after A.1/A.2 |
