@@ -58,3 +58,33 @@ box edges, so the ink bbox equals the box.
 - CER is only compared between runs on the same annotation and the same pages.
 - `chi_sim`/`jpn`/`kor` tokenisation differs; WER is not compared across
   languages.
+
+## Measured: bubble domain vs text domain (db8f084)
+
+Same run (85 pages, `crop=original`, `detect(auto)`, `chi_sim`), same manifest,
+only the box set differs.
+
+| Domain | boxes | recall@0.3 | recall@0.5 | recall@0.75 | CER (matched@0.5) |
+| --- | --- | --- | --- | --- | --- |
+| Bubble boxes (`detect_blocks.json`) | 313 | 0.739 | 0.217 | **0.000** | 0.171 (n=5) |
+| Text boxes (`textBox`, 78 kept blocks) | 78 | 0.696 | 0.478 | **0.348** | 0.220 (n=11) |
+
+Recall at IoU 0.75 rises from 0.000 to 0.348 and at 0.5 from 0.217 to 0.478, so a
+large part of the earlier "detection is broken" reading was the domain mismatch:
+the manifest annotates text, the detector returns balloons.
+
+**Important caveat (the reviewer's point is accepted):** `textBox` is derived
+from the OCR lines, so it is conditioned on recognition having succeeded and on
+the CJK filter keeping the block. 78 blocks can only match 78 of 23 annotated
+bubbles, and 12 of the annotated bubbles are still missed at 0.5. This table
+measures *"is the text we read located on the annotated text"*, not independent
+bubble detection.
+
+Artifacts: `proba/validation/ocr_text_domain/metrics_{bubble,text}_domain.json`.
+
+## Required next measurements (not done)
+
+1. Hand-annotated **bubble** contours on a small sample -> independent bubble
+   detection precision/recall/F1.
+2. Hand-annotated **text** boxes (not OCR-derived) -> independent text detection.
+3. Manual transcription for the same regions -> CER/WER not tied to OCR boxes.

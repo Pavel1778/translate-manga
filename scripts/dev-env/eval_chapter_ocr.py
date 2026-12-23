@@ -129,13 +129,16 @@ def main():
     with open(args.manifest, encoding="utf-8") as handle:
         manifest = json.load(handle)
 
-    detections = load_blocks(os.path.join(args.run, "detect_blocks.json"))
     if args.use_text_box:
+        # Text-domain evaluation: the OCR blocks carry textBox (union of lines).
+        kept_blocks = load_blocks(os.path.join(args.run, "ocr_blocks.json"))
         detections = [
             {**d, "rect": d["textRect"]}
-            for d in detections
+            for d in kept_blocks
             if d.get("textRect")
         ]
+    else:
+        detections = load_blocks(os.path.join(args.run, "detect_blocks.json"))
     raw = load_blocks(os.path.join(args.run, "ocr_blocks_raw.json"))
     kept = load_blocks(os.path.join(args.run, "ocr_blocks.json"))
 
