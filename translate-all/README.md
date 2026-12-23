@@ -1,51 +1,51 @@
 # translate-all — коллекция глав (RU)
 
-Переводы манги **少帥每天都在吃醋 — 變月文化 — 包子漫畫** (slug `shaoshuaimeitianduzaichicu-bianyuewenhua`,
-источник **twmanga.com**), полученные существующим парсером проекта и переведённые его pipeline.
+Манга **少帥每天都在吃醋 — 變月文化 — 包子漫畫** (slug `shaoshuaimeitianduzaichicu-bianyuewenhua`,
+источник **twmanga.com**). Страницы получены существующим парсером (`tmanga`), перевод —
+pipeline проекта.
 
-## Статус по главам
+## Реальная инвентаризация (discovery)
+- **268 доступных глав**: 1–271, пропуски **200, 201, 233**; главы 272+ → 404.
+- Каждая глава = **2 части**: `0_{N+1}.html` (1/2) + `0_{N+1}_2.html` (2/2).
+  Полный список: `DISCOVERED_CHAPTERS.json`; машинный индекс: `CHAPTER_INDEX.json`.
 
-| Глава | Страниц | Оригиналы | Перевод | QA | Статус |
+## Статус обработки (7 глав)
+
+| Глава | Страниц | Части | Перевод | QA | Статус |
 |---|---|---|---|---|---|
-| 69 (第69話) | 82 | нет в репозитории | авто 24/28 | частично | черновик (предел OCR) |
-| 70 (第70話) | 85 | `Глава_70/original/` | курируемый 23/23 | pass (0 damage) | **готово** |
-| 71 (第71話) | 50 | `Глава_71/original/` (реальный парсер) | авто 16/16 | draft | черновик, нужен ревью |
+| 69 | 82 (старый) | оригиналы: только 1/2 (48) | авто 24/28 | needs_manual_review | частично |
+| 70 | 85 | обе (в репо) | курируемый 23/23 | **ready** | **готово** |
+| 71 | 88 | **обе (0_72 + 0_72_2)** | авто 33/33 | needs_manual_review | полная, авто-качество |
+| 72–75 | 48–50 | только 1/2 | авто 17–27/27 | incomplete | половина |
 
-Полный машинный индекс — `CHAPTER_INDEX.json` (371 запись: реальные данные для 69–71,
-остальные помечены `available_not_fetched`). Глоссарий — `GLOSSARY.md`. Контрольные
-суммы — `SHA256SUMS.txt`.
+- 261 глава помечены `available_not_fetched` (не обработаны: объём/бюджет).
+- Главы 72–75 — **неполные** (только часть 1/2); это зафиксировано в `CHAPTER_INDEX.json`.
 
 ## Структура главы
 ```
 Глава_XX/
-  original/            # исходные страницы (для 71 — с manifest.json и SHA256)
-  pages/               # переведённые страницы PNG
-  Глава_XX.pdf         # PDF (страница = страница)
+  original/            # исходные страницы (для 71 — обе части, 88 шт.)
+  pages/               # переведённые PNG
+  Глава_XX.pdf         # PDF (стр. = стр.)
   Глава_XX_длинный.png # длинная лента
   ocr.json translations.json report.json visual_qa.json dialogue_units.json
   README.md [QA_REPORT.md] [glossary.md]
 ```
 
-## Источник и охват
-- В источнике ~**371 глава** (последняя — `0_372.html`; нумерация `chapter N → 0_{N+1}.html`).
-- Получено и переведено в этом проходе: **69, 70, 71**. Остальные доступны, но **не скачаны**
-  (объём и стоимость перевода; discovery-селектор парсера на живом сайте не срабатывает —
-  качать по прямым URL, см. `docs/translation/PARSER_CAPABILITY_AUDIT.md`).
-- Глава 71 реально получена парсером: `tmanga parse --url .../0_72.html`.
-
 ## Честно о качестве
-- **Глава 70** — приёмочное качество (курируемый манифест, visual QA 0 damage).
-- **Главы 69 и 71** — автоматический режим: светлые облачка переведены, тёмные/текстурированные
-  оставлены в оригинале, часть реплик не вписана/не распознана. Это предел OCR/очистки, а не
-  «тихий успех»; подробности в `Глава_69/README.md` и `Глава_71/QA_REPORT.md`.
+- **Глава 70** — эталон (курируемый манифест, 0 damage).
+- **71** — полная (обе части) но автоматическая: 33/33 переведено, **10/33 не вписаны**,
+  тёмные/спики-облачка оставлены в оригинале, OCR отклонил 78 мелких регионов.
+  Нужен курируемый манифест или фикс рендера → `needs_manual_review`.
+- **69, 72–75** — неполные/старые авто-результаты (см. `docs/translation/QUALITY_RECOVERY_REPORT.md`).
 
-## Как добрать остальные главы
+## Как продолжить (масштабирование)
 ```bash
-# каждая глава по прямому URL (resume-safe), затем перевод тем же pipeline:
-tmanga parse --url "https://www.twmanga.com/comic/chapter/shaoshuaimeitianduzaichicu-bianyuewenhua/0_73.html" \
-  --out translate-all/Глава_72/original --headless
-CH69_CHAPTER=translate-all/Глава_72/original CH69_OUT=translate-all/Глава_72 \
-CH69_LANG=chi_sim CH69_KIND=gemini CH69_MODEL=gemini-flash-lite-latest CH69_API_KEY="AQ.Ab8RN6IP5cJHQSEgoO0Wq1emFhchGjTthc0A58Jjjrk6IcONOg" \
-CH69_STAGE=all cargo run --example chapter69_pipeline
+# 1) дискавери (реальный список/пропуски):
+python3 scripts/dev-env/discover_twmanga.py shaoshuaimeitianduzaichicu-bianyuewenhua 380 \
+        translate-all/DISCOVERED_CHAPTERS.json
+# 2) скачать ОБЕ части и склеить, затем перевод — см. docs/translation/BATCH_EXECUTION_PLAN.md
 ```
-Для качества уровня главы 70 — собрать курируемый манифест (см. skill `skill-translate`).
+Оркестратор: `scripts/dev-env/batch_translate.sh` (resume/checkpoint; сейчас качает часть 1 —
+нужно расширить на `_2`). Оценка полной коллекции: ~268 глав, ~20 ч локального рендера,
+~3.5k API-вызовов (free-tier), деньги ~$0 в бесплатном лимите. Массовый запуск не выполнялся.
