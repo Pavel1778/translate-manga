@@ -74,6 +74,8 @@ pub struct JobCtx {
     pub page_analysis: Vec<PageAnalysis>,
     pub masks: Vec<(usize, crate::cleaner::Mask)>,
     pub blocks: Vec<TextBlock>,
+    /// OCR regions rejected as fragments: kept for review, never translated.
+    pub ocr_fragments: Vec<TextBlock>,
     pub units: Vec<crate::dialogue::DialogueUnit>,
     pub cleaning: crate::qa::CleaningStats,
     pub glossary: Option<crate::glossary::Glossary>,
@@ -92,6 +94,7 @@ impl JobCtx {
             page_analysis: Vec::new(),
             masks: Vec::new(),
             blocks: Vec::new(),
+            ocr_fragments: Vec::new(),
             units: Vec::new(),
             cleaning: Default::default(),
             glossary: None,
