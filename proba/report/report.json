@@ -1,5 +1,6 @@
 {
   "chapterMap": {
+    "error": null,
     "kinds": [
       "Comic",
       "Illustration",
@@ -88,33 +89,81 @@
       "Comic"
     ],
     "pages": 85,
-    "stripHeight": 41041
+    "stripHeight": 41041,
+    "valid": true
   },
   "cleaning": {
     "applied": 23,
     "bubbles": 23,
-    "elapsedMs": 21398,
+    "elapsedMs": 21655,
+    "protectedInk": 20687,
+    "protectedList": [
+      {
+        "id": "ch70-05",
+        "page": 21,
+        "pixels": 1331
+      },
+      {
+        "id": "ch70-06",
+        "page": 22,
+        "pixels": 790
+      },
+      {
+        "id": "ch70-08",
+        "page": 29,
+        "pixels": 879
+      },
+      {
+        "id": "ch70-14",
+        "page": 45,
+        "pixels": 4750
+      },
+      {
+        "id": "ch70-15",
+        "page": 52,
+        "pixels": 6417
+      },
+      {
+        "id": "ch70-19",
+        "page": 62,
+        "pixels": 5391
+      },
+      {
+        "id": "ch70-21",
+        "page": 73,
+        "pixels": 333
+      },
+      {
+        "id": "ch70-22",
+        "page": 74,
+        "pixels": 796
+      }
+    ],
     "rejected": []
   },
-  "elapsedMs": 90337,
+  "dialogueUnits": {
+    "count": 23,
+    "crossPage": 6
+  },
+  "elapsedMs": 90684,
   "exports": {
     "long": {
       "ok": true,
-      "path": "/tmp/ch70engine2/Глава_70_длинный.png"
+      "path": "/tmp/ch70_merged/Глава_70_длинный.png"
     },
     "pdf": {
-      "elapsedMs": 7086,
+      "elapsedMs": 6320,
       "files": 1,
-      "path": "/tmp/ch70engine2/pdf/Глава_70.pdf"
+      "path": "/tmp/ch70_merged/pdf/Глава_70.pdf"
     },
     "png": {
-      "elapsedMs": 4479,
+      "elapsedMs": 3814,
       "files": 85,
-      "path": "/tmp/ch70engine2/pages/001.png"
+      "path": "/tmp/ch70_merged/pages/001.png"
     }
   },
   "import": {
-    "elapsedMs": 6494,
+    "elapsedMs": 6147,
     "errors": [],
     "height": 41041,
     "pages": 85,
@@ -125,7 +174,7 @@
         "height": 862,
         "index": 0,
         "name": "001.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/001.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/001.webp",
         "width": 800,
         "y": 0
       },
@@ -135,7 +184,7 @@
         "height": 550,
         "index": 1,
         "name": "002.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/002.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/002.webp",
         "width": 800,
         "y": 862
       },
@@ -145,7 +194,7 @@
         "height": 508,
         "index": 2,
         "name": "003.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/003.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/003.webp",
         "width": 800,
         "y": 1412
       },
@@ -155,7 +204,7 @@
         "height": 322,
         "index": 3,
         "name": "004.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/004.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/004.webp",
         "width": 800,
         "y": 1920
       },
@@ -165,7 +214,7 @@
         "height": 487,
         "index": 4,
         "name": "005.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/005.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/005.webp",
         "width": 800,
         "y": 2242
       },
@@ -175,7 +224,7 @@
         "height": 487,
         "index": 5,
         "name": "006.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/006.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/006.webp",
         "width": 800,
         "y": 2729
       },
@@ -185,7 +234,7 @@
         "height": 487,
         "index": 6,
         "name": "007.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/007.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/007.webp",
         "width": 800,
         "y": 3216
       },
@@ -195,7 +244,7 @@
         "height": 487,
         "index": 7,
         "name": "008.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/008.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/008.webp",
         "width": 800,
         "y": 3703
       },
@@ -205,7 +254,7 @@
         "height": 470,
         "index": 8,
         "name": "009.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/009.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/009.webp",
         "width": 800,
         "y": 4190
       },
@@ -215,7 +264,7 @@
         "height": 487,
         "index": 9,
         "name": "010.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/010.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/010.webp",
         "width": 800,
         "y": 4660
       },
@@ -225,7 +274,7 @@
         "height": 487,
         "index": 10,
         "name": "011.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/011.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/011.webp",
         "width": 800,
         "y": 5147
       },
@@ -235,7 +284,7 @@
         "height": 487,
         "index": 11,
         "name": "012.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/012.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/012.webp",
         "width": 800,
         "y": 5634
       },
@@ -245,7 +294,7 @@
         "height": 487,
         "index": 12,
         "name": "013.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/013.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/013.webp",
         "width": 800,
         "y": 6121
       },
@@ -255,7 +304,7 @@
         "height": 487,
         "index": 13,
         "name": "014.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/014.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/014.webp",
         "width": 800,
         "y": 6608
       },
@@ -265,7 +314,7 @@
         "height": 487,
         "index": 14,
         "name": "015.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/015.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/015.webp",
         "width": 800,
         "y": 7095
       },
@@ -275,7 +324,7 @@
         "height": 297,
         "index": 15,
         "name": "016.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/016.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/016.webp",
         "width": 800,
         "y": 7582
       },
@@ -285,7 +334,7 @@
         "height": 487,
         "index": 16,
         "name": "017.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/017.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/017.webp",
         "width": 800,
         "y": 7879
       },
@@ -295,7 +344,7 @@
         "height": 487,
         "index": 17,
         "name": "018.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/018.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/018.webp",
         "width": 800,
         "y": 8366
       },
@@ -305,7 +354,7 @@
         "height": 487,
         "index": 18,
         "name": "019.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/019.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/019.webp",
         "width": 800,
         "y": 8853
       },
@@ -315,7 +364,7 @@
         "height": 487,
         "index": 19,
         "name": "020.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/020.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/020.webp",
         "width": 800,
         "y": 9340
       },
@@ -325,7 +374,7 @@
         "height": 487,
         "index": 20,
         "name": "021.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/021.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/021.webp",
         "width": 800,
         "y": 9827
       },
@@ -335,7 +384,7 @@
         "height": 487,
         "index": 21,
         "name": "022.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/022.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/022.webp",
         "width": 800,
         "y": 10314
       },
@@ -345,7 +394,7 @@
         "height": 487,
         "index": 22,
         "name": "023.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/023.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/023.webp",
         "width": 800,
         "y": 10801
       },
@@ -355,7 +404,7 @@
         "height": 424,
         "index": 23,
         "name": "024.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/024.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/024.webp",
         "width": 800,
         "y": 11288
       },
@@ -365,7 +414,7 @@
         "height": 487,
         "index": 24,
         "name": "025.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/025.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/025.webp",
         "width": 800,
         "y": 11712
       },
@@ -375,7 +424,7 @@
         "height": 487,
         "index": 25,
         "name": "026.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/026.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/026.webp",
         "width": 800,
         "y": 12199
       },
@@ -385,7 +434,7 @@
         "height": 487,
         "index": 26,
         "name": "027.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/027.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/027.webp",
         "width": 800,
         "y": 12686
       },
@@ -395,7 +444,7 @@
         "height": 487,
         "index": 27,
         "name": "028.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/028.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/028.webp",
         "width": 800,
         "y": 13173
       },
@@ -405,7 +454,7 @@
         "height": 487,
         "index": 28,
         "name": "029.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/029.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/029.webp",
         "width": 800,
         "y": 13660
       },
@@ -415,7 +464,7 @@
         "height": 487,
         "index": 29,
         "name": "031.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/031.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/031.webp",
         "width": 800,
         "y": 14147
       },
@@ -425,7 +474,7 @@
         "height": 487,
         "index": 30,
         "name": "032.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/032.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/032.webp",
         "width": 800,
         "y": 14634
       },
@@ -435,7 +484,7 @@
         "height": 487,
         "index": 31,
         "name": "033.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/033.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/033.webp",
         "width": 800,
         "y": 15121
       },
@@ -445,7 +494,7 @@
         "height": 487,
         "index": 32,
         "name": "034.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/034.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/034.webp",
         "width": 800,
         "y": 15608
       },
@@ -455,7 +504,7 @@
         "height": 487,
         "index": 33,
         "name": "036.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/036.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/036.webp",
         "width": 800,
         "y": 16095
       },
@@ -465,7 +514,7 @@
         "height": 487,
         "index": 34,
         "name": "037.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/037.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/037.webp",
         "width": 800,
         "y": 16582
       },
@@ -475,7 +524,7 @@
         "height": 487,
         "index": 35,
         "name": "038.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/038.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/038.webp",
         "width": 800,
         "y": 17069
       },
@@ -485,7 +534,7 @@
         "height": 487,
         "index": 36,
         "name": "039.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/039.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/039.webp",
         "width": 800,
         "y": 17556
       },
@@ -495,7 +544,7 @@
         "height": 487,
         "index": 37,
         "name": "040.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/040.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/040.webp",
         "width": 800,
         "y": 18043
       },
@@ -505,7 +554,7 @@
         "height": 463,
         "index": 38,
         "name": "041.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/041.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/041.webp",
         "width": 800,
         "y": 18530
       },
@@ -515,7 +564,7 @@
         "height": 487,
         "index": 39,
         "name": "042.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/042.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/042.webp",
         "width": 800,
         "y": 18993
       },
@@ -525,7 +574,7 @@
         "height": 487,
         "index": 40,
         "name": "043.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/043.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/043.webp",
         "width": 800,
         "y": 19480
       },
@@ -535,7 +584,7 @@
         "height": 487,
         "index": 41,
         "name": "044.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/044.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/044.webp",
         "width": 800,
         "y": 19967
       },
@@ -545,7 +594,7 @@
         "height": 487,
         "index": 42,
         "name": "045.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/045.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/045.webp",
         "width": 800,
         "y": 20454
       },
@@ -555,7 +604,7 @@
         "height": 487,
         "index": 43,
         "name": "046.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/046.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/046.webp",
         "width": 800,
         "y": 20941
       },
@@ -565,7 +614,7 @@
         "height": 487,
         "index": 44,
         "name": "048.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/048.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/048.webp",
         "width": 800,
         "y": 21428
       },
@@ -575,7 +624,7 @@
         "height": 487,
         "index": 45,
         "name": "049.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/049.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/049.webp",
         "width": 800,
         "y": 21915
       },
@@ -585,7 +634,7 @@
         "height": 487,
         "index": 46,
         "name": "050.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/050.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/050.webp",
         "width": 800,
         "y": 22402
       },
@@ -595,7 +644,7 @@
         "height": 487,
         "index": 47,
         "name": "051.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/051.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/051.webp",
         "width": 800,
         "y": 22889
       },
@@ -605,7 +654,7 @@
         "height": 487,
         "index": 48,
         "name": "052.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/052.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/052.webp",
         "width": 800,
         "y": 23376
       },
@@ -615,7 +664,7 @@
         "height": 154,
         "index": 49,
         "name": "053.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/053.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/053.webp",
         "width": 800,
         "y": 23863
       },
@@ -625,7 +674,7 @@
         "height": 487,
         "index": 50,
         "name": "054.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/054.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/054.webp",
         "width": 800,
         "y": 24017
       },
@@ -635,7 +684,7 @@
         "height": 487,
         "index": 51,
         "name": "055.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/055.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/055.webp",
         "width": 800,
         "y": 24504
       },
@@ -645,7 +694,7 @@
         "height": 487,
         "index": 52,
         "name": "056.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/056.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/056.webp",
         "width": 800,
         "y": 24991
       },
@@ -655,7 +704,7 @@
         "height": 487,
         "index": 53,
         "name": "057.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/057.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/057.webp",
         "width": 800,
         "y": 25478
       },
@@ -665,7 +714,7 @@
         "height": 487,
         "index": 54,
         "name": "058.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/058.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/058.webp",
         "width": 800,
         "y": 25965
       },
@@ -675,7 +724,7 @@
         "height": 487,
         "index": 55,
         "name": "060.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/060.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/060.webp",
         "width": 800,
         "y": 26452
       },
@@ -685,7 +734,7 @@
         "height": 769,
         "index": 56,
         "name": "061.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/061.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/061.webp",
         "width": 800,
         "y": 26939
       },
@@ -695,7 +744,7 @@
         "height": 487,
         "index": 57,
         "name": "062.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/062.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/062.webp",
         "width": 800,
         "y": 27708
       },
@@ -705,7 +754,7 @@
         "height": 487,
         "index": 58,
         "name": "063.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/063.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/063.webp",
         "width": 800,
         "y": 28195
       },
@@ -715,7 +764,7 @@
         "height": 487,
         "index": 59,
         "name": "065.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/065.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/065.webp",
         "width": 800,
         "y": 28682
       },
@@ -725,7 +774,7 @@
         "height": 487,
         "index": 60,
         "name": "066.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/066.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/066.webp",
         "width": 800,
         "y": 29169
       },
@@ -735,7 +784,7 @@
         "height": 487,
         "index": 61,
         "name": "067.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/067.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/067.webp",
         "width": 800,
         "y": 29656
       },
@@ -745,7 +794,7 @@
         "height": 487,
         "index": 62,
         "name": "068.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/068.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/068.webp",
         "width": 800,
         "y": 30143
       },
@@ -755,7 +804,7 @@
         "height": 312,
         "index": 63,
         "name": "069.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/069.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/069.webp",
         "width": 800,
         "y": 30630
       },
@@ -765,7 +814,7 @@
         "height": 487,
         "index": 64,
         "name": "070.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/070.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/070.webp",
         "width": 800,
         "y": 30942
       },
@@ -775,7 +824,7 @@
         "height": 487,
         "index": 65,
         "name": "071.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/071.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/071.webp",
         "width": 800,
         "y": 31429
       },
@@ -785,7 +834,7 @@
         "height": 487,
         "index": 66,
         "name": "072.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/072.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/072.webp",
         "width": 800,
         "y": 31916
       },
@@ -795,7 +844,7 @@
         "height": 465,
         "index": 67,
         "name": "073.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/073.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/073.webp",
         "width": 800,
         "y": 32403
       },
@@ -805,7 +854,7 @@
         "height": 487,
         "index": 68,
         "name": "074.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/074.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/074.webp",
         "width": 800,
         "y": 32868
       },
@@ -815,7 +864,7 @@
         "height": 487,
         "index": 69,
         "name": "075.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/075.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/075.webp",
         "width": 800,
         "y": 33355
       },
@@ -825,7 +874,7 @@
         "height": 487,
         "index": 70,
         "name": "076.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/076.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/076.webp",
         "width": 800,
         "y": 33842
       },
@@ -835,7 +884,7 @@
         "height": 487,
         "index": 71,
         "name": "077.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/077.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/077.webp",
         "width": 800,
         "y": 34329
       },
@@ -845,7 +894,7 @@
         "height": 487,
         "index": 72,
         "name": "078.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/078.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/078.webp",
         "width": 800,
         "y": 34816
       },
@@ -855,7 +904,7 @@
         "height": 487,
         "index": 73,
         "name": "079.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/079.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/079.webp",
         "width": 800,
         "y": 35303
       },
@@ -865,7 +914,7 @@
         "height": 487,
         "index": 74,
         "name": "081.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/081.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/081.webp",
         "width": 800,
         "y": 35790
       },
@@ -875,7 +924,7 @@
         "height": 487,
         "index": 75,
         "name": "082.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/082.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/082.webp",
         "width": 800,
         "y": 36277
       },
@@ -885,7 +934,7 @@
         "height": 487,
         "index": 76,
         "name": "083.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/083.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/083.webp",
         "width": 800,
         "y": 36764
       },
@@ -895,7 +944,7 @@
         "height": 487,
         "index": 77,
         "name": "084.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/084.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/084.webp",
         "width": 800,
         "y": 37251
       },
@@ -905,7 +954,7 @@
         "height": 487,
         "index": 78,
         "name": "086.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/086.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/086.webp",
         "width": 800,
         "y": 37738
       },
@@ -915,7 +964,7 @@
         "height": 487,
         "index": 79,
         "name": "087.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/087.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/087.webp",
         "width": 800,
         "y": 38225
       },
@@ -925,7 +974,7 @@
         "height": 487,
         "index": 80,
         "name": "088.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/088.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/088.webp",
         "width": 800,
         "y": 38712
       },
@@ -935,7 +984,7 @@
         "height": 487,
         "index": 81,
         "name": "089.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/089.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/089.webp",
         "width": 800,
         "y": 39199
       },
@@ -945,7 +994,7 @@
         "height": 487,
         "index": 82,
         "name": "090.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/090.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/090.webp",
         "width": 800,
         "y": 39686
       },
@@ -955,7 +1004,7 @@
         "height": 487,
         "index": 83,
         "name": "091.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/091.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/091.webp",
         "width": 800,
         "y": 40173
       },
@@ -965,7 +1014,7 @@
         "height": 381,
         "index": 84,
         "name": "092.webp",
-        "path": "/workspace/project/translate-manga/proba/original/Глава_70/092.webp",
+        "path": "/workspace/project/2d3c1f74b7074fc9b6ad97fa84860d79/translate-manga/proba/original/Глава_70/092.webp",
         "width": 800,
         "y": 40660
       }
@@ -975,13 +1024,178 @@
   },
   "layout": {
     "fragment": 0,
+    "inkChecks": [
+      {
+        "id": "ch70-01",
+        "inkPixels": 3520,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 11
+      },
+      {
+        "id": "ch70-02",
+        "inkPixels": 3181,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 12
+      },
+      {
+        "id": "ch70-03",
+        "inkPixels": 989,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 15
+      },
+      {
+        "id": "ch70-04",
+        "inkPixels": 10432,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 19
+      },
+      {
+        "id": "ch70-05",
+        "inkPixels": 11317,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 21
+      },
+      {
+        "id": "ch70-06",
+        "inkPixels": 18086,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 22
+      },
+      {
+        "id": "ch70-07",
+        "inkPixels": 9347,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 28
+      },
+      {
+        "id": "ch70-08",
+        "inkPixels": 438,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 29
+      },
+      {
+        "id": "ch70-09",
+        "inkPixels": 7290,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 34
+      },
+      {
+        "id": "ch70-10",
+        "inkPixels": 6517,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 35
+      },
+      {
+        "id": "ch70-11",
+        "inkPixels": 7089,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 37
+      },
+      {
+        "id": "ch70-12",
+        "inkPixels": 6851,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 44
+      },
+      {
+        "id": "ch70-13",
+        "inkPixels": 3762,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 45
+      },
+      {
+        "id": "ch70-14",
+        "inkPixels": 7361,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 45
+      },
+      {
+        "id": "ch70-15",
+        "inkPixels": 4697,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 52
+      },
+      {
+        "id": "ch70-16",
+        "inkPixels": 4279,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 54
+      },
+      {
+        "id": "ch70-17",
+        "inkPixels": 11225,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 57
+      },
+      {
+        "id": "ch70-18",
+        "inkPixels": 3602,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 58
+      },
+      {
+        "id": "ch70-19",
+        "inkPixels": 3557,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 62
+      },
+      {
+        "id": "ch70-20",
+        "inkPixels": 4082,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 67
+      },
+      {
+        "id": "ch70-21",
+        "inkPixels": 1425,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 73
+      },
+      {
+        "id": "ch70-22",
+        "inkPixels": 1600,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 74
+      },
+      {
+        "id": "ch70-23",
+        "inkPixels": 2049,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 80
+      }
+    ],
+    "inkOutsideItems": 0,
     "items": 23,
     "maxFontSize": 48.0,
-    "minFontSize": 36.5,
+    "minFontSize": 24.0,
     "missingGlyphs": 0,
     "overflow": [],
     "skipped": 0,
     "truncated": 0,
+    "unrendered": [],
     "untranslatedCjk": 0
   },
   "ocr": {
@@ -999,7 +1213,7 @@
   },
   "project": {
     "items": 23,
-    "path": "/tmp/ch70engine2/chapter70.zpsproj.zpproj",
+    "path": "/tmp/ch70_merged/chapter70.zpsproj.zpproj",
     "roundtripOk": true
   },
   "quality": {
@@ -1015,23 +1229,30 @@
     "rejected": 73
   },
   "textFit": {
-    "bubbles": 23,
+    "checked": 23,
     "fits": 23,
     "misses": 0,
     "missesList": [],
-    "missingGlyphs": 0
+    "missingFont": 0,
+    "missingGlyphs": 0,
+    "rendererUsesVerifiedLayout": true,
+    "skipped": 0,
+    "total": 23
   },
   "translation": {
     "bubbles": 23,
     "elapsedMs": 0,
     "errors": [],
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-3.5-flash",
     "provider": "gemini",
     "translated": 23
   },
   "visualQa": {
     "damagePages": 0,
-    "maxDamage": 0.001452772063203156,
+    "erasedInk": 0,
+    "inkOutsideItems": 0,
+    "maxOutsideOfChanged": 0.0,
+    "maxPageAreaFraction": 0.0,
     "pages": 85
   }
 }

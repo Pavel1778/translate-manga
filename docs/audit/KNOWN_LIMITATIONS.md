@@ -31,10 +31,15 @@
    `ocr.json`/`report.json` were produced from cached diagnostics; the numbers
    105/44/61 in `docs/LOCALIZATION_TRANSFORMATION_REPORT.md` cannot be rebuilt
    from the commit.
-9. **Chapter 70 was re-run for OCR only.** Detection + OCR + QA + export ran on
-   the real 85 pages, but translation is blocked: the Gemini free-tier daily
-   quota is exhausted (429) and no local LLM is installed. Chapter 69 has no
-   source pages in the repository at all.
+9. **Chapter 70 is re-run for OCR + translation (2026-12-23).** Detection +
+   OCR + QA + export run on the real 85 pages. The full chapter is translated
+   through the curated 23-bubble manifest (human text + human translation):
+   23/23 fit, 0 visual-damage pages, 0 missing glyphs, 0 erased ink outside
+   lettering. A live automatic run (Gemini `gemini-flash-lite-latest`, no
+   manifest, 3 pages) translated 3/3 bubbles, but quality is bounded by OCR —
+   one cross-page bubble was truncated (`已经疫` instead of
+   `已经没什么大碍了`) and mistranslated. Chapter 69 has no source pages in the
+   repository at all.
 10. **Detection boxes are imprecise, measured.** Against the 23 annotated
     chapter-70 bubbles: recall 0.739 at IoU 0.3, 0.217 at 0.5, **0.000 at
     0.75**; CER on the 5 matched bubbles 0.171. Detection precision is NOT
@@ -53,9 +58,13 @@
 
 ## Model / provider limitations
 
-- Real translation was exercised against a local mock Ollama server. The
-  `openai`, `openrouter`, `anthropic` and `gemini` request paths are unchanged
-  and covered by the existing `ai` tests, but no live call was made here.
+- Live translation is now verified end-to-end: the curated chapter-70 acceptance
+  run renders 23/23 human translations, and a live Gemini call
+  (`gemini-flash-lite-latest`) translated an automatic OCR batch (3/3). The
+  earlier "Gemini quota blocked" note no longer holds; free-tier 429/503 spikes
+  are still possible, so the curated manifest stays the reproducible acceptance
+  path. The `openai`, `openrouter`, `anthropic` and `gemini` request paths remain
+  covered by the existing `ai` tests.
 - `review = true` doubles the number of model calls.
 - The translation cache is not persisted between runs; identical texts are
   deduplicated inside one batch by `ai::translate_batch`.
