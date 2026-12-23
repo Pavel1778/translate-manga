@@ -29,8 +29,14 @@
    `ocr.json`/`report.json` were produced from cached diagnostics; the numbers
    105/44/61 in `docs/LOCALIZATION_TRANSFORMATION_REPORT.md` cannot be rebuilt
    from the commit.
-9. **Chapter 69/70 were not re-run** in this pass: the source pages are not in
-   the repository (only the curated outputs under `proba/`).
+9. **Chapter 70 was re-run for OCR only.** Detection + OCR + QA + export ran on
+   the real 85 pages, but translation is blocked: the Gemini free-tier daily
+   quota is exhausted (429) and no local LLM is installed. Chapter 69 has no
+   source pages in the repository at all.
+10. **Detection over-generates.** On chapter 70 the CPU detector returned 315
+    boxes for 23 verified bubbles in the curated manifest; after the <2-CJK
+    filter 78 regions remain on 52 pages. Precision of kept regions is 95%, but
+    recall against the real dialogue is unknown (no ground truth).
 
 ## Model / provider limitations
 

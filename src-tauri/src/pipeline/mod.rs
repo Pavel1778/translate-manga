@@ -765,6 +765,15 @@ inpaint = { method = "telea" }
     }
 
     #[test]
+    fn single_glyph_cjk_regions_are_dropped_as_fragments() {
+        assert!(stage::is_cjk_fragment("区", "chi_sim"));
+        assert!(stage::is_cjk_fragment("NS", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("你好", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("好。", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("OK", "eng"));
+    }
+
+    #[test]
     fn qa_step_requires_ocr_in_the_dag() {
         let config: JobConfig =
             toml::from_str("id=\"x\"\npages=\"*.png\"\n[steps]\nstitch={}\nqa={}\nexport={}\n")
