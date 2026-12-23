@@ -179,3 +179,15 @@ Published snapshot (clean history, no secret):
 `integration/universal-engine-merged-publish` at `8ad87f8`. The local merge
 branch keeps the full history but must not be pushed: its ancestors still
 contain the old GCP key.
+
+### Chapter 70 after the merge
+
+The merged tree was re-run on chapter 70 with the curated manifest (same input as
+the RC acceptance):
+
+- 23/23 replies, text fit 23/23, 0 missing glyphs, 0 ink outside, 0 erased ink,
+  0 damage flags, `protectedInk` 20 687 px — identical to the pre-merge run;
+- with identical translations, 75/85 pages are byte-identical to the RC run; the
+  10 differing pages (21, 29, 45, 46, 52, 53, 62, 72, 73, 74) are cleaning
+  variations introduced by the merged `cleaner.rs`, with the same QA metrics;
+  page 62 was checked visually and the outline is intact.
