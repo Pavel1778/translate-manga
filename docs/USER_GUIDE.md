@@ -118,3 +118,35 @@ JPEG long image, PNG, ZIP, CBZ, папка), максимальная высот
 Подробности: `SMART_PAGE_PROCESSING.md`, `OCR_AND_VISION.md`,
 `TRANSLATION_ENGINE.md`, `IMAGE_CLEANING_AND_LETTERING.md`,
 `EXPORT_AND_COMPOSITION.md`, `QUALITY_ASSURANCE.md`.
+
+## 11. Headless chapter pipeline (acceptance / CI)
+
+The desktop app uses the same library modules; this mode is for batch acceptance
+and regression runs.
+
+```bash
+cd src-tauri
+CARGO_TARGET_DIR=/tmp/target \
+CH69_CHAPTER=../proba/original/Глава_70 \
+CH69_OUT=/tmp/ch70 \
+CH69_STAGE=all \
+CH69_KIND=gemini \
+CH69_BASE=https://generativelanguage.googleapis.com \
+CH69_MODEL=gemini-3.5-flash-lite \
+CH69_LANG=chi_auto \
+CH69_API_KEY="..." \
+cargo run --quiet --example chapter69_pipeline
+```
+
+Optional: `CH69_MANIFEST=proba/report/manifest.json` (curated bubbles;
+**human-checked, not automatic**), `CH69_PAGES_LIST=12,19,45` (control pages),
+`CH69_FONT` (default `Balsamiq Sans`).
+
+Outputs: `pages/001.png…`, `pdf/Глава_70.pdf`, `Глава_70_длинный.png`, plus
+`ocr.json`, `translations.json`, `items.json`, `chapter_map.json`,
+`crop_proposals.json` (preview only), `visual_qa.json`, `report.json`.
+
+Modes: **Automatic** (no manifest; honest misses/noise possible) and **Curated**
+(manifest fixes the OCR ceiling for a known chapter). Never present the curated
+result as proof of automatic quality. Originals are never modified; crops are
+proposals only; text fit reports `fits=false` instead of overflowing.
