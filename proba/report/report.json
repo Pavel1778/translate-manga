@@ -1,29 +1,120 @@
 {
+  "chapterMap": {
+    "kinds": [
+      "Comic",
+      "Illustration",
+      "Credits",
+      "Credits",
+      "Comic",
+      "Comic",
+      "Credits",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Comic"
+    ],
+    "pages": 85,
+    "stripHeight": 41041
+  },
   "cleaning": {
     "applied": 23,
     "bubbles": 23,
-    "elapsedMs": 1103,
+    "elapsedMs": 21398,
     "rejected": []
   },
-  "elapsedMs": 6595,
+  "elapsedMs": 90337,
   "exports": {
     "long": {
       "ok": true,
-      "path": "/tmp/proba70_final/Глава_70_длинный.png"
+      "path": "/tmp/ch70engine2/Глава_70_длинный.png"
     },
     "pdf": {
-      "elapsedMs": 1119,
+      "elapsedMs": 7086,
       "files": 1,
-      "path": "/tmp/proba70_final/pdf/Глава_70.pdf"
+      "path": "/tmp/ch70engine2/pdf/Глава_70.pdf"
     },
     "png": {
-      "elapsedMs": 768,
+      "elapsedMs": 4479,
       "files": 85,
-      "path": "/tmp/proba70_final/pages/001.png"
+      "path": "/tmp/ch70engine2/pages/001.png"
     }
   },
   "import": {
-    "elapsedMs": 463,
+    "elapsedMs": 6494,
     "errors": [],
     "height": 41041,
     "pages": 85,
@@ -895,6 +986,9 @@
   },
   "ocr": {
     "bubbles": 23,
+    "classification": {
+      "Speech": 23
+    },
     "crossPageMerged": 0,
     "elapsedMs": 0,
     "pages": 85,
@@ -905,15 +999,39 @@
   },
   "project": {
     "items": 23,
-    "path": "/tmp/proba70_final/chapter70.zpsproj.zpproj",
+    "path": "/tmp/ch70engine2/chapter70.zpsproj.zpproj",
     "roundtripOk": true
+  },
+  "quality": {
+    "bubbles": 23,
+    "flags": {},
+    "needsReview": [],
+    "translated": 23
+  },
+  "smartCrop": {
+    "applied": false,
+    "pages": 85,
+    "proposed": 12,
+    "rejected": 73
+  },
+  "textFit": {
+    "bubbles": 23,
+    "fits": 23,
+    "misses": 0,
+    "missesList": [],
+    "missingGlyphs": 0
   },
   "translation": {
     "bubbles": 23,
     "elapsedMs": 0,
     "errors": [],
-    "model": "gemini-3.5-flash",
+    "model": "gemini-3.5-flash-lite",
     "provider": "gemini",
     "translated": 23
+  },
+  "visualQa": {
+    "damagePages": 0,
+    "maxDamage": 0.001452772063203156,
+    "pages": 85
   }
 }
