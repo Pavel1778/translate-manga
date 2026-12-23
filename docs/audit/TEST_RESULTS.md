@@ -65,6 +65,25 @@ Notes:
 - Debug build: 8.7 s for 3 pages (2.4 s OCR, 2.5 s typeset). Not a performance
   measurement of a release build.
 
+
+## OCR ground truth (measured, not estimated)
+
+`cargo run --locked --example ocr_ground_truth` renders 8 bubbles with the
+product renderer, so the exact text and box are known, then runs the real OCR
+path. Artifacts: `proba/metrics/ocr_ground_truth.json` and the page PNG.
+
+| Path | Regions | Precision | Recall | CER |
+| --- | --- | --- | --- | --- |
+| Page-level (`recognize_page_multi`, chapter OCR) | 8 GT / 5 predicted | 0.600 | 0.375 | 0.757 |
+| Block-level (`recognize_region`, pipeline with boxes) | 8/8 | - | 1.000 | **0.010** |
+
+Block-level reads 7 of 8 lines perfectly and one line as `T WILL WAIT HERE`
+(CER 0.08). The bottleneck is page segmentation, not character recognition.
+
+Consequence: `OcrStage` now falls back to `vision::detect_bubbles` + per-block
+OCR when the page pass returns fewer than two regions. `detect_blocks.json` is
+written next to the job so the boxes are auditable.
+
 ## Not run
 
 - `cargo test --locked` (all targets): only `--lib` was executed; the ignored
