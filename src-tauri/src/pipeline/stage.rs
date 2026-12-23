@@ -527,7 +527,23 @@ impl Stage for OcrStage {
 }
 
 /// Drops empty and non-translatable regions; records the vision kind.
-pub(crate) fn write_blocks(dir: &Path, name: &str, blocks: &[TextBlock]) {
+pub(crate) /// Union of the OCR line boxes, in the coordinates of the cropped block.
+fn lines_box(lines: &[ocr::OcrLine]) -> Option<(f32, f32, f32, f32)> {
+    let first = lines.first()?;
+    let mut x0 = first.x;
+    let mut y0 = first.y;
+    let mut x1 = first.x + first.w;
+    let mut y1 = first.y + first.h;
+    for line in lines.iter().skip(1) {
+        x0 = x0.min(line.x);
+        y0 = y0.min(line.y);
+        x1 = x1.max(line.x + line.w);
+        y1 = y1.max(line.y + line.h);
+    }
+    Some((x0, y0, (x1 - x0).max(1.0), (y1 - y0).max(1.0)))
+}
+
+fn write_blocks(dir: &Path, name: &str, blocks: &[TextBlock]) {
     let artifact = json!({
         "blocks": blocks.iter().map(|block| json!({
             "page": block.page,
@@ -538,6 +554,7 @@ pub(crate) fn write_blocks(dir: &Path, name: &str, blocks: &[TextBlock]) {
             "text": block.text,
             "confidence": block.confidence,
             "kind": block.kind,
+            "textBox": block.text_box,
         })).collect::<Vec<_>>(),
     });
     let _ = std::fs::write(
@@ -641,6 +658,14 @@ fn recognize_block(pages: &[RgbImage], block: &TextBlock, lang: &str) -> Result<
     let mut next = block.clone();
     next.text = result.text;
     next.confidence = result.confidence;
+    if let Some(bounds) = lines_box(&result.lines) {
+        next.text_box = Some([
+            block.x + bounds.0,
+            block.y + bounds.1,
+            bounds.2,
+            bounds.3,
+        ]);
+    }
     Ok(next)
 }
 

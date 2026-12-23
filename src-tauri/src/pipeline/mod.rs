@@ -39,6 +39,9 @@ pub struct TextBlock {
     pub fits: bool,
     /// Font size actually used by the renderer.
     pub font_size: f32,
+    /// Text-tight box (union of OCR lines) in page coordinates. The block box
+    /// stays the bubble area used for cleaning; this is where the text is.
+    pub text_box: Option<[f32; 4]>,
 }
 
 #[derive(Clone, Debug)]
