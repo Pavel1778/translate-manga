@@ -295,7 +295,7 @@ fn horizontal_overlap(a: &Region, b: &Region) -> f32 {
 
 fn merge_text(parts: &[Region]) -> String {
     let mut ordered = parts.to_vec();
-    ordered.sort_by(|a, b| (a.y as i32, a.x as i32).cmp(&(b.y as i32, b.x as i32)));
+    ordered.sort_by_key(|a| (a.y as i32, a.x as i32));
     let mut text = String::new();
     let mut previous: Option<&Region> = None;
     for region in &ordered {
@@ -367,7 +367,7 @@ fn analyze_box(image: &image::RgbImage, x: f32, y: f32, w: f32, h: f32) -> Optio
             histogram[luma.min(255)] += 1;
         }
     }
-    let total = (width * height) as u32;
+    let total = width * height;
     let mut running = 0u32;
     let mut median = 128u8;
     for (value, count) in histogram.iter().enumerate() {
@@ -701,11 +701,10 @@ fn ocr_page(
     for i in 0..regions.len() {
         let outer = &regions[i];
         let mut inner_y: Vec<f32> = Vec::new();
-        for j in 0..regions.len() {
+        for (j, inner) in regions.iter().enumerate() {
             if i == j {
                 continue;
             }
-            let inner = &regions[j];
             if inner.x >= outer.x - 2.0
                 && inner.x + inner.w <= outer.x + outer.w + 2.0
                 && inner.y >= outer.y - 2.0
@@ -894,7 +893,7 @@ fn ocr_union(stitched: &image::RgbImage, x: f32, y: f32, w: f32, h: f32) -> Opti
                 if regions.is_empty() {
                     continue;
                 }
-                regions.sort_by(|a, b| (a.y as i32, a.x as i32).cmp(&(b.y as i32, b.x as i32)));
+                regions.sort_by_key(|a| (a.y as i32, a.x as i32));
                 let text = merge_text(&regions);
                 if cjk_count(&text) == 0 {
                     continue;
@@ -1082,14 +1081,11 @@ fn translate_with_retry(
         context,
         base_instructions,
     );
-    let mut text = match first {
-        Ok(pairs) => pairs
-            .into_iter()
-            .find(|(key, _)| key == id)
-            .map(|(_, value)| value)
-            .unwrap_or_default(),
-        Err(error) => return Err(error),
-    };
+    let mut text = first?
+        .into_iter()
+        .find(|(key, _)| key == id)
+        .map(|(_, value)| value)
+        .unwrap_or_default();
     if translation_is_bad(source, &text).is_none() {
         return Ok(text);
     }
@@ -1411,11 +1407,10 @@ fn main() {
         if !a_at_bottom && !a_at_top {
             continue;
         }
-        for j in 0..bubbles.len() {
+        for (j, b) in bubbles.iter().enumerate() {
             if i == j || merged_indices.contains(&j) {
                 continue;
             }
-            let b = &bubbles[j];
             let adjacent = if a_at_bottom {
                 b.page == a.page + 1
             } else {
@@ -1512,7 +1507,7 @@ fn main() {
         .map(|(_, bubble)| bubble)
         .collect();
     final_bubbles.extend(extra_bubbles);
-    final_bubbles.sort_by(|a, b| (a.y as i32, a.x as i32).cmp(&(b.y as i32, b.x as i32)));
+    final_bubbles.sort_by_key(|a| (a.y as i32, a.x as i32));
     for (index, bubble) in final_bubbles.iter_mut().enumerate() {
         bubble.id = format!("bub-{index}");
     }
@@ -1766,7 +1761,6 @@ fn main() {
     }
     let t0 = Instant::now();
     let mut translation_errors: Vec<String> = Vec::new();
-    let mut translated_count = 0usize;
     if stage == "post" {
         if let Ok(cached) = std::fs::read_to_string(out.join("translations.json")) {
             if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&cached) {
@@ -1774,7 +1768,6 @@ fn main() {
                     if let Some(value) = map.get(&bubble.id) {
                         bubble.translation = value.clone();
                         bubble.status = "cached".into();
-                        translated_count += 1;
                     }
                 }
             }
@@ -1837,7 +1830,6 @@ fn main() {
             for index in chunk {
                 let bubble = &final_bubbles[*index];
                 if !bubble.translation.trim().is_empty() {
-                    translated_count += 1;
                     continue;
                 }
                 let result = if offline_kind {
@@ -1856,7 +1848,6 @@ fn main() {
                     Ok(text) => {
                         final_bubbles[*index].translation = text;
                         final_bubbles[*index].status = "translated".into();
-                        translated_count += 1;
                     }
                     Err(error) => {
                         translation_errors.push(format!("{}: {error}", bubble.id));
@@ -1934,7 +1925,7 @@ fn main() {
             }
         }
     }
-    translated_count = final_bubbles
+    let translated_count = final_bubbles
         .iter()
         .filter(|bubble| !bubble.translation.trim().is_empty())
         .count();

@@ -19,9 +19,10 @@ pub enum PageKind {
     Unknown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReadingDirection {
+    #[default]
     LeftToRight,
     RightToLeft,
 }
@@ -58,12 +59,6 @@ pub struct ChapterMap {
     pub strip_width: u32,
     pub strip_height: u32,
     pub reading_direction: ReadingDirection,
-}
-
-impl Default for ReadingDirection {
-    fn default() -> Self {
-        ReadingDirection::LeftToRight
-    }
 }
 
 /// Basic image statistics used for page classification. Kept image-only so it

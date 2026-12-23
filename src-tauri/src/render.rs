@@ -541,6 +541,10 @@ pub struct TextLayout {
 /// used both to verify a placement and to draw it: `draw_text_item` accepts the
 /// returned `lines` verbatim, so a verified block cannot be re-wrapped
 /// differently at render time.
+// The layout entry point takes the full set of text-placement parameters
+// (font, box, alignment, line height, padding, limits); splitting them into a
+// struct would only add indirection at every call site.
+#[allow(clippy::too_many_arguments)]
 pub fn layout_text(
     font: &FontArc,
     text: &str,

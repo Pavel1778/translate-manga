@@ -290,7 +290,7 @@ fn projection_score(image: &RgbImage, mask: &image::GrayImage, angle: f32) -> f3
     let cx = width as f32 / 2.0;
     let cy = height as f32 / 2.0;
     let mut rows = vec![0u32; height];
-    for y in 0..height {
+    for (y, row) in rows.iter_mut().enumerate() {
         for x in 0..width {
             let dx = x as f32 - cx;
             let dy = y as f32 - cy;
@@ -300,7 +300,7 @@ fn projection_score(image: &RgbImage, mask: &image::GrayImage, angle: f32) -> f3
                 continue;
             }
             if mask.get_pixel(sx as u32, sy as u32)[0] > 100 {
-                rows[y] += 1;
+                *row += 1;
             }
         }
     }
@@ -539,8 +539,10 @@ pub fn analyze_page(image: &RgbImage, index: usize, options: &AnalyzeOptions) ->
             }
         }
         let mut blank_run = 0usize;
-        for y in image.height() as usize / 8..image.height() as usize * 7 / 8 {
-            if row_counts[y] < row_threshold {
+        let last_row = image.height() as usize * 7 / 8;
+        let first_row = image.height() as usize / 8;
+        for row_count in row_counts.iter().take(last_row).skip(first_row) {
+            if *row_count < row_threshold {
                 blank_run += 1;
                 if blank_run >= (image.height() as usize / 30).max(8) {
                     split_candidate = true;

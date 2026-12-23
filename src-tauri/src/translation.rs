@@ -100,8 +100,7 @@ fn ends_with_function_word(text: &str) -> bool {
     let trimmed = text.trim_end_matches(|ch: char| !ch.is_alphabetic());
     let last = trimmed
         .split(|ch: char| !ch.is_alphabetic())
-        .filter(|word| !word.is_empty())
-        .last()
+        .rfind(|word| !word.is_empty())
         .unwrap_or("")
         .to_lowercase();
     matches!(
@@ -211,8 +210,7 @@ pub fn quality_issues(source: &str, target: &str, max_chars: Option<usize>) -> V
     let last_token = target
         .trim_end_matches(|ch: char| !ch.is_alphanumeric())
         .split(|ch: char| !ch.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .last()
+        .rfind(|word| !word.is_empty())
         .unwrap_or("");
     let no_terminal_punctuation = !target.ends_with('.')
         && !target.ends_with('!')

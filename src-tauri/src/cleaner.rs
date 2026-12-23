@@ -565,12 +565,12 @@ pub fn text_pixel_count(image: &RgbImage, x: i32, y: i32, width: u32, height: u3
     let count = width * height;
     let raw = before.as_raw();
     let mut dark = vec![false; count];
-    for index in 0..count {
+    for (index, slot) in dark.iter_mut().enumerate() {
         let offset = index * 3;
         let luma = 0.299 * raw[offset] as f32
             + 0.587 * raw[offset + 1] as f32
             + 0.114 * raw[offset + 2] as f32;
-        dark[index] = luma < 150.0;
+        *slot = luma < 150.0;
     }
     let mut visited = vec![false; count];
     let mut stack: Vec<usize> = Vec::new();
@@ -666,12 +666,12 @@ fn restore_long_dark_components(original: &RgbImage, filled: &mut RgbImage, mask
     let count = width * height;
     let raw = original.as_raw();
     let mut dark = vec![false; count];
-    for index in 0..count {
+    for (index, slot) in dark.iter_mut().enumerate() {
         let offset = index * 3;
         let luma = 0.299 * raw[offset] as f32
             + 0.587 * raw[offset + 1] as f32
             + 0.114 * raw[offset + 2] as f32;
-        dark[index] = luma < 150.0;
+        *slot = luma < 150.0;
     }
     let mut visited = vec![false; count];
     let mut stack: Vec<usize> = Vec::new();
@@ -925,9 +925,7 @@ pub fn erase_text_region(
             continue;
         }
         let offset = index * 3;
-        for channel in 0..3 {
-            filled.as_mut()[offset + channel] = raw[offset + channel];
-        }
+        filled.as_mut()[offset..offset + 3].copy_from_slice(&raw[offset..offset + 3]);
     }
     image::imageops::replace(image, &filled, x0 as i64, y0 as i64);
     Some(EraseReport {

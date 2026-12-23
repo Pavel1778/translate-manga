@@ -1,0 +1,94 @@
+# Visual QA — глава 70
+
+Страниц проверено: 85
+Страниц с damage-флагом: 0
+Суммарный erased ink вне lettering: 0
+Max outsideOfChanged: 0.0000
+
+| Стр. | changedPx | damaged | erasedInk |
+|---|---|---|---|
+| 1 | 0 | False | 0 |
+| 2 | 0 | False | 0 |
+| 3 | 0 | False | 0 |
+| 4 | 0 | False | 0 |
+| 5 | 0 | False | 0 |
+| 6 | 0 | False | 0 |
+| 7 | 0 | False | 0 |
+| 8 | 0 | False | 0 |
+| 9 | 0 | False | 0 |
+| 10 | 0 | False | 0 |
+| 11 | 12251 | False | 0 |
+| 12 | 13128 | False | 0 |
+| 13 | 0 | False | 0 |
+| 14 | 0 | False | 0 |
+| 15 | 3728 | False | 0 |
+| 16 | 0 | False | 0 |
+| 17 | 0 | False | 0 |
+| 18 | 0 | False | 0 |
+| 19 | 27710 | False | 0 |
+| 20 | 0 | False | 0 |
+| 21 | 35514 | False | 0 |
+| 22 | 47148 | False | 0 |
+| 23 | 16861 | False | 0 |
+| 24 | 0 | False | 0 |
+| 25 | 0 | False | 0 |
+| 26 | 0 | False | 0 |
+| 27 | 220 | False | 0 |
+| 28 | 26984 | False | 0 |
+| 29 | 8179 | False | 0 |
+| 30 | 0 | False | 0 |
+| 31 | 0 | False | 0 |
+| 32 | 0 | False | 0 |
+| 33 | 0 | False | 0 |
+| 34 | 32180 | False | 0 |
+| 35 | 31932 | False | 0 |
+| 36 | 0 | False | 0 |
+| 37 | 38760 | False | 0 |
+| 38 | 0 | False | 0 |
+| 39 | 0 | False | 0 |
+| 40 | 0 | False | 0 |
+| 41 | 0 | False | 0 |
+| 42 | 0 | False | 0 |
+| 43 | 134 | False | 0 |
+| 44 | 19316 | False | 0 |
+| 45 | 33473 | False | 0 |
+| 46 | 4516 | False | 0 |
+| 47 | 0 | False | 0 |
+| 48 | 0 | False | 0 |
+| 49 | 0 | False | 0 |
+| 50 | 0 | False | 0 |
+| 51 | 0 | False | 0 |
+| 52 | 8738 | False | 0 |
+| 53 | 1783 | False | 0 |
+| 54 | 28852 | False | 0 |
+| 55 | 201 | False | 0 |
+| 56 | 0 | False | 0 |
+| 57 | 30645 | False | 0 |
+| 58 | 9753 | False | 0 |
+| 59 | 2226 | False | 0 |
+| 60 | 0 | False | 0 |
+| 61 | 0 | False | 0 |
+| 62 | 10878 | False | 0 |
+| 63 | 0 | False | 0 |
+| 64 | 0 | False | 0 |
+| 65 | 0 | False | 0 |
+| 66 | 0 | False | 0 |
+| 67 | 11158 | False | 0 |
+| 68 | 0 | False | 0 |
+| 69 | 0 | False | 0 |
+| 70 | 0 | False | 0 |
+| 71 | 0 | False | 0 |
+| 72 | 321 | False | 0 |
+| 73 | 7416 | False | 0 |
+| 74 | 9767 | False | 0 |
+| 75 | 0 | False | 0 |
+| 76 | 0 | False | 0 |
+| 77 | 0 | False | 0 |
+| 78 | 0 | False | 0 |
+| 79 | 0 | False | 0 |
+| 80 | 5143 | False | 0 |
+| 81 | 0 | False | 0 |
+| 82 | 0 | False | 0 |
+| 83 | 0 | False | 0 |
+| 84 | 0 | False | 0 |
+| 85 | 0 | False | 0 |

@@ -588,3 +588,33 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Что осталось для «полного» приложения (не блокеры): полный GUI-workflow
   редактирования, Apple/Windows реалы, внешний security-аудит, ротация старого
   GCP-ключа, OCR router (Manga-OCR/PaddleOCR), blind-глава без манифеста.
+
+## Release 1.6.0 (2026-12-23) — merged engine, GUI RC, chapter 70
+
+- Версия поднята 1.5.6 → **1.6.0** (package.json, Cargo.toml, tauri.conf.json, Cargo.lock).
+- Clippy `-D warnings` по `--all-targets` чистый: исправлены 9 стилевых линтов в
+  `chapter.rs` (derive Default), `cleaner.rs` (iter_mut/ copy_from_slice),
+  `page_analysis.rs` (needless_range_loop), `render.rs` (`#[allow(too_many_arguments)]`
+  с обоснованием), `translation.rs` (`rfind` вместо `filter().last()`) и 11 в
+  примере `chapter69_pipeline` (не подавлены, а исправлены).
+- Проверка на финальном дереве: Rust **450 passed / 38 ignored / 0 failed**
+  (`cargo test --locked`), frontend **466 / 63 файла**, `tsc`, `vite build`,
+  `cargo fmt --check`, `cargo check --locked --all-targets` — всё PASS.
+- **RC:** `releases/1.6.0/zato-pereveli-studio_1.6.0_amd64.deb` (13.76 MiB,
+  sha256 `dec5591f…`). Установлен через `dpkg -i`, запущен под Xvfb: стартовый
+  экран и импорт главы 70 (85 страниц, статус «Страница: 1/85 · 800×862»,
+  FPS 62). Скриншоты — `artifacts/delivery/reports/smoke_*.png`.
+  AppImage не собран (нет `/dev/fuse`); Windows/macOS не собирались.
+- **Глава 70:** курируемый прогон 23/23 (fit 23/23, visual QA 0 damage),
+  `proba/final` обновлён ранее; комплект доставки — `artifacts/delivery/chapter70/`
+  (PDF, glossary.md, translation_audit.json, visual_qa_report.md, pages/MANIFEST.json,
+  FINAL_ACCEPTANCE.md). Живой авто-перевод Gemini 3/3 — `proba/report/auto_gemini/`.
+- **Чистка репо:** 5 старых AppImage (`releases/*/*.AppImage`, ~460 МБ) сняты с
+  учёта (`git rm --cached`), файлы остаются локально, `.gitignore` уже их покрывает.
+  Исторические blob'ы остаются в `.git` (переписывание истории запрещено).
+- Окружение: песочница пересоздаётся (apt-пакеты и `/tmp/target` теряются),
+  Rust toolchain в `/workspace/.toolchain` переживает. Перед сборкой ставить
+  `pkg-config cmake libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+  librsvg2-dev libssl-dev` и (для OCR) `tesseract-ocr-*`.
+- Delivery: `artifacts/delivery/` (application/, chapter70/, reports/, checksums/),
+  отчёт — `docs/release/FINAL_PRODUCT_REPORT.md`, заметки — `RELEASE_NOTES_1.6.0.md`.
