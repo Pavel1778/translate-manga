@@ -64,3 +64,22 @@ dark/spiky bubbles keep Chinese text (page 45, ch71); long Russian fails to fit 
 - **ready:** 70. **complete but needs review:** 71. **partial/half:** 69, 72–75.
 - **Fully translated complete collection: NOT achieved** — ~261 chapters remain; the system to
   do it is in place (discovery + orchestrator + cost model), but the bulk run is budget-gated.
+
+## UPDATE — full-queue batch running + recovery done (HEAD 25580e5)
+
+- **Recovered from BOTH parts (real, complete):** 69=89p, 72=92p, 73=83p, 74=89p, 75=85p —
+  each 100% bubbles translated, `untranslatedCjk=0` (layout), visual QA damage 0,
+  status `needs_manual_review`. (72 validated first: 51+42=92 pages, PDF 92.)
+- **Chapter 70** preserved `ready`. **Chapter 71** complete (both parts, 88p) +
+  `QA_REPORT.md` lists the 10 fit-missed replies for manual review. **ch1** done (82p).
+- **Full-queue batch is running** over all **268** available chapters (gaps 200/201/233
+  excluded), sequential with per-chapter checkpoint (`CHAPTER_STATUS.json`, `BATCH_QUEUE.log`),
+  both parts, resume, per-chapter timeout, quota→defer. It has NOT finished (hundreds of
+  chapters, hours); real counts at handoff: done = 1,69,70,71,72,73,74,75; 260 not yet processed.
+- **PRIORITY #1 caveat (honest):** "no residual Chinese" holds for cleaned light bubbles
+  (Chinese erased, Russian placed). It does **NOT** hold for **dark/textured/spiky bubbles**:
+  the cleaner refuses to repaint them to avoid damaging art, so Chinese remains there and the
+  chapter is `needs_manual_review` (e.g. chapter 71 page 45). These cannot be auto-fixed without
+  art damage; they are flagged, never silently passed as ready. A pixel-level CJK re-OCR of the
+  final pages is not yet wired into QA (only `untranslatedCjk` of items is reported) — recommended
+  next hardening step.
