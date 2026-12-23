@@ -37,3 +37,30 @@ models/
 # Local review artifacts (stitched PNG/PDF), not build inputs
 proba/_review/
 artifacts/delivery/release-1.6.1/*.AppImage
+
+# Large auto-generated chapter media (kept on disk, not in git) — see translate-all/README.md
+translate-all/Глава_71/pages/
+translate-all/Глава_71/original/
+translate-all/Глава_71/pdf/
+translate-all/Глава_71/*.pdf
+translate-all/Глава_71/*_длинный.png
+translate-all/Глава_72/pages/
+translate-all/Глава_72/original/
+translate-all/Глава_72/pdf/
+translate-all/Глава_72/*.pdf
+translate-all/Глава_72/*_длинный.png
+translate-all/Глава_73/pages/
+translate-all/Глава_73/original/
+translate-all/Глава_73/pdf/
+translate-all/Глава_73/*.pdf
+translate-all/Глава_73/*_длинный.png
+translate-all/Глава_74/pages/
+translate-all/Глава_74/original/
+translate-all/Глава_74/pdf/
+translate-all/Глава_74/*.pdf
+translate-all/Глава_74/*_длинный.png
+translate-all/Глава_75/pages/
+translate-all/Глава_75/original/
+translate-all/Глава_75/pdf/
+translate-all/Глава_75/*.pdf
+translate-all/Глава_75/*_длинный.png

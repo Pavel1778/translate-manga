@@ -11,7 +11,7 @@
     "w": 312.0,
     "h": 76.0,
     "text": "局辣\n答区区",
-    "translation": "Подумаешь, \nкакая мелочь",
+    "translation": "Подумаешь, \nмелочь какая",
     "kind": "Speech",
     "confidence": 39.72937,
     "crossPage": false,
@@ -30,7 +30,7 @@
     "w": 712.0,
     "h": 44.0,
     "text": "大生上",
-    "translation": "Дашэн шан",
+    "translation": "Дашэн, вперед",
     "kind": "Speech",
     "confidence": 85.52332,
     "crossPage": false,
@@ -49,7 +49,7 @@
     "w": 138.0,
     "h": 45.0,
     "text": "今天来，我有一件事\n要宣布。",
-    "translation": "Сегодня я пришел, чтобы \nобъявить об одном деле.",
+    "translation": "Сегодня я пришел, \nчтобы кое о чем объявить.",
     "kind": "Speech",
     "confidence": 93.502045,
     "crossPage": false,
@@ -68,7 +68,7 @@
     "w": 236.0,
     "h": 108.0,
     "text": "难不成真的是\n那件事",
-    "translation": "Неужели это \nи вправду то самое?",
+    "translation": "Неужели \nи правда то самое",
     "kind": "Speech",
     "confidence": 89.81514,
     "crossPage": true,
@@ -87,7 +87,7 @@
     "w": 326.0,
     "h": 45.0,
     "text": "别带着草叶子进屋，\n会被下人笑话的。",
-    "translation": "Не заходи в дом с травой на одежде, \nслуги ведь засмеют.",
+    "translation": "Не заходи в дом с травой на одежде, \nслуги засмеют.",
     "kind": "Speech",
     "confidence": 92.33501,
     "crossPage": false,
@@ -99,14 +99,14 @@
     "regionIds": [
       "bub-7"
     ],
-    "pageStart": 24,
-    "pageEnd": 24,
+    "pageStart": 22,
+    "pageEnd": 22,
     "x": 362.0,
-    "y": 11254.0,
+    "y": 11031.0,
     "w": 198.0,
     "h": 45.0,
     "text": "我先回去了。",
-    "translation": "Я пойду назад.",
+    "translation": "Я пойду, пожалуй.",
     "kind": "Speech",
     "confidence": 93.39148,
     "crossPage": false,
@@ -118,14 +118,14 @@
     "regionIds": [
       "bub-9"
     ],
-    "pageStart": 35,
-    "pageEnd": 35,
+    "pageStart": 32,
+    "pageEnd": 32,
     "x": 0.0,
-    "y": 16034.0,
+    "y": 15761.0,
     "w": 789.0,
     "h": 480.0,
     "text": "、坏若新是出炉了\n站\n后和大习\n吕二时于",
-    "translation": "Свежие сплетни только что появились",
+    "translation": "Свежие новости только что вышли",
     "kind": "Speech",
     "confidence": 34.033573,
     "crossPage": false,
@@ -137,14 +137,14 @@
     "regionIds": [
       "bub-10"
     ],
-    "pageStart": 36,
-    "pageEnd": 36,
+    "pageStart": 33,
+    "pageEnd": 33,
     "x": 53.0,
-    "y": 16624.0,
+    "y": 16351.0,
     "w": 389.0,
     "h": 46.0,
     "text": "哪里呀 今天他们忙着\n传三小姐的谣言呢",
-    "translation": "Да они сегодня все заняты тем, что распускают слухи о третьей мисс.",
+    "translation": "Да они сегодня все заняты распусканием слухов о третьей мисс",
     "kind": "Speech",
     "confidence": 86.64284,
     "crossPage": false,
@@ -156,14 +156,14 @@
     "regionIds": [
       "bub-11"
     ],
-    "pageStart": 37,
-    "pageEnd": 37,
+    "pageStart": 34,
+    "pageEnd": 34,
     "x": 30.0,
-    "y": 17321.0,
+    "y": 17048.0,
     "w": 609.0,
     "h": 165.0,
     "text": "广雪秋 攻",
-    "translation": "Гу Сюэцюй",
+    "translation": "Гуан Сюэцю атака",
     "kind": "Narration",
     "confidence": 56.779564,
     "crossPage": false,
@@ -175,14 +175,14 @@
     "regionIds": [
       "bub-12"
     ],
-    "pageStart": 39,
-    "pageEnd": 39,
+    "pageStart": 36,
+    "pageEnd": 36,
     "x": 185.0,
-    "y": 17819.0,
+    "y": 17546.0,
     "w": 498.0,
     "h": 73.0,
     "text": "三小姐什么时候和沐家三",
-    "translation": "Когда это третья мисс успела с третьим молодым господином из семьи Му",
+    "translation": "Когда это третья мисс с третьим молодым мастером семьи Му",
     "kind": "Speech",
     "confidence": 87.0428,
     "crossPage": false,
@@ -194,20 +194,18 @@
     "regionIds": [
       "bub-13"
     ],
-    "pageStart": 41,
-    "pageEnd": 41,
+    "pageStart": 38,
+    "pageEnd": 38,
     "x": 11.0,
-    "y": 18681.0,
+    "y": 18408.0,
     "w": 667.0,
     "h": 82.0,
     "text": "户对，他们两个不好权",
-    "translation": "они идеальная пара, и они не борются за власть",
+    "translation": "Они равны по статусу, этим двоим не интересна власть",
     "kind": "Speech",
     "confidence": 79.927734,
     "crossPage": false,
-    "qaFlags": [
-      "fragment"
-    ],
+    "qaFlags": [],
     "status": "translated"
   },
   {
@@ -215,14 +213,14 @@
     "regionIds": [
       "bub-14"
     ],
-    "pageStart": 42,
-    "pageEnd": 42,
+    "pageStart": 39,
+    "pageEnd": 39,
     "x": 78.0,
-    "y": 19357.0,
+    "y": 19084.0,
     "w": 515.0,
     "h": 163.0,
     "text": "长信息现在就开始接搂二\n抱抱 不像是小三",
-    "translation": "Они уже обнимаются и прижимаются друг к другу, совсем не похоже на разлучницу",
+    "translation": "Длинные сообщения, уже начинают обниматься и тискаться, совсем не похоже на разлучницу",
     "kind": "Narration",
     "confidence": 75.18146,
     "crossPage": false,
@@ -234,77 +232,412 @@
     "regionIds": [
       "bub-15"
     ],
-    "pageStart": 44,
-    "pageEnd": 45,
+    "pageStart": 41,
+    "pageEnd": 42,
     "x": 0.0,
-    "y": 20321.0,
+    "y": 20048.0,
     "w": 761.0,
     "h": 397.0,
     "text": "洲\n旺你懂什么，女人遇到\n心爱的男人就不管那一\n-再说，三小姐不是喜欢 -也\n那些西洋玩意，听说他一二",
-    "translation": "Чжоу Ван, что ты понимаешь? Когда женщина встречает любимого мужчину, ей уже всё равно... К тому же, разве третья мисс не увлекается этими диковинными западными вещицами? Говорят, он",
+    "translation": "Ван, что ты понимаешь? Когда женщина встречает любимого мужчину, ей уже всё равно на остальное... К тому же, разве третья мисс не увлекается всеми этими западными штучками? Говорят, что он...",
     "kind": "Speech",
     "confidence": 78.16133,
     "crossPage": true,
-    "qaFlags": [],
-    "status": "translated"
+    "qaFlags": [
+      "truncated"
+    ],
+    "status": "retried"
   },
   {
     "id": "bub-16",
     "regionIds": [
       "bub-16"
     ],
-    "pageStart": 46,
-    "pageEnd": 46,
+    "pageStart": 43,
+    "pageEnd": 43,
     "x": 45.0,
-    "y": 21331.0,
+    "y": 21058.0,
     "w": 752.0,
     "h": 243.0,
     "text": "听她们说的就跟真的\n理见一样现在夺全",
-    "translation": "Слушая их, можно подумать, что всё так и есть. Теперь же всё пропало, пойдем в особняк третьей мисс.",
+    "translation": "Слушая их, можно подумать, что всё это правда.",
     "kind": "Narration",
     "confidence": 67.53315,
     "crossPage": true,
     "qaFlags": [],
-    "status": "translated"
+    "status": "retried"
   },
   {
     "id": "bub-17",
     "regionIds": [
       "bub-17"
     ],
-    "pageStart": 48,
-    "pageEnd": 48,
+    "pageStart": 45,
+    "pageEnd": 45,
     "x": 167.0,
-    "y": 22089.0,
+    "y": 21816.0,
     "w": 15.0,
     "h": 21.0,
     "text": "走，一",
-    "translation": "Пойдёмте",
+    "translation": "Уходим, раз-",
     "kind": "Speech",
     "confidence": 92.25881,
     "crossPage": false,
     "qaFlags": [],
-    "status": "translated"
+    "status": "retried"
   },
   {
     "id": "bub-18",
     "regionIds": [
       "bub-18"
     ],
-    "pageStart": 48,
-    "pageEnd": 48,
+    "pageStart": 45,
+    "pageEnd": 45,
     "x": 295.0,
-    "y": 22207.0,
+    "y": 21934.0,
     "w": 252.0,
     "h": 44.0,
     "text": "去三小姐的别苑。",
-    "translation": "в поместье третьей мисс.",
+    "translation": "В гостевой дом третьей мисс.",
     "kind": "Speech",
     "confidence": 86.93747,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-19",
+    "regionIds": [
+      "bub-19"
+    ],
+    "pageStart": 47,
+    "pageEnd": 47,
+    "x": 45.0,
+    "y": 23006.0,
+    "w": 752.0,
+    "h": 243.0,
+    "text": "听她们说的就跟真的\n理见一样现在夺全",
+    "translation": "Слушая их, можно подумать, что всё это чистая правда. И вот теперь...",
+    "kind": "Narration",
+    "confidence": 67.53315,
+    "crossPage": true,
+    "qaFlags": [
+      "truncated"
+    ],
+    "status": "retried"
+  },
+  {
+    "id": "bub-20",
+    "regionIds": [
+      "bub-20"
+    ],
+    "pageStart": 49,
+    "pageEnd": 49,
+    "x": 167.0,
+    "y": 23764.0,
+    "w": 15.0,
+    "h": 21.0,
+    "text": "走，一",
+    "translation": "Уходим, раз-",
+    "kind": "Speech",
+    "confidence": 92.25881,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "retried"
+  },
+  {
+    "id": "bub-21",
+    "regionIds": [
+      "bub-21"
+    ],
+    "pageStart": 49,
+    "pageEnd": 49,
+    "x": 295.0,
+    "y": 23882.0,
+    "w": 252.0,
+    "h": 44.0,
+    "text": "去三小姐的别苑。",
+    "translation": "Направляемся в отдельную усадьбу третьей мисс.",
+    "kind": "Speech",
+    "confidence": 86.93747,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-22",
+    "regionIds": [
+      "bub-22"
+    ],
+    "pageStart": 58,
+    "pageEnd": 58,
+    "x": 349.0,
+    "y": 28205.0,
+    "w": 388.0,
+    "h": 45.0,
+    "text": "四姨太的人又来找咱们\n这要葡萄派。真当我们",
+    "translation": "Люди четвертой госпожи снова пришли к нам и требуют виноградный пирог. Они думают, мы",
+    "kind": "Narration",
+    "confidence": 88.01381,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-23",
+    "regionIds": [
+      "bub-23"
+    ],
+    "pageStart": 59,
+    "pageEnd": 59,
+    "x": 94.0,
+    "y": 28628.0,
+    "w": 275.0,
+    "h": 45.0,
+    "text": "孕妇最大，让人\n拿给她就是了。",
+    "translation": "беременным всё можно? Просто отдайте им то, что просят.",
+    "kind": "Speech",
+    "confidence": 93.53317,
     "crossPage": false,
     "qaFlags": [
       "fragment"
     ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-24",
+    "regionIds": [
+      "bub-24"
+    ],
+    "pageStart": 60,
+    "pageEnd": 60,
+    "x": 389.0,
+    "y": 28924.0,
+    "w": 44.0,
+    "h": 18.0,
+    "text": "一",
+    "translation": "И",
+    "kind": "Speech",
+    "confidence": 57.859554,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-25",
+    "regionIds": [
+      "bub-25"
+    ],
+    "pageStart": 62,
+    "pageEnd": 62,
+    "x": 77.0,
+    "y": 30440.0,
+    "w": 675.0,
+    "h": 76.0,
+    "text": "用而肌再带上一些给三小姐",
+    "translation": "прихватите еще немного для третьей мисс.",
+    "kind": "Narration",
+    "confidence": 76.695496,
+    "crossPage": false,
+    "qaFlags": [
+      "fragment"
+    ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-27",
+    "regionIds": [
+      "bub-27"
+    ],
+    "pageStart": 64,
+    "pageEnd": 64,
+    "x": 25.0,
+    "y": 30885.0,
+    "w": 267.0,
+    "h": 58.0,
+    "text": "三小姐别院",
+    "translation": "Усадьба третьей мисс",
+    "kind": "Speech",
+    "confidence": 93.449135,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-28",
+    "regionIds": [
+      "bub-28"
+    ],
+    "pageStart": 65,
+    "pageEnd": 65,
+    "x": 341.0,
+    "y": 31295.0,
+    "w": 17.0,
+    "h": 19.0,
+    "text": "而一一一一",
+    "translation": "Но... один за другим...",
+    "kind": "Speech",
+    "confidence": 28.994425,
+    "crossPage": false,
+    "qaFlags": [
+      "truncated"
+    ],
+    "status": "retried"
+  },
+  {
+    "id": "bub-29",
+    "regionIds": [
+      "bub-29"
+    ],
+    "pageStart": 68,
+    "pageEnd": 68,
+    "x": 65.0,
+    "y": 33035.0,
+    "w": 350.0,
+    "h": 101.0,
+    "text": "E。沐锦柔也在",
+    "translation": "Э... Му Цзиньроу тоже здесь.",
+    "kind": "Narration",
+    "confidence": 76.926254,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-30",
+    "regionIds": [
+      "bub-30"
+    ],
+    "pageStart": 70,
+    "pageEnd": 70,
+    "x": 180.0,
+    "y": 33378.0,
+    "w": 351.0,
+    "h": 45.0,
+    "text": "小姐，里面好像还有\n老夫人的声音，广一",
+    "translation": "Госпожа, внутри, кажется, еще и голос старой госпожи, Гуан И...",
+    "kind": "Speech",
+    "confidence": 90.5854,
+    "crossPage": false,
+    "qaFlags": [
+      "truncated"
+    ],
+    "status": "retried"
+  },
+  {
+    "id": "bub-31",
+    "regionIds": [
+      "bub-31"
+    ],
+    "pageStart": 72,
+    "pageEnd": 72,
+    "x": 452.0,
+    "y": 34226.0,
+    "w": 235.0,
+    "h": 45.0,
+    "text": "我们是不是来\n晚了",
+    "translation": "Мы случайно не опоздали?",
+    "kind": "Narration",
+    "confidence": 84.16273,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-32",
+    "regionIds": [
+      "bub-32"
+    ],
+    "pageStart": 72,
+    "pageEnd": 72,
+    "x": 24.0,
+    "y": 34433.0,
+    "w": 326.0,
+    "h": 46.0,
+    "text": "兵来将挡水来土掩，\n先进去再说。",
+    "translation": "Придет беда — откроем ворота, сначала войдем, а там посмотрим.",
+    "kind": "Speech",
+    "confidence": 86.81876,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-33",
+    "regionIds": [
+      "bub-33"
+    ],
+    "pageStart": 75,
+    "pageEnd": 75,
+    "x": 346.0,
+    "y": 35956.0,
+    "w": 213.0,
+    "h": 46.0,
+    "text": "给奶奶问安。",
+    "translation": "Приветствую бабушку.",
+    "kind": "Speech",
+    "confidence": 94.96794,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-34",
+    "regionIds": [
+      "bub-34"
+    ],
+    "pageStart": 80,
+    "pageEnd": 80,
+    "x": 317.0,
+    "y": 38569.0,
+    "w": 16.0,
+    "h": 13.0,
+    "text": "国",
+    "translation": "На",
+    "kind": "Speech",
+    "confidence": 83.576065,
+    "crossPage": false,
+    "qaFlags": [],
+    "status": "translated"
+  },
+  {
+    "id": "bub-35",
+    "regionIds": [
+      "bub-35"
+    ],
+    "pageStart": 82,
+    "pageEnd": 82,
+    "x": 375.0,
+    "y": 39151.0,
+    "w": 14.0,
+    "h": 17.0,
+    "text": "人",
+    "translation": "род",
+    "kind": "Speech",
+    "confidence": 66.08601,
+    "crossPage": false,
+    "qaFlags": [
+      "fragment"
+    ],
+    "status": "translated"
+  },
+  {
+    "id": "bub-36",
+    "regionIds": [
+      "bub-36"
+    ],
+    "pageStart": 87,
+    "pageEnd": 87,
+    "x": 358.0,
+    "y": 41526.0,
+    "w": 291.0,
+    "h": 45.0,
+    "text": "看沐锦柔的样子，\n那谣言定有蹊跷。",
+    "translation": "Судя по виду Му Цзиньжоу, в этих слухах определенно есть какой-то подвох.",
+    "kind": "Speech",
+    "confidence": 84.19633,
+    "crossPage": false,
+    "qaFlags": [],
     "status": "translated"
   }
 ]

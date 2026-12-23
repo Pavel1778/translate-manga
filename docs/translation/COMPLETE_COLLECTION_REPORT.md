@@ -1,83 +1,66 @@
-# Complete collection report — Manga acquisition & translation
+# Complete collection report — acquisition & translation (corrected)
 
 Branch `release/v1.6.1-quality-closure`. Date 2026-12-23. Nothing pushed/published.
 
-## 1. Source and parser used
-- **Source:** twmanga.com — manga **少帥每天都在吃醋 — 變月文化 — 包子漫畫**,
-  slug `shaoshuaimeitianduzaichicu-bianyuewenhua` (verified live, HTTP 200).
-- **Parser:** the project's existing Rust parser — CLI `tmanga` (`src-tauri/src/bin/tmanga.rs`,
-  `src-tauri/src/parser/*`). Built it (`cargo build --bin tmanga`), ran
-  `tmanga parse --url ".../0_72.html" --headless`. It saved pages via reqwest with
-  Referer/cookies, atomic write, resume, retries. **No new parser was written.**
+## 1. Source & parser
+- twmanga.com, **少帥每天都在吃醋 — 變月文化 — 包子漫畫**, slug
+  `shaoshuaimeitianduzaichicu-bianyuewenhua`.
+- Existing Rust parser (`tmanga`, `src-tauri/src/parser/*`) — built and used; no new parser.
+- Two modes: `--url` (direct, works) and `--slug … --chapters` (DOM discovery **broken live** —
+  AMP page). Reliable discovery added: `scripts/dev-env/discover_twmanga.py` (title-validated scan).
 
-## 2. Full chapter list (discovered)
-- The manga page is a Nuxt app; static HTML exposes only the latest chapter
-  (`0_372.html`). The parser's `discover` selector returns "выбранные главы не найдены"
-  on the live site → **discovery is broken live** (documented selector drift).
-- Numbering confirmed by live titles: `0_70.html`→第69話, `0_71.html`→第70話,
-  `0_72.html`→第71話, latest `0_372.html` → **~371 chapters**, formula `chapter N → 0_{N+1}.html`.
-- Machine index of all 371 entries: `translate-all/CHAPTER_INDEX.json`.
+## 2. Real chapter list (discovery)
+- **268 available chapters: 1–271, gaps 200/201/233**; 272+ = 404. `DISCOVERED_CHAPTERS.json`.
+- **Each chapter is 2 parts**: `0_{N+1}.html` (1/2) + `0_{N+1}_2.html` (2/2).
 
-## 3. How many chapters acquired
-- **Chapter 71** acquired from the live source this pass: 47/50 pages by the parser; the
-  other **3 are genuine tiny blank webp strips** (800×155/68/50, 502/388/364 B) that the
-  parser's min-size filter dropped — restored to keep the full 50-page sequence.
-- Chapters 69 and 70 were already in the repo (69 = rendered result only, no originals;
-  70 = originals under `proba/original/Глава_70`).
-- Result: **3 chapters available (69, 70, 71)**; the other ~368 are listed but
-  **not fetched** (see §4).
+## 3. What was acquired / translated
+| Глава | Страниц | Части | Перевод | QA | Статус |
+|---|---|---|---|---|---|
+| 69 | 82 (old) | orig 1/2 only (48) | auto 24/28 | needs_manual_review | partial |
+| 70 | 85 | both (repo) | curated 23/23 | ready | **ready** |
+| **71** | **88** | **both** | **auto 33/33** | needs_manual_review | complete-auto |
+| 72 | 50 | 1/2 | auto 27/27 | incomplete | half |
+| 73 | 49 | 1/2 | auto 25/25 | incomplete | half |
+| 74 | 50 | 1/2 | auto 19/19 | incomplete | half |
+| 75 | 48 | 1/2 | auto 17/17 | incomplete | half |
 
-## 4. Chapters not available / not fetched (why)
-- Chapters **72–371**: available at the source but **not fetched this pass**. Reason:
-  volume + translation cost (hundreds of chapters × thousands of pages, OCR + paid LLM
-  calls) and broken discovery (must crawl direct URLs). This is a bounded batch to run
-  with owner budget approval — not fabricated.
-- Chapter **69**: **originals are not in the repository** (only the automatic 24/28 render
-  in `proba/independent`), so it cannot be re-curated without re-downloading its source.
+- Processed: **7 chapters**; remaining **261** marked `available_not_fetched`.
+- Chapters 72–75 are **part 1/2 only** → not counted as complete.
 
-## 5. Pages per chapter
-| Глава | Страниц | Оригиналы | Перевод | PDF |
-|---|---|---|---|---|
-| 69 | 82 | нет | авто 24/28 | `translate-all/Глава_69/Глава_69.pdf` |
-| 70 | 85 | да (85) | курируемый 23/23 | `translate-all/Глава_70/Глава_70.pdf` |
-| 71 | 50 | да (50, парсер) | авто 16/16 | `translate-all/Глава_71/Глава_71.pdf` |
+## 4. Pages / OCR / translation stats
+- 71 (both parts): OCR 119 raw → 41 kept → 33 bubbles (4 cross-page); 33/33 translated;
+  fit 23/33 (10 misses); cleaned 29/33; visual QA 88 pages, 0 damage, 0 erased ink.
+- 72–75 (part 1): 19–27 bubbles each, 100% translated, visual QA 0 damage; 2–9 fit misses each.
+- 0 API errors across the pilot. Provider: Gemini `gemini-flash-lite-latest` (free tier).
 
-## 6. OCR / translation stats
-- **Глава 71** (`report.json`): OCR 62 raw → 22 kept → 16 bubbles (3 cross-page);
-  translated 16/16 (Gemini flash-lite); text fit 14/16 (2 fits=false: `too_tall`,
-  `word_too_wide`); cleaned 12/16; **visual QA 50 pages, 0 damage, 0 erased ink outside**;
-  `inkOutsideItems=1`.
-- **Глава 70** (curated): 23/23, fit 23/23, 0 missing glyphs, 0 damage.
-- **Глава 69** (auto): 24/28, 4 restored (OCR ceiling).
+## 5. Visual QA
+Automated `visualqa`: 0 damage pages in all processed chapters. Real defects (recorded, not hidden):
+dark/spiky bubbles keep Chinese text (page 45, ch71); long Russian fails to fit small bubbles
+(`fits=false`, not overflow); OCR rejects small/textured regions.
 
-## 7. Visual QA
-- Automated (`visualqa`): ch71 0 damage pages; ch70 0 damage; ch69 earlier 0 damage.
-- Manual inspection this pass: ch71 page 45 — a **dark spiky bubble kept its Chinese
-  text** (cleaner cannot safely repaint dark/textured bubbles). This is a real defect of
-  automatic mode, recorded, not hidden.
+## 6. Artifacts
+- `translate-all/CHAPTER_INDEX.json` (268 real entries), `DISCOVERED_CHAPTERS.json`,
+  `GLOSSARY.md`, `SHA256SUMS.txt`, `README.md`.
+- `translate-all/Глава_{69,70,71,72,73,74,75}/` (original/, pages/, PDF, long PNG, JSON, QA).
+- Reports: `docs/translation/{PARSER_CAPABILITY_AUDIT,PARSER_DISCOVERY_FIX_REPORT,
+  QUALITY_RECOVERY_REPORT,BATCH_PILOT_REPORT,BATCH_EXECUTION_PLAN}.md`.
 
-## 8. Artifacts (paths)
-- `translate-all/CHAPTER_INDEX.json`, `GLOSSARY.md`, `SHA256SUMS.txt`, `README.md`.
-- `translate-all/Глава_71/{original/, pages/, Глава_71.pdf, Глава_71_длинный.png, ocr.json,
-  translations.json, report.json, visual_qa.json, dialogue_units.json, QA_REPORT.md, README.md}`.
-- `docs/translation/PARSER_CAPABILITY_AUDIT.md`.
+## 7. Checksums
+`translate-all/SHA256SUMS.txt` (PDF + long PNG for existing chapters).
 
-## 9. Checksums
-- `translate-all/SHA256SUMS.txt` (PDF + long PNG for 69/70/71).
-- Per-page originals SHA256: `translate-all/Глава_71/original/manifest.json`.
+## 8. Cost / scale (measured on pilot)
+- ~42 API calls for 5 chapters (~50–60k tokens). Complete chapter ≈ 13 calls.
+- Remaining 261 chapters (complete): ≈ **3.5k calls**, ≈ **5M tokens**, ≈ **20h local render**.
+- $0 within Gemini free tier (no paid tier/fallback). Bulk run **not started** — needs owner budget.
 
-## 10. Remaining problems (honest)
-- Dark/textured bubbles not translated in automatic mode (ch71 p.45) — needs curated
-  manifest or manual review.
-- 2 ch71 replies not fitted (too_tall / word_too_wide) — flagged, not overlaid.
-- 40 ch71 OCR regions rejected by the fragment filter — possible missed dialogue.
-- Parser **discovery selector is broken on the live site**; acquisition works only via
-  direct chapter URLs (per-chapter). A discovery fix is needed for `--chapters all`.
-- ~368 chapters remain unfetched (volume/cost); chapter 69 lacks originals for re-curation.
-- No curated re-run of ch69's 4 problem regions was done this pass (no originals).
+## 9. Remaining problems (honest)
+- Rust DOM discovery unpatched (scan script is the working path).
+- Orchestrator fetches **one part**; must fetch both parts and concat (top follow-up).
+- Automatic quality is a draft (fit misses, dark bubbles). Chapter-70 quality needs curated manifests.
+- Chapter 69 full originals (part 2) not fetched; old render preserved.
+- 261 chapters not processed.
 
-## Summary of readiness
-- **Fully ready:** chapter 70 (curated, QA pass).
-- **Draft / needs review:** chapter 69 (auto 24/28, no originals), chapter 71
-  (auto 16/16, dark bubbles + 2 fit misses).
-- **Not fetched:** chapters 72–371 (available at source; batch pending budget).
+## Readiness
+- **ready:** 70. **complete but needs review:** 71. **partial/half:** 69, 72–75.
+- **Fully translated complete collection: NOT achieved** — ~261 chapters remain; the system to
+  do it is in place (discovery + orchestrator + cost model), but the bulk run is budget-gated.
