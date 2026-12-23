@@ -49,6 +49,7 @@ import WindowViewer, { readViewParams, VIEWER_READY_EVENT } from "./components/W
 import WindowsPanel from "./components/editor/WindowsPanel";
 import RecoveryModal from "./components/RecoveryModal";
 import ParserDialog from "./components/ParserDialog";
+import ChapterAnalysisDialog from "./components/ChapterAnalysisDialog";
 import MenuBar, { type MenuDefinition, type MenuItem } from "./components/editor/MenuBar";
 import LayersPanel from "./components/editor/LayersPanel";
 import HistoryPanel from "./components/editor/HistoryPanel";
@@ -507,6 +508,7 @@ function EditorApp() {
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [parserOpen, setParserOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [mode, setMode] = useState<InteractionMode>("idle");
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -5304,6 +5306,7 @@ function EditorApp() {
         }),
         menuEntry("Запустить pipeline…", () => void runPipelineJob()),
         menuEntry("Скачать главу…", () => setParserOpen(true)),
+        menuEntry("Анализ главы…", () => setAnalysisOpen(true)),
         separator,
         menuEntry("Настройки ИИ…", () => setSettingsOpen(true)),
         menuEntry("Горячие клавиши", () => setHotkeysOpen(true), { shortcut: "F1" }),
@@ -6579,6 +6582,7 @@ function EditorApp() {
           onClose={() => setExportResult(null)}
         />
       )}
+      {analysisOpen && <ChapterAnalysisDialog onClose={() => setAnalysisOpen(false)} />}
       {parserOpen && (
         <ParserDialog
           onClose={() => setParserOpen(false)}

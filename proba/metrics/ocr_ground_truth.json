@@ -1,0 +1,122 @@
+{
+  "blockLevel": {
+    "cer": 0.009615384615384616,
+    "regions": 8,
+    "rows": [
+      {
+        "cer": 0.0,
+        "confidence": 96.34268951416016,
+        "recognized": "HELLO FRIEND",
+        "text": "HELLO FRIEND"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 96.19900512695312,
+        "recognized": "SEE YOU SOON",
+        "text": "SEE YOU SOON"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 96.4225082397461,
+        "recognized": "WHERE ARE YOU GOING",
+        "text": "WHERE ARE YOU GOING"
+      },
+      {
+        "cer": 0.07692307692307693,
+        "confidence": 92.50167083740234,
+        "recognized": "T WILL WAIT HERE",
+        "text": "I WILL WAIT HERE"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 96.41014862060547,
+        "recognized": "THANK YOU",
+        "text": "THANK YOU"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 96.13215637207031,
+        "recognized": "THE TRAIN LEAVES AT SIX",
+        "text": "THE TRAIN LEAVES AT SIX"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 96.0158462524414,
+        "recognized": "DO NOT FORGET THE LETTER",
+        "text": "DO NOT FORGET THE LETTER"
+      },
+      {
+        "cer": 0.0,
+        "confidence": 94.56084442138672,
+        "recognized": "YES I PROMISE",
+        "text": "YES I PROMISE"
+      }
+    ]
+  },
+  "cer": 0.7571969696969697,
+  "engine": "tesseract",
+  "f1": 0.4615384615384615,
+  "groundTruthRegions": 8,
+  "language": "eng",
+  "matchedRegions": 3,
+  "meanConfidence": 95.09832763671875,
+  "page": {
+    "height": 1400,
+    "width": 900
+  },
+  "precision": 0.6,
+  "predictedRegions": 5,
+  "recall": 0.375,
+  "regions": [
+    {
+      "cer": 0.9090909090909091,
+      "confidence": 96.097900390625,
+      "iou": 0.20122389495372772,
+      "matched": true,
+      "recognized": "HELLO FRIEND SEE YOU SOON",
+      "text": "HELLO FRIEND"
+    },
+    {
+      "iou": 0.0,
+      "matched": false,
+      "text": "SEE YOU SOON"
+    },
+    {
+      "cer": 0.8125,
+      "confidence": 92.43745422363281,
+      "iou": 0.2011885792016983,
+      "matched": true,
+      "recognized": "WHERE ARE YOU GOING\nI WILL WAIT HERE",
+      "text": "WHERE ARE YOU GOING"
+    },
+    {
+      "iou": 0.0,
+      "matched": false,
+      "text": "I WILL WAIT HERE"
+    },
+    {
+      "iou": 0.0,
+      "matched": false,
+      "text": "THANK YOU"
+    },
+    {
+      "iou": 0.0,
+      "matched": false,
+      "text": "THE TRAIN LEAVES AT SIX"
+    },
+    {
+      "cer": 0.55,
+      "confidence": 93.85054016113281,
+      "iou": 0.15562841296195984,
+      "matched": true,
+      "recognized": "DO NOT FORGET THE LETTER\nYES I PROMISE",
+      "text": "DO NOT FORGET THE LETTER"
+    },
+    {
+      "iou": 0.0,
+      "matched": false,
+      "text": "YES I PROMISE"
+    }
+  ],
+  "wer": 0.0
+}
