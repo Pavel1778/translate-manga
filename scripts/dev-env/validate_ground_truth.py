@@ -63,6 +63,16 @@ def validate_page(path, data):
     width, height = data["image_width"], data["image_height"]
     if data["reading_direction"] not in ("ltr", "rtl"):
         errors.append(f"{name}: reading_direction must be ltr or rtl")
+    scope = data.get("annotation_scope", "bubble_and_text")
+    if scope not in ("bubble_and_text", "text_only"):
+        errors.append(f"{name}: annotation_scope must be bubble_and_text or text_only")
+    if scope == "text_only":
+        for bubble in data["bubbles"]:
+            if bubble.get("bubble_bbox_confirmed") is not False:
+                errors.append(
+                    f"{name}/{bubble.get('id','?')}: text_only annotations must set "
+                    'bubble_bbox_confirmed=false (the bubble contour was not drawn)'
+                )
 
     seen = set()
     for bubble in data["bubbles"]:
