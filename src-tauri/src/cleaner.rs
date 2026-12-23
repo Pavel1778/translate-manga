@@ -317,6 +317,99 @@ fn text_mask(image: &RgbImage, sensitivity: f32, dilate: u32) -> Vec<u8> {
     dilated
 }
 
+/// Restore dark ink connected to the border of `rect` (bubble outline, artwork)
+/// that a cleaning pass may have erased. A tight OCR box can include the outline;
+/// glyphs are interior components, so only long/thin or large border-connected
+/// components are restored. Returns the number of restored pixels.
+pub fn protect_border_ink(
+    clean: &mut RgbImage,
+    original: &RgbImage,
+    rect: (i32, i32, u32, u32),
+) -> usize {
+    let (ax, ay, aw, ah) = rect;
+    let x0 = ax.max(0);
+    let y0 = ay.max(0);
+    let x1 = (ax + aw as i32).min(original.width() as i32);
+    let y1 = (ay + ah as i32).min(original.height() as i32);
+    let w = (x1 - x0).max(0) as usize;
+    let h = (y1 - y0).max(0) as usize;
+    if w == 0 || h == 0 {
+        return 0;
+    }
+    let luma = |pixel: &image::Rgb<u8>| {
+        0.299 * pixel[0] as f32 + 0.587 * pixel[1] as f32 + 0.114 * pixel[2] as f32
+    };
+    let mut dark = vec![false; w * h];
+    for yy in 0..h {
+        for xx in 0..w {
+            let pixel = original.get_pixel((x0 + xx as i32) as u32, (y0 + yy as i32) as u32);
+            dark[yy * w + xx] = luma(pixel) < 110.0;
+        }
+    }
+    let mut seen = vec![false; w * h];
+    let mut restored = 0usize;
+    let mut stack: Vec<usize> = Vec::new();
+    for start in 0..w * h {
+        if !dark[start] || seen[start] {
+            continue;
+        }
+        let mut component = Vec::new();
+        let mut touches_border = false;
+        let mut min_x = w;
+        let mut max_x = 0usize;
+        let mut min_y = h;
+        let mut max_y = 0usize;
+        seen[start] = true;
+        stack.push(start);
+        while let Some(index) = stack.pop() {
+            component.push(index);
+            let cx = index % w;
+            let cy = index / w;
+            min_x = min_x.min(cx);
+            max_x = max_x.max(cx);
+            min_y = min_y.min(cy);
+            max_y = max_y.max(cy);
+            if cx == 0 || cy == 0 || cx == w - 1 || cy == h - 1 {
+                touches_border = true;
+            }
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    if dx == 0 && dy == 0 {
+                        continue;
+                    }
+                    let nx = cx as i32 + dx;
+                    let ny = cy as i32 + dy;
+                    if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                        continue;
+                    }
+                    let next = ny as usize * w + nx as usize;
+                    if dark[next] && !seen[next] {
+                        seen[next] = true;
+                        stack.push(next);
+                    }
+                }
+            }
+        }
+        if touches_border {
+            let span = (max_x - min_x + 1).max(max_y - min_y + 1);
+            let bbox = ((max_x - min_x + 1) * (max_y - min_y + 1)) as f32;
+            let fill = component.len() as f32 / bbox.max(1.0);
+            let long_thin = span as f32 >= 0.55 * w.min(h) as f32 && fill < 0.6;
+            let large = component.len() as f32 >= 0.15 * (w * h) as f32;
+            if long_thin || large {
+                for index in component {
+                    let cx = (index % w) as i32 + x0;
+                    let cy = (index / w) as i32 + y0;
+                    let pixel = *original.get_pixel(cx as u32, cy as u32);
+                    clean.put_pixel(cx as u32, cy as u32, pixel);
+                    restored += 1;
+                }
+            }
+        }
+    }
+    restored
+}
+
 /// Flat bubble interiors look worse after diffusion inpainting (a grey haze
 /// remains). When the unmasked border is bright and uniform the masked pixels
 /// are painted with that colour instead, which is what a white bubble needs.
@@ -459,6 +552,192 @@ fn local_background_fill(image: &mut RgbImage, mask: &[u8], radius: i32, fallbac
 /// their local colour; busy backgrounds fall back to diffusion inpainting of
 /// the masked strokes only. Boxes that are mostly "text" are rejected instead
 /// of blurring a character's clothing.
+/// Number of glyph-like dark pixels in a box. Long/thin components (bubble
+/// outline, panel rules) are excluded, so this measures remaining text.
+pub fn text_pixel_count(image: &RgbImage, x: i32, y: i32, width: u32, height: u32) -> u32 {
+    let Some((x0, y0, w, h)) = clamp_rect(image.width(), image.height(), x, y, width, height)
+    else {
+        return 0;
+    };
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let width = w as usize;
+    let height = h as usize;
+    let count = width * height;
+    let raw = before.as_raw();
+    let mut dark = vec![false; count];
+    for index in 0..count {
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f32
+            + 0.587 * raw[offset + 1] as f32
+            + 0.114 * raw[offset + 2] as f32;
+        dark[index] = luma < 150.0;
+    }
+    let mut visited = vec![false; count];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut cells: Vec<usize> = Vec::new();
+    let mut text_pixels = 0u32;
+    for start in 0..count {
+        if !dark[start] || visited[start] {
+            continue;
+        }
+        stack.clear();
+        cells.clear();
+        stack.push(start);
+        visited[start] = true;
+        let (mut x0b, mut y0b, mut x1b, mut y1b) = (width, height, 0usize, 0usize);
+        while let Some(index) = stack.pop() {
+            cells.push(index);
+            let px = index % width;
+            let py = index / width;
+            x0b = x0b.min(px);
+            x1b = x1b.max(px);
+            y0b = y0b.min(py);
+            y1b = y1b.max(py);
+            if px > 0 {
+                let other = index - 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if px + 1 < width {
+                let other = index + 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if py > 0 {
+                let other = index - width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if py + 1 < height {
+                let other = index + width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+        }
+        let bw = x1b - x0b + 1;
+        let bh = y1b - y0b + 1;
+        if cells.len() < count / 5
+            && bw as f32 <= width as f32 * 0.55
+            && bh as f32 <= height as f32 * 0.55
+        {
+            text_pixels += cells.len() as u32;
+        }
+    }
+    text_pixels
+}
+
+/// Red-on-dark preview of the text mask the cleaner would use. Intended for QA.
+pub fn text_mask_preview(
+    image: &RgbImage,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) -> Option<RgbImage> {
+    let (x0, y0, w, h) = clamp_rect(image.width(), image.height(), x, y, width, height)?;
+    if w < 3 || h < 3 {
+        return None;
+    }
+    let before = crop_clamped(image, x0 as i32, y0 as i32, w, h);
+    let mask = text_mask(&before, 20.0, 2);
+    Some(RgbImage::from_fn(w, h, |px, py| {
+        let index = (py * w + px) as usize;
+        if mask.get(index).copied().unwrap_or(0) != 0 {
+            Rgb([255, 40, 40])
+        } else {
+            Rgb([30, 30, 30])
+        }
+    }))
+}
+
+/// Restores long/thin dark structures (bubble outlines, panel rules) that the
+/// mask may have swallowed. Text strokes are short components and stay erased.
+fn restore_long_dark_components(original: &RgbImage, filled: &mut RgbImage, mask: &[u8]) {
+    let width = original.width() as usize;
+    let height = original.height() as usize;
+    let count = width * height;
+    let raw = original.as_raw();
+    let mut dark = vec![false; count];
+    for index in 0..count {
+        let offset = index * 3;
+        let luma = 0.299 * raw[offset] as f32
+            + 0.587 * raw[offset + 1] as f32
+            + 0.114 * raw[offset + 2] as f32;
+        dark[index] = luma < 150.0;
+    }
+    let mut visited = vec![false; count];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut cells: Vec<usize> = Vec::new();
+    for start in 0..count {
+        if !dark[start] || visited[start] {
+            continue;
+        }
+        stack.clear();
+        cells.clear();
+        stack.push(start);
+        visited[start] = true;
+        let (mut x0, mut y0, mut x1, mut y1) = (width, height, 0usize, 0usize);
+        while let Some(index) = stack.pop() {
+            cells.push(index);
+            let x = index % width;
+            let y = index / width;
+            x0 = x0.min(x);
+            x1 = x1.max(x);
+            y0 = y0.min(y);
+            y1 = y1.max(y);
+            if x > 0 {
+                let other = index - 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if x + 1 < width {
+                let other = index + 1;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if y > 0 {
+                let other = index - width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+            if y + 1 < height {
+                let other = index + width;
+                if dark[other] && !visited[other] {
+                    visited[other] = true;
+                    stack.push(other);
+                }
+            }
+        }
+        let bw = x1 - x0 + 1;
+        let bh = y1 - y0 + 1;
+        if bw as f32 > width as f32 * 0.55 || bh as f32 > height as f32 * 0.55 {
+            for &index in &cells {
+                if mask.get(index).copied().unwrap_or(0) == 0 {
+                    continue;
+                }
+                let offset = index * 3;
+                filled.as_mut()[offset] = raw[offset];
+                filled.as_mut()[offset + 1] = raw[offset + 1];
+                filled.as_mut()[offset + 2] = raw[offset + 2];
+            }
+        }
+    }
+}
+
 pub fn erase_text_region(
     image: &mut RgbImage,
     x: i32,
@@ -638,6 +917,7 @@ pub fn erase_text_region(
         flatten_uniform_background(&mut patch, &mask);
         patch
     };
+    restore_long_dark_components(&before, &mut filled, &mask);
     // Keep the untouched border identical: only the masked interior is
     // replaced, so no rectangular seam or tint shift appears.
     for index in 0..count {
@@ -1535,5 +1815,88 @@ mod extra_tests {
         assert!(centre[2] > 150, "centre should come from the blue source");
         assert!(centre[0] < 80);
         assert_eq!(image.get_pixel(10, 10)[2], centre[2]);
+    }
+    #[test]
+    fn protect_border_ink_restores_the_outline_and_cleans_glyphs() {
+        let (w, h) = (120u32, 80u32);
+        let mut original = RgbImage::from_pixel(w, h, Rgb([245, 245, 245]));
+        // U-shaped outline touching the top border: (20,0) -> (60,40) -> (100,0).
+        for step in 0..=40u32 {
+            let (x, y) = (20 + step, step);
+            for d in 0..3 {
+                if y + d < h {
+                    original.put_pixel(x, y + d, Rgb([0, 0, 0]));
+                }
+            }
+            let (x, y) = (60 + step, 40 - step);
+            for d in 0..3 {
+                if y + d < h {
+                    original.put_pixel(x, y + d, Rgb([0, 0, 0]));
+                }
+            }
+        }
+        // Interior glyph block, away from the border.
+        for y in 55..65 {
+            for x in 50..60 {
+                original.put_pixel(x, y, Rgb([0, 0, 0]));
+            }
+        }
+        let mut clean = original.clone();
+        assert!(erase_text_region(&mut clean, 0, 0, w, h, "telea").is_some());
+        // Make the erasure deterministic: the outline and the glyph are white.
+        for y in 0..45 {
+            for x in 20..103 {
+                clean.put_pixel(x, y, Rgb([245, 245, 245]));
+            }
+        }
+        for y in 55..65 {
+            for x in 50..60 {
+                clean.put_pixel(x, y, Rgb([245, 245, 245]));
+            }
+        }
+        let restored = protect_border_ink(&mut clean, &original, (0, 0, w, h));
+        assert!(restored > 0, "outline must be restored");
+        assert!(clean.get_pixel(60, 40)[0] < 110, "outline pixel restored");
+        assert!(clean.get_pixel(55, 60)[0] > 200, "glyph stays cleaned");
+    }
+
+    #[test]
+    fn protect_border_ink_does_not_restore_a_small_glyph_on_the_border() {
+        let (w, h) = (60u32, 60u32);
+        let mut original = RgbImage::from_pixel(w, h, Rgb([245, 245, 245]));
+        for y in 20..28 {
+            for x in 0..8 {
+                original.put_pixel(x, y, Rgb([0, 0, 0]));
+            }
+        }
+        let mut clean = original.clone();
+        for y in 20..28 {
+            for x in 0..8 {
+                clean.put_pixel(x, y, Rgb([245, 245, 245]));
+            }
+        }
+        let restored = protect_border_ink(&mut clean, &original, (0, 0, w, h));
+        assert_eq!(restored, 0);
+        assert!(clean.get_pixel(2, 22)[0] > 200, "small glyph is cleaned");
+    }
+
+    #[test]
+    fn protect_border_ink_restores_a_large_artwork_patch() {
+        let (w, h) = (60u32, 60u32);
+        let mut original = RgbImage::from_pixel(w, h, Rgb([245, 245, 245]));
+        for y in 0..30 {
+            for x in 0..30 {
+                original.put_pixel(x, y, Rgb([10, 10, 10]));
+            }
+        }
+        let mut clean = original.clone();
+        for y in 0..30 {
+            for x in 0..30 {
+                clean.put_pixel(x, y, Rgb([245, 245, 245]));
+            }
+        }
+        let restored = protect_border_ink(&mut clean, &original, (0, 0, w, h));
+        assert!(restored >= 900);
+        assert!(clean.get_pixel(15, 15)[0] < 110);
     }
 }

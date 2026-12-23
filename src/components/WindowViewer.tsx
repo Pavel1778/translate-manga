@@ -132,6 +132,9 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
   const [hidden, setHidden] = useState<"none" | "left" | "right">("none");
   const [leftPage, setLeftPage] = useState(params.pageIndex);
   const [rightPage, setRightPage] = useState(params.pageIndex);
+  // A snapshot can arrive after the user has already zoomed/panned. Auto-fit
+  // must not overwrite that interaction; the explicit "fit" button still does.
+  const interacted = useRef(false);
   const [left, setLeft] = useState<Viewport>({ x: 24, y: 24, zoom: 0.6 });
   const [right, setRight] = useState<Viewport>({ x: 24, y: 24, zoom: 0.6 });
   const [leftSource, setLeftSource] = useState<string>(
@@ -256,19 +259,21 @@ export default function WindowViewer({ params }: { params: ViewParams }) {
   }, [compare, doc, leftPage, ratio, rightPage, snapshot]);
 
   useEffect(() => {
-    if (!snapshot) return;
+    if (!snapshot || interacted.current) return;
     fit();
     // Fit only when the document identity changes, never on every snapshot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot?.width, snapshot?.height]);
 
   const applyLeft = (next: Viewport) => {
+    interacted.current = true;
     setLeft(next);
     if (!compare) return;
     setRight((previous) => mirrorViewport(next, previous, sync));
   };
 
   const applyRight = (next: Viewport) => {
+    interacted.current = true;
     setRight(next);
     if (!compare) return;
     setLeft((previous) => mirrorViewport(next, previous, sync));

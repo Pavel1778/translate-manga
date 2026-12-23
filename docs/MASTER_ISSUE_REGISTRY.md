@@ -4,6 +4,8 @@
 
 Источники: `docs/KNOWN_ISSUES_AND_FIXES.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/MULTI_WINDOW_*.md`, `docs/RELEASE_1.4.9_AUDIT.md`, release acceptance/report files, tests, TODO/ignored tests и история Git. Старые документы не удалялись.
 
+> Проблемы OCR, понимания текста, перевода, очистки и вёрстки scanlation-пайплайна ведутся отдельно в `docs/MASTER_TRANSLATION_ISSUE_REGISTRY.md` (ID `TR-###`). Общепроектные проблемы остаются в этом файле.
+
 Статусы: **OPEN** — не решено; **FIXED** — исправлено (исторический фикс/текущий suite); **VERIFIED** — проверено в этом аудите; **PARTIAL** — частично; **NOT TESTED** — среда/ключ; **DEFERRED** — backlog; **WONTFIX** — осознанно не делаем.
 
 | ID | P | Проблема | Источник | Статус | Проверка 2026-12-13 | Комментарий |
@@ -243,3 +245,41 @@
 ## Сводка
 
 Всего пунктов: **211**. VERIFIED: **55**, FIXED: **95**, OPEN: **4**, PARTIAL: **26**, NOT TESTED: **5**, DEFERRED: **23**, WONTFIX: **3**.
+
+## 2026-12-22 — smart localization modules
+
+| ID | Статус | Проблема / решение |
+| --- | --- | --- |
+| LOCAL-01 | FIXED | Кириллица: Comic Neue без глифов; встроен Balsamiq Sans + coverage-aware выбор. |
+| LOCAL-02 | VERIFIED | Глава 70: 23 облачка, 0 CJK, 0 missing glyphs, 85 PNG/PDF. |
+| CROP-01 | IMPLEMENTED | Content-aware smart crop с проверкой удаляемых полос на рисунок. |
+| CROP-02 | IMPLEMENTED | Blank/duplicate/split/page-kind эвристики. |
+| CROP-03 | PARTIAL | Deskew ±3° и preview; ручной редактор границ в UI не готов. |
+| VISION-01 | IMPLEMENTED | RegionKind + reading order; эвристика, не ML. |
+| VISION-02 | DEFERRED | ML-детектор PR #15 не слит; UI-интеграция ONNX не выполнена. |
+| DIALOG-01 | IMPLEMENTED | DialogueUnit, межстраничная склейка, speaker из глоссария. |
+| TRANS-01 | IMPLEMENTED | Контекст + глоссарий + независимый review + quality issues. |
+| TRANS-02 | PARTIAL | Provider fallback есть; Character context без распознавания лиц. |
+| CLEAN-01 | VERIFIED | p20/36/43 главы 70 не изменены; локальная заливка вместо прямоугольного blur. |
+| LETTER-01 | IMPLEMENTED | Реальные метрики, стили по типу, запрет разрыва слов. |
+| QA-01 | IMPLEMENTED | Отдельные scores + qa/*.png диагностика. |
+| QA-02 | PARTIAL | Нет ground-truth набора для детекции/перевода. |
+| UI-01 | PARTIAL | Tauri-команды analyze_pages/apply_smart_crops есть; отдельный preview-экран не готов. |
+| DOC-01 | FIXED | Добавлены PROJECT_ARCHITECTURE, SMART_PAGE_PROCESSING, OCR_AND_VISION, TRANSLATION_ENGINE, IMAGE_CLEANING_AND_LETTERING, EXPORT_AND_COMPOSITION, QUALITY_ASSURANCE, DEVELOPMENT_GUIDE. |
+
+### Verification 2026-12-22 (independent chapter 69)
+
+- Smart crop: 16/82 pages cropped, 4 exact duplicates detected, 0 blank,
+  0 split candidates; all 82 pages present.
+- OCR: 105 raw / 44 kept / 61 rejected; 28 logical bubbles; 2 cross-page,
+  2 re-OCR.
+- Translation: 26 units; 24 automatic translations cached; 12 rendered safely;
+  16 bubbles restored untouched because OCR covered only part of the bubble or
+  cleaning would damage the outline.
+- QA: detection 0.81, translation 0.43, cleaning 1.0, lettering 0.43,
+  composition 1.0; 0 CJK/truncated/fragments/missing glyphs in rendered items.
+- PDF 82 pages; long PNG 800×40015.
+- Rust 380 passed / 38 ignored; fmt PASS; tsc PASS; npm 463/464 (one flaky
+  WindowViewer timing test, passes alone).
+- Gemini free-tier quota exhausted during the final run; final pass reused the
+  automatic OCR/translation cache, no manual coordinates/translations.
