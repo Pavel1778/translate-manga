@@ -26,3 +26,12 @@
 - Возможны пропущенные мелкие реплики (OCR rejected regions).
 
 Статус: **needs_manual_review** (содержимое полное по страницам; качество авто).
+
+## CJK-Zero pass applied (partial)
+Run: `scripts/dev-env/cjk_zero_apply.py --chapters 70,71` (ch70 reverted to preserve reference).
+- ch71 final-PNG re-OCR: **before = 331 CJK chars → after = 127** (84 fragments erased,
+  189 skipped as textured/unsafe-to-fill). PDF regenerated from edited pages (88).
+- **Not zero.** Reasons: (a) tesseract cannot see white-on-dark glyphs (e.g. page 45 dark/spiky
+  bubble → undetectable, so neither audit nor erase captures it); (b) textured backgrounds are
+  skipped to avoid art damage. These remain as named exceptions for the engine-level CJK-Zero
+  pass (detector + stroke-mask inpaint + RU placement), not silently claimed clean.
