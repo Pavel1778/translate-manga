@@ -1,0 +1,13 @@
+id = "fallback_off"
+pages = "../../../proba/original/Глава_70"
+
+[steps.stitch]
+direction = "vertical"
+crop = "original"
+
+# No detect stage: this is the page-pass path where the fallback is active.
+[steps.ocr]
+lang = "chi_sim"
+parallel = true
+reuse_duplicates = true
+fallback = false

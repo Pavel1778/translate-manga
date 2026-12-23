@@ -1,0 +1,71 @@
+{
+  "selectedBy": "detection density from proba/validation/ocr_baseline/detections.json",
+  "criteria": [
+    "dense multi-bubble",
+    "medium density / mixed layout",
+    "single large bubble",
+    "zero-detection art page"
+  ],
+  "pages": [
+    {
+      "page": 11,
+      "reason": "dense page: 14 detections (multi-bubble scene)",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 20,
+      "reason": "dense page: 14 detections",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 12,
+      "reason": "dense page: 10 detections",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 13,
+      "reason": "dense page: 10 detections",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 21,
+      "reason": "medium density: 3-5 detections (mixed layout)",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 36,
+      "reason": "medium density: 3-5 detections",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 10,
+      "reason": "single detection (large bubble)",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 22,
+      "reason": "single detection",
+      "width": 800,
+      "height": 487
+    },
+    {
+      "page": 3,
+      "reason": "zero detections: art/large panel, must stay empty",
+      "width": 800,
+      "height": 508
+    },
+    {
+      "page": 40,
+      "reason": "zero detections: art page, must stay empty",
+      "width": 800,
+      "height": 487
+    }
+  ]
+}
