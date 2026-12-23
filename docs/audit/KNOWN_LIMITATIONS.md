@@ -35,8 +35,10 @@
    source pages in the repository at all.
 10. **Detection over-generates.** On chapter 70 the CPU detector returned 315
     boxes for 23 verified bubbles in the curated manifest; after the <2-CJK
-    filter 78 regions remain on 52 pages. Precision of kept regions is 95%, but
-    recall against the real dialogue is unknown (no ground truth).
+    filter 78 regions remain on 52 pages. 94.9% of the kept regions contain two
+    or more CJK glyphs, but that is a filter share, **not** precision: detection
+    precision/recall on the chapter is NOT MEASURED (the manifest is a subset,
+    not an exhaustive annotation).
 
 ## Model / provider limitations
 

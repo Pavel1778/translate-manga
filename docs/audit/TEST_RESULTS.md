@@ -95,7 +95,7 @@ Source: `proba/original/Глава_70` (85 webp). Output: `/tmp/ch70`, 162 s deb
 | --- | --- | --- |
 | Detected bubbles | 315 on 76/85 pages | 315 |
 | OCR regions kept | 297 | **78** |
-| Kept with >= 2 CJK | 74 (24.9%) | **74 (94.9%)** |
+| Kept with >= 2 CJK | 74 of 297 (24.9%) | 74 of 78 (94.9%) |
 | Dropped as <2-CJK fragments | 0 | 219 |
 | Empty OCR | 18 | 18 |
 | Mean confidence | 33.5 | 38.2 |
@@ -106,10 +106,16 @@ reason ("one side would remove 49% ... allowed 30%").
 
 The filter (`is_cjk_fragment`, covered by
 `pipeline::tests::single_glyph_cjk_regions_are_dropped_as_fragments`) removes
-single-glyph OCR noise, so precision of the kept regions rises from 25% to 95%
-on this chapter. Recall is still limited: only 52 of 85 pages produce a
-plausible dialogue region, and mean confidence is 38 — Tesseract on stylised CJK
-remains the bottleneck.
+single-glyph OCR noise.
+
+**What this number is and is not.** 94.9% is the share of *kept* regions that
+contain at least two CJK glyphs. It is **not** a precision figure: the manifest
+is not an exhaustive annotation of the chapter, so neither precision nor recall
+against the real dialogue is known. Likewise, "315 detected bubbles" is a count
+of detections, not of correctly found bubbles. Detection quality on chapter 70
+is **NOT MEASURED**; the 23 hand-verified bubbles in
+`proba/report/manifest.json` are the only ground truth available, and comparing
+against them requires a crop=original run (not executed here).
 
 ## Real chapter translation — NOT DONE
 
