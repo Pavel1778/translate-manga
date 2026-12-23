@@ -188,3 +188,65 @@ SFX (`盯~`, `刷`, `颤抖`, `跳下`, `落地`, `!!`, `??`, `咚`, `晃`) и �
   отчёты.
 - Тесты: 349 passed, 38 ignored; добавлены тесты на кириллицу, fit, очистку
   белого пузыря, отказ на тёмном рисунке, разрезание OCR-блока.
+
+
+## 9. Интеграция с локальной линией (`0e59397`)
+
+Итог собран из двух параллельных реализаций; подробный разбор —
+`docs/INTEGRATION_AUDIT_0E59397_1807246.md`.
+
+- **База — `1807246`**: Balsamiq Sans + проверка покрытия глифов, валидация
+  пузырей по изображению, параллельный OCR, межстраничная склейка, повторный
+  OCR, манифест, консервативная очистка.
+- **Из `0e59397` перенесено**: `src-tauri/src/manga.rs` (классификация текста,
+  порядок чтения, связывание реплик, QA-флаги) с 8 unit-тестами; документация
+  (`MANGA_OCR_RESEARCH`, `MASTER_TRANSLATION_ISSUE_REGISTRY`,
+  `MANGA_TRANSLATION_QUALITY_GUIDELINES`, `TRANSLATION_PIPELINE_ARCHITECTURE`,
+  `TRANSLATION_ACCEPTANCE_CRITERIA`), Skill `.agents/skills/manga-translation`,
+  глоссарий `proba/report/glossary.json`; в пайплайн добавлены классификация и
+  QA-отчёт.
+- **Классификация этого прогона**: `Speech 23` (манифест содержит только
+  диалоги; фоновые надписи и SFX отфильтрованы до манифеста).
+- **QA**: 0 флагов (`untranslated_cjk`, `truncated`, `fragment`, `too_short`,
+  `ocr_noise`, `idiom_miss`); `quality.needsReview` пуст.
+- **Тесты**: 357 passed, 0 failed, 38 ignored (349 из удалённой линии + 8
+  `manga::`).
+- **Шрифт**: оба варианта (Balsamiq Sans и Comic Relief) имеют полную
+  кириллицу; выбран Balsamiq Sans как более комиксный и уже проверенный на
+  85 страницах. Comic Relief остаётся в истории `main` как альтернатива.
+- Локальные `clean_text_region` и boundary-strip OCR **не дублируются**:
+  удалённая линия уже делает очистку штрихов и межстраничную склейку лучше.
+
+
+## 10. Universal engine pass (`integration/universal-engine`)
+
+Добавлены `chapter.rs`, `smart_crop.rs`, `textfit.rs`, `visualqa.rs` и стадии
+chapter map / smart-crop proposals / text-fit / visual QA.
+
+**Курированный прогон (манифест, 23 реплики):**
+
+- 23/23 переведено, QA-флаги 0;
+- **text fit 23/23 внутри polygon пузыря**, 0 отсутствующих глифов;
+- **visual QA: 85 страниц, 0 damage-флагов, max 0.0015**;
+- `chapter_map.json`: 85 страниц (57 Comic, 25 Illustration, 3 Credits);
+- `crop_proposals.json`: 12 предложений, 73 отклонено, **не применялось**;
+- страницы побайтно совпадают с предыдущим курированным рендером.
+
+**Автоматический прогон без манифеста:**
+
+- 27 пузырей, 27/27, 2 межстраничных, cleaned 23/27;
+- **пропущены 4** реплики манифеста (стр. 29, 52, 58, 62) и **6 шумовых**
+  (стр. 8, 10, 17, 46, 51, 75);
+- **text fit 22/27** (5 misses: стр. 8, 21, 28, 54, 75);
+- QA-флаги 0 — ложные отрицательные на испорченном OCR;
+- visual QA: 85 страниц, 0 damage, max 0.0028.
+
+**Вторая глава (69, автоматически):**
+
+- 82 страницы, 34 пузыря, 34/34, 2 межстраничных, cleaned 29/34;
+- text fit 26/34 (8 misses `word_too_wide`);
+- QA: 1 fragment, 1 truncated, 0 CJK;
+- visual QA: 82 страницы, 0 damage, max 0.0040.
+
+Глава 69 — второй регрессионный набор, но использовалась в прошлых baseline,
+поэтому это **не слепой тест**. Подробности — `docs/ACCEPTANCE_UNIVERSAL_ENGINE.md`.

@@ -4,6 +4,8 @@
 
 Источники: `docs/KNOWN_ISSUES_AND_FIXES.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `docs/MULTI_WINDOW_*.md`, `docs/RELEASE_1.4.9_AUDIT.md`, release acceptance/report files, tests, TODO/ignored tests и история Git. Старые документы не удалялись.
 
+> Проблемы OCR, понимания текста, перевода, очистки и вёрстки scanlation-пайплайна ведутся отдельно в `docs/MASTER_TRANSLATION_ISSUE_REGISTRY.md` (ID `TR-###`). Общепроектные проблемы остаются в этом файле.
+
 Статусы: **OPEN** — не решено; **FIXED** — исправлено (исторический фикс/текущий suite); **VERIFIED** — проверено в этом аудите; **PARTIAL** — частично; **NOT TESTED** — среда/ключ; **DEFERRED** — backlog; **WONTFIX** — осознанно не делаем.
 
 | ID | P | Проблема | Источник | Статус | Проверка 2026-12-13 | Комментарий |

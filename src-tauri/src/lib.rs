@@ -1,10 +1,13 @@
 pub mod ai;
 pub mod ai_settings;
+pub mod analysis;
 pub mod archive;
+pub mod chapter;
 pub mod cleaner;
 pub mod crash;
 pub mod documents;
 pub mod exporter;
+pub mod manga;
 pub mod mt;
 pub mod ocr;
 pub mod offline_mt;
@@ -17,9 +20,12 @@ pub mod psd;
 pub mod recovery;
 pub mod render;
 mod secrets;
+pub mod smart_crop;
 pub mod state;
 pub mod stitcher;
+pub mod textfit;
 pub mod util;
+pub mod visualqa;
 pub mod windows;
 
 #[cfg(test)]
@@ -1906,6 +1912,13 @@ fn pipeline_validate(path: String) -> Result<Vec<String>, String> {
         .map(|stages| stages.into_iter().map(str::to_string).collect())
 }
 
+/// Read-only chapter analysis for the app: page kinds, chapter map and
+/// smart-crop proposals. Does not run OCR and does not apply any crop.
+#[tauri::command]
+fn analyze_chapter(path: String) -> Result<analysis::ChapterAnalysis, String> {
+    analysis::analyze_chapter(std::path::Path::new(&path))
+}
+
 /// Names of the stages the pipeline can run.
 #[tauri::command]
 fn pipeline_stages() -> Vec<String> {
@@ -2211,6 +2224,7 @@ pub fn run() {
             pipeline_run,
             pipeline_validate,
             pipeline_stages,
+            analyze_chapter,
             parser_download,
             parser_cancel,
             append_gui_log,

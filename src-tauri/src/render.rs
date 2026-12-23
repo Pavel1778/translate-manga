@@ -524,6 +524,78 @@ pub(crate) fn wrap_with_measure(
     lines
 }
 
+/// A text block laid out with the renderer's own wrap rules and metrics.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextLayout {
+    pub size: f32,
+    pub line_height: f32,
+    pub lines: Vec<String>,
+    pub block_width: f32,
+    pub block_height: f32,
+    pub fits: bool,
+}
+
+/// Lay `text` out in a `max_width` x `max_height` box, shrinking from
+/// `max_size` to `min_size` until the block fits. This is the single layout
+/// used both to verify a placement and to draw it: `draw_text_item` accepts the
+/// returned `lines` verbatim, so a verified block cannot be re-wrapped
+/// differently at render time.
+pub fn layout_text(
+    font: &FontArc,
+    text: &str,
+    max_width: f32,
+    max_height: f32,
+    line_spacing: f32,
+    letter_spacing: f32,
+    min_size: f32,
+    max_size: f32,
+) -> TextLayout {
+    let min_size = min_size.max(4.0);
+    let line_spacing = line_spacing.max(0.6);
+    let max_width = max_width.max(1.0);
+    let mut size = max_size.max(min_size);
+    while size > min_size {
+        let scale = PxScale::from(size);
+        let scaled = font.as_scaled(scale);
+        let line_height = (scaled.ascent() - scaled.descent() + scaled.line_gap()) * line_spacing;
+        let lines = wrap_text(font, scale, text, max_width, letter_spacing);
+        let block_width = lines
+            .iter()
+            .map(|line| measure_spaced(font, scale, line, letter_spacing))
+            .fold(0.0f32, f32::max);
+        let block_height = line_height * lines.len() as f32;
+        if block_height <= max_height + 0.5 && block_width <= max_width + 0.5 {
+            return TextLayout {
+                size,
+                line_height,
+                lines,
+                block_width,
+                block_height,
+                fits: true,
+            };
+        }
+        size -= 0.5;
+    }
+    let scale = PxScale::from(min_size);
+    let scaled = font.as_scaled(scale);
+    let line_height = (scaled.ascent() - scaled.descent() + scaled.line_gap()) * line_spacing;
+    let lines = wrap_text(font, scale, text, max_width, letter_spacing);
+    let block_width = lines
+        .iter()
+        .map(|line| measure_spaced(font, scale, line, letter_spacing))
+        .fold(0.0f32, f32::max);
+    let block_height = line_height * lines.len() as f32;
+    TextLayout {
+        size: min_size,
+        line_height,
+        lines,
+        block_width,
+        block_height,
+        fits: block_height <= max_height + 0.5 && block_width <= max_width + 0.5,
+    }
+}
+
 /// Largest font size (in 0.5 px steps) whose real glyph metrics fit `text`
 /// inside the given box. `autoFit` in the renderer uses an estimated glyph
 /// ratio; this helper measures the actual face so the pipeline can pick a size
@@ -537,24 +609,17 @@ pub fn fit_font_size(
     min_size: f32,
     max_size: f32,
 ) -> f32 {
-    let min_size = min_size.max(4.0);
-    let mut size = max_size.max(min_size);
-    while size > min_size {
-        let scale = PxScale::from(size);
-        let scaled = font.as_scaled(scale);
-        let line_height =
-            (scaled.ascent() - scaled.descent() + scaled.line_gap()) * line_spacing.max(0.6);
-        let lines = wrap_text(font, scale, text, max_width.max(1.0), 0.0);
-        let fits_height = lines.len() as f32 * line_height <= max_height + 0.5;
-        let fits_width = lines
-            .iter()
-            .all(|line| measure_spaced(font, scale, line, 0.0) <= max_width + 0.5);
-        if fits_height && fits_width {
-            return size;
-        }
-        size -= 0.5;
-    }
-    min_size
+    layout_text(
+        font,
+        text,
+        max_width,
+        max_height,
+        line_spacing,
+        0.0,
+        min_size,
+        max_size,
+    )
+    .size
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -827,6 +892,23 @@ fn draw_vertical_text(
     }
 }
 
+/// Lines already verified by `layout_text`/`textfit`. When present the renderer
+/// draws exactly these lines instead of re-wrapping, so verification and output
+/// cannot disagree.
+fn precomputed_lines(item: &Value) -> Option<Vec<String>> {
+    let lines: Vec<String> = item
+        .get("lines")?
+        .as_array()?
+        .iter()
+        .filter_map(|line| line.as_str().map(str::to_string))
+        .collect();
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines)
+    }
+}
+
 fn draw_text_item(
     layer: &mut RgbaImage,
     item: &Value,
@@ -894,13 +976,15 @@ fn draw_text_item(
     let descent = scaled_font.descent();
     let line_gap = scaled_font.line_gap();
     let line_height = (ascent - descent + line_gap) * line_spacing;
-    let lines = wrap_text(
-        &font,
-        scale,
-        &text,
-        (width - padding * 2.0).max(10.0),
-        letter_spacing,
-    );
+    let lines = precomputed_lines(item).unwrap_or_else(|| {
+        wrap_text(
+            &font,
+            scale,
+            &text,
+            (width - padding * 2.0).max(10.0),
+            letter_spacing,
+        )
+    });
     let total_height = line_height * lines.len() as f32;
     let available_height = (height - padding * 2.0).max(1.0);
     let vertical_align = value_str(item, "verticalAlign", "middle");
@@ -1297,5 +1381,95 @@ mod auto_fit_tests {
         // The sampler must not read outside the source at the canvas edge.
         let _ = rotated.get_pixel(0, 0);
         let _ = rotated.get_pixel(4, 4);
+    }
+    fn ink_height(image: &image::RgbaImage) -> u32 {
+        let mut min_y = u32::MAX;
+        let mut max_y = 0;
+        for (_, y, pixel) in image.enumerate_pixels() {
+            if pixel[3] > 8 {
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+            }
+        }
+        if min_y == u32::MAX {
+            0
+        } else {
+            max_y - min_y + 1
+        }
+    }
+
+    #[test]
+    fn precomputed_lines_are_drawn_verbatim() {
+        let mut fonts = FontCache::new();
+        let font = fonts
+            .get(FALLBACK_FONT_FAMILY, false, false)
+            .expect("fallback font");
+        let layout = layout_text(&font, "aaa bbb ccc", 400.0, 200.0, 1.15, 0.0, 8.0, 24.0);
+        assert!(layout.fits);
+        assert_eq!(layout.lines.len(), 1);
+
+        let base = json!({
+            "kind": "text",
+            "text": "aaa bbb ccc",
+            "fontFamily": FALLBACK_FONT_FAMILY,
+            "fontSize": layout.size,
+            "lineSpacing": 1.15,
+            "padding": 0,
+            "autoFit": false,
+            "verticalAlign": "top",
+            "align": "left",
+            "visible": true
+        });
+        let mut one_line = base.clone();
+        one_line["lines"] = json!(layout.lines);
+        let mut three_lines = base;
+        three_lines["lines"] = json!(["aaa", "bbb", "ccc"]);
+
+        let one = render_item_layer(&one_line, 0, &mut fonts).expect("one line");
+        let three = render_item_layer(&three_lines, 0, &mut fonts).expect("three lines");
+        // The renderer must not re-wrap: three supplied lines need ~3x the height.
+        assert!(
+            ink_height(&three.image) as f32 > ink_height(&one.image) as f32 * 2.2,
+            "one={} three={}",
+            ink_height(&one.image),
+            ink_height(&three.image)
+        );
+    }
+
+    #[test]
+    fn layout_text_matches_the_drawn_block() {
+        let mut fonts = FontCache::new();
+        let font = fonts
+            .get(FALLBACK_FONT_FAMILY, false, false)
+            .expect("fallback font");
+        let layout = layout_text(
+            &font,
+            "Это довольно длинная реплика персонажа",
+            140.0,
+            90.0,
+            1.15,
+            0.0,
+            10.0,
+            32.0,
+        );
+        assert!(layout.fits, "{layout:?}");
+        let item = json!({
+            "kind": "text",
+            "text": "Это довольно длинная реплика персонажа",
+            "fontFamily": FALLBACK_FONT_FAMILY,
+            "fontSize": layout.size,
+            "lineSpacing": 1.15,
+            "padding": 0,
+            "autoFit": false,
+            "verticalAlign": "top",
+            "align": "left",
+            "lines": layout.lines,
+            "visible": true
+        });
+        let layer = render_item_layer(&item, 0, &mut fonts).expect("layer");
+        let drawn = ink_height(&layer.image) as f32;
+        assert!(drawn > 0.0);
+        // Ink may start/end inside the em box, but it must not exceed the block.
+        assert!(drawn <= layout.block_height + 2.0, "drawn={drawn}");
     }
 }

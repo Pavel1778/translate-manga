@@ -621,6 +621,42 @@ export const validatePipeline = (path: string) =>
 
 export const pipelineStages = () => invoke<string[]>("pipeline_stages");
 
+export interface ChapterAnalysisCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  removedFraction: number;
+}
+
+export interface ChapterAnalysisPage {
+  index: number;
+  name: string;
+  width: number;
+  height: number;
+  kind: string;
+  kindConfidence: number;
+  crop: ChapterAnalysisCrop | null;
+  cropReason: string;
+  cropConfidence: number;
+}
+
+export interface ChapterAnalysis {
+  pages: number;
+  stripWidth: number;
+  stripHeight: number;
+  chapterMapValid: boolean;
+  chapterMapError: string | null;
+  kinds: Record<string, number>;
+  proposals: number;
+  pagesDetail: ChapterAnalysisPage[];
+  note: string;
+}
+
+/** Read-only analysis: page kinds, chapter map and crop proposals (no OCR). */
+export const analyzeChapter = (path: string) =>
+  invoke<ChapterAnalysis>("analyze_chapter", { path });
+
 export interface ParserRequest {
   slug?: string | null;
   url?: string | null;
