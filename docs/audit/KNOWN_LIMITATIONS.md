@@ -6,9 +6,11 @@
    Manga-OCR and the ONNX detector (PR #15) are not integrated. The `ml` feature
    also requires the `ort` crate from the network, so the branch cannot be
    checked offline.
-2. **OCR recall.** Stylised vertical CJK and lines cut by a page boundary are
-   read partially. In the end-to-end fixture one bubble produced an empty OCR
-   result; it is now counted as `пустых (OCR не прочитал)`, not hidden.
+2. **OCR recall is measured and low at page level.** On the synthetic
+   ground-truth page: page-level precision 0.600 / recall 0.375 / CER 0.757,
+   while block-level CER is 0.010. Page segmentation, not recognition, is the
+   bottleneck. A bubble-level fallback was added, but one fixture bubble still
+   returns empty text (reported honestly).
 3. **Bubble detection is heuristic.** `vision::detect_bubbles` can miss a bubble
    (the same fixture page 1) or return a box that excludes the text.
 4. **Smart crop has no UI preview.** `analyze_pages` / `apply_smart_crops` exist

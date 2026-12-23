@@ -299,6 +299,21 @@ impl Stage for DetectStage {
         };
         blocks = order_blocks(blocks, &self.language);
         let count = blocks.len();
+        let artifact = json!({
+            "mode": self.mode,
+            "language": self.language,
+            "blocks": blocks.iter().map(|block| json!({
+                "page": block.page,
+                "x": block.x,
+                "y": block.y,
+                "w": block.w,
+                "h": block.h,
+            })).collect::<Vec<_>>(),
+        });
+        let _ = std::fs::write(
+            ctx.paths.job_dir.join("detect_blocks.json"),
+            serde_json::to_vec_pretty(&artifact).unwrap_or_default(),
+        );
         ctx.language = self.language.clone();
         ctx.blocks = blocks;
         Ok(vec![format!(
@@ -403,6 +418,7 @@ impl Stage for OcrStage {
             let mut blocks = Vec::new();
             for (index, result) in results {
                 let page = result?;
+                let found = page.regions.len();
                 for region in page.regions {
                     blocks.push(TextBlock {
                         page: index,
@@ -416,6 +432,31 @@ impl Stage for OcrStage {
                         translatable: true,
                         ..Default::default()
                     });
+                }
+                // Page segmentation misses isolated bubbles far more often than
+                // character recognition fails. When it found little, read the
+                // bubbles the CPU detector sees and keep whatever has text.
+                if found < 2 {
+                    for rect in vision::detect_bubbles(&ctx.pages[index])
+                        .into_iter()
+                        .take(40)
+                    {
+                        let candidate = TextBlock {
+                            page: index,
+                            x: rect.x as f32,
+                            y: rect.y as f32,
+                            w: rect.w as f32,
+                            h: rect.h as f32,
+                            kind: "unknown".into(),
+                            translatable: true,
+                            ..Default::default()
+                        };
+                        if let Ok(read) = recognize_block(&ctx.pages, &candidate, &self.lang) {
+                            if !read.text.trim().is_empty() {
+                                blocks.push(read);
+                            }
+                        }
+                    }
                 }
             }
             ctx.blocks = blocks;
