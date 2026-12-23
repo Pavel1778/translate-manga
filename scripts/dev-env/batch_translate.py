@@ -58,6 +58,20 @@ def present_chapters():
     return d["present"]
 
 
+def expected_part2(n):
+    """True if the source has a part 2 (0_{n+1}_2.html) titled 第n話 ... (2/2)."""
+    import urllib.request
+    url = f"{BASE}/0_{n + 1}_2.html"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Chrome/120",
+                                                   "Range": "bytes=0-4096"})
+        html = urllib.request.urlopen(req, timeout=20).read(4096).decode("utf-8", "replace")
+    except Exception:
+        return False
+    m = re.search(r"第\s*(\d+)\s*[話话]", html)
+    return bool(m and int(m.group(1)) == n)
+
+
 def parse_selector(sel, present):
     if sel == "all":
         return present
@@ -166,6 +180,13 @@ def process_chapter(n, status, force):
     os.makedirs(work)
     p1, s1, _ = collect_part(f"{BASE}/0_{n + 1}.html", work, f"{n}_p1")
     p2, s2, _ = collect_part(f"{BASE}/0_{n + 1}_2.html", work, f"{n}_p2")
+    if s2 == 0 and expected_part2(n):
+        p2, s2, _ = collect_part(f"{BASE}/0_{n + 1}_2.html", work, f"{n}_p2r")  # retry once
+        if s2 == 0:
+            st = {"status": "incomplete", "reason": "part2 expected but download failed",
+                  "parts": {"p1": s1, "p2": 0}}
+            status[str(n)] = st; save_status(status); log(f"ch{n}: incomplete (part2 failed, p1={s1})")
+            return st
     if s1 == 0:
         st = {"status": "failed", "reason": "part1 download failed"}
         status[str(n)] = st; save_status(status); log(f"ch{n}: {st['status']} ({st['reason']})"); return st
