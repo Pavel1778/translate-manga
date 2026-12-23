@@ -5,6 +5,38 @@
 
 ## [Unreleased] — 1.5.7
 
+### Ветки сведены в `main` (2026-12-23)
+
+- Влиты четыре линии работы и удалены как отдельные ветки:
+  `integration/universal-engine-merged-publish` (универсальный движок:
+  `analysis`, `chapter`, `manga`, `smart_crop`, `textfit`, `visualqa`,
+  `dialogue`, `qa`, `translation`, `vision`, `page_analysis` + диалог «Анализ
+  главы»), `feat/ocr-validation` (ground-truth разметка, импорт манифеста,
+  A/B fallback), `integration/universal-engine-rc-publish` (приёмка главы 70) и
+  `release/ml-ort` (ONNX-детектор под флагом `ml`). `feat/manga-studio-
+  production-engine` вошла как предок `ocr-validation`.
+- Конфликты сведены вручную: код — супермножество (merged-publish), документация
+  — обе стороны, `lib.rs`/`api.ts` — объединение команд, `chapter69_pipeline` —
+  приёмочный драйвер. Секретов в документации нет (сентнел-скан чист).
+- Проверка после сведения: Rust **450 passed / 38 ignored / 0 failed**, frontend
+  **466 passed / 63 файла**, `tsc` OK, `vite build` OK, `cargo fmt --check` OK,
+  `cargo check --locked` OK (нужны `cmake` для `sentencepiece-sys` и системные
+  зависимости Tauri).
+
+### Глава 70 переведена заново на объединённом движке (2026-12-23)
+
+- `proba/final` и `proba/report/*.json` перезаписаны прогоном объединённого
+  пайплайна: 85 страниц, 23/23 реплики переведены и очищены, **text fit 23/23**,
+  0 missing glyphs, **visual QA 85 страниц / 0 damage / 0 erased ink вне
+  lettering**, PDF 85 страниц, длинный PNG. 60/85 страниц побайтно совпали с
+  прежним рендером, 25 изменились из-за нового layout (стр. 12/45/62 проверены
+  визуально).
+- Живой автоматический перевод восстановлен и проверен: Gemini
+  `gemini-flash-lite-latest` перевёл 3/3 пузыря на стр. 11/12/15 (раньше
+  считалось, что квота заблокирована). Качество ограничено OCR (межстраничный
+  пузырь распознан неполно), поэтому приёмочным остаётся курируемый манифест.
+  См. `proba/report/TRANSLATION_REPORT.md`, `docs/audit/KNOWN_LIMITATIONS.md`.
+
 ### Добавлено (ML, ветка `release/ml-ort`)
 
 - **Feature-флаг `ml`:** дефолтная сборка без ML остаётся лёгкой; `--features ml`
