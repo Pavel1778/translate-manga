@@ -39,6 +39,9 @@ pub struct TextBlock {
     pub fits: bool,
     /// Font size actually used by the renderer.
     pub font_size: f32,
+    /// Text-tight box (union of OCR lines) in page coordinates. The block box
+    /// stays the bubble area used for cleaning; this is where the text is.
+    pub text_box: Option<[f32; 4]>,
 }
 
 #[derive(Clone, Debug)]
@@ -74,6 +77,8 @@ pub struct JobCtx {
     pub page_analysis: Vec<PageAnalysis>,
     pub masks: Vec<(usize, crate::cleaner::Mask)>,
     pub blocks: Vec<TextBlock>,
+    /// OCR regions rejected as fragments: kept for review, never translated.
+    pub ocr_fragments: Vec<TextBlock>,
     pub units: Vec<crate::dialogue::DialogueUnit>,
     pub cleaning: crate::qa::CleaningStats,
     pub glossary: Option<crate::glossary::Glossary>,
@@ -92,6 +97,7 @@ impl JobCtx {
             page_analysis: Vec::new(),
             masks: Vec::new(),
             blocks: Vec::new(),
+            ocr_fragments: Vec::new(),
             units: Vec::new(),
             cleaning: Default::default(),
             glossary: None,
@@ -650,6 +656,7 @@ inpaint = { method = "telea" }
                 cleaned: true,
                 fits: true,
                 font_size: 20.0,
+                ..Default::default()
             },
             TextBlock {
                 page: 0,
@@ -762,6 +769,42 @@ inpaint = { method = "telea" }
         );
         assert!(notes.iter().any(|note| note.contains("очищено")));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ocr_lines_union_is_normalized_to_the_region() {
+        let line = |x: f32, y: f32, w: f32, h: f32| crate::ocr::OcrLine {
+            x,
+            y,
+            w,
+            h,
+            text: "x".into(),
+            confidence: 90.0,
+        };
+        let bounds = stage::lines_box(
+            &[line(0.1, 0.2, 0.4, 0.3), line(0.1, 0.6, 0.4, 0.2)],
+            400,
+            500,
+        )
+        .unwrap();
+        assert!((bounds.0 - 0.1).abs() < 1e-6);
+        assert!((bounds.1 - 0.2).abs() < 1e-6);
+        assert!((bounds.2 - 0.4).abs() < 1e-6);
+        assert!((bounds.3 - 0.6).abs() < 1e-6);
+        // page mapping used by the stage: block (100,200,400,500)
+        let page = (100.0 + bounds.0 * 400.0, 200.0 + bounds.1 * 500.0);
+        assert!((page.0 - 140.0).abs() < 1e-3);
+        assert!((page.1 - 300.0).abs() < 1e-3);
+        assert!(stage::lines_box(&[], 400, 500).is_none());
+    }
+
+    #[test]
+    fn single_glyph_cjk_regions_are_dropped_as_fragments() {
+        assert!(stage::is_cjk_fragment("区", "chi_sim"));
+        assert!(stage::is_cjk_fragment("NS", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("你好", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("好。", "chi_sim"));
+        assert!(!stage::is_cjk_fragment("OK", "eng"));
     }
 
     #[test]
