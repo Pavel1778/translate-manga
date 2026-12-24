@@ -1,183 +1,649 @@
 {
+ "100": {
+  "bubbles": 289,
+  "leftover_cjk": 476,
+  "needs_review": 192,
+  "ocr_noise_cjk": 72,
+  "pages": 94,
+  "qa": {
+   "contrast_min": 4.41,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 548,
+  "restored": 111,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 279,
+  "translation": {
+   "ok": 279,
+   "rejected": 3
+  }
+ },
  "69": {
   "bubbles": 205,
   "leftover_cjk": 239,
-  "needs_review": 149,
-  "ocr_noise_cjk": 65,
+  "needs_review": 139,
+  "ocr_noise_cjk": 66,
   "pages": 91,
   "qa": {
    "contrast_min": 4.4,
    "outside_allowed": 0,
    "verdict": "clean"
   },
-  "residual_cjk": 304,
-  "restored": 74,
+  "residual_cjk": 305,
+  "restored": 84,
   "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 175,
+  "translated": 205,
   "translation": {
-   "ok": 175,
-   "quota_exhausted": 21,
+   "ok": 205,
    "rejected": 2,
    "watermark": 7
   }
  },
  "70": {
   "bubbles": 209,
-  "leftover_cjk": 305,
-  "needs_review": 183,
-  "ocr_noise_cjk": 50,
+  "leftover_cjk": 227,
+  "needs_review": 143,
+  "ocr_noise_cjk": 62,
   "pages": 96,
+  "qa": {
+   "contrast_min": 4.45,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 289,
+  "restored": 79,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 206,
+  "translation": {
+   "ok": 118,
+   "rejected": 1
+  }
+ },
+ "71": {
+  "bubbles": 247,
+  "leftover_cjk": 343,
+  "needs_review": 152,
+  "ocr_noise_cjk": 102,
+  "pages": 93,
+  "qa": {
+   "contrast_min": 4.38,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 445,
+  "restored": 108,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 259,
+  "translation": {
+   "ok": 211
+  }
+ },
+ "72": {
+  "bubbles": 136,
+  "leftover_cjk": 317,
+  "needs_review": 62,
+  "ocr_noise_cjk": 73,
+  "pages": 92,
+  "qa": {
+   "contrast_min": 4.59,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 390,
+  "restored": 85,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 131,
+  "translation": {
+   "ok": 91
+  }
+ },
+ "73": {
+  "bubbles": 132,
+  "leftover_cjk": 376,
+  "needs_review": 77,
+  "ocr_noise_cjk": 44,
+  "pages": 85,
+  "qa": {
+   "contrast_min": 4.6,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 420,
+  "restored": 60,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 130,
+  "translation": {
+   "ok": 87
+  }
+ },
+ "74": {
+  "bubbles": 142,
+  "leftover_cjk": 297,
+  "needs_review": 79,
+  "ocr_noise_cjk": 62,
+  "pages": 90,
   "qa": {
    "contrast_min": 4.64,
    "outside_allowed": 0,
    "verdict": "clean"
   },
-  "residual_cjk": 355,
-  "restored": 39,
+  "residual_cjk": 359,
+  "restored": 67,
   "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 88,
-  "translation": {}
- },
- "71": {
-  "bubbles": 138,
-  "pages": 93,
-  "residual_cjk": 343,
-  "status": "needs_manual_review",
-  "translated": 138
- },
- "72": {
-  "bubbles": 136,
-  "pages": 92,
-  "residual_cjk": 609,
-  "status": "needs_manual_review",
-  "translated": 136
- },
- "73": {
-  "bubbles": 132,
-  "pages": 85,
-  "residual_cjk": 286,
-  "status": "needs_manual_review",
-  "translated": 132
- },
- "74": {
-  "bubbles": 142,
-  "pages": 90,
-  "residual_cjk": 351,
-  "status": "needs_manual_review",
-  "translated": 142
+  "translated": 137,
+  "translation": {
+   "ok": 112,
+   "rejected": 1
+  }
  },
  "75": {
   "bubbles": 138,
+  "leftover_cjk": 304,
+  "needs_review": 84,
+  "ocr_noise_cjk": 42,
   "pages": 87,
-  "residual_cjk": 426,
+  "qa": {
+   "contrast_min": 4.46,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 346,
+  "restored": 61,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 138
+  "translated": 131,
+  "translation": {
+   "ok": 119
+  }
  },
  "76": {
   "bubbles": 159,
+  "leftover_cjk": 429,
+  "needs_review": 103,
+  "ocr_noise_cjk": 42,
   "pages": 91,
-  "residual_cjk": 538,
+  "qa": {
+   "contrast_min": 4.54,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 471,
+  "restored": 64,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 159
+  "translated": 150,
+  "translation": {
+   "ok": 150
+  }
  },
  "77": {
   "bubbles": 136,
+  "leftover_cjk": 284,
+  "needs_review": 78,
+  "ocr_noise_cjk": 53,
   "pages": 86,
-  "residual_cjk": 401,
+  "qa": {
+   "contrast_min": 4.57,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 337,
+  "restored": 66,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 136
+  "translated": 128,
+  "translation": {
+   "ok": 128
+  }
  },
  "78": {
   "bubbles": 112,
+  "leftover_cjk": 286,
+  "needs_review": 60,
+  "ocr_noise_cjk": 49,
   "pages": 94,
-  "residual_cjk": 421,
+  "qa": {
+   "contrast_min": 4.5,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 335,
+  "restored": 66,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 112
+  "translated": 103,
+  "translation": {
+   "ok": 103
+  }
  },
  "79": {
   "bubbles": 110,
+  "leftover_cjk": 284,
+  "needs_review": 75,
+  "ocr_noise_cjk": 34,
   "pages": 92,
-  "residual_cjk": 387,
+  "qa": {
+   "contrast_min": 5.01,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 318,
+  "restored": 48,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 110
+  "translated": 101,
+  "translation": {
+   "ok": 101
+  }
  },
  "80": {
   "bubbles": 85,
+  "leftover_cjk": 167,
+  "needs_review": 49,
+  "ocr_noise_cjk": 18,
   "pages": 95,
-  "residual_cjk": 273,
+  "qa": {
+   "contrast_min": 4.46,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 185,
+  "restored": 38,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 85
+  "translated": 75,
+  "translation": {
+   "ok": 75
+  }
  },
  "81": {
   "bubbles": 124,
+  "leftover_cjk": 321,
+  "needs_review": 85,
+  "ocr_noise_cjk": 33,
   "pages": 104,
-  "residual_cjk": 405,
+  "qa": {
+   "contrast_min": 5.01,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 354,
+  "restored": 42,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 124
+  "translated": 117,
+  "translation": {
+   "ok": 117
+  }
  },
  "82": {
   "bubbles": 154,
+  "leftover_cjk": 321,
+  "needs_review": 102,
+  "ocr_noise_cjk": 46,
   "pages": 102,
-  "residual_cjk": 505,
+  "qa": {
+   "contrast_min": 4.83,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 367,
+  "restored": 60,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 154
+  "translated": 145,
+  "translation": {
+   "ok": 145
+  }
  },
  "83": {
   "bubbles": 119,
+  "leftover_cjk": 230,
+  "needs_review": 63,
+  "ocr_noise_cjk": 51,
   "pages": 100,
-  "residual_cjk": 470,
+  "qa": {
+   "contrast_min": 4.4,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 281,
+  "restored": 64,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 119
+  "translated": 110,
+  "translation": {
+   "ok": 110
+  }
  },
  "84": {
   "bubbles": 109,
+  "leftover_cjk": 243,
+  "needs_review": 73,
+  "ocr_noise_cjk": 39,
   "pages": 93,
-  "residual_cjk": 423,
+  "qa": {
+   "contrast_min": 4.77,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 282,
+  "restored": 48,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 109
+  "translated": 101,
+  "translation": {
+   "ok": 101
+  }
  },
  "85": {
   "bubbles": 140,
+  "leftover_cjk": 353,
+  "needs_review": 89,
+  "ocr_noise_cjk": 56,
   "pages": 97,
-  "residual_cjk": 391,
+  "qa": {
+   "contrast_min": 4.9,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 409,
+  "restored": 58,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 140
+  "translated": 135,
+  "translation": {
+   "ok": 89
+  }
  },
  "86": {
   "bubbles": 109,
+  "leftover_cjk": 240,
+  "needs_review": 77,
+  "ocr_noise_cjk": 24,
   "pages": 87,
-  "residual_cjk": 274,
+  "qa": {
+   "contrast_min": 5.88,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 264,
+  "restored": 40,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 109
+  "translated": 107,
+  "translation": {
+   "ok": 68
+  }
  },
  "87": {
   "bubbles": 136,
+  "leftover_cjk": 277,
+  "needs_review": 74,
+  "ocr_noise_cjk": 47,
   "pages": 102,
-  "residual_cjk": 361,
+  "qa": {
+   "contrast_min": 4.86,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 324,
+  "restored": 66,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 136
+  "translated": 134,
+  "translation": {
+   "ok": 94
+  }
  },
  "88": {
   "bubbles": 122,
+  "leftover_cjk": 346,
+  "needs_review": 78,
+  "ocr_noise_cjk": 53,
   "pages": 96,
-  "residual_cjk": 356,
+  "qa": {
+   "contrast_min": 4.55,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 399,
+  "restored": 51,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 122
+  "translated": 120,
+  "translation": {
+   "ok": 83
+  }
  },
  "89": {
   "bubbles": 164,
+  "leftover_cjk": 411,
+  "needs_review": 108,
+  "ocr_noise_cjk": 59,
   "pages": 98,
-  "residual_cjk": 549,
+  "qa": {
+   "contrast_min": 5.08,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 470,
+  "restored": 68,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 164
+  "translated": 160,
+  "translation": {
+   "ok": 112
+  }
  },
  "90": {
   "bubbles": 157,
+  "leftover_cjk": 451,
+  "needs_review": 92,
+  "ocr_noise_cjk": 47,
   "pages": 84,
-  "residual_cjk": 425,
+  "qa": {
+   "contrast_min": 4.45,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 498,
+  "restored": 78,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 157
+  "translated": 155,
+  "translation": {
+   "ok": 99
+  }
+ },
+ "91": {
+  "bubbles": 136,
+  "leftover_cjk": 357,
+  "needs_review": 87,
+  "ocr_noise_cjk": 46,
+  "pages": 88,
+  "qa": {
+   "contrast_min": 4.82,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 403,
+  "restored": 57,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 128,
+  "translation": {
+   "ok": 128
+  }
+ },
+ "92": {
+  "bubbles": 233,
+  "leftover_cjk": 427,
+  "needs_review": 145,
+  "ocr_noise_cjk": 60,
+  "pages": 98,
+  "qa": {
+   "contrast_min": 4.61,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 487,
+  "restored": 102,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 225,
+  "translation": {
+   "ok": 225
+  }
+ },
+ "93": {
+  "bubbles": 235,
+  "leftover_cjk": 330,
+  "needs_review": 167,
+  "ocr_noise_cjk": 43,
+  "pages": 86,
+  "qa": {
+   "contrast_min": 4.45,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 373,
+  "restored": 88,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 226,
+  "translation": {
+   "ok": 226
+  }
+ },
+ "94": {
+  "bubbles": 207,
+  "leftover_cjk": 314,
+  "needs_review": 149,
+  "ocr_noise_cjk": 64,
+  "pages": 85,
+  "qa": {
+   "contrast_min": 4.49,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 378,
+  "restored": 68,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 200,
+  "translation": {
+   "ok": 200
+  }
+ },
+ "95": {
+  "bubbles": 171,
+  "leftover_cjk": 293,
+  "needs_review": 126,
+  "ocr_noise_cjk": 36,
+  "pages": 84,
+  "qa": {
+   "contrast_min": 4.75,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 329,
+  "restored": 64,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 163,
+  "translation": {
+   "ok": 163
+  }
+ },
+ "96": {
+  "bubbles": 177,
+  "leftover_cjk": 180,
+  "needs_review": 116,
+  "ocr_noise_cjk": 42,
+  "pages": 85,
+  "qa": {
+   "contrast_min": 4.83,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 222,
+  "restored": 72,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 167,
+  "translation": {
+   "ok": 167
+  }
+ },
+ "97": {
+  "bubbles": 213,
+  "leftover_cjk": 266,
+  "needs_review": 124,
+  "ocr_noise_cjk": 71,
+  "pages": 89,
+  "qa": {
+   "contrast_min": 4.44,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 337,
+  "restored": 99,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 202,
+  "translation": {
+   "ok": 202,
+   "rejected": 1
+  }
+ },
+ "98": {
+  "bubbles": 275,
+  "leftover_cjk": 516,
+  "needs_review": 177,
+  "ocr_noise_cjk": 83,
+  "pages": 100,
+  "qa": {
+   "contrast_min": 4.39,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 599,
+  "restored": 114,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 266,
+  "translation": {
+   "ok": 266,
+   "rejected": 1
+  }
+ },
+ "99": {
+  "bubbles": 227,
+  "leftover_cjk": 316,
+  "needs_review": 158,
+  "ocr_noise_cjk": 66,
+  "pages": 92,
+  "qa": {
+   "contrast_min": 4.61,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 382,
+  "restored": 86,
+  "skipped": 0,
+  "status": "needs_manual_review",
+  "translated": 219,
+  "translation": {
+   "ok": 219
+  }
  }
 }

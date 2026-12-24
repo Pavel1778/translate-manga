@@ -1,5 +1,10 @@
 {
  "chapter": 85,
+ "model": "gemini-flash-lite-latest",
+ "sources": 140,
+ "summary": {
+  "ok": 89
+ },
  "outcomes": [
   {
    "source": "IONMeroge.全扎针……:不会",
@@ -713,10 +718,5 @@
    "provider": "argos",
    "quality": "draft"
   }
- ],
- "summary": {
-  "ok": 89
- },
- "provider": "argos",
- "quality": "draft"
+ ]
 }
