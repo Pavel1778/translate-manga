@@ -49,5 +49,26 @@ class TestPipeline(unittest.TestCase):
         self.assertIsInstance(pages, list)
 
 
+
+
+class TestMultiOcrReconcile(unittest.TestCase):
+    def test_iou(self):
+        self.assertGreaterEqual(pl._iou((0, 0, 10, 10), (1, 1, 10, 10)), 0.6)
+        self.assertEqual(pl._iou((0, 0, 10, 10), (100, 100, 10, 10)), 0.0)
+
+    def test_iou_dedupe_threshold(self):
+        # overlapping boxes above 0.3 would be merged (dup) in ocr_page_multi
+        self.assertTrue(pl._iou((0, 0, 20, 20), (2, 2, 20, 20)) > 0.3)
+        self.assertFalse(pl._iou((0, 0, 20, 20), (50, 50, 20, 20)) > 0.3)
+
+
+class TestDrawSafety(unittest.TestCase):
+    def test_drawfit_tiny_box_no_crash(self):
+        from PIL import Image
+        img = Image.new("RGB", (20, 20), (0, 0, 0))
+        pl.draw_fit(img, (0, 0, 4, 4), "тест", (255, 255, 255))  # must not raise
+        pl.draw_fit(img, (-5, -5, 0, 0), "тест", (255, 255, 255))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

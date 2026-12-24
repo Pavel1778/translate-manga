@@ -16,7 +16,7 @@ No paid API: Gemini free tier only. Run with /usr/bin/python3 (PIL). Tesseract r
 """
 import argparse, glob, json, os, re, subprocess, sys, time, urllib.request
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ORIG = os.path.join(ROOT, "originals")
@@ -45,6 +45,47 @@ def chapter_pages(n):
             if os.path.splitext(f)[1].lower() in (".webp", ".jpg", ".jpeg", ".png"):
                 pages.append(f)
     return pages
+
+
+def _iou(a, b):
+    ax, ay, aw, ah = a; bx, by, bw, bh = b
+    x0 = max(ax, bx); y0 = max(ay, by); x1 = min(ax+aw, bx+bw); y1 = min(ay+ah, by+bh)
+    if x1 <= x0 or y1 <= y0: return 0.0
+    inter = (x1-x0)*(y1-y0)
+    return inter / float(aw*ah + bw*bh - inter + 1e-6)
+
+
+def _ocr_from_img(img, tag):
+    tmp = f"/tmp/ocr_{tag}_{os.getpid()}.png"
+    img.save(tmp)
+    try:
+        return ocr_page(tmp)
+    finally:
+        try: os.remove(tmp)
+        except OSError: pass
+
+
+def ocr_page_multi(path):
+    """Multi-pass OCR: original + inverted (white-on-dark) + 2x upscale; reconcile by IoU."""
+    img = Image.open(path).convert("RGB")
+    regs = _ocr_from_img(img, "o")
+    regs += _ocr_from_img(ImageOps.invert(img), "i")          # white on dark -> dark on light
+    up = img.resize((img.width * 2, img.height * 2))
+    upr = _ocr_from_img(up, "u")
+    for r in upr:                                            # map coords back
+        r["x"] //= 2; r["y"] //= 2; r["w"] = max(1, r["w"] // 2); r["h"] = max(1, r["h"] // 2)
+    regs += upr
+    merged = []
+    for r in sorted(regs, key=lambda x: -x.get("conf", 0)):
+        if not CJK.search(r.get("text", "")):
+            continue
+        dup = False
+        for m in merged:
+            if _iou((r["x"], r["y"], r["w"], r["h"]), (m["x"], m["y"], m["w"], m["h"])) > 0.3:
+                dup = True; break
+        if not dup:
+            merged.append(r)
+    return merged
 
 
 def ocr_page(path):
@@ -167,11 +208,11 @@ def erase_strokes(arr, box):
     return arr, True
 
 
-def process(n, dry=False):
+def process(n, dry=False, force=False, multi=True):
     st = load_status(); key = str(n)
     prev = st.get(key, {})
     pdf0 = os.path.join(WS, "pdf", f"chapter-{n:03d}.pdf")
-    if not dry and prev.get("status") in ("ready", "needs_manual_review") and os.path.isfile(pdf0):
+    if not force and not dry and prev.get("status") in ("ready", "needs_manual_review") and os.path.isfile(pdf0):
         print(f"ch{n}: skip ({prev.get('status')})", flush=True); return
     pages = chapter_pages(n)
     if not pages:
@@ -190,7 +231,7 @@ def process(n, dry=False):
     # OCR
     ocr_pages = []
     for i, p in enumerate(pages):
-        regs = ocr_page(p)
+        regs = ocr_page_multi(p) if multi else ocr_page(p)
         for j, rg in enumerate(regs):
             rg["id"] = f"p{i+1}-{j+1}"
         ocr_pages.append({"page": i + 1, "regions": regs})
@@ -254,6 +295,8 @@ def process(n, dry=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--chapters", required=True)
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--no-multi", action="store_true")
     a = ap.parse_args()
     nums = []
     for part in a.chapters.split(","):
@@ -261,9 +304,10 @@ if __name__ == "__main__":
             x, y = part.split("-"); nums += list(range(int(x), int(y) + 1))
         else:
             nums.append(int(part))
+    import builtins
     for n in nums:
         try:
-            process(n)
+            process(n, force=a.force, multi=not a.no_multi)
         except Exception as e:
             st = load_status(); st[str(n)] = {"status": "failed", "reason": f"{type(e).__name__}: {e}"}
             save_status(st); print(f"ch{n}: EXC {e}", flush=True)
