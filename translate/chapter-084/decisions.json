@@ -1,0 +1,2786 @@
+{
+ "chapter": 84,
+ "decisions": [
+  {
+   "page": 1,
+   "id": "p1-1",
+   "text": "人Gy包子漫画",
+   "bg": "textured",
+   "type": "watermark",
+   "box": [
+    294,
+    76,
+    217,
+    62
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 1,
+   "id": "p1-2",
+   "text": "本漫画由包子漫另收集整理，更多免费漫画请搜索[包子漫画1",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    56,
+    175,
+    688,
+    34
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  },
+  {
+   "page": 2,
+   "id": "p2-1",
+   "text": "下",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    15,
+    196,
+    729,
+    96
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 2,
+   "id": "p2-2",
+   "text": "已ET",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    23,
+    292,
+    223,
+    38
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     216,
+     221,
+     146
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 13.3,
+    "spread": 47.6,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 20,
+   "lines": 1
+  },
+  {
+   "page": 2,
+   "id": "p2-3",
+   "text": "和_恒",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    225,
+    427,
+    397,
+    123
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 3,
+   "id": "p3-1",
+   "text": "全区x",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    119,
+    68,
+    533,
+    157
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 14.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 125,
+   "lines": 1
+  },
+  {
+   "page": 3,
+   "id": "p3-3",
+   "text": "爱奇艺漫画独家作品",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    268,
+    325,
+    392,
+    41
+   ],
+   "status": "needs_review",
+   "reason": "mask too large 0.48"
+  },
+  {
+   "page": 3,
+   "id": "p3-4",
+   "text": "出品方:爱奇艺漫画",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    226,
+    428,
+    418,
+    61
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  },
+  {
+   "page": 4,
+   "id": "p4-1",
+   "text": "根据爱奇艺阅读APP畅销榜top1同名小说改编",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    49,
+    30,
+    703,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     250,
+     250,
+     250
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.23,
+    "spread": 9.7,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 22,
+   "lines": 1
+  },
+  {
+   "page": 4,
+   "id": "p4-2",
+   "text": "爱奇艺漫画爱奇艺文学联合出品",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    152,
+    92,
+    497,
+    49
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  },
+  {
+   "page": 4,
+   "id": "p4-3",
+   "text": "原著:八寻",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    314,
+    152,
+    174,
+    48
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 2
+  },
+  {
+   "page": 4,
+   "id": "p4-4",
+   "text": "总监制:KAMi",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    291,
+    213,
+    219,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.6,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 2
+  },
+  {
+   "page": 4,
+   "id": "p4-5",
+   "text": "剧本:猫猫",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    314,
+    274,
+    177,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     252,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.59,
+    "spread": 9.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 2
+  },
+  {
+   "page": 4,
+   "id": "p4-6",
+   "text": "主笔:黑岩龙",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    297,
+    336,
+    211,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     252,
+     251,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.43,
+    "spread": 9.2,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 2
+  },
+  {
+   "page": 4,
+   "id": "p4-7",
+   "text": "编辑:花几",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    314,
+    396,
+    173,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     252,
+     251,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.43,
+    "spread": 9.7,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 2
+  },
+  {
+   "page": 4,
+   "id": "p4-8",
+   "text": "平台编辑:童话",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    279,
+    458,
+    244,
+    39
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     249,
+     249,
+     249
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.07,
+    "spread": 10.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 15,
+   "lines": 1
+  },
+  {
+   "page": 6,
+   "id": "p6-1",
+   "text": "网YE二",
+   "bg": "colored",
+   "type": "dialogue",
+   "box": [
+    518,
+    193,
+    273,
+    19
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     139,
+     84,
+     81
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "ratio": 6.03,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     16,
+     16,
+     16
+    ],
+    "stroke_width": 0
+   },
+   "size": 12,
+   "lines": 1
+  },
+  {
+   "page": 6,
+   "id": "p6-2",
+   "text": "1|及4",
+   "bg": "colored",
+   "type": "dialogue",
+   "box": [
+    195,
+    342,
+    97,
+    23
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     139,
+     101,
+     108
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "ratio": 5.03,
+    "spread": 27.7,
+    "stroke": false,
+    "stroke_color": [
+     16,
+     16,
+     16
+    ],
+    "stroke_width": 0
+   },
+   "size": 15,
+   "lines": 1
+  },
+  {
+   "page": 6,
+   "id": "p6-3",
+   "text": "|汪时",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    235,
+    386,
+    210,
+    21
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     142,
+     105,
+     112
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "ratio": 4.77,
+    "spread": 26.9,
+    "stroke": false,
+    "stroke_color": [
+     16,
+     16,
+     16
+    ],
+    "stroke_width": 0
+   },
+   "size": 13,
+   "lines": 1
+  },
+  {
+   "page": 8,
+   "id": "p8-1",
+   "text": "且外",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    0,
+    0,
+    800,
+    314
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 10,
+   "id": "p10-3",
+   "text": "中六少夫人放心，",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    224,
+    92,
+    484,
+    128
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 10,
+   "id": "p10-4",
+   "text": "|4我这就过去，",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    75,
+    208,
+    634,
+    53
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 10,
+   "id": "p10-5",
+   "text": "一",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    74,
+    470,
+    726,
+    17
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 11,
+   "id": "p11-1",
+   "text": "加",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    493,
+    156,
+    267,
+    331
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 12,
+   "id": "p12-1",
+   "text": "儒呈",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    139,
+    186,
+    619,
+    301
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     233,
+     170,
+     157
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 9.7,
+    "spread": 46.2,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 140,
+   "lines": 1
+  },
+  {
+   "page": 14,
+   "id": "p14-1",
+   "text": "站起",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    191,
+    190,
+    301,
+    15
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 14,
+   "id": "p14-2",
+   "text": "于2扯",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    158,
+    210,
+    356,
+    21
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 14,
+   "id": "p14-3",
+   "text": "和天",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    756,
+    432,
+    36,
+    20
+   ],
+   "status": "needs_review",
+   "reason": "no strokes"
+  },
+  {
+   "page": 17,
+   "id": "p17-1",
+   "text": "本",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    273,
+    48,
+    74,
+    32
+   ],
+   "status": "needs_review",
+   "reason": "no strokes"
+  },
+  {
+   "page": 19,
+   "id": "p19-1",
+   "text": "日\\”人",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    99,
+    40,
+    473,
+    49
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 19,
+   "id": "p19-3",
+   "text": "NN汪‖",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    155,
+    184,
+    301,
+    47
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 19,
+   "id": "p19-4",
+   "text": "和这才过多久，",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    155,
+    225,
+    566,
+    101
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     240,
+     239,
+     240
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 16.59,
+    "spread": 46.2,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 40,
+   "lines": 2
+  },
+  {
+   "page": 19,
+   "id": "p19-5",
+   "text": "<人就发生了这",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    26,
+    259,
+    681,
+    74
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 19,
+   "id": "p19-6",
+   "text": "mAJ人么多事情。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    1,
+    289,
+    687,
+    97
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     244,
+     241,
+     241
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 16.94,
+    "spread": 46.4,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 63,
+   "lines": 1
+  },
+  {
+   "page": 20,
+   "id": "p20-1",
+   "text": "PT二",
+   "bg": "colored",
+   "type": "sign",
+   "box": [
+    256,
+    122,
+    305,
+    22
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     203,
+     125,
+     110
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 6.07,
+    "spread": 25.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 14,
+   "lines": 1
+  },
+  {
+   "page": 20,
+   "id": "p20-2",
+   "text": "0||加",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    11,
+    386,
+    566,
+    101
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     245,
+     221,
+     222
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 14.75,
+    "spread": 31.3,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 80,
+   "lines": 1
+  },
+  {
+   "page": 21,
+   "id": "p21-1",
+   "text": "由ER",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    21,
+    0,
+    759,
+    426
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 22,
+   "id": "p22-1",
+   "text": "少帅让我们",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    261,
+    193,
+    204,
+    52
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 20,
+   "lines": 2
+  },
+  {
+   "page": 22,
+   "id": "p22-2",
+   "text": "来服侍少夫",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    261,
+    248,
+    203,
+    37
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     250,
+     250,
+     250
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.23,
+    "spread": 9.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 14,
+   "lines": 1
+  },
+  {
+   "page": 22,
+   "id": "p22-3",
+   "text": "人的。mm",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    261,
+    291,
+    421,
+    52
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 56.2,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 40,
+   "lines": 1
+  },
+  {
+   "page": 22,
+   "id": "p22-4",
+   "text": "隐忆AcCioxraMerd",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    90,
+    426,
+    647,
+    61
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     242,
+     215,
+     213
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 14.01,
+    "spread": 37.7,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 46,
+   "lines": 1
+  },
+  {
+   "page": 24,
+   "id": "p24-1",
+   "text": "和",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    0,
+    0,
+    689,
+    448
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 26,
+   "id": "p26-1",
+   "text": "人",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    281,
+    456,
+    503,
+    31
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 27,
+   "id": "p27-1",
+   "text": "是没有看上去中",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    128,
+    290,
+    575,
+    56
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     223,
+     188,
+     211
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 11.12,
+    "spread": 40.8,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 43,
+   "lines": 1
+  },
+  {
+   "page": 27,
+   "id": "p27-2",
+   "text": "那么冷冰冰的由",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    127,
+    345,
+    646,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     207,
+     179,
+     207
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 9.97,
+    "spread": 43.0,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 36,
+   "lines": 1
+  },
+  {
+   "page": 29,
+   "id": "p29-1",
+   "text": "人Gy包子漫另",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    294,
+    75,
+    217,
+    63
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 29,
+   "id": "p29-2",
+   "text": "本漫画由包子漫书收集整理，更多免费漫画请搜索【包子漫书J",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    56,
+    175,
+    691,
+    39
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  },
+  {
+   "page": 29,
+   "id": "p29-4",
+   "text": "7户本",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    361,
+    458,
+    287,
+    60
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     238,
+     152,
+     183
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 8.89,
+    "spread": 38.7,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 46,
+   "lines": 1
+  },
+  {
+   "page": 30,
+   "id": "p30-1",
+   "text": "L让SeSN",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    79,
+    0,
+    605,
+    110
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 32,
+   "id": "p32-1",
+   "text": "还是好痛。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    543,
+    290,
+    181,
+    51
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     245,
+     202,
+     224
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 13.05,
+    "spread": 10.2,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 18,
+   "lines": 1
+  },
+  {
+   "page": 33,
+   "id": "p33-1",
+   "text": "pa从了",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    55,
+    38,
+    524,
+    284
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     252,
+     236,
+     233
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 16.59,
+    "spread": 35.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 135,
+   "lines": 1
+  },
+  {
+   "page": 33,
+   "id": "p33-2",
+   "text": "忆胸",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    484,
+    154,
+    190,
+    85
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 33,
+   "id": "p33-3",
+   "text": "ER和",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    362,
+    378,
+    312,
+    109
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 34,
+   "id": "p34-1",
+   "text": "避也",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    477,
+    0,
+    66,
+    26
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 35,
+   "id": "p35-1",
+   "text": "T志人SN",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    116,
+    212,
+    553,
+    170
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     233,
+     187,
+     202
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 11.26,
+    "spread": 40.5,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 107,
+   "lines": 1
+  },
+  {
+   "page": 37,
+   "id": "p37-1",
+   "text": "是”加我自己来",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    67,
+    192,
+    487,
+    65
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 37,
+   "id": "p37-2",
+   "text": "】就好了。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    0,
+    254,
+    533,
+    49
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     225,
+     203,
+     190
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 12.22,
+    "spread": 33.0,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 36,
+   "lines": 1
+  },
+  {
+   "page": 38,
+   "id": "p38-1",
+   "text": "一(~RE",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    71,
+    13,
+    693,
+    75
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 38,
+   "id": "p38-2",
+   "text": "上N育7~有了|",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    43,
+    213,
+    713,
+    97
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 39,
+   "id": "p39-1",
+   "text": "区少几说了,让古人1",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    6,
+    256,
+    771,
+    72
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 39,
+   "id": "p39-2",
+   "text": "我们一定得好由",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    68,
+    305,
+    610,
+    72
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 39,
+   "id": "p39-3",
+   "text": "好伺候少夫人。",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    67,
+    354,
+    263,
+    72
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 40,
+   "id": "p40-1",
+   "text": "和ee",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    126,
+    0,
+    135,
+    20
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 44,
+   "id": "p44-1",
+   "text": "你们快去把",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    149,
+    42,
+    209,
+    81
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 44,
+   "id": "p44-2",
+   "text": "少帅请过来。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    149,
+    91,
+    224,
+    81
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 32.5,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 21,
+   "lines": 2
+  },
+  {
+   "page": 45,
+   "id": "p45-1",
+   "text": "水1AS各",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    29,
+    11,
+    686,
+    177
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 47,
+   "id": "p47-1",
+   "text": "和研一",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    161,
+    153,
+    639,
+    334
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 48,
+   "id": "p48-2",
+   "text": "人富生",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    166,
+    218,
+    627,
+    221
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 49,
+   "id": "p49-1",
+   "text": "说起来，那时",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    489,
+    0,
+    246,
+    70
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 49,
+   "id": "p49-2",
+   "text": "候少帅怎么忽",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    488,
+    48,
+    247,
+    69
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 40.1,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 24,
+   "lines": 2
+  },
+  {
+   "page": 49,
+   "id": "p49-3",
+   "text": "然赶了回来。",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    488,
+    97,
+    225,
+    69
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 49,
+   "id": "p49-4",
+   "text": "一区",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    122,
+    381,
+    320,
+    106
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 50,
+   "id": "p50-2",
+   "text": "JE少夫人你出事",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    112,
+    37,
+    629,
+    109
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 50,
+   "id": "p50-3",
+   "text": "人《后，彩雨就去",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    94,
+    127,
+    647,
+    77
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 50,
+   "id": "p50-4",
+   "text": "(人仙、找三小姐了。",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    71,
+    162,
+    651,
+    85
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 50,
+   "id": "p50-6",
+   "text": "SN向人=小姐在路",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    112,
+    323,
+    579,
+    84
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 50,
+   "id": "p50-7",
+   "text": "TO上耽误了些时间，",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    32,
+    310,
+    670,
+    177
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     237,
+     216,
+     212
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 13.93,
+    "spread": 51.8,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 61,
+   "lines": 2
+  },
+  {
+   "page": 51,
+   "id": "p51-1",
+   "text": "和研一",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    161,
+    153,
+    639,
+    334
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 52,
+   "id": "p52-2",
+   "text": "人富生",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    166,
+    218,
+    627,
+    221
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 53,
+   "id": "p53-1",
+   "text": "说起来，那时",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    489,
+    0,
+    246,
+    70
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 53,
+   "id": "p53-2",
+   "text": "候少帅怎么忽",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    488,
+    48,
+    247,
+    69
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 40.1,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 24,
+   "lines": 2
+  },
+  {
+   "page": 53,
+   "id": "p53-3",
+   "text": "然赶了回来。",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    488,
+    97,
+    225,
+    69
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 53,
+   "id": "p53-4",
+   "text": "一区",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    122,
+    381,
+    320,
+    106
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 54,
+   "id": "p54-2",
+   "text": "JE少夫人你出事",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    112,
+    37,
+    629,
+    109
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 54,
+   "id": "p54-3",
+   "text": "人《后，彩雨就去",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    94,
+    127,
+    647,
+    77
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 54,
+   "id": "p54-4",
+   "text": "(人仙、找三小姐了。",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    71,
+    162,
+    651,
+    85
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 54,
+   "id": "p54-6",
+   "text": "SN向人=小姐在路",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    112,
+    323,
+    579,
+    84
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 54,
+   "id": "p54-7",
+   "text": "TO上耽误了些时间，",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    32,
+    310,
+    670,
+    177
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     237,
+     216,
+     212
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 13.93,
+    "spread": 51.8,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 61,
+   "lines": 2
+  },
+  {
+   "page": 55,
+   "id": "p55-1",
+   "text": "楼，少帅就已经",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    401,
+    3,
+    287,
+    59
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 59,
+   "id": "p59-1",
+   "text": "好像是遇到了沐",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    391,
+    248,
+    286,
+    58
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 18.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 22,
+   "lines": 2
+  },
+  {
+   "page": 59,
+   "id": "p59-2",
+   "text": "二少爷，本来二",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    391,
+    297,
+    286,
+    58
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 31.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 23,
+   "lines": 1
+  },
+  {
+   "page": 59,
+   "id": "p59-3",
+   "text": "少爷要开车送她",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    392,
+    345,
+    290,
+    58
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 59,
+   "id": "p59-4",
+   "text": "们去找少帅，可",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    391,
+    394,
+    286,
+    58
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 59,
+   "id": "p59-5",
+   "text": "人/\\、异半路车坏了。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    327,
+    442,
+    328,
+    45
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 26.0,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 17,
+   "lines": 1
+  },
+  {
+   "page": 60,
+   "id": "p60-2",
+   "text": "内QN>二",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    154,
+    100,
+    151,
+    37
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 62,
+   "id": "p62-1",
+   "text": "人",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    46,
+    108,
+    163,
+    27
+   ],
+   "status": "needs_review",
+   "reason": "only border/art components"
+  },
+  {
+   "page": 63,
+   "id": "p63-1",
+   "text": "FLCs人",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    129,
+    320,
+    671,
+    167
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 64,
+   "id": "p64-1",
+   "text": "SA全",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    332,
+    0,
+    185,
+    46
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 65,
+   "id": "p65-1",
+   "text": "沐文柏?AN",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    117,
+    0,
+    325,
+    264
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 65,
+   "id": "p65-2",
+   "text": "这一切和那对",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    116,
+    212,
+    260,
+    81
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 65,
+   "id": "p65-3",
+   "text": "姐间脱不了二，",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    116,
+    262,
+    299,
+    110
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     249,
+     200,
+     227
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 13.05,
+    "spread": 25.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 43,
+   "lines": 2
+  },
+  {
+   "page": 66,
+   "id": "p66-1",
+   "text": "大",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    0,
+    79,
+    800,
+    186
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 66,
+   "id": "p66-2",
+   "text": "二",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    0,
+    121,
+    800,
+    366
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 70,
+   "id": "p70-1",
+   "text": "||国|||",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    78,
+    336,
+    619,
+    30
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 72,
+   "id": "p72-1",
+   "text": "全童包栈和我",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    425,
+    458,
+    245,
+    29
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 73,
+   "id": "p73-1",
+   "text": "有项呈",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    61,
+    0,
+    443,
+    134
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 74,
+   "id": "p74-2",
+   "text": "浊",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    605,
+    158,
+    113,
+    53
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 77,
+   "id": "p77-1",
+   "text": "(什么事?]",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    216,
+    323,
+    224,
+    81
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     255,
+     255,
+     255
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 19.03,
+    "spread": 36.3,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 56,
+   "lines": 1
+  },
+  {
+   "page": 79,
+   "id": "p79-1",
+   "text": "国RS",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    13,
+    113,
+    781,
+    142
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 80,
+   "id": "p80-1",
+   "text": "IE本ez(7",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    158,
+    85,
+    574,
+    67
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 83,
+   "id": "p83-1",
+   "text": "[加产本中",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    129,
+    226,
+    657,
+    261
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 84,
+   "id": "p84-1",
+   "text": "他尖",
+   "bg": "light",
+   "type": "sign",
+   "box": [
+    191,
+    0,
+    602,
+    296
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 85,
+   "id": "p85-1",
+   "text": "/内N本",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    135,
+    0,
+    632,
+    34
+   ],
+   "status": "needs_review",
+   "reason": "no inner strokes"
+  },
+  {
+   "page": 85,
+   "id": "p85-2",
+   "text": "\\昌西拿过来吧。人",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    141,
+    70,
+    647,
+    92
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     232,
+     170,
+     162
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 9.7,
+    "spread": 61.8,
+    "stroke": true,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 2
+   },
+   "size": 36,
+   "lines": 2
+  },
+  {
+   "page": 88,
+   "id": "p88-1",
+   "text": "么名堂?",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    353,
+    231,
+    143,
+    38
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     250,
+     250,
+     250
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.23,
+    "spread": 9.2,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 18,
+   "lines": 1
+  },
+  {
+   "page": 90,
+   "id": "p90-2",
+   "text": "自然是大家都",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    482,
+    317,
+    243,
+    58
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     252,
+     251,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.43,
+    "spread": 33.2,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 22,
+   "lines": 2
+  },
+  {
+   "page": 90,
+   "id": "p90-3",
+   "text": "在寻找的那个",
+   "bg": "textured",
+   "type": "dialogue",
+   "box": [
+    478,
+    365,
+    244,
+    58
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 90,
+   "id": "p90-4",
+   "text": "“证据”了。",
+   "bg": "light",
+   "type": "dialogue",
+   "box": [
+    499,
+    413,
+    199,
+    59
+   ],
+   "status": "restored",
+   "action": "ru",
+   "contrast": {
+    "bg": [
+     255,
+     255,
+     255
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 19.03,
+    "spread": 8.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   },
+   "size": 22,
+   "lines": 2
+  },
+  {
+   "page": 91,
+   "id": "p91-1",
+   "text": "|要条",
+   "bg": "textured",
+   "type": "sign",
+   "box": [
+    51,
+    246,
+    469,
+    151
+   ],
+   "status": "rejected",
+   "reason": "textured background"
+  },
+  {
+   "page": 93,
+   "id": "p93-1",
+   "text": "人心包子漫画",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    294,
+    370,
+    214,
+    78
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  },
+  {
+   "page": 93,
+   "id": "p93-2",
+   "text": "本漫由包子漫另收集整理，更多免费漫画请搜索[包子漫必1",
+   "bg": "light",
+   "type": "watermark",
+   "box": [
+    56,
+    478,
+    691,
+    34
+   ],
+   "status": "restored",
+   "action": "erase_watermark"
+  }
+ ]
+}
