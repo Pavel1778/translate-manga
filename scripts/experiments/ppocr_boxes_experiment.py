@@ -37,6 +37,7 @@ sys.path.insert(0, SCRIPTS)
 import audit_cjk
 import pipeline
 from cleaning import bubble_detector, quality_gate, restoration, special_text, text_segmentation
+from rendering import contrast, text_layout
 from qa import page_qa
 from segmentation_audit import outline_overlap
 from experiments.watermark_mask_probe import light_watermark_mask
@@ -53,7 +54,9 @@ def load_inputs(chapter):
     decisions = json.load(open(os.path.join(WS, "cleaning", f"{tag}.json")))["decisions"]
     external = json.load(open(os.path.join(WS, "audits", "external_ocr", f"{tag}.json")))["pages"]
     watermarks = special_text.chapter_watermarks(ours)
-    return order, ours, decisions, external, watermarks
+    tr_path = os.path.join(WS, "translations", f"{tag}.json")
+    translations = json.load(open(tr_path)) if os.path.isfile(tr_path) else {}
+    return order, ours, decisions, external, watermarks, translations
 
 
 def overlaps(a, b):
@@ -105,6 +108,20 @@ def watermark_still_readable(page, box, text):
         if x - 6 <= cx <= x + w + 6 and y - 6 <= cy <= y + h + 6:
             return True
     return False
+
+
+def draw_russian(page, box, text):
+    """Draw the translation into the box with the same contrast logic as the pipeline."""
+    if not text.strip():
+        return page, {"ok": False, "reason": "empty"}
+    plan = contrast.choose(page, box)
+    image = Image.fromarray(page)
+    result = text_layout.draw(image, box, text, plan["color"], min_size=9,
+                              stroke_width=plan["stroke_width"], stroke_fill=plan["stroke_color"])
+    if not result["ok"]:
+        return page, {"ok": False, "reason": "no_fit", "contrast": plan}
+    return np.asarray(image).copy(), {"ok": True, "size": result["size"], "lines": result["lines"],
+                                     "contrast": plan}
 
 
 def flat_fill(page, mask, box, grow=1):
@@ -197,7 +214,7 @@ def analyse_candidate(page_arr, box, bg_luma, bg_kind, text, watermarks, allow_l
 
 
 def run(chapter):
-    order, ours, decisions, external, watermarks = load_inputs(chapter)
+    order, ours, decisions, external, watermarks, translations = load_inputs(chapter)
     tag = f"chapter-{chapter:03d}"
     out = os.path.join(WS, "exp", "ppocr_boxes", tag)
     for name in ("pages_proposed", "pages_simulated", "samples"):
@@ -236,6 +253,17 @@ def run(chapter):
             simulated = erased
             if record["kind"] == "watermark":      # erasing a watermark needs no translation
                 proposed = erased
+            else:
+                ru = translations.get(item["text"], "")
+                if str(ru).strip():
+                    rendered, info = draw_russian(erased, box, str(ru))
+                    if info["ok"]:
+                        record.update(status="rendered_ru", ru=ru, size=info["size"],
+                                      lines=info["lines"], contrast=info["contrast"])
+                        proposed = rendered
+                        simulated = rendered
+                    else:
+                        record.update(status="draw_failed", reason=info["reason"])
             Image.fromarray(simulated).save(os.path.join(out, "samples", f"{page_no:03d}-{len(records):03d}.png"))
 
         proposed_path = os.path.join(out, "pages_proposed", f"{page_no:03d}.png")
@@ -264,13 +292,15 @@ def run(chapter):
         "candidates": sum(1 for r in records if r.get("status") != "skip_duplicate_of_our_region"),
         "by_status": _count(records, "status"),
         "mask_failed_by_reason": _count([r for r in records if r["status"] == "mask_failed"], "reason"),
-        "accepted": sum(1 for r in records if r["status"] == "accepted"),
-        "accepted_watermark": sum(1 for r in records if r["status"] == "accepted" and r.get("kind") == "watermark"),
+        "accepted": sum(1 for r in records if r["status"] in RENDERED),
+        "accepted_watermark": sum(1 for r in records if r["status"] in RENDERED and r.get("kind") == "watermark"),
+        "rendered_ru": sum(1 for r in records if r["status"] == "rendered_ru"),
         "accepted_dialogue_blocked_by_translation": sum(
-            1 for r in records if r["status"] == "accepted" and r.get("kind") != "watermark"),
+            1 for r in records if r["status"] in RENDERED and r.get("kind") != "watermark"
+            and r["status"] != "rendered_ru"),
         "unsafe_outline": sum(1 for r in records if r["status"] == "unsafe_outline"),
         "unsafe_watermark_context": sum(1 for r in records if r["status"] == "unsafe_watermark_context"),
-        "accepted_via_light_watermark_mask": sum(1 for r in records if r["status"] == "accepted"
+        "accepted_via_light_watermark_mask": sum(1 for r in records if r["status"] in RENDERED
                                                  and r.get("mask_path") == "light_watermark"),
         "leftover": {
             "baseline_tesseract": baseline_audit["leftover"],
@@ -294,12 +324,15 @@ def run(chapter):
     return summary
 
 
+RENDERED = ("accepted", "rendered_ru")
+
+
 def _qa(chapter, order, pages, decisions, records, mode, out, name):
     by_page = {}
     for d in decisions:
         by_page.setdefault(d["page"], []).append(d)
     for r in records:
-        if r["status"] != "accepted":
+        if r["status"] not in RENDERED:
             continue
         if mode == "watermark" and r.get("kind") != "watermark":
             continue
@@ -387,7 +420,8 @@ def _acceptance(summary):
                                      + summary["by_status"].get("unsafe_outline", 0)
                                      + summary["by_status"].get("restore_rejected", 0)
                                      + summary["by_status"].get("unsafe_watermark_context", 0)
-                                     + summary["by_status"].get("erase_ineffective", 0)),
+                                     + summary["by_status"].get("erase_ineffective", 0)
+                                     + summary["by_status"].get("draw_failed", 0)),
     }
 
 
