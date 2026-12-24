@@ -26,6 +26,10 @@ CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\
 STATUS = os.path.join(WS, "checkpoints", "CHAPTER_STATUS.json")
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = "gemini-flash-lite-latest"
+sys.path.insert(0, os.path.dirname(__file__))
+from cleaning import bubble_detector, text_segmentation, restoration, quality_gate, special_text
+from rendering import text_layout
+text_layout.set_font(FONT)
 
 
 def load_status():
@@ -250,27 +254,44 @@ def process(n, dry=False, force=False, multi=True):
     json.dump(tr, open(os.path.join(WS, "translations", f"chapter-{n:03d}.json"), "w"), ensure_ascii=False, indent=1)
     # render
     rendered = []
+    decisions = []
+    os.makedirs(os.path.join(WS, "cleaning"), exist_ok=True)
     for i, p in enumerate(pages):
         img = Image.open(p).convert("RGB"); arr = np.asarray(img).copy()
         regs = ocr_pages[i]["regions"]
         for r in regs:
+            if not CJK.search(r.get("text", "")):
+                continue
+            box = (int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"]))
+            kl = special_text.classify(r["text"])
+            bgan = bubble_detector.analyze(arr, box)
+            seg, sinfo = text_segmentation.glyph_mask(arr, box, bgan["luma"])
+            rec = {"page": i + 1, "id": r.get("id"), "text": r["text"][:40], "bg": bgan["kind"],
+                   "type": kl, "box": box}
+            if seg is None:
+                rec.update(status="needs_review", reason=sinfo.get("reason")); decisions.append(rec); continue
+            arr2, rinfo = restoration.restore(arr, seg, box, bgan["kind"])
+            dec = quality_gate.gate(sinfo, rinfo)
+            if dec != "restored":
+                rec.update(status=dec, reason=rinfo.get("reason")); decisions.append(rec); continue
+            arr = arr2
+            pol = special_text.policy(kl)
             ru = tr.get(r["text"], "")
-            if not CJK.search(r["text"]) or not ru:
-                continue
-            try:
-                arr, ok = erase_strokes(arr, (r["x"], r["y"], r["w"], r["h"]))
-                img = Image.fromarray(arr)
-                y0 = max(0, r["y"]); x0 = max(0, r["x"])
-                crop = np.asarray(img)[y0:y0 + r["h"], x0:x0 + r["w"]]
-                if crop.size:
-                    bg = np.median(crop.reshape(-1, 3), axis=0)
-                    color = (255, 255, 255) if (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) < 120 else (20, 20, 20)
-                    draw_fit(img, (r["x"], r["y"], r["w"], r["h"]), ru, color)
-                    arr = np.asarray(img).copy()
-            except Exception:
-                continue
+            if pol == "erase":
+                rec.update(status="restored", action="erase_watermark"); decisions.append(rec); continue
+            if not ru.strip():
+                rec.update(status="needs_review", reason="no_translation"); decisions.append(rec); continue
+            color = (255, 255, 255) if bgan["kind"] == "dark" else (20, 20, 20)
+            img2 = Image.fromarray(arr)
+            ok = text_layout.draw(img2, box, ru, color, min_size=9)
+            if not ok:
+                rec.update(status="needs_review", reason="no_fit"); decisions.append(rec); continue
+            arr = np.asarray(img2).copy()
+            rec.update(status="restored", action="ru"); decisions.append(rec)
         out = os.path.join(WS, "rendered", f"chapter-{n:03d}", f"{i+1:03d}.png")
         Image.fromarray(arr).save(out); rendered.append(out)
+    json.dump({"chapter": n, "decisions": decisions},
+              open(os.path.join(WS, "cleaning", f"chapter-{n:03d}.json"), "w"), ensure_ascii=False, indent=1)
     # PDF
     imgs = [Image.open(p).convert("RGB") for p in rendered]
     pdf = os.path.join(WS, "pdf", f"chapter-{n:03d}.pdf")
@@ -285,9 +306,11 @@ def process(n, dry=False, force=False, multi=True):
     audit = json.load(open(audit_path)) if os.path.isfile(audit_path) else {"chapters": {}}
     audit["chapters"][str(n)] = {"pages": len(rendered), "residual_cjk": residual}
     json.dump(audit, open(audit_path, "w"), ensure_ascii=False, indent=1)
-    status = "ready" if residual == 0 and len(rendered) == len(pages) else "needs_manual_review"
+    nr = sum(1 for d in decisions if d.get("status") in ("needs_review", "rejected"))
+    restored = sum(1 for d in decisions if d.get("status") == "restored")
+    status = "ready" if residual == 0 and len(rendered) == len(pages) and nr == 0 else "needs_manual_review"
     st[key] = {"status": status, "pages": len(rendered), "residual_cjk": residual,
-               "translated": len(tr), "bubbles": len(uniq)}
+               "translated": len(tr), "bubbles": len(uniq), "restored": restored, "needs_review": nr}
     save_status(st)
     print(f"ch{n}: {status} pages={len(rendered)} translated={len(tr)}/{len(uniq)} residual_cjk={residual}", flush=True)
 
