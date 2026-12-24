@@ -38,6 +38,7 @@ import pipeline
 from cleaning import bubble_detector, quality_gate, restoration, special_text, text_segmentation
 from qa import page_qa
 from segmentation_audit import outline_overlap
+from experiments.watermark_mask_probe import light_watermark_mask
 
 ROOT = pipeline.ROOT
 WS = pipeline.WS
@@ -60,13 +61,46 @@ def overlaps(a, b):
     return min(ax + aw, bx + bw) > max(ax, bx) and min(ay + ah, by + bh) > max(ay, by)
 
 
-def analyse_candidate(page_arr, box, bg_luma, bg_kind, text, watermarks):
-    """Run the existing mask and restoration on a PP-OCR box; return a decision."""
-    record = {"box": list(box), "text": text[:40]}
+def ring_std(arr, box):
+    """Noise of the box border: paper is quiet, artwork is not (ink is excluded)."""
+    x, y, w, h = box
+    height, width = arr.shape[:2]
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(width, x + w), min(height, y + h)
+    crop = arr[y0:y1, x0:x1].mean(axis=2)
+    if crop.size == 0:
+        return 0.0
+    ring = np.concatenate([crop[0], crop[-1], crop[:, 0], crop[:, -1]])
+    return float(ring.std())
+
+
+def analyse_candidate(page_arr, box, bg_luma, bg_kind, text, watermarks, allow_light_watermark=True):
+    """Run the existing mask and restoration on a PP-OCR box; return a decision.
+
+    For watermark text only, a refused standard mask may be retried with the
+    dedicated low-contrast path (`light_watermark_mask`). That path is never used
+    for dialogue, and it still has to pass the outline and outside-mask gates.
+    """
+    kind = special_text.classify(text, watermarks)
+    record = {"box": list(box), "text": text[:40], "kind": kind}
     seg, info = text_segmentation.glyph_mask(page_arr, box, bg_luma)
+    record["mask_path"] = "standard"
+    if seg is None and kind == "watermark" and allow_light_watermark:
+        seg, info = light_watermark_mask(page_arr, box)
+        record["mask_path"] = "light_watermark"
     if seg is None:
         record.update(status="mask_failed", reason=info.get("reason"))
         return record, None
+    if kind == "watermark":
+        # a watermark sits on paper: a large mask or a busy box means we are looking
+        # at artwork that happens to carry a watermark-like string
+        fraction = float(seg.mean())
+        noise = ring_std(page_arr, box)
+        record["watermark_guard"] = {"mask_fraction": round(fraction, 3), "ring_std": round(noise, 1)}
+        if fraction > 0.15 or noise > 25:
+            record.update(status="unsafe_watermark_context",
+                          reason=f"mask={fraction:.2f} ring_std={noise:.0f}")
+            return record, None
     overlap = outline_overlap(page_arr, box, bg_luma, seg)
     if overlap and overlap.get("share_on_outline", 0) > 0:
         record.update(status="unsafe_outline", reason=f"share_on_outline={overlap['share_on_outline']}")
@@ -75,8 +109,7 @@ def analyse_candidate(page_arr, box, bg_luma, bg_kind, text, watermarks):
     if quality_gate.gate(info, rinfo) != "restored":
         record.update(status="restore_rejected", reason=rinfo.get("reason"))
         return record, None
-    record.update(status="accepted", mask_fraction=info.get("mask_fraction"), outline_share=0.0,
-                  kind=special_text.classify(text, watermarks))
+    record.update(status="accepted", mask_fraction=info.get("mask_fraction"), outline_share=0.0)
     return record, (erased, seg)
 
 
@@ -148,6 +181,9 @@ def run(chapter):
         "accepted_dialogue_blocked_by_translation": sum(
             1 for r in records if r["status"] == "accepted" and r.get("kind") != "watermark"),
         "unsafe_outline": sum(1 for r in records if r["status"] == "unsafe_outline"),
+        "unsafe_watermark_context": sum(1 for r in records if r["status"] == "unsafe_watermark_context"),
+        "accepted_via_light_watermark_mask": sum(1 for r in records if r["status"] == "accepted"
+                                                 and r.get("mask_path") == "light_watermark"),
         "leftover": {
             "baseline_tesseract": baseline.get("tesseract", {}).get("leftover"),
             "proposed_tesseract": proposed_audit["leftover"],
@@ -250,7 +286,8 @@ def _acceptance(summary):
         "candidates_accounted_for": (summary["candidates"]
                                      == summary["accepted"] + summary["by_status"].get("mask_failed", 0)
                                      + summary["by_status"].get("unsafe_outline", 0)
-                                     + summary["by_status"].get("restore_rejected", 0)),
+                                     + summary["by_status"].get("restore_rejected", 0)
+                                     + summary["by_status"].get("unsafe_watermark_context", 0)),
     }
 
 

@@ -66,6 +66,16 @@ class TestSpecialText(unittest.TestCase):
     def test_dialogue(self):
         self.assertEqual(st.classify("你好吗，今天怎么样？"), "dialogue")
 
+    def test_watermark_variants_seen_in_ch69(self):
+        # 包子漫书 / 包子漫書 appear on ch69 pages but were not in the token list,
+        # so one of them was treated as a dialogue line by the PP-OCR experiment
+        self.assertEqual(st.classify("包子漫书"), "watermark")
+        self.assertEqual(st.classify("包子漫書"), "watermark")
+        self.assertEqual(st.classify("最新免费漫画"), "watermark")
+
+    def test_dialogue_with_man_is_not_a_watermark(self):
+        self.assertEqual(st.classify("他慢慢说，别急。"), "dialogue")
+
 class TestGate(unittest.TestCase):
     def test_gate(self):
         self.assertEqual(qg.gate({"safe": False}, {"status": "safe"}), "needs_review")
