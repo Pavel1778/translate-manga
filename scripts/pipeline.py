@@ -75,23 +75,32 @@ def ocr_page(path):
     return regions
 
 
-def gemini_translate(texts):
-    """texts: list[str] -> list[str] (ru). Free tier; returns [] on failure."""
-    if not texts or not GEMINI_KEY:
-        return []
-    prompt = ("Переведи реплики манги (китайский→русский) по порядку, литературно и кратко. "
-              "Верни только переводы, по одному на строку, без нумерации.\n" + "\n".join(texts))
+def _gemini(prompt):
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}"
     try:
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=60) as r:
             j = json.loads(r.read())
-        out = j["candidates"][0]["content"]["parts"][0]["text"].strip().splitlines()
-        out = [x.strip() for x in out if x.strip()]
-        return out if len(out) == len(texts) else out
+        return j["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception:
+        return ""
+
+
+def gemini_translate(texts):
+    """texts -> list[ru]. Batch first; per-line fallback if counts mismatch."""
+    if not texts or not GEMINI_KEY:
         return []
+    prompt = ("Переведи реплики манги (китайский→русский) по порядку, литературно и кратко. "
+              "Верни только переводы, по одному на строку, без нумерации.\n" + "\n".join(texts))
+    out = [x.strip() for x in _gemini(prompt).splitlines() if x.strip()]
+    if len(out) != len(texts):
+        out = []
+        for t in texts:
+            o = _gemini("Переведи на русский, ответь только переводом: " + t).strip().replace("\n", " ")
+            out.append(o)
+            time.sleep(0.2)
+    return out
 
 
 def wrap(text, font, maxw):
@@ -109,16 +118,23 @@ def wrap(text, font, maxw):
 
 def draw_fit(img, box, text, color):
     x, y, w, h = box
-    size = max(10, int(min(h * 0.7, w * 0.9)))
+    if w < 6 or h < 6:
+        return
+    size = max(8, int(min(h * 0.7, w * 0.9)))
     for _ in range(40):
         f = ImageFont.truetype(FONT, size)
-        ls = wrap(text, f, w - 6)
+        ls = wrap(text, f, max(24, w - 6))
         asc, desc = f.getmetrics()
-        if (asc + desc) * len(ls) <= h - 4 and size >= 10:
+        if (asc + desc) * len(ls) <= h - 4 and size <= 8:
+            break
+        if (asc + desc) * len(ls) <= h - 4:
             break
         size -= 1
-    f = ImageFont.truetype(FONT, max(10, size))
-    ls = wrap(text, f, w - 6)
+        if size < 8:
+            size = 8
+            break
+    f = ImageFont.truetype(FONT, max(8, size))
+    ls = wrap(text, f, max(24, w - 6))
     asc, desc = f.getmetrics(); lh = asc + desc
     yy = y + (h - lh * len(ls)) // 2
     d = ImageDraw.Draw(img)
@@ -196,14 +212,18 @@ def process(n, dry=False):
             ru = tr.get(r["text"], "")
             if not CJK.search(r["text"]) or not ru:
                 continue
-            arr, ok = erase_strokes(arr, (r["x"], r["y"], r["w"], r["h"]))
-            img = Image.fromarray(arr)
-            crop = np.asarray(img)[max(0,r["y"]):max(0,r["y"])+r["h"], max(0,r["x"]):max(0,r["x"])+r["w"]]
-            if crop.size:
-                bg = np.median(crop.reshape(-1, 3), axis=0)
-                color = (255, 255, 255) if (0.299*bg[0]+0.587*bg[1]+0.114*bg[2]) < 120 else (20, 20, 20)
-                draw_fit(img, (r["x"], r["y"], r["w"], r["h"]), ru, color)
-                arr = np.asarray(img).copy()
+            try:
+                arr, ok = erase_strokes(arr, (r["x"], r["y"], r["w"], r["h"]))
+                img = Image.fromarray(arr)
+                y0 = max(0, r["y"]); x0 = max(0, r["x"])
+                crop = np.asarray(img)[y0:y0 + r["h"], x0:x0 + r["w"]]
+                if crop.size:
+                    bg = np.median(crop.reshape(-1, 3), axis=0)
+                    color = (255, 255, 255) if (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) < 120 else (20, 20, 20)
+                    draw_fit(img, (r["x"], r["y"], r["w"], r["h"]), ru, color)
+                    arr = np.asarray(img).copy()
+            except Exception:
+                continue
         out = os.path.join(WS, "rendered", f"chapter-{n:03d}", f"{i+1:03d}.png")
         Image.fromarray(arr).save(out); rendered.append(out)
     # PDF
