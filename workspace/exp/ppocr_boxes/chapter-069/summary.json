@@ -2,28 +2,30 @@
  "chapter": 69,
  "candidates": 19,
  "by_status": {
-  "accepted": 13,
+  "accepted": 15,
   "skip_duplicate_of_our_region": 4,
-  "mask_failed": 4,
-  "restore_rejected": 2
+  "mask_failed": 1,
+  "restore_rejected": 2,
+  "unsafe_watermark_context": 1
  },
  "mask_failed_by_reason": {
-  "no strokes": 3,
   "no inner strokes": 1
  },
- "accepted": 13,
- "accepted_watermark": 0,
- "accepted_dialogue_blocked_by_translation": 13,
+ "accepted": 15,
+ "accepted_watermark": 3,
+ "accepted_dialogue_blocked_by_translation": 12,
  "unsafe_outline": 0,
+ "unsafe_watermark_context": 1,
+ "accepted_via_light_watermark_mask": 3,
  "leftover": {
   "baseline_tesseract": 239,
   "proposed_tesseract": 239,
-  "simulated_tesseract": 210,
-  "proposed_ppocr_untouched_glyphs": 72,
-  "simulated_ppocr_untouched_glyphs": 35,
+  "simulated_tesseract": 217,
+  "proposed_ppocr_untouched_glyphs": 56,
+  "simulated_ppocr_untouched_glyphs": 26,
   "baseline_two_engine": 311,
-  "proposed_two_engine": 311,
-  "simulated_two_engine": 245
+  "proposed_two_engine": 295,
+  "simulated_two_engine": 243
  },
  "qa": {
   "proposed": {
@@ -50,10 +52,11 @@
     55
    ],
    "text": "受伤？",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.2572,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 7,
    "score": 0.732
   },
@@ -76,10 +79,11 @@
     56
    ],
    "text": "蒋城，你",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.24,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 12,
    "score": 0.799
   },
@@ -91,8 +95,15 @@
     33
    ],
    "text": "最新免费漫画",
-   "status": "mask_failed",
-   "reason": "no strokes",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.081,
+    "ring_std": 9.4
+   },
+   "status": "accepted",
+   "mask_fraction": null,
+   "outline_share": 0.0,
    "page": 12,
    "score": 0.739
   },
@@ -115,6 +126,8 @@
     102
    ],
    "text": "集云数报",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "mask_failed",
    "reason": "no inner strokes",
    "page": 15,
@@ -128,10 +141,11 @@
     55
    ],
    "text": "爹，娘！",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.2182,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 19,
    "score": 0.661
   },
@@ -143,10 +157,11 @@
     57
    ],
    "text": "爹，娘？",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.2088,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 21,
    "score": 0.779
   },
@@ -158,6 +173,8 @@
     100
    ],
    "text": "集云婴",
+   "kind": "sign",
+   "mask_path": "standard",
    "status": "restore_rejected",
    "reason": "textured background",
    "page": 22,
@@ -171,8 +188,15 @@
     33
    ],
    "text": "最新免费漫画",
-   "status": "mask_failed",
-   "reason": "no strokes",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.095,
+    "ring_std": 8.7
+   },
+   "status": "accepted",
+   "mask_fraction": null,
+   "outline_share": 0.0,
    "page": 32,
    "score": 0.835
   },
@@ -195,10 +219,11 @@
     54
    ],
    "text": "朋友，帮忙",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.2413,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 48,
    "score": 0.761
   },
@@ -210,10 +235,11 @@
     46
    ],
    "text": "也是应该的。",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.3273,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 48,
    "score": 0.827
   },
@@ -225,10 +251,11 @@
     89
    ],
    "text": "集云数据",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.0121,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 50,
    "score": 0.71
   },
@@ -240,10 +267,11 @@
     54
    ],
    "text": "朋友，帮忙",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.2413,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 52,
    "score": 0.761
   },
@@ -255,10 +283,11 @@
     46
    ],
    "text": "也是应该的。",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.3273,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 52,
    "score": 0.827
   },
@@ -270,10 +299,11 @@
     89
    ],
    "text": "集云数据",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.0121,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 54,
    "score": 0.71
   },
@@ -285,10 +315,14 @@
     50
    ],
    "text": "包子漫书",
-   "status": "accepted",
-   "mask_fraction": 0.2931,
-   "outline_share": 0.0,
-   "kind": "dialogue",
+   "kind": "watermark",
+   "mask_path": "standard",
+   "watermark_guard": {
+    "mask_fraction": 0.293,
+    "ring_std": 46.4
+   },
+   "status": "unsafe_watermark_context",
+   "reason": "mask=0.29 ring_std=46",
    "page": 59,
    "score": 0.62
   },
@@ -300,10 +334,11 @@
     49
    ],
    "text": "生气了.··.",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.1666,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 60,
    "score": 0.602
   },
@@ -315,6 +350,8 @@
     33
    ],
    "text": "还是先去",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "restore_rejected",
    "reason": "textured background",
    "page": 60,
@@ -328,10 +365,11 @@
     52
    ],
    "text": "医馆吧。",
+   "kind": "dialogue",
+   "mask_path": "standard",
    "status": "accepted",
    "mask_fraction": 0.3249,
    "outline_share": 0.0,
-   "kind": "dialogue",
    "page": 61,
    "score": 0.732
   },
@@ -343,8 +381,15 @@
     51
    ],
    "text": "包子漫書",
-   "status": "mask_failed",
-   "reason": "no strokes",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.04,
+    "ring_std": 1.6
+   },
+   "status": "accepted",
+   "mask_fraction": null,
+   "outline_share": 0.0,
    "page": 65,
    "score": 0.626
   },
@@ -362,7 +407,7 @@
  ],
  "acceptance": {
   "changed_outside_allowed_zero": true,
-  "two_engine_leftover_below_baseline": false,
+  "two_engine_leftover_below_baseline": true,
   "translations_intact": true,
   "qa_no_regression": true,
   "candidates_accounted_for": true

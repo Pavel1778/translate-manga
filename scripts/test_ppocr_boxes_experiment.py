@@ -51,6 +51,52 @@ class TestAnalyseCandidate(unittest.TestCase):
         self.assertIsNone(result)
 
 
+class TestLightWatermarkPath(unittest.TestCase):
+    def test_low_contrast_watermark_is_rescued_only_for_watermark_text(self):
+        arr = page()
+        for i in range(3):                       # faint grey glyphs, diff 50 < standard 55
+            arr[80:96, 130 + i * 20:136 + i * 20] = 205
+        watermark, w_result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set())
+        self.assertEqual(watermark["mask_path"], "light_watermark")
+        self.assertEqual(watermark["status"], "accepted")
+        self.assertIsNotNone(w_result)
+
+    def test_same_pixels_as_dialogue_are_not_rescued(self):
+        arr = page()
+        for i in range(3):
+            arr[80:96, 130 + i * 20:136 + i * 20] = 205
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "你好吗，今天怎么样？", set())
+        self.assertEqual(record["mask_path"], "standard")
+        self.assertEqual(record["status"], "mask_failed")
+        self.assertIsNone(result)
+
+
+class TestWatermarkGuard(unittest.TestCase):
+    def test_large_mask_on_paper_is_refused(self):
+        # p59 in ch69: OCR read 包子漫书 over artwork, the mask covered 29% of the box
+        arr = page()
+        arr[78:98, 130:190] = 0                  # ~25% of the box: not a watermark
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫书", set())
+        self.assertEqual(record["status"], "unsafe_watermark_context")
+        self.assertIsNone(result)
+        self.assertGreater(record["watermark_guard"]["mask_fraction"], 0.15)
+
+    def test_small_caption_watermark_passes(self):
+        arr = page()
+        arr[80:90, 130:170] = 0                  # ~8% of the box, like the real watermarks
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set())
+        self.assertEqual(record["status"], "accepted")
+        self.assertIsNotNone(result)
+
+    def test_ring_std_separates_paper_from_art(self):
+        flat = page()
+        self.assertLess(E.ring_std(flat, (110, 70, 120, 40)), 5)
+        busy = page()
+        rng = np.random.default_rng(0)
+        busy[70:110, 110:230] = rng.integers(0, 255, (40, 120, 3), dtype=np.uint8)
+        self.assertGreater(E.ring_std(busy, (110, 70, 120, 40)), 25)
+
+
 class TestAcceptance(unittest.TestCase):
     def base(self, **over):
         summary = {

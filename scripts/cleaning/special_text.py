@@ -1,6 +1,7 @@
 """Classify non-dialogue text (watermark / sfx / credits) and its handling policy."""
 import re
-WATERMARK_TOKENS = ("包子漫畫", "包子漫画", "變月文化", "变月文化", "編輯", "脚本", "腳本", "www.", "http", "漫畫", "漫画", ".com")
+WATERMARK_TOKENS = ("包子漫畫", "包子漫画", "變月文化", "变月文化", "編輯", "脚本", "腳本", "www.", "http",
+                    "漫畫", "漫画", "漫书", "漫書", ".com")
 SFX_HINTS = re.compile(r"^[^\w\u4e00-\u9fff]*$")  # punctuation/symbols only
 
 def classify(text, watermarks=()):
