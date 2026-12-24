@@ -168,8 +168,12 @@ def erase_strokes(arr, box):
 
 
 def process(n, dry=False):
-    pages = chapter_pages(n)
     st = load_status(); key = str(n)
+    prev = st.get(key, {})
+    pdf0 = os.path.join(WS, "pdf", f"chapter-{n:03d}.pdf")
+    if not dry and prev.get("status") in ("ready", "needs_manual_review") and os.path.isfile(pdf0):
+        print(f"ch{n}: skip ({prev.get('status')})", flush=True); return
+    pages = chapter_pages(n)
     if not pages:
         st[key] = {"status": "incomplete", "reason": "no originals"}; save_status(st)
         print(f"ch{n}: incomplete (no originals)"); return

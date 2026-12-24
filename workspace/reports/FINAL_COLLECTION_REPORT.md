@@ -86,3 +86,13 @@ node -e "const s=require('./workspace/checkpoints/CHAPTER_STATUS.json');const c=
   - Batch 71–84 running; download 96–271 running.
 - Residual CJK (143–242/chapter) = watermark/SFX/dark-undetected text → needs detector+bubble-mask.
 - All processes resume-safe; nothing marked `ready` (residual Chinese remains). Not published.
+
+## INDEPENDENT VERIFICATION (this session, not trusted from prior report)
+- Branch `translate-manga`, HEAD confirmed; `main`/`v1.6.0`=`d21d29a` untouched.
+- Background processes do NOT survive resets (confirmed: 0 alive on entry) — checkpoint + bootstrap restore work.
+- Downloaded: **58 chapter dirs (69–126)**, manifests: 57 complete (both parts, SHA256) + ch126 partial; download resumed to 271.
+- Range math: present 268 total; **chapters ≥69 = exactly 200** (69..271), gaps 200/201/233 → downloader targets 200 correctly.
+- Processed via pipeline: **16 chapters (69–84)**, all `needs_manual_review`, PDFs present; pipeline resumed (skips done).
+- New verifier `scripts/verify_chapter.py` (independent): checks both parts + per-file SHA256 vs manifest + rendered==originals + PDF==rendered + residual-CJK-by-OCR → ready/needs_manual_review/incomplete.
+  - **ch69**: originals 91 / rendered 91 / pdf 91 / residual CJK **332** → `needs_manual_review` (NOT ready). Proves policy: pages/PDF intact but Chinese remains → no fake `ready`.
+- CJK-Zero still not achieved (watermarks/SFX/dark white-on-dark). Services resume via bootstrap + checkpoint.
