@@ -60,6 +60,31 @@ class TestClassification(unittest.TestCase):
         self.assertFalse(T.is_translatable("www.site.com"))
 
 
+class TestProviders(unittest.TestCase):
+    def test_normalise_chat_completion(self):
+        payload = {"choices": [{"message": {"content": "Привет"}, "finish_reason": "stop"}]}
+        out = T.normalise_chat_completion(payload)
+        self.assertEqual(out["candidates"][0]["content"]["parts"][0]["text"], "Привет")
+        self.assertEqual(T.classify_payload(out)[0], "Привет")
+
+    def test_length_finish_maps_to_max_tokens(self):
+        out = T.normalise_chat_completion({"choices": [{"message": {"content": "x"}, "finish_reason": "length"}]})
+        self.assertEqual(out["candidates"][0]["finishReason"], "MAX_TOKENS")
+
+    def test_content_parts_and_missing_choices(self):
+        parts = {"choices": [{"message": {"content": [{"text": "а"}, {"text": "б"}]}, "finish_reason": "stop"}]}
+        self.assertEqual(T.normalise_chat_completion(parts)["candidates"][0]["content"]["parts"][0]["text"], "аб")
+        self.assertEqual(T.normalise_chat_completion({"choices": []})["candidates"], [])
+
+    def test_provider_switch(self):
+        gemini = T.Translator(api_key="k")
+        self.assertEqual(gemini.provider, "gemini")
+        orouter = T.Translator(api_key="k", provider="openrouter")
+        self.assertEqual(orouter.provider, "openrouter")
+        self.assertIn("qwen", orouter.model)
+        self.assertIsInstance(orouter._transport, T.OpenRouterTransport)
+
+
 class TestReliability(unittest.TestCase):
     def test_parse_retry_after(self):
         self.assertIsNone(T.parse_retry_after(None))

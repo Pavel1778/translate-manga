@@ -30,6 +30,7 @@ from dataclasses import dataclass
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 DEFAULT_MODEL = "gemini-flash-lite-latest"
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 
 OK = "ok"
 QUOTA = "quota_exhausted"
@@ -159,15 +160,67 @@ def validate(source, ru):
     return OK, ""
 
 
+def normalise_chat_completion(payload):
+    """OpenAI/OpenRouter chat payload -> the Gemini-shaped payload the classifier expects."""
+    if not isinstance(payload, dict):
+        return payload
+    choices = payload.get("choices") or []
+    if not choices:
+        return {"candidates": []}
+    choice = choices[0]
+    message = choice.get("message") or {}
+    text = message.get("content")
+    if isinstance(text, list):                      # some providers return content parts
+        text = "".join(part.get("text", "") for part in text if isinstance(part, dict))
+    finish = (choice.get("finish_reason") or "").upper()
+    reason = {"STOP": "STOP", "LENGTH": "MAX_TOKENS", "CONTENT_FILTER": "SAFETY"}.get(finish, finish or "STOP")
+    return {"candidates": [{"content": {"parts": [{"text": text or ""}]}, "finishReason": reason}]}
+
+
+class OpenRouterTransport:
+    """Callable transport for OpenRouter (OpenAI-compatible chat completions)."""
+
+    def __init__(self, api_key, model, timeout=90, max_tokens=2048):
+        self.api_key = api_key
+        self.model = model
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+
+    def __call__(self, prompt, temperature):
+        body = json.dumps({
+            "model": self.model,
+            "temperature": temperature,
+            "max_tokens": self.max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode()
+        request = urllib.request.Request(
+            OPENROUTER_ENDPOINT, data=body,
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                return response.status, normalise_chat_completion(json.loads(response.read())), dict(response.headers or {})
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8", "replace")[:400], dict(exc.headers or {})
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return 0, f"{type(exc).__name__}: {exc}", {}
+
+
 class Translator:
     """Batch/per-item Gemini client. `transport(prompt, temperature) -> (status, payload)`."""
 
     def __init__(self, api_key=None, model=None, transport=None, sleeper=None,
                  attempts=3, backoff=1.5, chunk=8, jitter=0.2, max_wait=60.0,
-                 concurrency=1):
-        self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
-        self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
-        self._transport = transport or self._http
+                 concurrency=1, provider=None):
+        self.provider = (provider or os.environ.get("ZPS_TRANSLATOR", "gemini")).lower()
+        if self.provider == "openrouter":
+            self.api_key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY", "")
+            self.model = model or os.environ.get("OPENROUTER_MODEL", "qwen/qwen3-32b")
+            default_transport = OpenRouterTransport(self.api_key, self.model)
+        else:
+            self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
+            self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+            default_transport = self._http
+        self._transport = transport or default_transport
         self._sleep = sleeper or time.sleep
         self.attempts = max(1, int(attempts))
         self.backoff = backoff
