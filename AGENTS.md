@@ -724,3 +724,28 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   на 2026-12-24 исчерпана (21 перевод ch69 ждёт `retry_translations.py`).
 - Тесты: 80 (`scripts/test_*.py`), все зелёные. Коммиты: `2ecb833` (аудит),
   далее отчёт по внешним движкам.
+
+## Experiment `exp/ppocr-boxes` (2026-12-24, ветка от `4c43f97`)
+
+- **Итог: 5 из 6 критериев приёмки пройдены, `leftover` не улучшен на
+  отгружаемой странице → исследовательская ветка, слияние не предлагается.**
+  Отчёт — `docs/EXPERIMENT_PPOCR_BOXES.md`, артефакты —
+  `workspace/exp/ppocr_boxes/chapter-069/summary.json` (+ `baseline-ch69.json`).
+- 19 кандидатов PP-OCR: **13 принято** (0 задевают контур), 4 `mask_failed`
+  (3 `no strokes`, 1 `no inner strokes`), 2 `restore_rejected` (textured),
+  4 дубля наших регионов.
+- Все 13 принятых — реплики, поэтому стирать их нельзя (атомарность: нет перевода
+  ⇒ нет стирания; квота Gemini исчерпана). Отгружаемый набор: 311 → **311**.
+  Симуляция (стирание без текста, НЕ продукт): 311 → **245**.
+- Безопасность: 0 изменённых пикселей вне разрешённых боксов на 91 странице в
+  обоих наборах, QA `clean`, 0 пересечений с контуром, 0 изменений в наших
+  восстановленных регионах (переводы целы).
+- Найдено попутно: `WATERMARK_TOKENS` не знает `包子漫书`/`包子漫書` (p59 ушёл в
+  «реплики»); светлые водяные знаки (`最新免费漫画`) маска не берёт (`no strokes`) —
+  нужен отдельный масочный путь для водяных знаков.
+- **Песочница пересоздаётся между сессиями:** `/usr/bin/python3` исчез, ставить
+  `sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim poppler-utils` и
+  `/usr/local/bin/pip3 install --target /tmp/libs numpy opencv-python-headless pillow
+  rapidocr-onnxruntime`, запускать `PYTHONPATH=/tmp/libs /usr/local/bin/python3 ...`.
+  Артефакты в `/workspace` и git переживают пересоздание, `/tmp` — нет.
+- Тесты: 91 (`scripts/test_*.py`), все зелёные. Коммит `f4d5ddd`. Push не делался.
