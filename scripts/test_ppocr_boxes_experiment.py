@@ -102,6 +102,30 @@ class TestWatermarkGuard(unittest.TestCase):
         self.assertGreater(E.ring_std(busy, (110, 70, 120, 40)), 25)
 
 
+class TestDrawRussian(unittest.TestCase):
+    def test_text_is_drawn_inside_the_box(self):
+        arr = np.full((200, 400, 3), 255, np.uint8)
+        out, info = E.draw_russian(arr, (110, 70, 160, 50), "Привет, мир")
+        self.assertTrue(info["ok"])
+        self.assertGreaterEqual(info["size"], 9)
+        ink = np.argwhere(out.min(axis=2) < 128)
+        self.assertGreater(len(ink), 0)
+        self.assertGreaterEqual(ink[:, 0].min(), 70)
+        self.assertLessEqual(ink[:, 0].max(), 120)
+
+    def test_empty_translation_is_refused(self):
+        arr = np.full((100, 200, 3), 255, np.uint8)
+        _, info = E.draw_russian(arr, (10, 10, 100, 40), "   ")
+        self.assertFalse(info["ok"])
+        self.assertEqual(info["reason"], "empty")
+
+    def test_drawn_text_gets_contrast_colour(self):
+        arr = np.zeros((200, 400, 3), np.uint8)          # dark bubble
+        _, info = E.draw_russian(arr, (110, 70, 160, 50), "Привет")
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["contrast"]["color"], (255, 255, 255))
+
+
 class TestEraseEffectiveness(unittest.TestCase):
     def test_smear_that_still_reads_is_reported(self):
         # ch69 p12/p32: the fill changed pixels but PP-OCR kept reading the watermark
