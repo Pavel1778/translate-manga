@@ -80,5 +80,6 @@ workspace/qa/**/*.png
 workspace/qa/**/page.json
 
 # Per-case audit crops are local; regenerate with scripts/segmentation_audit.py
+workspace/audits/segmentation/**/p[0-9]*/
 workspace/audits/segmentation/**/*.png
 !workspace/audits/segmentation/**/contact_sheet.png
