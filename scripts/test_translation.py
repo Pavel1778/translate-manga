@@ -60,6 +60,52 @@ class TestClassification(unittest.TestCase):
         self.assertFalse(T.is_translatable("www.site.com"))
 
 
+class TestReliability(unittest.TestCase):
+    def test_parse_retry_after(self):
+        self.assertIsNone(T.parse_retry_after(None))
+        self.assertIsNone(T.parse_retry_after("not a number"))
+        self.assertEqual(T.parse_retry_after("7"), 7.0)
+        self.assertEqual(T.parse_retry_after(" 1.5 "), 1.5)
+        self.assertEqual(T.parse_retry_after("-3"), 0.0)
+
+    def test_retry_after_is_honoured(self):
+        delays, calls = [], []
+        responses = [(429, "quota", {"Retry-After": "7"}), payload("Привет")]
+
+        def transport(prompt, temperature):
+            calls.append(1)
+            return responses[min(len(calls) - 1, 1)]
+
+        tr = T.Translator(api_key="k", transport=transport, sleeper=delays.append,
+                          attempts=3, jitter=0.0)
+        out = tr.translate_one("你好")
+        self.assertEqual(out.kind, T.OK)
+        self.assertEqual(delays, [7.0])
+        self.assertEqual(out.waited, 7.0)
+
+    def test_retry_after_is_capped(self):
+        delays = []
+        tr = T.Translator(api_key="k", attempts=2, jitter=0.0, max_wait=30.0, sleeper=delays.append,
+                          transport=lambda p, t: (429, "quota", {"Retry-After": "3600"}))
+        tr.translate_one("你好")
+        self.assertEqual(delays, [30.0])
+
+    def test_backoff_without_retry_after_uses_exponent(self):
+        delays = []
+        tr = T.Translator(api_key="k", attempts=3, backoff=2.0, jitter=0.0, sleeper=delays.append,
+                          transport=lambda p, t: (503, "down"))
+        tr.translate_one("你好")
+        self.assertEqual(delays, [2.0, 4.0])
+
+    def test_two_tuple_transport_is_still_supported(self):
+        tr = T.Translator(api_key="k", transport=lambda p, t: payload("Ок"), jitter=0.0)
+        self.assertEqual(tr.translate_one("你好").text, "Ок")
+
+    def test_concurrency_above_one_is_refused(self):
+        with self.assertRaises(ValueError):
+            T.Translator(api_key="k", concurrency=2)
+
+
 class TestTranslator(unittest.TestCase):
     def make(self, responses, delays=None, **kw):
         delays = delays if delays is not None else []

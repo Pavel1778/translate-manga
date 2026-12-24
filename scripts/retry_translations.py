@@ -65,24 +65,26 @@ def retry(chapter, kinds=None, limit=0, translator=None, dry_run=False):
     if dry_run:
         return {"chapter": chapter, "requested": len(sources), "would_retry": sources, "dry_run": True}
     translator = translator or translation.Translator()
-    outcomes = dict(zip(sources, translator.translate_batch(sources)))
     by_source = {o["source"]: o for o in diag["outcomes"]}
     recovered = 0
     failing = Counter()
-    for src, out in outcomes.items():
-        status, detail = translation.validate(src, out.text)
-        kind, note = (translation.OK, "") if out.kind == translation.OK and status == translation.OK else \
-                     (out.kind if out.kind != translation.OK else translation.REJECTED,
-                      out.detail if out.kind != translation.OK else detail)
-        if kind == translation.OK:
-            tr[src] = out.text
-            recovered += 1
-        else:
-            failing[kind] += 1
-        by_source[src] = {"source": src, "kind": kind, "detail": note, "attempts": out.attempts}
-    diag["outcomes"] = list(by_source.values())
-    diag["summary"] = dict(Counter(o["kind"] for o in diag["outcomes"]))
-    save(chapter, tr, diag)
+    for start in range(0, len(sources), translator.chunk):
+        part = sources[start:start + translator.chunk]
+        for src, out in zip(part, translator.translate_batch(part)):
+            status, detail = translation.validate(src, out.text)
+            kind, note = (translation.OK, "") if out.kind == translation.OK and status == translation.OK else \
+                         (out.kind if out.kind != translation.OK else translation.REJECTED,
+                          out.detail if out.kind != translation.OK else detail)
+            if kind == translation.OK:
+                tr[src] = out.text
+                recovered += 1
+            else:
+                failing[kind] += 1
+            by_source[src] = {"source": src, "kind": kind, "detail": note,
+                              "attempts": out.attempts, "waited": out.waited}
+        diag["outcomes"] = list(by_source.values())
+        diag["summary"] = dict(Counter(o["kind"] for o in diag["outcomes"]))
+        save(chapter, tr, diag)      # progress survives an interruption
     return {"chapter": chapter, "requested": len(sources), "recovered": recovered,
             "still_failing": dict(failing), "summary": diag["summary"], "dry_run": False}
 
