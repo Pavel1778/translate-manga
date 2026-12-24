@@ -1,0 +1,370 @@
+{
+ "chapter": 69,
+ "candidates": 19,
+ "by_status": {
+  "accepted": 13,
+  "skip_duplicate_of_our_region": 4,
+  "mask_failed": 4,
+  "restore_rejected": 2
+ },
+ "mask_failed_by_reason": {
+  "no strokes": 3,
+  "no inner strokes": 1
+ },
+ "accepted": 13,
+ "accepted_watermark": 0,
+ "accepted_dialogue_blocked_by_translation": 13,
+ "unsafe_outline": 0,
+ "leftover": {
+  "baseline_tesseract": 239,
+  "proposed_tesseract": 239,
+  "simulated_tesseract": 210,
+  "proposed_ppocr_untouched_glyphs": 72,
+  "simulated_ppocr_untouched_glyphs": 35,
+  "baseline_two_engine": 311,
+  "proposed_two_engine": 311,
+  "simulated_two_engine": 245
+ },
+ "qa": {
+  "proposed": {
+   "verdict": "clean",
+   "changed_outside_allowed": 0,
+   "pages_with_unexplained_changes": []
+  },
+  "simulated": {
+   "verdict": "clean",
+   "changed_outside_allowed": 0,
+   "pages_with_unexplained_changes": []
+  }
+ },
+ "translations_intact": {
+  "intact": true,
+  "max_changed_pixels_in_own_regions": 0
+ },
+ "records": [
+  {
+   "box": [
+    112,
+    410,
+    139,
+    55
+   ],
+   "text": "受伤？",
+   "status": "accepted",
+   "mask_fraction": 0.2572,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 7,
+   "score": 0.732
+  },
+  {
+   "page": 11,
+   "text": "没什么，",
+   "box": [
+    519,
+    246,
+    173,
+    52
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    223,
+    147,
+    212,
+    56
+   ],
+   "text": "蒋城，你",
+   "status": "accepted",
+   "mask_fraction": 0.24,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 12,
+   "score": 0.799
+  },
+  {
+   "box": [
+    78,
+    390,
+    196,
+    33
+   ],
+   "text": "最新免费漫画",
+   "status": "mask_failed",
+   "reason": "no strokes",
+   "page": 12,
+   "score": 0.739
+  },
+  {
+   "page": 13,
+   "text": "一扶起",
+   "box": [
+    582,
+    216,
+    63,
+    143
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    414,
+    343,
+    370,
+    102
+   ],
+   "text": "集云数报",
+   "status": "mask_failed",
+   "reason": "no inner strokes",
+   "page": 15,
+   "score": 0.676
+  },
+  {
+   "box": [
+    173,
+    124,
+    186,
+    55
+   ],
+   "text": "爹，娘！",
+   "status": "accepted",
+   "mask_fraction": 0.2182,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 19,
+   "score": 0.661
+  },
+  {
+   "box": [
+    543,
+    167,
+    188,
+    57
+   ],
+   "text": "爹，娘？",
+   "status": "accepted",
+   "mask_fraction": 0.2088,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 21,
+   "score": 0.779
+  },
+  {
+   "box": [
+    1,
+    344,
+    256,
+    100
+   ],
+   "text": "集云婴",
+   "status": "restore_rejected",
+   "reason": "textured background",
+   "page": 22,
+   "score": 0.503
+  },
+  {
+   "box": [
+    77,
+    34,
+    197,
+    33
+   ],
+   "text": "最新免费漫画",
+   "status": "mask_failed",
+   "reason": "no strokes",
+   "page": 32,
+   "score": 0.835
+  },
+  {
+   "page": 43,
+   "text": "集云数",
+   "box": [
+    433,
+    349,
+    324,
+    92
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "status": "accepted",
+   "mask_fraction": 0.2413,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 48,
+   "score": 0.761
+  },
+  {
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "status": "accepted",
+   "mask_fraction": 0.3273,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 48,
+   "score": 0.827
+  },
+  {
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "status": "accepted",
+   "mask_fraction": 0.0121,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 50,
+   "score": 0.71
+  },
+  {
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "status": "accepted",
+   "mask_fraction": 0.2413,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 52,
+   "score": 0.761
+  },
+  {
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "status": "accepted",
+   "mask_fraction": 0.3273,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 52,
+   "score": 0.827
+  },
+  {
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "status": "accepted",
+   "mask_fraction": 0.0121,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 54,
+   "score": 0.71
+  },
+  {
+   "box": [
+    119,
+    36,
+    189,
+    50
+   ],
+   "text": "包子漫书",
+   "status": "accepted",
+   "mask_fraction": 0.2931,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 59,
+   "score": 0.62
+  },
+  {
+   "box": [
+    131,
+    21,
+    249,
+    49
+   ],
+   "text": "生气了.··.",
+   "status": "accepted",
+   "mask_fraction": 0.1666,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 60,
+   "score": 0.602
+  },
+  {
+   "box": [
+    280,
+    451,
+    202,
+    33
+   ],
+   "text": "还是先去",
+   "status": "restore_rejected",
+   "reason": "textured background",
+   "page": 60,
+   "score": 0.703
+  },
+  {
+   "box": [
+    281,
+    18,
+    173,
+    52
+   ],
+   "text": "医馆吧。",
+   "status": "accepted",
+   "mask_fraction": 0.3249,
+   "outline_share": 0.0,
+   "kind": "dialogue",
+   "page": 61,
+   "score": 0.732
+  },
+  {
+   "box": [
+    570,
+    34,
+    199,
+    51
+   ],
+   "text": "包子漫書",
+   "status": "mask_failed",
+   "reason": "no strokes",
+   "page": 65,
+   "score": 0.626
+  },
+  {
+   "page": 73,
+   "text": "两位真是",
+   "box": [
+    99,
+    47,
+    206,
+    50
+   ],
+   "status": "skip_duplicate_of_our_region"
+  }
+ ],
+ "acceptance": {
+  "changed_outside_allowed_zero": true,
+  "two_engine_leftover_below_baseline": false,
+  "translations_intact": true,
+  "qa_no_regression": true,
+  "candidates_accounted_for": true
+ }
+}
