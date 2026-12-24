@@ -96,3 +96,9 @@ node -e "const s=require('./workspace/checkpoints/CHAPTER_STATUS.json');const c=
 - New verifier `scripts/verify_chapter.py` (independent): checks both parts + per-file SHA256 vs manifest + rendered==originals + PDF==rendered + residual-CJK-by-OCR → ready/needs_manual_review/incomplete.
   - **ch69**: originals 91 / rendered 91 / pdf 91 / residual CJK **332** → `needs_manual_review` (NOT ready). Proves policy: pages/PDF intact but Chinese remains → no fake `ready`.
 - CJK-Zero still not achieved (watermarks/SFX/dark white-on-dark). Services resume via bootstrap + checkpoint.
+
+## PHASE: multi-pass OCR improvement (pilot 69–75)
+- Implemented `ocr_page_multi`: original + inverted (white-on-dark) + 2x upscale, IoU reconciliation.
+- **ch69 coverage jumped: 121 → 205 detected+translated lines** (83→205 translated); residual CJK ~241
+  (down from ~242 but not zero) — remaining is textured/watermark/SFX that safe cleaning refuses (art protection).
+- Tests: 9 pass (adds IoU dedupe + draw-safety). Originals integrity re-verified: 0 SHA mismatches, 0 dups.
