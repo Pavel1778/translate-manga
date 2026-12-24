@@ -1,0 +1,5932 @@
+{
+ "summary": {
+  "chapter": 69,
+  "reasons": [
+   "no inner strokes",
+   "no strokes",
+   "only border/art components",
+   "tiny box"
+  ],
+  "cases": 52,
+  "by_reason": {
+   "no inner strokes": 34,
+   "only border/art components": 11,
+   "tiny box": 4,
+   "no strokes": 3
+  },
+  "by_cause": {
+   "ink_only_at_border": 45,
+   "box_too_small": 4,
+   "no_ink": 3
+  },
+  "relaxed_otsu_would_pass": 19,
+  "cases_with_clipped_glyph": 28,
+  "relaxed_safe_candidates": 11,
+  "cases_with_outline_only": 18,
+  "cjk_in_crop": 24,
+  "contact_sheet": "workspace/audits/segmentation/chapter-069/contact_sheet.png",
+  "manual_cause_open": 52
+ },
+ "cases": [
+  {
+   "page": 1,
+   "id": "p1-5",
+   "box": [
+    426,
+    393,
+    294,
+    42
+   ],
+   "text": "/户改本||",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.8864,
+   "inner_fraction": 0.0,
+   "components_total": 6,
+   "components_border": 3,
+   "components_oversized": 0,
+   "kept_area": 48,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0111,
+   "components": {
+    "unknown": 4,
+    "outline_or_art": 2
+   },
+   "component_detail": [
+    {
+     "x": 422,
+     "y": 389,
+     "w": 12,
+     "h": 34,
+     "area": 236,
+     "touches_border": true,
+     "inside_fraction": 0.386,
+     "label": "unknown"
+    },
+    {
+     "x": 422,
+     "y": 389,
+     "w": 165,
+     "h": 50,
+     "area": 5735,
+     "touches_border": true,
+     "inside_fraction": 0.804,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 562,
+     "y": 389,
+     "w": 162,
+     "h": 50,
+     "area": 7365,
+     "touches_border": true,
+     "inside_fraction": 0.825,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 554,
+     "y": 394,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 556,
+     "y": 398,
+     "w": 10,
+     "h": 8,
+     "area": 46,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 567,
+     "y": 408,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 137,
+    "on_outline": 111,
+    "share_on_outline": 0.81
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p001-p1-5"
+  },
+  {
+   "page": 1,
+   "id": "p1-7",
+   "box": [
+    361,
+    581,
+    402,
+    56
+   ],
+   "text": "梧人/|上川人请|",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.7287,
+   "inner_fraction": 0.0,
+   "components_total": 44,
+   "components_border": 14,
+   "components_oversized": 0,
+   "kept_area": 92,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0494,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 43
+   },
+   "component_detail": [
+    {
+     "x": 357,
+     "y": 577,
+     "w": 384,
+     "h": 64,
+     "area": 17154,
+     "touches_border": true,
+     "inside_fraction": 0.869,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 600,
+     "y": 577,
+     "w": 5,
+     "h": 5,
+     "area": 8,
+     "touches_border": true,
+     "inside_fraction": 0.125,
+     "label": "unknown"
+    },
+    {
+     "x": 622,
+     "y": 577,
+     "w": 4,
+     "h": 5,
+     "area": 6,
+     "touches_border": true,
+     "inside_fraction": 0.333,
+     "label": "unknown"
+    },
+    {
+     "x": 709,
+     "y": 577,
+     "w": 52,
+     "h": 54,
+     "area": 1649,
+     "touches_border": true,
+     "inside_fraction": 0.881,
+     "label": "unknown"
+    },
+    {
+     "x": 761,
+     "y": 579,
+     "w": 6,
+     "h": 31,
+     "area": 112,
+     "touches_border": true,
+     "inside_fraction": 0.161,
+     "label": "unknown"
+    },
+    {
+     "x": 500,
+     "y": 586,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 709,
+     "y": 589,
+     "w": 2,
+     "h": 7,
+     "area": 12,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 526,
+     "y": 598,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 525,
+     "y": 601,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 361,
+     "y": 610,
+     "w": 3,
+     "h": 2,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 369,
+     "y": 613,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 374,
+     "y": 614,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 1112,
+    "on_outline": 719,
+    "share_on_outline": 0.647
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "7 [0 | i",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p001-p1-7"
+  },
+  {
+   "page": 1,
+   "id": "p1-8",
+   "box": [
+    351,
+    323,
+    299,
+    36
+   ],
+   "text": "A/多",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5121,
+   "inner_fraction": 0.0,
+   "components_total": 9,
+   "components_border": 3,
+   "components_oversized": 0,
+   "kept_area": 13,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 8,
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 347,
+     "y": 319,
+     "w": 25,
+     "h": 14,
+     "area": 166,
+     "touches_border": true,
+     "inside_fraction": 0.277,
+     "label": "unknown"
+    },
+    {
+     "x": 496,
+     "y": 319,
+     "w": 158,
+     "h": 44,
+     "area": 5845,
+     "touches_border": true,
+     "inside_fraction": 0.798,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 489,
+     "y": 325,
+     "w": 2,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 468,
+     "y": 330,
+     "w": 47,
+     "h": 33,
+     "area": 893,
+     "touches_border": true,
+     "inside_fraction": 0.885,
+     "label": "unknown"
+    },
+    {
+     "x": 516,
+     "y": 343,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 356,
+     "y": 347,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 520,
+     "y": 347,
+     "w": 3,
+     "h": 2,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 523,
+     "y": 351,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 534,
+     "y": 360,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "IT",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p001-p1-8"
+  },
+  {
+   "page": 2,
+   "id": "p2-1",
+   "box": [
+    244,
+    519,
+    372,
+    30
+   ],
+   "text": "放SA",
+   "bg": "colored",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1398,
+   "inner_fraction": 0.0,
+   "components_total": 10,
+   "components_border": 7,
+   "components_oversized": 0,
+   "kept_area": 10,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 9,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 256,
+     "y": 515,
+     "w": 44,
+     "h": 34,
+     "area": 736,
+     "touches_border": true,
+     "inside_fraction": 0.832,
+     "label": "unknown"
+    },
+    {
+     "x": 288,
+     "y": 515,
+     "w": 4,
+     "h": 1,
+     "area": 4,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 528,
+     "y": 515,
+     "w": 11,
+     "h": 5,
+     "area": 42,
+     "touches_border": true,
+     "inside_fraction": 0.119,
+     "label": "unknown"
+    },
+    {
+     "x": 542,
+     "y": 515,
+     "w": 45,
+     "h": 25,
+     "area": 494,
+     "touches_border": true,
+     "inside_fraction": 0.765,
+     "label": "unknown"
+    },
+    {
+     "x": 596,
+     "y": 515,
+     "w": 12,
+     "h": 14,
+     "area": 101,
+     "touches_border": true,
+     "inside_fraction": 0.683,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 612,
+     "y": 515,
+     "w": 8,
+     "h": 11,
+     "area": 50,
+     "touches_border": true,
+     "inside_fraction": 0.02,
+     "label": "unknown"
+    },
+    {
+     "x": 584,
+     "y": 517,
+     "w": 33,
+     "h": 33,
+     "area": 423,
+     "touches_border": true,
+     "inside_fraction": 0.962,
+     "label": "unknown"
+    },
+    {
+     "x": 599,
+     "y": 531,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 248,
+     "y": 538,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 272,
+     "y": 540,
+     "w": 4,
+     "h": 2,
+     "area": 8,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "重 人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p002-p2-1"
+  },
+  {
+   "page": 6,
+   "id": "p6-1",
+   "box": [
+    16,
+    103,
+    307,
+    42
+   ],
+   "text": "汉Si属",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2168,
+   "inner_fraction": 0.0,
+   "components_total": 30,
+   "components_border": 7,
+   "components_oversized": 0,
+   "kept_area": 29,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 29,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 12,
+     "y": 99,
+     "w": 37,
+     "h": 50,
+     "area": 723,
+     "touches_border": true,
+     "inside_fraction": 0.758,
+     "label": "unknown"
+    },
+    {
+     "x": 123,
+     "y": 99,
+     "w": 9,
+     "h": 5,
+     "area": 17,
+     "touches_border": true,
+     "inside_fraction": 0.176,
+     "label": "unknown"
+    },
+    {
+     "x": 146,
+     "y": 99,
+     "w": 60,
+     "h": 50,
+     "area": 1029,
+     "touches_border": true,
+     "inside_fraction": 0.89,
+     "label": "unknown"
+    },
+    {
+     "x": 196,
+     "y": 99,
+     "w": 9,
+     "h": 10,
+     "area": 22,
+     "touches_border": true,
+     "inside_fraction": 0.591,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 244,
+     "y": 100,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 284,
+     "y": 99,
+     "w": 43,
+     "h": 50,
+     "area": 1588,
+     "touches_border": true,
+     "inside_fraction": 0.712,
+     "label": "unknown"
+    },
+    {
+     "x": 91,
+     "y": 117,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 80,
+     "y": 122,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 72,
+     "y": 126,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 75,
+     "y": 125,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 233,
+     "y": 127,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 68,
+     "y": 130,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "N和.了.二而",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p006-p6-1"
+  },
+  {
+   "page": 16,
+   "id": "p16-1",
+   "box": [
+    40,
+    128,
+    447,
+    19
+   ],
+   "text": "RNae本",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3608,
+   "inner_fraction": 0.0,
+   "components_total": 36,
+   "components_border": 15,
+   "components_oversized": 0,
+   "kept_area": 44,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0091,
+   "components": {
+    "clipped_glyph": 3,
+    "unknown": 33
+   },
+   "component_detail": [
+    {
+     "x": 65,
+     "y": 124,
+     "w": 5,
+     "h": 27,
+     "area": 40,
+     "touches_border": true,
+     "inside_fraction": 0.75,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 73,
+     "y": 124,
+     "w": 12,
+     "h": 27,
+     "area": 39,
+     "touches_border": true,
+     "inside_fraction": 0.744,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 77,
+     "y": 124,
+     "w": 2,
+     "h": 3,
+     "area": 4,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 79,
+     "y": 124,
+     "w": 87,
+     "h": 27,
+     "area": 2131,
+     "touches_border": true,
+     "inside_fraction": 0.719,
+     "label": "unknown"
+    },
+    {
+     "x": 168,
+     "y": 124,
+     "w": 96,
+     "h": 27,
+     "area": 1733,
+     "touches_border": true,
+     "inside_fraction": 0.717,
+     "label": "unknown"
+    },
+    {
+     "x": 352,
+     "y": 124,
+     "w": 134,
+     "h": 27,
+     "area": 400,
+     "touches_border": true,
+     "inside_fraction": 0.853,
+     "label": "unknown"
+    },
+    {
+     "x": 395,
+     "y": 124,
+     "w": 2,
+     "h": 2,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 443,
+     "y": 124,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 454,
+     "y": 124,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 378,
+     "y": 127,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 58,
+     "y": 128,
+     "w": 1,
+     "h": 4,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 73,
+     "y": 131,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 77,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": true,
+   "ocr_probe": "岂 玉 _",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p016-p16-1"
+  },
+  {
+   "page": 16,
+   "id": "p16-4",
+   "box": [
+    312,
+    0,
+    237,
+    24
+   ],
+   "text": "CR电|",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1254,
+   "inner_fraction": 0.0,
+   "components_total": 9,
+   "components_border": 5,
+   "components_oversized": 0,
+   "kept_area": 5,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0118,
+   "components": {
+    "unknown": 6,
+    "clipped_glyph": 3
+   },
+   "component_detail": [
+    {
+     "x": 308,
+     "y": 0,
+     "w": 112,
+     "h": 28,
+     "area": 700,
+     "touches_border": true,
+     "inside_fraction": 0.874,
+     "label": "unknown"
+    },
+    {
+     "x": 441,
+     "y": 0,
+     "w": 1,
+     "h": 4,
+     "area": 4,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 436,
+     "y": 0,
+     "w": 17,
+     "h": 28,
+     "area": 51,
+     "touches_border": true,
+     "inside_fraction": 0.902,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 531,
+     "y": 0,
+     "w": 6,
+     "h": 28,
+     "area": 56,
+     "touches_border": true,
+     "inside_fraction": 0.821,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 547,
+     "y": 0,
+     "w": 5,
+     "h": 28,
+     "area": 44,
+     "touches_border": true,
+     "inside_fraction": 0.409,
+     "label": "unknown"
+    },
+    {
+     "x": 376,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 356,
+     "y": 7,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 400,
+     "y": 16,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 317,
+     "y": 22,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 67,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": true,
+   "ocr_probe": "AN 人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p016-p16-4"
+  },
+  {
+   "page": 18,
+   "id": "p18-1",
+   "box": [
+    172,
+    50,
+    628,
+    102
+   ],
+   "text": "SN从",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5696,
+   "inner_fraction": 0.0,
+   "components_total": 114,
+   "components_border": 8,
+   "components_oversized": 0,
+   "kept_area": 220,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0071,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 113
+   },
+   "component_detail": [
+    {
+     "x": 168,
+     "y": 46,
+     "w": 329,
+     "h": 110,
+     "area": 20967,
+     "touches_border": true,
+     "inside_fraction": 0.9,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 560,
+     "y": 46,
+     "w": 4,
+     "h": 2,
+     "area": 8,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 580,
+     "y": 46,
+     "w": 220,
+     "h": 110,
+     "area": 13931,
+     "touches_border": true,
+     "inside_fraction": 0.918,
+     "label": "unknown"
+    },
+    {
+     "x": 590,
+     "y": 57,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 596,
+     "y": 57,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 595,
+     "y": 60,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 597,
+     "y": 60,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 592,
+     "y": 62,
+     "w": 4,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 599,
+     "y": 62,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 625,
+     "y": 62,
+     "w": 2,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 414,
+     "y": 65,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 604,
+     "y": 65,
+     "w": 4,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 456,
+    "on_outline": 334,
+    "share_on_outline": 0.732
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p018-p18-1"
+  },
+  {
+   "page": 21,
+   "id": "p21-1",
+   "box": [
+    113,
+    449,
+    687,
+    38
+   ],
+   "text": "关一",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.122,
+   "inner_fraction": 0.0,
+   "components_total": 2,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 117,
+     "y": 463,
+     "w": 683,
+     "h": 24,
+     "area": 3506,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 562,
+     "y": 469,
+     "w": 2,
+     "h": 18,
+     "area": 36,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "| Da",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p021-p21-1"
+  },
+  {
+   "page": 25,
+   "id": "p25-4",
+   "box": [
+    60,
+    422,
+    737,
+    65
+   ],
+   "text": "RN所",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2885,
+   "inner_fraction": 0.0,
+   "components_total": 15,
+   "components_border": 12,
+   "components_oversized": 0,
+   "kept_area": 106,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 4,
+    "clipped_glyph": 10,
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 56,
+     "y": 418,
+     "w": 8,
+     "h": 7,
+     "area": 24,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 362,
+     "y": 418,
+     "w": 52,
+     "h": 69,
+     "area": 339,
+     "touches_border": true,
+     "inside_fraction": 0.791,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 499,
+     "y": 422,
+     "w": 298,
+     "h": 65,
+     "area": 13152,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 124,
+     "y": 473,
+     "w": 35,
+     "h": 14,
+     "area": 191,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 79,
+     "y": 475,
+     "w": 26,
+     "h": 12,
+     "area": 116,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 90,
+     "y": 474,
+     "w": 7,
+     "h": 7,
+     "area": 27,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 187,
+     "y": 474,
+     "w": 9,
+     "h": 9,
+     "area": 34,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 218,
+     "y": 474,
+     "w": 42,
+     "h": 13,
+     "area": 216,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 270,
+     "y": 474,
+     "w": 19,
+     "h": 13,
+     "area": 95,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 293,
+     "y": 474,
+     "w": 20,
+     "h": 13,
+     "area": 114,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 329,
+     "y": 475,
+     "w": 30,
+     "h": 12,
+     "area": 253,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 114,
+     "y": 476,
+     "w": 7,
+     "h": 10,
+     "area": 45,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "中 本 罗 忆 LAW 一[一 上 局",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p025-p25-4"
+  },
+  {
+   "page": 28,
+   "id": "p28-3",
+   "box": [
+    291,
+    377,
+    3,
+    5
+   ],
+   "text": "后",
+   "bg": "invalid",
+   "reason": "tiny box",
+   "cause": "box_too_small",
+   "raw_fraction": 0.0,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 287,
+     "y": 373,
+     "w": 11,
+     "h": 13,
+     "area": 143,
+     "touches_border": true,
+     "inside_fraction": 0.105,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "主",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p028-p28-3"
+  },
+  {
+   "page": 28,
+   "id": "p28-5",
+   "box": [
+    283,
+    360,
+    355,
+    17
+   ],
+   "text": "N\\、aas站2",
+   "bg": "textured",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.277,
+   "inner_fraction": 0.0,
+   "components_total": 6,
+   "components_border": 6,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0058,
+   "components": {
+    "unknown": 2,
+    "clipped_glyph": 4
+   },
+   "component_detail": [
+    {
+     "x": 279,
+     "y": 356,
+     "w": 82,
+     "h": 25,
+     "area": 1940,
+     "touches_border": true,
+     "inside_fraction": 0.64,
+     "label": "unknown"
+    },
+    {
+     "x": 383,
+     "y": 356,
+     "w": 72,
+     "h": 19,
+     "area": 270,
+     "touches_border": true,
+     "inside_fraction": 0.867,
+     "label": "unknown"
+    },
+    {
+     "x": 398,
+     "y": 356,
+     "w": 39,
+     "h": 10,
+     "area": 71,
+     "touches_border": true,
+     "inside_fraction": 0.662,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 500,
+     "y": 356,
+     "w": 6,
+     "h": 25,
+     "area": 57,
+     "touches_border": true,
+     "inside_fraction": 0.702,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 586,
+     "y": 356,
+     "w": 56,
+     "h": 16,
+     "area": 124,
+     "touches_border": true,
+     "inside_fraction": 0.815,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 609,
+     "y": 356,
+     "w": 33,
+     "h": 9,
+     "area": 52,
+     "touches_border": true,
+     "inside_fraction": 0.635,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 35,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p028-p28-5"
+  },
+  {
+   "page": 36,
+   "id": "p36-1",
+   "box": [
+    447,
+    157,
+    220,
+    33
+   ],
+   "text": "L3)“国",
+   "bg": "textured",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3841,
+   "inner_fraction": 0.0,
+   "components_total": 5,
+   "components_border": 5,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0107,
+   "components": {
+    "outline_or_art": 1,
+    "clipped_glyph": 2,
+    "unknown": 2
+   },
+   "component_detail": [
+    {
+     "x": 443,
+     "y": 153,
+     "w": 80,
+     "h": 41,
+     "area": 2447,
+     "touches_border": true,
+     "inside_fraction": 0.736,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 523,
+     "y": 153,
+     "w": 8,
+     "h": 34,
+     "area": 54,
+     "touches_border": true,
+     "inside_fraction": 0.889,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 605,
+     "y": 153,
+     "w": 33,
+     "h": 28,
+     "area": 342,
+     "touches_border": true,
+     "inside_fraction": 0.787,
+     "label": "unknown"
+    },
+    {
+     "x": 630,
+     "y": 153,
+     "w": 24,
+     "h": 26,
+     "area": 78,
+     "touches_border": true,
+     "inside_fraction": 0.795,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 651,
+     "y": 153,
+     "w": 20,
+     "h": 41,
+     "area": 670,
+     "touches_border": true,
+     "inside_fraction": 0.652,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 78,
+    "on_outline": 41,
+    "share_on_outline": 0.526
+   },
+   "ocr_probe_cjk": true,
+   "ocr_probe": "RS 人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p036-p36-1"
+  },
+  {
+   "page": 36,
+   "id": "p36-2",
+   "box": [
+    74,
+    0,
+    27,
+    16
+   ],
+   "text": "人",
+   "bg": "colored",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3,
+   "inner_fraction": 0.0,
+   "components_total": 2,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 1,
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 70,
+     "y": 0,
+     "w": 9,
+     "h": 20,
+     "area": 108,
+     "touches_border": true,
+     "inside_fraction": 0.157,
+     "label": "unknown"
+    },
+    {
+     "x": 74,
+     "y": 0,
+     "w": 27,
+     "h": 16,
+     "area": 102,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "要",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p036-p36-2"
+  },
+  {
+   "page": 39,
+   "id": "p39-1",
+   "box": [
+    257,
+    0,
+    517,
+    16
+   ],
+   "text": "\\办~NA】上SN洒(7",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.4677,
+   "inner_fraction": 0.0,
+   "components_total": 43,
+   "components_border": 24,
+   "components_oversized": 0,
+   "kept_area": 43,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 13,
+    "unknown": 30
+   },
+   "component_detail": [
+    {
+     "x": 303,
+     "y": 0,
+     "w": 2,
+     "h": 2,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 306,
+     "y": 0,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 310,
+     "y": 0,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 316,
+     "y": 0,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 420,
+     "y": 0,
+     "w": 39,
+     "h": 20,
+     "area": 663,
+     "touches_border": true,
+     "inside_fraction": 0.804,
+     "label": "unknown"
+    },
+    {
+     "x": 439,
+     "y": 0,
+     "w": 5,
+     "h": 5,
+     "area": 16,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 524,
+     "y": 0,
+     "w": 10,
+     "h": 20,
+     "area": 71,
+     "touches_border": true,
+     "inside_fraction": 0.62,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 532,
+     "y": 0,
+     "w": 46,
+     "h": 20,
+     "area": 725,
+     "touches_border": true,
+     "inside_fraction": 0.847,
+     "label": "unknown"
+    },
+    {
+     "x": 564,
+     "y": 0,
+     "w": 26,
+     "h": 20,
+     "area": 206,
+     "touches_border": true,
+     "inside_fraction": 0.796,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 578,
+     "y": 0,
+     "w": 122,
+     "h": 20,
+     "area": 2134,
+     "touches_border": true,
+     "inside_fraction": 0.797,
+     "label": "unknown"
+    },
+    {
+     "x": 718,
+     "y": 0,
+     "w": 7,
+     "h": 9,
+     "area": 18,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 721,
+     "y": 0,
+     "w": 21,
+     "h": 20,
+     "area": 171,
+     "touches_border": true,
+     "inside_fraction": 0.912,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p039-p39-1"
+  },
+  {
+   "page": 40,
+   "id": "p40-1",
+   "box": [
+    68,
+    0,
+    586,
+    44
+   ],
+   "text": "二和以|",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3396,
+   "inner_fraction": 0.0,
+   "components_total": 53,
+   "components_border": 22,
+   "components_oversized": 0,
+   "kept_area": 72,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 12,
+    "unknown": 41
+   },
+   "component_detail": [
+    {
+     "x": 64,
+     "y": 0,
+     "w": 17,
+     "h": 40,
+     "area": 404,
+     "touches_border": true,
+     "inside_fraction": 0.604,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 152,
+     "y": 0,
+     "w": 68,
+     "h": 2,
+     "area": 115,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 268,
+     "y": 0,
+     "w": 103,
+     "h": 48,
+     "area": 4152,
+     "touches_border": true,
+     "inside_fraction": 0.921,
+     "label": "unknown"
+    },
+    {
+     "x": 354,
+     "y": 0,
+     "w": 4,
+     "h": 4,
+     "area": 6,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 358,
+     "y": 0,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 362,
+     "y": 0,
+     "w": 48,
+     "h": 48,
+     "area": 1501,
+     "touches_border": true,
+     "inside_fraction": 0.947,
+     "label": "unknown"
+    },
+    {
+     "x": 401,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 403,
+     "y": 0,
+     "w": 9,
+     "h": 12,
+     "area": 67,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 412,
+     "y": 0,
+     "w": 12,
+     "h": 41,
+     "area": 204,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 541,
+     "y": 0,
+     "w": 52,
+     "h": 48,
+     "area": 1429,
+     "touches_border": true,
+     "inside_fraction": 0.915,
+     "label": "unknown"
+    },
+    {
+     "x": 572,
+     "y": 0,
+     "w": 28,
+     "h": 48,
+     "area": 419,
+     "touches_border": true,
+     "inside_fraction": 0.95,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 626,
+     "y": 0,
+     "w": 25,
+     "h": 48,
+     "area": 839,
+     "touches_border": true,
+     "inside_fraction": 0.934,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p040-p40-1"
+  },
+  {
+   "page": 40,
+   "id": "p40-2",
+   "box": [
+    166,
+    266,
+    203,
+    13
+   ],
+   "text": "、，地|",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5281,
+   "inner_fraction": 0.0,
+   "components_total": 4,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 8,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0068,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 3
+   },
+   "component_detail": [
+    {
+     "x": 162,
+     "y": 262,
+     "w": 211,
+     "h": 21,
+     "area": 2331,
+     "touches_border": true,
+     "inside_fraction": 0.53,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 329,
+     "y": 262,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 163,
+     "y": 267,
+     "w": 4,
+     "h": 5,
+     "area": 5,
+     "touches_border": false,
+     "inside_fraction": 0.2,
+     "label": "unknown"
+    },
+    {
+     "x": 168,
+     "y": 274,
+     "w": 2,
+     "h": 3,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 18,
+    "on_outline": 18,
+    "share_on_outline": 1.0
+   },
+   "ocr_probe_cjk": true,
+   "ocr_probe": "人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p040-p40-2"
+  },
+  {
+   "page": 42,
+   "id": "p42-1",
+   "box": [
+    56,
+    93,
+    686,
+    276
+   ],
+   "text": "一八",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3583,
+   "inner_fraction": 0.0,
+   "components_total": 51,
+   "components_border": 1,
+   "components_oversized": 0,
+   "kept_area": 621,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 50
+   },
+   "component_detail": [
+    {
+     "x": 54,
+     "y": 89,
+     "w": 692,
+     "h": 283,
+     "area": 70002,
+     "touches_border": true,
+     "inside_fraction": 0.958,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 209,
+     "y": 135,
+     "w": 29,
+     "h": 31,
+     "area": 33,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 242,
+     "y": 136,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 239,
+     "y": 138,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 671,
+     "y": 188,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 676,
+     "y": 188,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 670,
+     "y": 190,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 674,
+     "y": 190,
+     "w": 2,
+     "h": 5,
+     "area": 5,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 668,
+     "y": 195,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 671,
+     "y": 196,
+     "w": 3,
+     "h": 7,
+     "area": 8,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 667,
+     "y": 199,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 664,
+     "y": 202,
+     "w": 3,
+     "h": 10,
+     "area": 11,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p042-p42-1"
+  },
+  {
+   "page": 44,
+   "id": "p44-1",
+   "box": [
+    371,
+    177,
+    218,
+    46
+   ],
+   "text": "|六",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3122,
+   "inner_fraction": 0.0,
+   "components_total": 12,
+   "components_border": 4,
+   "components_oversized": 0,
+   "kept_area": 11,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 10,
+    "outline_or_art": 1,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 457,
+     "y": 173,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 459,
+     "y": 173,
+     "w": 106,
+     "h": 54,
+     "area": 3781,
+     "touches_border": true,
+     "inside_fraction": 0.839,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 565,
+     "y": 173,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 456,
+     "y": 175,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 464,
+     "y": 183,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 472,
+     "y": 187,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 472,
+     "y": 189,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 489,
+     "y": 196,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 560,
+     "y": 197,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 488,
+     "y": 199,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 497,
+     "y": 217,
+     "w": 2,
+     "h": 10,
+     "area": 13,
+     "touches_border": true,
+     "inside_fraction": 0.692,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 553,
+     "y": 223,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p044-p44-1"
+  },
+  {
+   "page": 44,
+   "id": "p44-2",
+   "box": [
+    563,
+    177,
+    26,
+    15
+   ],
+   "text": "1十",
+   "bg": "colored",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1138,
+   "inner_fraction": 0.0,
+   "components_total": 3,
+   "components_border": 3,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 3
+   },
+   "component_detail": [
+    {
+     "x": 559,
+     "y": 173,
+     "w": 6,
+     "h": 23,
+     "area": 84,
+     "touches_border": true,
+     "inside_fraction": 0.083,
+     "label": "unknown"
+    },
+    {
+     "x": 565,
+     "y": 173,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 591,
+     "y": 174,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "和",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p044-p44-2"
+  },
+  {
+   "page": 44,
+   "id": "p44-4",
+   "box": [
+    548,
+    90,
+    99,
+    70
+   ],
+   "text": "《放",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.0468,
+   "inner_fraction": 0.0,
+   "components_total": 9,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 7,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0121,
+   "components": {
+    "unknown": 8,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 547,
+     "y": 86,
+     "w": 27,
+     "h": 78,
+     "area": 223,
+     "touches_border": true,
+     "inside_fraction": 0.803,
+     "label": "unknown"
+    },
+    {
+     "x": 600,
+     "y": 86,
+     "w": 51,
+     "h": 67,
+     "area": 161,
+     "touches_border": true,
+     "inside_fraction": 0.919,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 642,
+     "y": 97,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 646,
+     "y": 102,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 643,
+     "y": 118,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 558,
+     "y": 132,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 646,
+     "y": 137,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 644,
+     "y": 139,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 627,
+     "y": 145,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 84,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p044-p44-4"
+  },
+  {
+   "page": 46,
+   "id": "p46-1",
+   "box": [
+    324,
+    25,
+    44,
+    16
+   ],
+   "text": "和",
+   "bg": "colored",
+   "reason": "no strokes",
+   "cause": "no_ink",
+   "raw_fraction": 0.0008,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 1
+   },
+   "component_detail": [
+    {
+     "x": 335,
+     "y": 34,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "于",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p046-p46-1"
+  },
+  {
+   "page": 46,
+   "id": "p46-3",
+   "box": [
+    0,
+    115,
+    111,
+    19
+   ],
+   "text": "天和",
+   "bg": "colored",
+   "reason": "no strokes",
+   "cause": "no_ink",
+   "raw_fraction": 0.0023,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 3
+   },
+   "component_detail": [
+    {
+     "x": 19,
+     "y": 123,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 26,
+     "y": 134,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 67,
+     "y": 135,
+     "w": 2,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "0 人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p046-p46-3"
+  },
+  {
+   "page": 46,
+   "id": "p46-5",
+   "box": [
+    673,
+    367,
+    13,
+    16
+   ],
+   "text": "沙",
+   "bg": "colored",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2421,
+   "inner_fraction": 0.0,
+   "components_total": 6,
+   "components_border": 5,
+   "components_oversized": 0,
+   "kept_area": 1,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0096,
+   "components": {
+    "unknown": 5,
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 669,
+     "y": 363,
+     "w": 5,
+     "h": 8,
+     "area": 23,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 672,
+     "y": 363,
+     "w": 8,
+     "h": 18,
+     "area": 26,
+     "touches_border": true,
+     "inside_fraction": 0.577,
+     "label": "unknown"
+    },
+    {
+     "x": 669,
+     "y": 366,
+     "w": 21,
+     "h": 21,
+     "area": 34,
+     "touches_border": true,
+     "inside_fraction": 0.294,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 679,
+     "y": 379,
+     "w": 11,
+     "h": 8,
+     "area": 35,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 669,
+     "y": 381,
+     "w": 2,
+     "h": 2,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 672,
+     "y": 382,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 2,
+    "on_outline": 2,
+    "share_on_outline": 1.0
+   },
+   "ocr_probe_cjk": true,
+   "ocr_probe": "多",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p046-p46-5"
+  },
+  {
+   "page": 47,
+   "id": "p47-4",
+   "box": [
+    471,
+    0,
+    125,
+    34
+   ],
+   "text": "2到",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.0693,
+   "inner_fraction": 0.0,
+   "components_total": 4,
+   "components_border": 4,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0101,
+   "components": {
+    "unknown": 4
+   },
+   "component_detail": [
+    {
+     "x": 468,
+     "y": 0,
+     "w": 33,
+     "h": 38,
+     "area": 129,
+     "touches_border": true,
+     "inside_fraction": 0.899,
+     "label": "unknown"
+    },
+    {
+     "x": 501,
+     "y": 0,
+     "w": 93,
+     "h": 33,
+     "area": 217,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 467,
+     "y": 26,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 467,
+     "y": 28,
+     "w": 3,
+     "h": 2,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 43,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p047-p47-4"
+  },
+  {
+   "page": 49,
+   "id": "p49-1",
+   "box": [
+    468,
+    427,
+    2,
+    8
+   ],
+   "text": "上",
+   "bg": "invalid",
+   "reason": "tiny box",
+   "cause": "box_too_small",
+   "raw_fraction": 0.0,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 464,
+     "y": 423,
+     "w": 10,
+     "h": 16,
+     "area": 64,
+     "touches_border": true,
+     "inside_fraction": 0.156,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "N",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p049-p49-1"
+  },
+  {
+   "page": 51,
+   "id": "p51-4",
+   "box": [
+    471,
+    0,
+    125,
+    34
+   ],
+   "text": "2到",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.0693,
+   "inner_fraction": 0.0,
+   "components_total": 4,
+   "components_border": 4,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0101,
+   "components": {
+    "unknown": 4
+   },
+   "component_detail": [
+    {
+     "x": 468,
+     "y": 0,
+     "w": 33,
+     "h": 38,
+     "area": 129,
+     "touches_border": true,
+     "inside_fraction": 0.899,
+     "label": "unknown"
+    },
+    {
+     "x": 501,
+     "y": 0,
+     "w": 93,
+     "h": 33,
+     "area": 217,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 467,
+     "y": 26,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 467,
+     "y": 28,
+     "w": 3,
+     "h": 2,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 43,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p051-p51-4"
+  },
+  {
+   "page": 53,
+   "id": "p53-1",
+   "box": [
+    468,
+    427,
+    2,
+    8
+   ],
+   "text": "上",
+   "bg": "invalid",
+   "reason": "tiny box",
+   "cause": "box_too_small",
+   "raw_fraction": 0.0,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 464,
+     "y": 423,
+     "w": 10,
+     "h": 16,
+     "area": 64,
+     "touches_border": true,
+     "inside_fraction": 0.156,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "N",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p053-p53-1"
+  },
+  {
+   "page": 55,
+   "id": "p55-6",
+   "box": [
+    92,
+    304,
+    270,
+    183
+   ],
+   "text": "多",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5749,
+   "inner_fraction": 0.0,
+   "components_total": 13,
+   "components_border": 5,
+   "components_oversized": 0,
+   "kept_area": 8,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 4,
+    "outline_or_art": 1,
+    "unknown": 8
+   },
+   "component_detail": [
+    {
+     "x": 303,
+     "y": 300,
+     "w": 63,
+     "h": 19,
+     "area": 128,
+     "touches_border": true,
+     "inside_fraction": 0.703,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 92,
+     "y": 304,
+     "w": 270,
+     "h": 183,
+     "area": 29714,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 198,
+     "y": 413,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 196,
+     "y": 415,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 203,
+     "y": 416,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 278,
+     "y": 448,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 186,
+     "y": 456,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 222,
+     "y": 456,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 232,
+     "y": 474,
+     "w": 8,
+     "h": 13,
+     "area": 36,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 174,
+     "y": 480,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 173,
+     "y": 482,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 201,
+     "y": 486,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p055-p55-6"
+  },
+  {
+   "page": 60,
+   "id": "p60-1",
+   "box": [
+    504,
+    74,
+    280,
+    33
+   ],
+   "text": "|~卜陡",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2693,
+   "inner_fraction": 0.0,
+   "components_total": 8,
+   "components_border": 6,
+   "components_oversized": 0,
+   "kept_area": 2,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 5,
+    "clipped_glyph": 3
+   },
+   "component_detail": [
+    {
+     "x": 500,
+     "y": 70,
+     "w": 39,
+     "h": 41,
+     "area": 931,
+     "touches_border": true,
+     "inside_fraction": 0.658,
+     "label": "unknown"
+    },
+    {
+     "x": 524,
+     "y": 70,
+     "w": 25,
+     "h": 41,
+     "area": 124,
+     "touches_border": true,
+     "inside_fraction": 0.782,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 614,
+     "y": 70,
+     "w": 25,
+     "h": 41,
+     "area": 130,
+     "touches_border": true,
+     "inside_fraction": 0.808,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 622,
+     "y": 70,
+     "w": 75,
+     "h": 41,
+     "area": 679,
+     "touches_border": true,
+     "inside_fraction": 0.859,
+     "label": "unknown"
+    },
+    {
+     "x": 700,
+     "y": 70,
+     "w": 5,
+     "h": 41,
+     "area": 129,
+     "touches_border": true,
+     "inside_fraction": 0.814,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 752,
+     "y": 70,
+     "w": 36,
+     "h": 41,
+     "area": 1185,
+     "touches_border": true,
+     "inside_fraction": 0.697,
+     "label": "unknown"
+    },
+    {
+     "x": 722,
+     "y": 96,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 722,
+     "y": 103,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "了也人有 故",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p060-p60-1"
+  },
+  {
+   "page": 62,
+   "id": "p62-1",
+   "box": [
+    259,
+    0,
+    464,
+    66
+   ],
+   "text": "，\\|忆|",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.142,
+   "inner_fraction": 0.0,
+   "components_total": 29,
+   "components_border": 10,
+   "components_oversized": 0,
+   "kept_area": 40,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0066,
+   "components": {
+    "clipped_glyph": 7,
+    "unknown": 22
+   },
+   "component_detail": [
+    {
+     "x": 259,
+     "y": 0,
+     "w": 9,
+     "h": 17,
+     "area": 18,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 304,
+     "y": 0,
+     "w": 7,
+     "h": 31,
+     "area": 64,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 481,
+     "y": 0,
+     "w": 77,
+     "h": 70,
+     "area": 1257,
+     "touches_border": true,
+     "inside_fraction": 0.918,
+     "label": "unknown"
+    },
+    {
+     "x": 549,
+     "y": 0,
+     "w": 1,
+     "h": 6,
+     "area": 6,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 558,
+     "y": 0,
+     "w": 23,
+     "h": 7,
+     "area": 53,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 629,
+     "y": 0,
+     "w": 71,
+     "h": 70,
+     "area": 1930,
+     "touches_border": true,
+     "inside_fraction": 0.98,
+     "label": "unknown"
+    },
+    {
+     "x": 695,
+     "y": 0,
+     "w": 32,
+     "h": 70,
+     "area": 606,
+     "touches_border": true,
+     "inside_fraction": 0.589,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 625,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 549,
+     "y": 7,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 577,
+     "y": 6,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 564,
+     "y": 8,
+     "w": 44,
+     "h": 62,
+     "area": 345,
+     "touches_border": true,
+     "inside_fraction": 0.977,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 626,
+     "y": 10,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 202,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "WMA",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p062-p62-1"
+  },
+  {
+   "page": 62,
+   "id": "p62-2",
+   "box": [
+    308,
+    64,
+    412,
+    33
+   ],
+   "text": "本||",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1157,
+   "inner_fraction": 0.0,
+   "components_total": 7,
+   "components_border": 7,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 4,
+    "unknown": 3
+   },
+   "component_detail": [
+    {
+     "x": 455,
+     "y": 60,
+     "w": 37,
+     "h": 41,
+     "area": 111,
+     "touches_border": true,
+     "inside_fraction": 0.748,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 535,
+     "y": 60,
+     "w": 28,
+     "h": 41,
+     "area": 963,
+     "touches_border": true,
+     "inside_fraction": 0.801,
+     "label": "unknown"
+    },
+    {
+     "x": 584,
+     "y": 60,
+     "w": 11,
+     "h": 41,
+     "area": 85,
+     "touches_border": true,
+     "inside_fraction": 0.8,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 631,
+     "y": 60,
+     "w": 22,
+     "h": 41,
+     "area": 217,
+     "touches_border": true,
+     "inside_fraction": 0.696,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 722,
+     "y": 60,
+     "w": 2,
+     "h": 41,
+     "area": 75,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 509,
+     "y": 67,
+     "w": 21,
+     "h": 34,
+     "area": 509,
+     "touches_border": true,
+     "inside_fraction": 0.839,
+     "label": "unknown"
+    },
+    {
+     "x": 304,
+     "y": 75,
+     "w": 18,
+     "h": 26,
+     "area": 33,
+     "touches_border": true,
+     "inside_fraction": 0.636,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "NI",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p062-p62-2"
+  },
+  {
+   "page": 62,
+   "id": "p62-3",
+   "box": [
+    321,
+    100,
+    394,
+    60
+   ],
+   "text": "\\ve考银",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1225,
+   "inner_fraction": 0.0,
+   "components_total": 36,
+   "components_border": 11,
+   "components_oversized": 0,
+   "kept_area": 73,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0066,
+   "components": {
+    "clipped_glyph": 7,
+    "unknown": 29
+   },
+   "component_detail": [
+    {
+     "x": 318,
+     "y": 96,
+     "w": 14,
+     "h": 33,
+     "area": 47,
+     "touches_border": true,
+     "inside_fraction": 0.894,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 410,
+     "y": 96,
+     "w": 53,
+     "h": 68,
+     "area": 236,
+     "touches_border": true,
+     "inside_fraction": 0.919,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 507,
+     "y": 96,
+     "w": 71,
+     "h": 68,
+     "area": 2205,
+     "touches_border": true,
+     "inside_fraction": 0.907,
+     "label": "unknown"
+    },
+    {
+     "x": 574,
+     "y": 96,
+     "w": 61,
+     "h": 68,
+     "area": 527,
+     "touches_border": true,
+     "inside_fraction": 0.956,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 694,
+     "y": 115,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 696,
+     "y": 114,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 700,
+     "y": 116,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 702,
+     "y": 118,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 687,
+     "y": 124,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 705,
+     "y": 124,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 511,
+     "y": 128,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 538,
+     "y": 128,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 155,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p062-p62-3"
+  },
+  {
+   "page": 64,
+   "id": "p64-3",
+   "box": [
+    105,
+    86,
+    388,
+    134
+   ],
+   "text": "NA忆OO",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.0593,
+   "inner_fraction": 0.0,
+   "components_total": 47,
+   "components_border": 14,
+   "components_oversized": 0,
+   "kept_area": 123,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0119,
+   "components": {
+    "clipped_glyph": 8,
+    "unknown": 39
+   },
+   "component_detail": [
+    {
+     "x": 126,
+     "y": 82,
+     "w": 80,
+     "h": 125,
+     "area": 390,
+     "touches_border": true,
+     "inside_fraction": 0.979,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 180,
+     "y": 82,
+     "w": 197,
+     "h": 142,
+     "area": 1458,
+     "touches_border": true,
+     "inside_fraction": 0.878,
+     "label": "unknown"
+    },
+    {
+     "x": 228,
+     "y": 82,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 268,
+     "y": 82,
+     "w": 1,
+     "h": 3,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 288,
+     "y": 82,
+     "w": 79,
+     "h": 116,
+     "area": 217,
+     "touches_border": true,
+     "inside_fraction": 0.977,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 367,
+     "y": 82,
+     "w": 101,
+     "h": 138,
+     "area": 263,
+     "touches_border": true,
+     "inside_fraction": 0.985,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 474,
+     "y": 82,
+     "w": 2,
+     "h": 3,
+     "area": 4,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 477,
+     "y": 83,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 433,
+     "y": 82,
+     "w": 64,
+     "h": 142,
+     "area": 627,
+     "touches_border": true,
+     "inside_fraction": 0.911,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 489,
+     "y": 82,
+     "w": 3,
+     "h": 26,
+     "area": 30,
+     "touches_border": true,
+     "inside_fraction": 0.767,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 227,
+     "y": 84,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 225,
+     "y": 87,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 619,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "Na",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p064-p64-3"
+  },
+  {
+   "page": 68,
+   "id": "p68-1",
+   "box": [
+    6,
+    345,
+    370,
+    121
+   ],
+   "text": "所去去允二",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.031,
+   "inner_fraction": 0.0,
+   "components_total": 1,
+   "components_border": 1,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 2,
+     "y": 341,
+     "w": 378,
+     "h": 4,
+     "area": 1512,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "一一一一一一",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p068-p68-1"
+  },
+  {
+   "page": 74,
+   "id": "p74-1",
+   "box": [
+    625,
+    359,
+    10,
+    18
+   ],
+   "text": "由",
+   "bg": "colored",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.6731,
+   "inner_fraction": 0.0,
+   "components_total": 1,
+   "components_border": 1,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0444,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 621,
+     "y": 355,
+     "w": 18,
+     "h": 26,
+     "area": 315,
+     "touches_border": true,
+     "inside_fraction": 0.089,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 8,
+    "on_outline": 8,
+    "share_on_outline": 1.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p074-p74-1"
+  },
+  {
+   "page": 74,
+   "id": "p74-4",
+   "box": [
+    193,
+    1,
+    605,
+    56
+   ],
+   "text": "Von狼人>SEE人",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.4161,
+   "inner_fraction": 0.0,
+   "components_total": 53,
+   "components_border": 3,
+   "components_oversized": 0,
+   "kept_area": 121,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0079,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 52
+   },
+   "component_detail": [
+    {
+     "x": 189,
+     "y": 0,
+     "w": 611,
+     "h": 52,
+     "area": 15384,
+     "touches_border": true,
+     "inside_fraction": 0.984,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 272,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 274,
+     "y": 1,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 707,
+     "y": 9,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 721,
+     "y": 8,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 724,
+     "y": 8,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 683,
+     "y": 16,
+     "w": 4,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 688,
+     "y": 17,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 691,
+     "y": 16,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 191,
+     "y": 23,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 670,
+     "y": 22,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 711,
+     "y": 23,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 266,
+    "on_outline": 266,
+    "share_on_outline": 1.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p074-p74-4"
+  },
+  {
+   "page": 76,
+   "id": "p76-1",
+   "box": [
+    0,
+    368,
+    753,
+    119
+   ],
+   "text": "一",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5238,
+   "inner_fraction": 0.0,
+   "components_total": 47,
+   "components_border": 9,
+   "components_oversized": 0,
+   "kept_area": 235,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 2,
+    "unknown": 39,
+    "clipped_glyph": 6
+   },
+   "component_detail": [
+    {
+     "x": 0,
+     "y": 364,
+     "w": 757,
+     "h": 123,
+     "area": 3510,
+     "touches_border": true,
+     "inside_fraction": 0.002,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 0,
+     "y": 372,
+     "w": 157,
+     "h": 115,
+     "area": 12686,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 419,
+     "y": 372,
+     "w": 330,
+     "h": 115,
+     "area": 32002,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 208,
+     "y": 403,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 448,
+     "y": 404,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 169,
+     "y": 408,
+     "w": 36,
+     "h": 79,
+     "area": 127,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 126,
+     "y": 415,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 209,
+     "y": 416,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 198,
+     "y": 424,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 471,
+     "y": 435,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 180,
+     "y": 440,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 216,
+     "y": 440,
+     "w": 37,
+     "h": 47,
+     "area": 92,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "权” “二",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p076-p76-1"
+  },
+  {
+   "page": 76,
+   "id": "p76-2",
+   "box": [
+    0,
+    0,
+    800,
+    313
+   ],
+   "text": "二这克|",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.4138,
+   "inner_fraction": 0.0,
+   "components_total": 112,
+   "components_border": 5,
+   "components_oversized": 0,
+   "kept_area": 184,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 107,
+    "clipped_glyph": 4
+   },
+   "component_detail": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 233,
+     "area": 104748,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 46,
+     "y": 1,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 51,
+     "y": 1,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 48,
+     "y": 2,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 537,
+     "y": 4,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 71,
+     "y": 9,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 426,
+     "y": 11,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 441,
+     "y": 11,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 425,
+     "y": 13,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 440,
+     "y": 14,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 423,
+     "y": 16,
+     "w": 2,
+     "h": 13,
+     "area": 13,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 439,
+     "y": 16,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p076-p76-2"
+  },
+  {
+   "page": 77,
+   "id": "p77-3",
+   "box": [
+    221,
+    450,
+    474,
+    37
+   ],
+   "text": "2As_LANW一”二一人|",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3477,
+   "inner_fraction": 0.0,
+   "components_total": 12,
+   "components_border": 11,
+   "components_oversized": 0,
+   "kept_area": 43,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "clipped_glyph": 10,
+    "unknown": 1
+   },
+   "component_detail": [
+    {
+     "x": 217,
+     "y": 446,
+     "w": 178,
+     "h": 41,
+     "area": 5784,
+     "touches_border": true,
+     "inside_fraction": 0.87,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 462,
+     "y": 470,
+     "w": 33,
+     "h": 17,
+     "area": 191,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 526,
+     "y": 470,
+     "w": 13,
+     "h": 17,
+     "area": 84,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 662,
+     "y": 471,
+     "w": 20,
+     "h": 16,
+     "area": 142,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 685,
+     "y": 470,
+     "w": 5,
+     "h": 17,
+     "area": 69,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 451,
+     "y": 472,
+     "w": 10,
+     "h": 8,
+     "area": 43,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 508,
+     "y": 472,
+     "w": 12,
+     "h": 15,
+     "area": 72,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 558,
+     "y": 473,
+     "w": 37,
+     "h": 14,
+     "area": 216,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 606,
+     "y": 472,
+     "w": 25,
+     "h": 15,
+     "area": 143,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 632,
+     "y": 478,
+     "w": 18,
+     "h": 9,
+     "area": 112,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 449,
+     "y": 485,
+     "w": 5,
+     "h": 2,
+     "area": 7,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 690,
+     "y": 485,
+     "w": 5,
+     "h": 2,
+     "area": 8,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "wo AT IAA一十1",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p077-p77-3"
+  },
+  {
+   "page": 79,
+   "id": "p79-1",
+   "box": [
+    0,
+    71,
+    800,
+    416
+   ],
+   "text": "“人鸭",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2233,
+   "inner_fraction": 0.0,
+   "components_total": 24,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 879,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 22,
+    "clipped_glyph": 1
+   },
+   "component_detail": [
+    {
+     "x": 0,
+     "y": 75,
+     "w": 800,
+     "h": 412,
+     "area": 74162,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 579,
+     "y": 292,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 584,
+     "y": 291,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 586,
+     "y": 295,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 511,
+     "y": 309,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 455,
+     "y": 311,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 450,
+     "y": 316,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 454,
+     "y": 316,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 456,
+     "y": 317,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 448,
+     "y": 319,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 451,
+     "y": 319,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 460,
+     "y": 336,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "“人鸭",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p079-p79-1"
+  },
+  {
+   "page": 81,
+   "id": "p81-1",
+   "box": [
+    182,
+    395,
+    248,
+    14
+   ],
+   "text": "一||",
+   "bg": "dark",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3576,
+   "inner_fraction": 0.0,
+   "components_total": 9,
+   "components_border": 8,
+   "components_oversized": 0,
+   "kept_area": 9,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0072,
+   "components": {
+    "unknown": 5,
+    "clipped_glyph": 4
+   },
+   "component_detail": [
+    {
+     "x": 178,
+     "y": 391,
+     "w": 100,
+     "h": 22,
+     "area": 1313,
+     "touches_border": true,
+     "inside_fraction": 0.63,
+     "label": "unknown"
+    },
+    {
+     "x": 282,
+     "y": 391,
+     "w": 35,
+     "h": 22,
+     "area": 611,
+     "touches_border": true,
+     "inside_fraction": 0.658,
+     "label": "unknown"
+    },
+    {
+     "x": 344,
+     "y": 391,
+     "w": 3,
+     "h": 22,
+     "area": 22,
+     "touches_border": true,
+     "inside_fraction": 0.636,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 386,
+     "y": 391,
+     "w": 2,
+     "h": 22,
+     "area": 23,
+     "touches_border": true,
+     "inside_fraction": 0.652,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 406,
+     "y": 391,
+     "w": 1,
+     "h": 8,
+     "area": 8,
+     "touches_border": true,
+     "inside_fraction": 0.5,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 428,
+     "y": 391,
+     "w": 3,
+     "h": 22,
+     "area": 26,
+     "touches_border": true,
+     "inside_fraction": 0.5,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 407,
+     "y": 402,
+     "w": 1,
+     "h": 9,
+     "area": 9,
+     "touches_border": false,
+     "inside_fraction": 0.778,
+     "label": "unknown"
+    },
+    {
+     "x": 335,
+     "y": 412,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 408,
+     "y": 412,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 25,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "|",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p081-p81-1"
+  },
+  {
+   "page": 84,
+   "id": "p84-4",
+   "box": [
+    11,
+    164,
+    99,
+    264
+   ],
+   "text": "上",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1799,
+   "inner_fraction": 0.0,
+   "components_total": 7,
+   "components_border": 1,
+   "components_oversized": 0,
+   "kept_area": 14,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 6
+   },
+   "component_detail": [
+    {
+     "x": 7,
+     "y": 162,
+     "w": 107,
+     "h": 270,
+     "area": 5222,
+     "touches_border": true,
+     "inside_fraction": 0.949,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 74,
+     "y": 322,
+     "w": 4,
+     "h": 1,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 52,
+     "y": 367,
+     "w": 2,
+     "h": 3,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 63,
+     "y": 366,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 91,
+     "y": 376,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 73,
+     "y": 387,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 70,
+     "y": 389,
+     "w": 2,
+     "h": 2,
+     "area": 3,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "有",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p084-p84-4"
+  },
+  {
+   "page": 86,
+   "id": "p86-1",
+   "box": [
+    60,
+    100,
+    712,
+    13
+   ],
+   "text": "|||由",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.2491,
+   "inner_fraction": 0.0,
+   "components_total": 16,
+   "components_border": 11,
+   "components_oversized": 0,
+   "kept_area": 29,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 9,
+    "clipped_glyph": 7
+   },
+   "component_detail": [
+    {
+     "x": 231,
+     "y": 96,
+     "w": 25,
+     "h": 21,
+     "area": 497,
+     "touches_border": true,
+     "inside_fraction": 0.62,
+     "label": "unknown"
+    },
+    {
+     "x": 284,
+     "y": 96,
+     "w": 1,
+     "h": 21,
+     "area": 21,
+     "touches_border": true,
+     "inside_fraction": 0.619,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 293,
+     "y": 96,
+     "w": 47,
+     "h": 21,
+     "area": 965,
+     "touches_border": true,
+     "inside_fraction": 0.619,
+     "label": "unknown"
+    },
+    {
+     "x": 355,
+     "y": 96,
+     "w": 1,
+     "h": 21,
+     "area": 21,
+     "touches_border": true,
+     "inside_fraction": 0.619,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 366,
+     "y": 96,
+     "w": 8,
+     "h": 21,
+     "area": 107,
+     "touches_border": true,
+     "inside_fraction": 0.617,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 430,
+     "y": 96,
+     "w": 10,
+     "h": 21,
+     "area": 36,
+     "touches_border": true,
+     "inside_fraction": 0.611,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 460,
+     "y": 96,
+     "w": 42,
+     "h": 21,
+     "area": 805,
+     "touches_border": true,
+     "inside_fraction": 0.619,
+     "label": "unknown"
+    },
+    {
+     "x": 537,
+     "y": 96,
+     "w": 8,
+     "h": 21,
+     "area": 101,
+     "touches_border": true,
+     "inside_fraction": 0.624,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 571,
+     "y": 96,
+     "w": 46,
+     "h": 21,
+     "area": 864,
+     "touches_border": true,
+     "inside_fraction": 0.619,
+     "label": "unknown"
+    },
+    {
+     "x": 681,
+     "y": 96,
+     "w": 15,
+     "h": 21,
+     "area": 280,
+     "touches_border": true,
+     "inside_fraction": 0.611,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 750,
+     "y": 96,
+     "w": 4,
+     "h": 21,
+     "area": 41,
+     "touches_border": true,
+     "inside_fraction": 0.634,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 260,
+     "y": 98,
+     "w": 3,
+     "h": 3,
+     "area": 9,
+     "touches_border": false,
+     "inside_fraction": 0.333,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "| 4全 |",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p086-p86-1"
+  },
+  {
+   "page": 86,
+   "id": "p86-2",
+   "box": [
+    91,
+    80,
+    129,
+    26
+   ],
+   "text": "有||屿引",
+   "bg": "light",
+   "reason": "no strokes",
+   "cause": "no_ink",
+   "raw_fraction": 0.0006,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 2
+   },
+   "component_detail": [
+    {
+     "x": 209,
+     "y": 80,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 205,
+     "y": 84,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p086-p86-2"
+  },
+  {
+   "page": 87,
+   "id": "p87-1",
+   "box": [
+    422,
+    116,
+    7,
+    5
+   ],
+   "text": "二",
+   "bg": "light",
+   "reason": "tiny box",
+   "cause": "box_too_small",
+   "raw_fraction": 0.0,
+   "inner_fraction": 0.0,
+   "components_total": 0,
+   "components_border": 0,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1
+   },
+   "component_detail": [
+    {
+     "x": 418,
+     "y": 112,
+     "w": 15,
+     "h": 13,
+     "area": 152,
+     "touches_border": true,
+     "inside_fraction": 0.026,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p087-p87-1"
+  },
+  {
+   "page": 87,
+   "id": "p87-2",
+   "box": [
+    221,
+    300,
+    397,
+    75
+   ],
+   "text": "下WNS、",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.331,
+   "inner_fraction": 0.0,
+   "components_total": 49,
+   "components_border": 14,
+   "components_oversized": 0,
+   "kept_area": 41,
+   "relaxed_otsu_safe": true,
+   "relaxed_otsu_fraction": 0.0162,
+   "components": {
+    "unknown": 47,
+    "clipped_glyph": 2
+   },
+   "component_detail": [
+    {
+     "x": 217,
+     "y": 296,
+     "w": 169,
+     "h": 83,
+     "area": 8247,
+     "touches_border": true,
+     "inside_fraction": 0.852,
+     "label": "unknown"
+    },
+    {
+     "x": 440,
+     "y": 296,
+     "w": 7,
+     "h": 12,
+     "area": 35,
+     "touches_border": true,
+     "inside_fraction": 0.514,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 473,
+     "y": 296,
+     "w": 149,
+     "h": 83,
+     "area": 961,
+     "touches_border": true,
+     "inside_fraction": 0.881,
+     "label": "unknown"
+    },
+    {
+     "x": 504,
+     "y": 296,
+     "w": 5,
+     "h": 9,
+     "area": 17,
+     "touches_border": true,
+     "inside_fraction": 0.412,
+     "label": "unknown"
+    },
+    {
+     "x": 523,
+     "y": 296,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 527,
+     "y": 296,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 530,
+     "y": 296,
+     "w": 2,
+     "h": 3,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 533,
+     "y": 296,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 537,
+     "y": 296,
+     "w": 3,
+     "h": 3,
+     "area": 3,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 542,
+     "y": 297,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 511,
+     "y": 298,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 525,
+     "y": 299,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": {
+    "mask_pixels": 483,
+    "on_outline": 0,
+    "share_on_outline": 0.0
+   },
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p087-p87-2"
+  },
+  {
+   "page": 87,
+   "id": "p87-3",
+   "box": [
+    439,
+    96,
+    8,
+    6
+   ],
+   "text": "全",
+   "bg": "light",
+   "reason": "only border/art components",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5804,
+   "inner_fraction": 0.0,
+   "components_total": 2,
+   "components_border": 2,
+   "components_oversized": 0,
+   "kept_area": 0,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "outline_or_art": 1,
+    "unknown": 1
+   },
+   "component_detail": [
+    {
+     "x": 435,
+     "y": 92,
+     "w": 16,
+     "h": 14,
+     "area": 120,
+     "touches_border": true,
+     "inside_fraction": 0.017,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 445,
+     "y": 92,
+     "w": 6,
+     "h": 3,
+     "area": 10,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "和",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p087-p87-3"
+  },
+  {
+   "page": 87,
+   "id": "p87-4",
+   "box": [
+    282,
+    361,
+    405,
+    28
+   ],
+   "text": "N?}后See",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.1418,
+   "inner_fraction": 0.0,
+   "components_total": 19,
+   "components_border": 8,
+   "components_oversized": 0,
+   "kept_area": 12,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 17,
+    "clipped_glyph": 2
+   },
+   "component_detail": [
+    {
+     "x": 278,
+     "y": 357,
+     "w": 41,
+     "h": 36,
+     "area": 822,
+     "touches_border": true,
+     "inside_fraction": 0.616,
+     "label": "unknown"
+    },
+    {
+     "x": 318,
+     "y": 357,
+     "w": 42,
+     "h": 28,
+     "area": 541,
+     "touches_border": true,
+     "inside_fraction": 0.869,
+     "label": "unknown"
+    },
+    {
+     "x": 488,
+     "y": 357,
+     "w": 2,
+     "h": 7,
+     "area": 10,
+     "touches_border": true,
+     "inside_fraction": 0.3,
+     "label": "unknown"
+    },
+    {
+     "x": 537,
+     "y": 357,
+     "w": 21,
+     "h": 36,
+     "area": 92,
+     "touches_border": true,
+     "inside_fraction": 0.707,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 627,
+     "y": 357,
+     "w": 1,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 627,
+     "y": 357,
+     "w": 64,
+     "h": 36,
+     "area": 610,
+     "touches_border": true,
+     "inside_fraction": 0.803,
+     "label": "unknown"
+    },
+    {
+     "x": 285,
+     "y": 360,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 0.0,
+     "label": "unknown"
+    },
+    {
+     "x": 623,
+     "y": 362,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 613,
+     "y": 366,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 317,
+     "y": 370,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 603,
+     "y": 375,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 668,
+     "y": 377,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "人",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p087-p87-4"
+  },
+  {
+   "page": 88,
+   "id": "p88-4",
+   "box": [
+    100,
+    0,
+    691,
+    279
+   ],
+   "text": "8Ap人",
+   "bg": "textured",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.3061,
+   "inner_fraction": 0.0,
+   "components_total": 264,
+   "components_border": 15,
+   "components_oversized": 0,
+   "kept_area": 546,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 11,
+    "unknown": 253
+   },
+   "component_detail": [
+    {
+     "x": 446,
+     "y": 0,
+     "w": 21,
+     "h": 5,
+     "area": 47,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 406,
+     "y": 0,
+     "w": 333,
+     "h": 283,
+     "area": 5057,
+     "touches_border": true,
+     "inside_fraction": 0.989,
+     "label": "unknown"
+    },
+    {
+     "x": 522,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 594,
+     "y": 1,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 596,
+     "y": 0,
+     "w": 17,
+     "h": 18,
+     "area": 52,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 601,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 607,
+     "y": 0,
+     "w": 10,
+     "h": 10,
+     "area": 26,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 612,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 618,
+     "y": 0,
+     "w": 34,
+     "h": 44,
+     "area": 262,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 632,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 640,
+     "y": 0,
+     "w": 2,
+     "h": 2,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 644,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "有从",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p088-p88-4"
+  },
+  {
+   "page": 90,
+   "id": "p90-1",
+   "box": [
+    0,
+    0,
+    800,
+    26
+   ],
+   "text": "一",
+   "bg": "dark",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.5932,
+   "inner_fraction": 0.0,
+   "components_total": 6,
+   "components_border": 4,
+   "components_oversized": 0,
+   "kept_area": 13,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "unknown": 4,
+    "outline_or_art": 2
+   },
+   "component_detail": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 36,
+     "h": 21,
+     "area": 686,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 25,
+     "area": 7887,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "outline_or_art"
+    },
+    {
+     "x": 682,
+     "y": 0,
+     "w": 118,
+     "h": 21,
+     "area": 2451,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 329,
+     "y": 4,
+     "w": 2,
+     "h": 2,
+     "area": 4,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 361,
+     "y": 14,
+     "w": 3,
+     "h": 4,
+     "area": 9,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 0,
+     "y": 26,
+     "w": 800,
+     "h": 4,
+     "area": 3200,
+     "touches_border": true,
+     "inside_fraction": 0.0,
+     "label": "outline_or_art"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": false,
+   "ocr_probe": "",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p090-p90-1"
+  },
+  {
+   "page": 91,
+   "id": "p91-4",
+   "box": [
+    254,
+    0,
+    479,
+    98
+   ],
+   "text": "昌||2",
+   "bg": "light",
+   "reason": "no inner strokes",
+   "cause": "ink_only_at_border",
+   "raw_fraction": 0.0399,
+   "inner_fraction": 0.0,
+   "components_total": 45,
+   "components_border": 12,
+   "components_oversized": 0,
+   "kept_area": 184,
+   "relaxed_otsu_safe": false,
+   "relaxed_otsu_fraction": null,
+   "components": {
+    "clipped_glyph": 10,
+    "unknown": 35
+   },
+   "component_detail": [
+    {
+     "x": 428,
+     "y": 0,
+     "w": 81,
+     "h": 74,
+     "area": 285,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 430,
+     "y": 0,
+     "w": 84,
+     "h": 102,
+     "area": 188,
+     "touches_border": true,
+     "inside_fraction": 0.963,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 502,
+     "y": 0,
+     "w": 66,
+     "h": 31,
+     "area": 969,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 593,
+     "y": 0,
+     "w": 2,
+     "h": 1,
+     "area": 2,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 597,
+     "y": 0,
+     "w": 10,
+     "h": 10,
+     "area": 42,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 622,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 702,
+     "y": 0,
+     "w": 8,
+     "h": 3,
+     "area": 9,
+     "touches_border": true,
+     "inside_fraction": 1.0,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 718,
+     "y": 0,
+     "w": 18,
+     "h": 8,
+     "area": 30,
+     "touches_border": true,
+     "inside_fraction": 0.867,
+     "label": "clipped_glyph"
+    },
+    {
+     "x": 607,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 694,
+     "y": 5,
+     "w": 4,
+     "h": 2,
+     "area": 5,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 688,
+     "y": 9,
+     "w": 1,
+     "h": 1,
+     "area": 1,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    },
+    {
+     "x": 709,
+     "y": 8,
+     "w": 8,
+     "h": 4,
+     "area": 9,
+     "touches_border": false,
+     "inside_fraction": 1.0,
+     "label": "unknown"
+    }
+   ],
+   "relaxed_outline_overlap": null,
+   "ocr_probe_cjk": true,
+   "ocr_probe": "Nu 于",
+   "manual_cause": "",
+   "decision": "",
+   "evidence": "workspace/audits/segmentation/chapter-069/p091-p91-4"
+  }
+ ]
+}
