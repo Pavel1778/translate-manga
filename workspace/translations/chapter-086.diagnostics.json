@@ -1,5 +1,10 @@
 {
  "chapter": 86,
+ "model": "gemini-flash-lite-latest",
+ "sources": 109,
+ "summary": {
+  "ok": 68
+ },
  "outcomes": [
   {
    "source": "情国:1",
@@ -545,10 +550,5 @@
    "provider": "argos",
    "quality": "draft"
   }
- ],
- "summary": {
-  "ok": 68
- },
- "provider": "argos",
- "quality": "draft"
+ ]
 }

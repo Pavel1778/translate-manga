@@ -1,5 +1,11 @@
 {
  "chapter": 74,
+ "model": "gemini-flash-lite-latest",
+ "sources": 142,
+ "summary": {
+  "ok": 112,
+  "rejected": 1
+ },
  "outcomes": [
   {
    "source": "太多",
@@ -905,11 +911,5 @@
    "provider": "argos",
    "quality": "draft"
   }
- ],
- "summary": {
-  "ok": 112,
-  "rejected": 1
- },
- "provider": "argos",
- "quality": "draft"
+ ]
 }

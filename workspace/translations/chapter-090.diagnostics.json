@@ -1,5 +1,10 @@
 {
  "chapter": 90,
+ "model": "gemini-flash-lite-latest",
+ "sources": 157,
+ "summary": {
+  "ok": 99
+ },
  "outcomes": [
   {
    "source": "平台编辑:童话",
@@ -793,10 +798,5 @@
    "provider": "argos",
    "quality": "draft"
   }
- ],
- "summary": {
-  "ok": 99
- },
- "provider": "argos",
- "quality": "draft"
+ ]
 }

@@ -1,18 +1,16 @@
 {
- "generated": "2026-12-24T16:35:47Z",
+ "generated": "2026-12-24T19:04:12Z",
  "chapters": 183,
  "pages": 16291,
  "by_status": {
-  "needs_translation": 10,
-  "rendered": 12,
-  "not_rendered": 161
+  "needs_translation": 6,
+  "rendered": 26,
+  "not_rendered": 151
  },
  "translation_totals": {
-  "ok": 609,
-  "rejected": 2,
-  "quota_exhausted": 21,
-  "watermark": 7,
-  "legacy_cache": 2622
+  "ok": 4593,
+  "rejected": 9,
+  "watermark": 7
  },
  "rows": [
   {
@@ -20,33 +18,34 @@
    "pages": 91,
    "ocr": 223,
    "translation": {
-    "ok": 175,
+    "ok": 205,
     "rejected": 2,
-    "quota_exhausted": 21,
     "watermark": 7
    },
    "rendered": 91,
    "pdf": true,
    "status": "needs_translation",
-   "reason": "23 lines need a retry"
+   "reason": "2 lines need a retry"
   },
   {
    "chapter": 70,
    "pages": 96,
    "ocr": 222,
-   "translation": {},
+   "translation": {
+    "ok": 118,
+    "rejected": 1
+   },
    "rendered": 96,
    "pdf": true,
-   "status": "rendered",
-   "reason": "complete render"
+   "status": "needs_translation",
+   "reason": "1 lines need a retry"
   },
   {
    "chapter": 71,
    "pages": 93,
    "ocr": 260,
    "translation": {
-    "ok": 48,
-    "legacy_cache": 138
+    "ok": 211
    },
    "rendered": 93,
    "pdf": true,
@@ -58,8 +57,7 @@
    "pages": 92,
    "ocr": 147,
    "translation": {
-    "ok": 40,
-    "legacy_cache": 136
+    "ok": 91
    },
    "rendered": 92,
    "pdf": true,
@@ -71,8 +69,7 @@
    "pages": 85,
    "ocr": 137,
    "translation": {
-    "ok": 43,
-    "legacy_cache": 132
+    "ok": 87
    },
    "rendered": 85,
    "pdf": true,
@@ -84,21 +81,20 @@
    "pages": 90,
    "ocr": 146,
    "translation": {
-    "ok": 25,
-    "legacy_cache": 142
+    "ok": 112,
+    "rejected": 1
    },
    "rendered": 90,
    "pdf": true,
-   "status": "rendered",
-   "reason": "complete render"
+   "status": "needs_translation",
+   "reason": "1 lines need a retry"
   },
   {
    "chapter": 75,
    "pages": 87,
    "ocr": 145,
    "translation": {
-    "ok": 12,
-    "legacy_cache": 138
+    "ok": 119
    },
    "rendered": 87,
    "pdf": true,
@@ -110,125 +106,115 @@
    "pages": 91,
    "ocr": 167,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 159
+    "ok": 150
    },
    "rendered": 91,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 77,
    "pages": 86,
    "ocr": 144,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 136
+    "ok": 128
    },
    "rendered": 86,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 78,
    "pages": 94,
    "ocr": 126,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 112
+    "ok": 103
    },
    "rendered": 94,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 79,
    "pages": 92,
    "ocr": 123,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 110
+    "ok": 101
    },
    "rendered": 92,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 80,
    "pages": 95,
    "ocr": 87,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 85
+    "ok": 75
    },
    "rendered": 95,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 81,
    "pages": 104,
    "ocr": 127,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 124
+    "ok": 117
    },
    "rendered": 104,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 82,
    "pages": 102,
    "ocr": 162,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 154
+    "ok": 145
    },
    "rendered": 102,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 83,
    "pages": 100,
    "ocr": 127,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 119
+    "ok": 110
    },
    "rendered": 100,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 84,
    "pages": 93,
    "ocr": 121,
    "translation": {
-    "ok": 0,
-    "legacy_cache": 109
+    "ok": 101
    },
    "rendered": 93,
    "pdf": true,
-   "status": "needs_translation",
-   "reason": "no translations"
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 85,
    "pages": 97,
    "ocr": 147,
    "translation": {
-    "ok": 46,
-    "legacy_cache": 140
+    "ok": 89
    },
    "rendered": 97,
    "pdf": true,
@@ -240,8 +226,7 @@
    "pages": 87,
    "ocr": 117,
    "translation": {
-    "ok": 39,
-    "legacy_cache": 109
+    "ok": 68
    },
    "rendered": 87,
    "pdf": true,
@@ -253,8 +238,7 @@
    "pages": 102,
    "ocr": 140,
    "translation": {
-    "ok": 40,
-    "legacy_cache": 136
+    "ok": 94
    },
    "rendered": 102,
    "pdf": true,
@@ -266,8 +250,7 @@
    "pages": 96,
    "ocr": 129,
    "translation": {
-    "ok": 37,
-    "legacy_cache": 122
+    "ok": 83
    },
    "rendered": 96,
    "pdf": true,
@@ -279,8 +262,7 @@
    "pages": 98,
    "ocr": 176,
    "translation": {
-    "ok": 48,
-    "legacy_cache": 164
+    "ok": 112
    },
    "rendered": 98,
    "pdf": true,
@@ -292,8 +274,7 @@
    "pages": 84,
    "ocr": 170,
    "translation": {
-    "ok": 56,
-    "legacy_cache": 157
+    "ok": 99
    },
    "rendered": 84,
    "pdf": true,
@@ -304,106 +285,129 @@
    "chapter": 91,
    "pages": 88,
    "ocr": 144,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "translation": {
+    "ok": 128
+   },
+   "rendered": 88,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 92,
    "pages": 98,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 247,
+   "translation": {
+    "ok": 225
+   },
+   "rendered": 98,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 93,
    "pages": 86,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 255,
+   "translation": {
+    "ok": 226
+   },
+   "rendered": 86,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 94,
    "pages": 85,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 217,
+   "translation": {
+    "ok": 200
+   },
+   "rendered": 85,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 95,
    "pages": 84,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 190,
+   "translation": {
+    "ok": 163
+   },
+   "rendered": 84,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 96,
    "pages": 85,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 188,
+   "translation": {
+    "ok": 167
+   },
+   "rendered": 85,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 97,
    "pages": 89,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 223,
+   "translation": {
+    "ok": 202,
+    "rejected": 1
+   },
+   "rendered": 89,
+   "pdf": true,
+   "status": "needs_translation",
+   "reason": "1 lines need a retry"
   },
   {
    "chapter": 98,
    "pages": 100,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 291,
+   "translation": {
+    "ok": 266,
+    "rejected": 1
+   },
+   "rendered": 100,
+   "pdf": true,
+   "status": "needs_translation",
+   "reason": "1 lines need a retry"
   },
   {
    "chapter": 99,
    "pages": 92,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 244,
+   "translation": {
+    "ok": 219
+   },
+   "rendered": 92,
+   "pdf": true,
+   "status": "rendered",
+   "reason": "complete render"
   },
   {
    "chapter": 100,
    "pages": 94,
-   "ocr": 0,
-   "translation": {},
-   "rendered": 0,
-   "pdf": false,
-   "status": "not_rendered",
-   "reason": "no rendered pages"
+   "ocr": 303,
+   "translation": {
+    "ok": 279,
+    "rejected": 3
+   },
+   "rendered": 94,
+   "pdf": true,
+   "status": "needs_translation",
+   "reason": "3 lines need a retry"
   },
   {
    "chapter": 101,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 185,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -413,7 +417,7 @@
   {
    "chapter": 102,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 250,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -423,7 +427,7 @@
   {
    "chapter": 103,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 218,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -433,7 +437,7 @@
   {
    "chapter": 104,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 233,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -443,7 +447,7 @@
   {
    "chapter": 105,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 250,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -453,7 +457,7 @@
   {
    "chapter": 106,
    "pages": 81,
-   "ocr": 0,
+   "ocr": 250,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -463,7 +467,7 @@
   {
    "chapter": 107,
    "pages": 84,
-   "ocr": 0,
+   "ocr": 224,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -473,7 +477,7 @@
   {
    "chapter": 108,
    "pages": 89,
-   "ocr": 0,
+   "ocr": 250,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -483,7 +487,7 @@
   {
    "chapter": 109,
    "pages": 88,
-   "ocr": 0,
+   "ocr": 273,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -493,7 +497,7 @@
   {
    "chapter": 110,
    "pages": 96,
-   "ocr": 0,
+   "ocr": 180,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -503,7 +507,7 @@
   {
    "chapter": 111,
    "pages": 84,
-   "ocr": 0,
+   "ocr": 242,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -513,7 +517,7 @@
   {
    "chapter": 112,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 241,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -523,7 +527,7 @@
   {
    "chapter": 113,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 243,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -533,7 +537,7 @@
   {
    "chapter": 114,
    "pages": 79,
-   "ocr": 0,
+   "ocr": 227,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -543,7 +547,7 @@
   {
    "chapter": 115,
    "pages": 93,
-   "ocr": 0,
+   "ocr": 189,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -553,7 +557,7 @@
   {
    "chapter": 116,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 223,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -563,7 +567,7 @@
   {
    "chapter": 117,
    "pages": 104,
-   "ocr": 0,
+   "ocr": 284,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -573,7 +577,7 @@
   {
    "chapter": 118,
    "pages": 89,
-   "ocr": 0,
+   "ocr": 267,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -583,7 +587,7 @@
   {
    "chapter": 119,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 207,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -593,7 +597,7 @@
   {
    "chapter": 120,
    "pages": 85,
-   "ocr": 0,
+   "ocr": 246,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -603,7 +607,7 @@
   {
    "chapter": 121,
    "pages": 101,
-   "ocr": 0,
+   "ocr": 250,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -613,7 +617,7 @@
   {
    "chapter": 122,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 251,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -623,7 +627,7 @@
   {
    "chapter": 123,
    "pages": 96,
-   "ocr": 0,
+   "ocr": 252,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -633,7 +637,7 @@
   {
    "chapter": 124,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 222,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -643,7 +647,7 @@
   {
    "chapter": 125,
    "pages": 92,
-   "ocr": 0,
+   "ocr": 215,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -653,7 +657,7 @@
   {
    "chapter": 126,
    "pages": 104,
-   "ocr": 0,
+   "ocr": 239,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -663,7 +667,7 @@
   {
    "chapter": 127,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 243,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -673,7 +677,7 @@
   {
    "chapter": 128,
    "pages": 103,
-   "ocr": 0,
+   "ocr": 227,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -683,7 +687,7 @@
   {
    "chapter": 129,
    "pages": 103,
-   "ocr": 0,
+   "ocr": 208,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -693,7 +697,7 @@
   {
    "chapter": 130,
    "pages": 101,
-   "ocr": 0,
+   "ocr": 237,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -703,7 +707,7 @@
   {
    "chapter": 131,
    "pages": 104,
-   "ocr": 0,
+   "ocr": 253,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -713,7 +717,7 @@
   {
    "chapter": 132,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 245,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -723,7 +727,7 @@
   {
    "chapter": 133,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 235,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -733,7 +737,7 @@
   {
    "chapter": 134,
    "pages": 101,
-   "ocr": 0,
+   "ocr": 269,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -743,7 +747,7 @@
   {
    "chapter": 135,
    "pages": 95,
-   "ocr": 0,
+   "ocr": 216,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -753,7 +757,7 @@
   {
    "chapter": 136,
    "pages": 82,
-   "ocr": 0,
+   "ocr": 231,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -763,7 +767,7 @@
   {
    "chapter": 137,
    "pages": 101,
-   "ocr": 0,
+   "ocr": 289,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -773,7 +777,7 @@
   {
    "chapter": 138,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 206,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -783,7 +787,7 @@
   {
    "chapter": 139,
    "pages": 97,
-   "ocr": 0,
+   "ocr": 303,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -793,7 +797,7 @@
   {
    "chapter": 140,
    "pages": 104,
-   "ocr": 0,
+   "ocr": 275,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -803,7 +807,7 @@
   {
    "chapter": 141,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 237,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -813,7 +817,7 @@
   {
    "chapter": 142,
    "pages": 100,
-   "ocr": 0,
+   "ocr": 231,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -823,7 +827,7 @@
   {
    "chapter": 143,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 191,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -833,7 +837,7 @@
   {
    "chapter": 144,
    "pages": 102,
-   "ocr": 0,
+   "ocr": 244,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -843,7 +847,7 @@
   {
    "chapter": 145,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 235,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -853,7 +857,7 @@
   {
    "chapter": 146,
    "pages": 97,
-   "ocr": 0,
+   "ocr": 189,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -863,7 +867,7 @@
   {
    "chapter": 147,
    "pages": 97,
-   "ocr": 0,
+   "ocr": 226,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -873,7 +877,7 @@
   {
    "chapter": 148,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 197,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -883,7 +887,7 @@
   {
    "chapter": 149,
    "pages": 97,
-   "ocr": 0,
+   "ocr": 239,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -893,7 +897,7 @@
   {
    "chapter": 150,
    "pages": 104,
-   "ocr": 0,
+   "ocr": 203,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -903,7 +907,7 @@
   {
    "chapter": 151,
    "pages": 89,
-   "ocr": 0,
+   "ocr": 206,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -913,7 +917,7 @@
   {
    "chapter": 152,
    "pages": 82,
-   "ocr": 0,
+   "ocr": 226,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -923,7 +927,7 @@
   {
    "chapter": 153,
    "pages": 88,
-   "ocr": 0,
+   "ocr": 215,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -933,7 +937,7 @@
   {
    "chapter": 154,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 209,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -943,7 +947,7 @@
   {
    "chapter": 155,
    "pages": 84,
-   "ocr": 0,
+   "ocr": 194,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -953,7 +957,7 @@
   {
    "chapter": 156,
    "pages": 87,
-   "ocr": 0,
+   "ocr": 224,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -963,7 +967,7 @@
   {
    "chapter": 157,
    "pages": 93,
-   "ocr": 0,
+   "ocr": 204,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -973,7 +977,7 @@
   {
    "chapter": 158,
    "pages": 90,
-   "ocr": 0,
+   "ocr": 218,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -983,7 +987,7 @@
   {
    "chapter": 159,
    "pages": 88,
-   "ocr": 0,
+   "ocr": 194,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -993,7 +997,7 @@
   {
    "chapter": 160,
    "pages": 92,
-   "ocr": 0,
+   "ocr": 197,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1003,7 +1007,7 @@
   {
    "chapter": 161,
    "pages": 89,
-   "ocr": 0,
+   "ocr": 216,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1013,7 +1017,7 @@
   {
    "chapter": 162,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 243,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1023,7 +1027,7 @@
   {
    "chapter": 163,
    "pages": 88,
-   "ocr": 0,
+   "ocr": 219,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1033,7 +1037,7 @@
   {
    "chapter": 164,
    "pages": 93,
-   "ocr": 0,
+   "ocr": 229,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1043,7 +1047,7 @@
   {
    "chapter": 165,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 186,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1053,7 +1057,7 @@
   {
    "chapter": 166,
    "pages": 94,
-   "ocr": 0,
+   "ocr": 244,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1063,7 +1067,7 @@
   {
    "chapter": 167,
    "pages": 91,
-   "ocr": 0,
+   "ocr": 237,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1073,7 +1077,7 @@
   {
    "chapter": 168,
    "pages": 96,
-   "ocr": 0,
+   "ocr": 216,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1083,7 +1087,7 @@
   {
    "chapter": 169,
    "pages": 83,
-   "ocr": 0,
+   "ocr": 235,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1093,7 +1097,7 @@
   {
    "chapter": 170,
    "pages": 88,
-   "ocr": 0,
+   "ocr": 273,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1103,7 +1107,7 @@
   {
    "chapter": 171,
    "pages": 79,
-   "ocr": 0,
+   "ocr": 223,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1113,7 +1117,7 @@
   {
    "chapter": 172,
    "pages": 89,
-   "ocr": 0,
+   "ocr": 244,
    "translation": {},
    "rendered": 0,
    "pdf": false,
@@ -1123,7 +1127,7 @@
   {
    "chapter": 173,
    "pages": 86,
-   "ocr": 0,
+   "ocr": 241,
    "translation": {},
    "rendered": 0,
    "pdf": false,

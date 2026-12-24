@@ -1,5 +1,10 @@
 {
  "chapter": 87,
+ "model": "gemini-flash-lite-latest",
+ "sources": 136,
+ "summary": {
+  "ok": 94
+ },
  "outcomes": [
   {
    "source": "她上药的力度恰",
@@ -753,10 +758,5 @@
    "provider": "argos",
    "quality": "draft"
   }
- ],
- "summary": {
-  "ok": 94
- },
- "provider": "argos",
- "quality": "draft"
+ ]
 }
