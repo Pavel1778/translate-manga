@@ -77,6 +77,34 @@ class TestRetry(unittest.TestCase):
         self.assertEqual(result["recovered"], 0)
         self.assertEqual(result["still_failing"], {T.QUOTA: 1})
 
+    def test_progress_is_saved_per_chunk(self):
+        # chunk=1: the first answer must survive even though the second call fails
+        R.save(69, {"失败": "", "失败2": ""}, diag([
+            {"source": "失败", "kind": T.QUOTA, "detail": "http_429", "attempts": 3},
+            {"source": "失败2", "kind": T.QUOTA, "detail": "http_429", "attempts": 3},
+        ]))
+        calls = []
+
+        def transport(prompt, temperature):
+            calls.append(prompt)
+            if len(calls) == 1:
+                return 200, {"candidates": [{"content": {"parts": [{"text": '{"translations": ["Первый"]}'}]},
+                                             "finishReason": "STOP"}]}
+            return 429, "quota"
+
+        translator = T.Translator(api_key="k", transport=transport, chunk=1, attempts=1,
+                                  jitter=0.0, sleeper=lambda s: None)
+        result = R.retry(69, translator=translator)
+        tr, after = R.load(69)
+        self.assertEqual(result["recovered"], 1)
+        self.assertEqual(tr["失败"], "Первый")
+        kinds = {o["source"]: o["kind"] for o in after["outcomes"]}
+        self.assertEqual(kinds["失败"], T.OK)
+        self.assertEqual(kinds["失败2"], T.QUOTA)
+        # a second run must not re-ask the successful line (idempotence)
+        again = R.retry(69, translator=translator)
+        self.assertEqual(again["requested"], 1)
+
     def test_dry_run_writes_nothing(self):
         before = open(os.path.join(R.WS, "translations", "chapter-069.json")).read()
         result = R.retry(69, dry_run=True)

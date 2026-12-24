@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")))
 from experiments import ppocr_boxes_experiment as E
 
+NO_OCR = lambda page, box, text: False          # tests never load the OCR model
+
 
 def page(h=200, w=400, value=255):
     return np.full((h, w, 3), value, np.uint8)
@@ -56,7 +58,8 @@ class TestLightWatermarkPath(unittest.TestCase):
         arr = page()
         for i in range(3):                       # faint grey glyphs, diff 50 < standard 55
             arr[80:96, 130 + i * 20:136 + i * 20] = 205
-        watermark, w_result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set())
+        watermark, w_result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set(),
+                                                  verify=NO_OCR)
         self.assertEqual(watermark["mask_path"], "light_watermark")
         self.assertEqual(watermark["status"], "accepted")
         self.assertIsNotNone(w_result)
@@ -76,7 +79,8 @@ class TestWatermarkGuard(unittest.TestCase):
         # p59 in ch69: OCR read 包子漫书 over artwork, the mask covered 29% of the box
         arr = page()
         arr[78:98, 130:190] = 0                  # ~25% of the box: not a watermark
-        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫书", set())
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫书", set(),
+                                             verify=NO_OCR)
         self.assertEqual(record["status"], "unsafe_watermark_context")
         self.assertIsNone(result)
         self.assertGreater(record["watermark_guard"]["mask_fraction"], 0.15)
@@ -84,7 +88,8 @@ class TestWatermarkGuard(unittest.TestCase):
     def test_small_caption_watermark_passes(self):
         arr = page()
         arr[80:90, 130:170] = 0                  # ~8% of the box, like the real watermarks
-        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set())
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "包子漫画", set(),
+                                             verify=NO_OCR)
         self.assertEqual(record["status"], "accepted")
         self.assertIsNotNone(result)
 
@@ -95,6 +100,18 @@ class TestWatermarkGuard(unittest.TestCase):
         rng = np.random.default_rng(0)
         busy[70:110, 110:230] = rng.integers(0, 255, (40, 120, 3), dtype=np.uint8)
         self.assertGreater(E.ring_std(busy, (110, 70, 120, 40)), 25)
+
+
+class TestEraseEffectiveness(unittest.TestCase):
+    def test_smear_that_still_reads_is_reported(self):
+        # ch69 p12/p32: the fill changed pixels but PP-OCR kept reading the watermark
+        arr = page()
+        arr[80:90, 130:170] = 0
+        record, result = E.analyse_candidate(arr, (110, 70, 120, 40), 255, "light", "最新免费漫画", set(),
+                                             verify=lambda p, b, t: True)
+        self.assertEqual(record["status"], "erase_ineffective")
+        self.assertIsNone(result)
+        self.assertTrue(record["still_readable"])
 
 
 class TestAcceptance(unittest.TestCase):
