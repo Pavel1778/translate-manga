@@ -273,7 +273,7 @@ def run(chapter):
         proposed_paths.append(proposed_path)
         simulated_paths.append(simulated_path)
 
-    proposed_qa = _qa(chapter, order, proposed_paths, decisions, records, "watermark", out, "qa_proposed")
+    proposed_qa = _qa(chapter, order, proposed_paths, decisions, records, "all", out, "qa_proposed")
     simulated_qa = _qa(chapter, order, simulated_paths, decisions, records, "all", out, "qa_simulated")
     baseline_paths = [os.path.join(WS, "rendered", f"chapter-{chapter:03d}", f"{i + 1:03d}.png")
                       for i in range(len(order))]

@@ -2,7 +2,7 @@
  "chapter": 69,
  "candidates": 19,
  "by_status": {
-  "accepted": 12,
+  "rendered_ru": 12,
   "skip_duplicate_of_our_region": 4,
   "erase_ineffective": 3,
   "mask_failed": 1,
@@ -14,21 +14,22 @@
  },
  "accepted": 12,
  "accepted_watermark": 0,
- "accepted_dialogue_blocked_by_translation": 12,
+ "rendered_ru": 12,
+ "accepted_dialogue_blocked_by_translation": 0,
  "unsafe_outline": 0,
  "unsafe_watermark_context": 1,
  "accepted_via_light_watermark_mask": 0,
  "leftover": {
   "baseline_tesseract": 239,
-  "proposed_tesseract": 239,
-  "simulated_tesseract": 218,
+  "proposed_tesseract": 236,
+  "simulated_tesseract": 236,
   "baseline_ppocr_glyphs": 72,
-  "proposed_ppocr_glyphs": 72,
-  "simulated_ppocr_glyphs": 47,
+  "proposed_ppocr_glyphs": 39,
+  "simulated_ppocr_glyphs": 39,
   "ppocr_check_approximate": false,
   "baseline_two_engine": 311,
-  "proposed_two_engine": 311,
-  "simulated_two_engine": 265
+  "proposed_two_engine": 275,
+  "simulated_two_engine": 275
  },
  "qa": {
   "proposed": {
@@ -58,11 +59,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.2572,
    "outline_share": 0.0,
    "page": 7,
-   "score": 0.732
+   "score": 0.732,
+   "ru": "Раненый?",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     252,
+     251,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.43,
+    "spread": 9.0,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "page": 11,
@@ -86,11 +111,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.24,
    "outline_share": 0.0,
    "page": 12,
-   "score": 0.799
+   "score": 0.799,
+   "ru": "Чианг, ты",
+   "size": 43,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -150,11 +199,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.2182,
    "outline_share": 0.0,
    "page": 19,
-   "score": 0.661
+   "score": 0.661,
+   "ru": "Папа, мама!",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 7.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -167,11 +240,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.2088,
    "outline_share": 0.0,
    "page": 21,
-   "score": 0.779
+   "score": 0.779,
+   "ru": "Папа, мама?",
+   "size": 30,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 8.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -231,11 +328,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.2413,
    "outline_share": 0.0,
    "page": 48,
-   "score": 0.761
+   "score": 0.761,
+   "ru": "Друзья, помогите.",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -248,11 +369,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.3273,
    "outline_share": 0.0,
    "page": 48,
-   "score": 0.827
+   "score": 0.827,
+   "ru": "Это тоже правильно.",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     251,
+     251,
+     251
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.39,
+    "spread": 10.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -265,11 +410,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.0121,
    "outline_share": 0.0,
    "page": 50,
-   "score": 0.71
+   "score": 0.71,
+   "ru": "Облачные данные Collapse",
+   "size": 34,
+   "lines": 2,
+   "contrast": {
+    "bg": [
+     251,
+     248,
+     246
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 17.99,
+    "spread": 19.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -282,11 +451,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.2413,
    "outline_share": 0.0,
    "page": 52,
-   "score": 0.761
+   "score": 0.761,
+   "ru": "Друзья, помогите.",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -299,11 +492,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.3273,
    "outline_share": 0.0,
    "page": 52,
-   "score": 0.827
+   "score": 0.827,
+   "ru": "Это тоже правильно.",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     251,
+     251,
+     251
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.39,
+    "spread": 10.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -316,11 +533,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.0121,
    "outline_share": 0.0,
    "page": 54,
-   "score": 0.71
+   "score": 0.71,
+   "ru": "Облачные данные Collapse",
+   "size": 34,
+   "lines": 2,
+   "contrast": {
+    "bg": [
+     251,
+     248,
+     246
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 17.99,
+    "spread": 19.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -352,11 +593,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.1666,
    "outline_share": 0.0,
    "page": 60,
-   "score": 0.602
+   "score": 0.602,
+   "ru": "Я злюсь.",
+   "size": 36,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     255,
+     255,
+     255
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 19.03,
+    "spread": 10.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -384,11 +649,35 @@
    "kind": "dialogue",
    "mask_path": "standard",
    "restore": "inpaint",
-   "status": "accepted",
+   "status": "rendered_ru",
    "mask_fraction": 0.3249,
    "outline_share": 0.0,
    "page": 61,
-   "score": 0.732
+   "score": 0.732,
+   "ru": "В баре больницы.",
+   "size": 20,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     252,
+     252,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.55,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
   },
   {
    "box": [
@@ -425,7 +714,7 @@
  ],
  "acceptance": {
   "changed_outside_allowed_zero": true,
-  "two_engine_leftover_below_baseline": false,
+  "two_engine_leftover_below_baseline": true,
   "translations_intact": true,
   "qa_no_regression": true,
   "candidates_accounted_for": true

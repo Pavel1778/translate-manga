@@ -210,9 +210,17 @@ class Translator:
 
     def __init__(self, api_key=None, model=None, transport=None, sleeper=None,
                  attempts=3, backoff=1.5, chunk=8, jitter=0.2, max_wait=60.0,
-                 concurrency=1, provider=None):
+                 concurrency=1, provider=None, mt=None):
         self.provider = (provider or os.environ.get("ZPS_TRANSLATOR", "gemini")).lower()
-        if self.provider == "openrouter":
+        self.mt = mt
+        if self.provider == "argos" and self.mt is None:
+            from offline_mt import OfflineMT
+            self.mt = OfflineMT()
+        if self.provider == "argos":
+            self.api_key = ""
+            self.model = model or "argos-zh-en-ru"
+            default_transport = None
+        elif self.provider == "openrouter":
             self.api_key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY", "")
             self.model = model or os.environ.get("OPENROUTER_MODEL", "qwen/qwen3-32b")
             default_transport = OpenRouterTransport(self.api_key, self.model)
@@ -221,6 +229,7 @@ class Translator:
             self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
             default_transport = self._http
         self._transport = transport or default_transport
+        self.quality = "draft" if self.provider == "argos" else "llm"
         self._sleep = sleeper or time.sleep
         self.attempts = max(1, int(attempts))
         self.backoff = backoff
@@ -295,6 +304,11 @@ class Translator:
         return out
 
     def translate_one(self, source):
+        if self.mt is not None:
+            text = (self.mt.translate(source) or "").strip()
+            kind = OK if text else EMPTY_TEXT
+            return Outcome(text=text, kind=kind, detail=f"{self.provider}:{self.quality}",
+                           attempts=1)
         out = self._ask(SINGLE_INSTRUCTION + source, temperature=0.2)
         if out.ok:
             out.text = out.text.replace("\n", " ").strip().strip('"').strip()
@@ -302,6 +316,8 @@ class Translator:
 
     def translate_batch(self, sources):
         """list[str] -> list[Outcome], same length, same order, never None."""
+        if self.mt is not None:
+            return [self.translate_one(source) for source in sources]
         results = []
         for start in range(0, len(sources), self.chunk):
             part = list(enumerate(sources[start:start + self.chunk], start=1))

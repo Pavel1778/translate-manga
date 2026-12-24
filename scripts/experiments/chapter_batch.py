@@ -38,6 +38,7 @@ sys.path.insert(0, SCRIPTS)
 import audit_cjk
 import pipeline
 import translation
+from cleaning import special_text
 
 ROOT = pipeline.ROOT
 WS = pipeline.WS
@@ -155,15 +156,19 @@ def probe_quota():
     return out.kind == translation.OK, {"kind": out.kind, "detail": out.detail, "attempts": out.attempts}
 
 
-def translate(chapters_wanted):
-    ok, probe = probe_quota()
-    if not ok:
-        return {"translated": 0, "blocked": True, "probe": probe}
-    import retry_translations
-    results = []
-    for n in chapters_wanted:
-        results.append(retry_translations.retry(n))
-    return {"translated": sum(r.get("recovered", 0) for r in results), "blocked": False,
+def translate(chapters_wanted, provider=None, model=None):
+    """Translate missing lines chapter by chapter. Cloud providers are probed once."""
+    translator = translation.Translator(provider=provider, model=model)
+    if translator.mt is None:                       # cloud transport: one probe, then stop on 429
+        ok, probe = probe_quota()
+        if not ok:
+            return {"translated": 0, "blocked": True, "probe": probe}
+    else:
+        probe = {"kind": "offline", "detail": translator.provider, "models": translator.mt.available()}
+        if not translator.mt.available():
+            return {"translated": 0, "blocked": True, "probe": {**probe, "error": translator.mt.load_error}}
+    results = [translate_chapter(n, translator) for n in chapters_wanted]
+    return {"translated": sum(r.get("translated", 0) for r in results), "blocked": False,
             "probe": probe, "chapters": results}
 
 
@@ -175,6 +180,96 @@ def render(chapters_wanted):
             pipeline.process(n, force=True, reuse_ocr=True, reuse_translations=True)
             done.append(n)
     return {"rendered": done}
+
+
+def job_path(n):
+    return os.path.join(WS, "jobs", f"chapter-{n:03d}.json")
+
+
+def read_job(n):
+    path = job_path(n)
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    return {"chapter": n, "stages": {}}
+
+
+def write_job(n, stage, state):
+    data = read_job(n)
+    data["stages"][stage] = {**state, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    data["updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    os.makedirs(os.path.dirname(job_path(n)), exist_ok=True)
+    with open(job_path(n), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+    return data
+
+
+def _load_json(path, default):
+    if not os.path.isfile(path):
+        return default
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def translate_chapter(n, translator):
+    """Translate every missing line of one chapter; never touches finished ones."""
+    tag = f"chapter-{n:03d}"
+    ocr_path = os.path.join(WS, "ocr", f"{tag}.json")
+    if not os.path.isfile(ocr_path):
+        return {"chapter": n, "status": "no_ocr", "translated": 0}
+    ocr_pages = _load_json(ocr_path, {"pages": []})["pages"]
+    tr_path = os.path.join(WS, "translations", f"{tag}.json")
+    diag_path = os.path.join(WS, "translations", f"{tag}.diagnostics.json")
+    tr = _load_json(tr_path, {})
+    diag = _load_json(diag_path, {"chapter": n, "outcomes": []})
+    watermarks = special_text.chapter_watermarks(ocr_pages)
+    sources = list(dict.fromkeys(r["text"] for page in ocr_pages for r in page["regions"]
+                                 if pipeline.CJK.search(r.get("text", ""))))
+    kinds = {src: special_text.classify(src, watermarks) for src in sources}
+    known = {o["source"]: o for o in diag.get("outcomes", [])}
+
+    pending = []
+    for src in sources:
+        if kinds[src] == "watermark":
+            continue
+        if str(tr.get(src, "")).strip():
+            continue
+        if (known.get(src) or {}).get("kind") == translation.REJECTED:
+            continue                       # validator rejects are not re-asked blindly
+        pending.append(src)
+
+    recovered, failing = 0, {}
+    for start in range(0, len(pending), translator.chunk):
+        part = pending[start:start + translator.chunk]
+        for src, out in zip(part, translator.translate_batch(part)):
+            status, detail = translation.validate(src, out.text)
+            if out.kind == translation.OK and status == translation.OK:
+                tr[src] = out.text
+                recovered += 1
+                kind, note = translation.OK, ""
+            else:
+                kind = out.kind if out.kind != translation.OK else translation.REJECTED
+                note = out.detail if out.kind != translation.OK else detail
+                failing[kind] = failing.get(kind, 0) + 1
+            known[src] = {"source": src, "kind": kind, "detail": note, "attempts": out.attempts,
+                          "provider": translator.provider, "quality": translator.quality}
+        diag["outcomes"] = list(known.values())
+        diag["summary"] = {}
+        for item in diag["outcomes"]:
+            diag["summary"][item["kind"]] = diag["summary"].get(item["kind"], 0) + 1
+        diag["provider"] = translator.provider
+        diag["quality"] = translator.quality
+        os.makedirs(os.path.dirname(tr_path), exist_ok=True)
+        with open(tr_path, "w", encoding="utf-8") as fh:
+            json.dump(tr, fh, ensure_ascii=False, indent=1)
+        with open(diag_path, "w", encoding="utf-8") as fh:
+            json.dump(diag, fh, ensure_ascii=False, indent=1)
+
+    state = {"status": "translated" if pending else "nothing_to_do", "pending": len(pending),
+             "translated": recovered, "failing": failing, "provider": translator.provider,
+             "quality": translator.quality}
+    write_job(n, "translate", state)
+    return {"chapter": n, **state}
 
 
 def ocr(chapters_wanted):
@@ -226,6 +321,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--inventory", action="store_true")
     ap.add_argument("--translate", nargs="?", const="all", default=None)
+    ap.add_argument("--provider", default=None, help="gemini | openrouter | argos")
+    ap.add_argument("--model", default=None)
     ap.add_argument("--render", nargs="?", const="all", default=None)
     ap.add_argument("--audit", nargs="?", const="all", default=None)
     ap.add_argument("--ocr", nargs="?", const="all", default=None)
@@ -237,7 +334,8 @@ if __name__ == "__main__":
     if args.inventory or not any([args.translate, args.render, args.audit, args.ocr]):
         print(json.dumps({k: v for k, v in inventory().items() if k != "rows"}, ensure_ascii=False, indent=1))
     if args.translate is not None:
-        print(json.dumps(translate(pick(args.translate)), ensure_ascii=False, indent=1)[:2000])
+        print(json.dumps(translate(pick(args.translate), args.provider, args.model),
+                         ensure_ascii=False, indent=1)[:3000])
     if args.render is not None:
         print(json.dumps(render(pick(args.render)), ensure_ascii=False, indent=1)[:2000])
     if args.audit is not None:
