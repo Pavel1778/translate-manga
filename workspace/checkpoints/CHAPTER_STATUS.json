@@ -1,19 +1,44 @@
 {
  "69": {
   "bubbles": 205,
-  "needs_review": 193,
+  "leftover_cjk": 239,
+  "needs_review": 149,
+  "ocr_noise_cjk": 65,
   "pages": 91,
-  "residual_cjk": 139,
-  "restored": 30,
+  "qa": {
+   "contrast_min": 4.4,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 304,
+  "restored": 74,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 205
+  "translated": 175,
+  "translation": {
+   "ok": 175,
+   "quota_exhausted": 21,
+   "rejected": 2,
+   "watermark": 7
+  }
  },
  "70": {
   "bubbles": 209,
+  "leftover_cjk": 305,
+  "needs_review": 183,
+  "ocr_noise_cjk": 50,
   "pages": 96,
-  "residual_cjk": 140,
+  "qa": {
+   "contrast_min": 4.64,
+   "outside_allowed": 0,
+   "verdict": "clean"
+  },
+  "residual_cjk": 355,
+  "restored": 39,
+  "skipped": 0,
   "status": "needs_manual_review",
-  "translated": 209
+  "translated": 88,
+  "translation": {}
  },
  "71": {
   "bubbles": 138,

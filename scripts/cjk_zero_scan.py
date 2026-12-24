@@ -2,30 +2,26 @@
 """Independent CJK-Zero scan of RENDERED pages in workspace/rendered/.
 
 Re-OCRs final PNGs (tesseract chi_sim) and reports residual Chinese per chapter with
-coordinates, writing workspace/audits/CJK_ZERO_REPORT.json. Run with /usr/bin/python3.
+coordinates, writing workspace/audits/CJK_ZERO_REPORT.json. Each detected glyph is also
+checked against the original page: `leftover` means the Chinese ink is still visible,
+`noise` means chi_sim read the Russian lettering as Chinese. Run with /usr/bin/python3.
 Usage: cjk_zero_scan.py [--chapters all|69,70] [--max-pages N]
 """
-import argparse, glob, json, os, re, subprocess
+import argparse, glob, json, os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import audit_cjk
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 WS = os.path.join(ROOT, "workspace")
-CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 
 
-def scan_page(p):
-    r = subprocess.run(["tesseract", p, "stdout", "-l", "chi_sim", "--psm", "6", "tsv"],
-                       capture_output=True, text=True)
-    chars, boxes = 0, []
-    for row in r.stdout.splitlines()[1:]:
-        c = row.split("\t")
-        if len(c) < 12 or c[0] != "5":
-            continue
-        n = len(CJK.findall(c[11]))
-        if n:
-            chars += n
-            if len(boxes) < 40:
-                boxes.append({"left": int(c[6]), "top": int(c[7]), "w": int(c[8]), "h": int(c[9]), "text": c[11]})
-    return chars, boxes
+def originals_for(n, count):
+    path = os.path.join(WS, "merged", f"chapter-{n:03d}", "order.json")
+    if not os.path.isfile(path):
+        return [None] * count
+    pages = [os.path.join(ROOT, p["path"]) for p in json.load(open(path))["pages"]]
+    return (pages + [None] * count)[:count]
 
 
 def main():
@@ -43,19 +39,18 @@ def main():
         pages = sorted(glob.glob(os.path.join(d, "*.png")))
         if a.max_pages:
             pages = pages[:a.max_pages]
-        total, dirty = 0, []
-        for p in pages:
-            ch, boxes = scan_page(p)
-            if ch:
-                total += ch
-                dirty.append({"page": os.path.basename(p), "cjk": ch, "boxes": boxes})
-        report["chapters"][str(n)] = {"pages": len(pages), "residual_cjk": total, "dirty_pages": dirty}
-        print(f"chapter {n}: pages={len(pages)} residual_cjk={total}", flush=True)
+        summary = audit_cjk.analyze_chapter(n, pages, originals_for(n, len(pages)))
+        summary["dirty_pages"] = summary.pop("leftover_pages")
+        report["chapters"][str(n)] = summary
+        print(f"chapter {n}: pages={summary['pages']} residual={summary['residual']} "
+              f"leftover={summary['leftover']} noise={summary['noise']}", flush=True)
     os.makedirs(os.path.join(WS, "audits"), exist_ok=True)
     out = os.path.join(WS, "audits", "CJK_ZERO_REPORT.json")
-    json.dump(report, open(out, "w"), ensure_ascii=False, indent=1)
-    dirty = [int(k) for k, v in report["chapters"].items() if v["residual_cjk"] > 0]
-    print(f"\nCJK-Zero: clean={[int(k) for k,v in report['chapters'].items() if v['residual_cjk']==0]} dirty={dirty} -> {out}")
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, ensure_ascii=False, indent=1)
+    clean = [int(k) for k, v in report["chapters"].items() if v["leftover"] == 0]
+    dirty = [int(k) for k, v in report["chapters"].items() if v["leftover"] > 0]
+    print(f"\nCJK-Zero: clean={clean} dirty={dirty} -> {out}")
 
 
 if __name__ == "__main__":

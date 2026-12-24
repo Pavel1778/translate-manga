@@ -14,7 +14,8 @@ Reads immutable originals/ and writes everything under workspace/:
 Honest statuses: ready | needs_manual_review | incomplete | deferred_model | failed.
 No paid API: Gemini free tier only. Run with /usr/bin/python3 (PIL). Tesseract required.
 """
-import argparse, glob, json, os, re, subprocess, sys, time, urllib.request
+import argparse, glob, json, os, re, subprocess, sys, time
+from collections import Counter
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -25,10 +26,12 @@ FONT = os.path.join(ROOT, "src-tauri", "assets", "fonts", "BalsamiqSans-Regular.
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 STATUS = os.path.join(WS, "checkpoints", "CHAPTER_STATUS.json")
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-flash-lite-latest"
 sys.path.insert(0, os.path.dirname(__file__))
 from cleaning import bubble_detector, text_segmentation, restoration, quality_gate, special_text
-from rendering import text_layout
+from rendering import text_layout, contrast
+from qa import page_qa
+import translation
+import audit_cjk
 text_layout.set_font(FONT)
 
 
@@ -120,99 +123,7 @@ def ocr_page(path):
     return regions
 
 
-def _gemini(prompt):
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_KEY}"
-    try:
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            j = json.loads(r.read())
-        return j["candidates"][0]["content"]["parts"][0]["text"].strip()
-    except Exception:
-        return ""
-
-
-def gemini_translate(texts):
-    """texts -> list[ru]. Batch first; per-line fallback if counts mismatch."""
-    if not texts or not GEMINI_KEY:
-        return []
-    prompt = ("Переведи реплики манги (китайский→русский) по порядку, литературно и кратко. "
-              "Верни только переводы, по одному на строку, без нумерации.\n" + "\n".join(texts))
-    out = [x.strip() for x in _gemini(prompt).splitlines() if x.strip()]
-    if len(out) != len(texts):
-        out = []
-        for t in texts:
-            o = _gemini("Переведи на русский, ответь только переводом: " + t).strip().replace("\n", " ")
-            out.append(o)
-            time.sleep(0.2)
-    return out
-
-
-def wrap(text, font, maxw):
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        t = (cur + " " + w).strip()
-        if font.getlength(t) <= maxw or not cur:
-            cur = t
-        else:
-            lines.append(cur); cur = w
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def draw_fit(img, box, text, color):
-    x, y, w, h = box
-    if w < 6 or h < 6:
-        return
-    size = max(8, int(min(h * 0.7, w * 0.9)))
-    for _ in range(40):
-        f = ImageFont.truetype(FONT, size)
-        ls = wrap(text, f, max(24, w - 6))
-        asc, desc = f.getmetrics()
-        if (asc + desc) * len(ls) <= h - 4 and size <= 8:
-            break
-        if (asc + desc) * len(ls) <= h - 4:
-            break
-        size -= 1
-        if size < 8:
-            size = 8
-            break
-    f = ImageFont.truetype(FONT, max(8, size))
-    ls = wrap(text, f, max(24, w - 6))
-    asc, desc = f.getmetrics(); lh = asc + desc
-    yy = y + (h - lh * len(ls)) // 2
-    d = ImageDraw.Draw(img)
-    for ln in ls:
-        lw = f.getlength(ln)
-        d.text((x + (w - lw) / 2, yy), ln, font=f, fill=color)
-        yy += lh
-
-
-def erase_strokes(arr, box):
-    x, y, w, h = box
-    H, W = arr.shape[:2]
-    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
-    if x1 - x0 < 3 or y1 - y0 < 3:
-        return arr, False
-    crop = arr[y0:y1, x0:x1].astype(np.int16)
-    ring = np.concatenate([crop[0], crop[-1], crop[:, 0], crop[:, -1]])
-    bg = np.median(ring, axis=0); std = float(ring.std())
-    if std > 45:
-        return arr, False
-    luma = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]
-    cl = crop.mean(axis=2)
-    mask = np.abs(cl - luma) > 55
-    if mask.mean() < 0.005 or mask.mean() > 0.5:
-        return arr, False
-    m = mask.copy()
-    m[1:, :] |= mask[:-1, :]; m[:-1, :] |= mask[1:, :]; m[:, 1:] |= mask[:, :-1]; m[:, :-1] |= mask[:, 1:]
-    crop[m] = bg.astype(np.int16)
-    arr[y0:y1, x0:x1] = crop.astype(np.uint8)
-    return arr, True
-
-
-def process(n, dry=False, force=False, multi=True):
+def process(n, dry=False, force=False, multi=True, reuse_ocr=False, reuse_translations=False):
     st = load_status(); key = str(n)
     prev = st.get(key, {})
     pdf0 = os.path.join(WS, "pdf", f"chapter-{n:03d}.pdf")
@@ -233,86 +144,143 @@ def process(n, dry=False, force=False, multi=True):
     json.dump({"chapter": n, "pages": order},
               open(os.path.join(WS, "merged", f"chapter-{n:03d}", "order.json"), "w"), ensure_ascii=False, indent=1)
     # OCR
-    ocr_pages = []
-    for i, p in enumerate(pages):
-        regs = ocr_page_multi(p) if multi else ocr_page(p)
-        for j, rg in enumerate(regs):
-            rg["id"] = f"p{i+1}-{j+1}"
-        ocr_pages.append({"page": i + 1, "regions": regs})
+    ocr_path = os.path.join(WS, "ocr", f"chapter-{n:03d}.json")
+    if reuse_ocr and os.path.isfile(ocr_path):
+        ocr_pages = json.load(open(ocr_path))["pages"]
+        print(f"ch{n}: reusing OCR ({len(ocr_pages)} pages)", flush=True)
+    else:
+        ocr_pages = []
+        for i, p in enumerate(pages):
+            regs = ocr_page_multi(p) if multi else ocr_page(p)
+            for j, rg in enumerate(regs):
+                rg["id"] = f"p{i+1}-{j+1}"
+            ocr_pages.append({"page": i + 1, "regions": regs})
     json.dump({"chapter": n, "pages": ocr_pages},
               open(os.path.join(WS, "ocr", f"chapter-{n:03d}.json"), "w"), ensure_ascii=False, indent=1)
-    # translate all CJK regions (batch 8)
-    texts = [r["text"] for pg in ocr_pages for r in pg["regions"] if CJK.search(r["text"])]
-    uniq = list(dict.fromkeys(texts))
-    tr = {}
-    for k in range(0, len(uniq), 8):
-        chunk = uniq[k:k + 8]
-        out = gemini_translate(chunk)
-        for src, dst in zip(chunk, out):
-            tr[src] = dst
-        time.sleep(0.5)
+    # translate every CJK region, keeping one named outcome per source
+    wm = special_text.chapter_watermarks(ocr_pages)
+    sources = list(dict.fromkeys(r["text"] for pg in ocr_pages for r in pg["regions"] if CJK.search(r["text"])))
+    kinds = {s: special_text.classify(s, wm) for s in sources}
+    translator = translation.Translator(GEMINI_KEY)
+    tr_file = os.path.join(WS, "translations", f"chapter-{n:03d}.json")
+    diag_file = os.path.join(WS, "translations", f"chapter-{n:03d}.diagnostics.json")
+    if reuse_translations and os.path.isfile(tr_file):
+        tr = json.load(open(tr_file))
+        saved = json.load(open(diag_file))["outcomes"] if os.path.isfile(diag_file) else []
+        if not saved:   # legacy cache: no diagnostics were recorded with these translations
+            saved = [{"source": src, "kind": translation.OK if (tr.get(src) or "").strip() else "unknown",
+                      "detail": "legacy_cache", "attempts": 0} for src in sources]
+        diag = saved
+        translator.diagnostics = {d["source"]: {"text": tr.get(d["source"], ""), "kind": d["kind"],
+                                               "detail": d["detail"], "attempts": d.get("attempts", 0)}
+                                  for d in saved}
+        print(f"ch{n}: reusing {sum(1 for v in tr.values() if v.strip())} translations", flush=True)
+    else:
+        tr, diag = translator.translate_texts([s for s in sources if kinds[s] != "watermark"])
+    if not (reuse_translations and os.path.isfile(tr_file)):
+        diag += [{"source": s, "kind": "watermark", "detail": "policy:erase", "attempts": 0}
+                 for s in sources if kinds[s] == "watermark"]
+    for s in sources:
+        if kinds[s] == "watermark":
+            tr.setdefault(s, "")
+    tr_summary = dict(Counter(d["kind"] for d in diag))
     json.dump(tr, open(os.path.join(WS, "translations", f"chapter-{n:03d}.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump({"chapter": n, "model": translator.model, "sources": len(sources),
+               "summary": tr_summary, "outcomes": diag},
+              open(os.path.join(WS, "translations", f"chapter-{n:03d}.diagnostics.json"), "w"),
+              ensure_ascii=False, indent=1)
     # render
     rendered = []
     decisions = []
+    qa_reports = []
+    qa_dir = os.path.join(WS, "qa", f"chapter-{n:03d}")
     os.makedirs(os.path.join(WS, "cleaning"), exist_ok=True)
     for i, p in enumerate(pages):
         img = Image.open(p).convert("RGB"); arr = np.asarray(img).copy()
         regs = ocr_pages[i]["regions"]
+        page_dec, page_masks = [], []
         for r in regs:
             if not CJK.search(r.get("text", "")):
                 continue
             box = (int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"]))
-            kl = special_text.classify(r["text"])
+            kl = kinds.get(r["text"], special_text.classify(r["text"], wm))
             bgan = bubble_detector.analyze(arr, box)
             seg, sinfo = text_segmentation.glyph_mask(arr, box, bgan["luma"])
             rec = {"page": i + 1, "id": r.get("id"), "text": r["text"][:40], "bg": bgan["kind"],
                    "type": kl, "box": box}
             if seg is None:
-                rec.update(status="needs_review", reason=sinfo.get("reason")); decisions.append(rec); continue
-            arr2, rinfo = restoration.restore(arr, seg, box, bgan["kind"])
+                rec.update(status="needs_review", reason=sinfo.get("reason")); page_dec.append(rec); continue
+            ru = "" if special_text.policy(kl) == "erase" else tr.get(r["text"], "")
+            if not ru.strip() and special_text.policy(kl) != "erase":
+                info = translator.diagnostics.get(r["text"], {})
+                kind = info.get("kind", translation.UNPARSABLE)
+                if kind == translation.UNTRANSLATABLE:
+                    rec.update(status="skipped", reason="untranslatable")
+                else:
+                    rec.update(status="needs_review",
+                               reason=f"no_translation:{kind}" + (f":{info['detail']}" if info.get("detail") else ""))
+                page_dec.append(rec); continue
+            # erasure is only committed together with the Russian text: a failed draw must
+            # leave the original line in place, never an empty bubble
+            erased, rinfo = restoration.restore(arr, seg, box, bgan["kind"])
             dec = quality_gate.gate(sinfo, rinfo)
             if dec != "restored":
-                rec.update(status=dec, reason=rinfo.get("reason")); decisions.append(rec); continue
-            arr = arr2
-            pol = special_text.policy(kl)
-            ru = tr.get(r["text"], "")
-            if pol == "erase":
-                rec.update(status="restored", action="erase_watermark"); decisions.append(rec); continue
-            if not ru.strip():
-                rec.update(status="needs_review", reason="no_translation"); decisions.append(rec); continue
-            color = (255, 255, 255) if bgan["kind"] == "dark" else (20, 20, 20)
-            img2 = Image.fromarray(arr)
-            ok = text_layout.draw(img2, box, ru, color, min_size=9)
-            if not ok:
-                rec.update(status="needs_review", reason="no_fit"); decisions.append(rec); continue
+                rec.update(status=dec, reason=rinfo.get("reason")); page_dec.append(rec); continue
+            if special_text.policy(kl) == "erase":
+                arr = erased
+                page_masks.append((box, seg))
+                rec.update(status="restored", action="erase_watermark"); page_dec.append(rec); continue
+            plan = contrast.choose(erased, box)       # colour from the erased surface, not the original ink
+            img2 = Image.fromarray(erased)
+            res = text_layout.draw(img2, box, ru, plan["color"], min_size=9,
+                                   stroke_width=plan["stroke_width"], stroke_fill=plan["stroke_color"])
+            if not res["ok"]:
+                rec.update(status="needs_review", reason="no_fit"); page_dec.append(rec); continue
             arr = np.asarray(img2).copy()
-            rec.update(status="restored", action="ru"); decisions.append(rec)
+            page_masks.append((box, seg))
+            rec.update(status="restored", action="ru", contrast=plan, size=res["size"], lines=res["lines"])
+            page_dec.append(rec)
         out = os.path.join(WS, "rendered", f"chapter-{n:03d}", f"{i+1:03d}.png")
         Image.fromarray(arr).save(out); rendered.append(out)
+        qa_reports.append(page_qa.analyze(i + 1, p, out, page_dec, page_masks,
+                                          os.path.join(qa_dir, f"page-{i+1:03d}")))
+        decisions.extend(page_dec)
     json.dump({"chapter": n, "decisions": decisions},
               open(os.path.join(WS, "cleaning", f"chapter-{n:03d}.json"), "w"), ensure_ascii=False, indent=1)
+    qa_summary = page_qa.summarize(n, qa_reports)
+    json.dump(qa_summary, open(os.path.join(qa_dir, "summary.json"), "w"), ensure_ascii=False, indent=1)
     # PDF
     imgs = [Image.open(p).convert("RGB") for p in rendered]
     pdf = os.path.join(WS, "pdf", f"chapter-{n:03d}.pdf")
     if imgs:
         imgs[0].save(pdf, save_all=True, append_images=imgs[1:])
-    # CJK audit on rendered pages
-    residual = 0
-    for p in rendered:
-        r = subprocess.run(["tesseract", p, "stdout", "-l", "chi_sim"], capture_output=True, text=True)
-        residual += len(CJK.findall(r.stdout))
+    # CJK audit: leftovers (untouched pixels) vs chi_sim noise on Cyrillic
+    audit = audit_cjk.analyze_chapter(n, rendered, pages)
+    residual, leftover = audit["residual"], audit["leftover"]
     audit_path = os.path.join(WS, "audits", "CJK_ZERO_REPORT.json")
-    audit = json.load(open(audit_path)) if os.path.isfile(audit_path) else {"chapters": {}}
-    audit["chapters"][str(n)] = {"pages": len(rendered), "residual_cjk": residual}
+    audit_all = json.load(open(audit_path)) if os.path.isfile(audit_path) else {"chapters": {}}
+    audit_all["chapters"][str(n)] = {"pages": len(rendered), "residual_cjk": residual,
+                                     "leftover_cjk": leftover, "ocr_noise_cjk": audit["noise"],
+                                     "leftover_pages": audit["leftover_pages"]}
+    audit = audit_all
     json.dump(audit, open(audit_path, "w"), ensure_ascii=False, indent=1)
     nr = sum(1 for d in decisions if d.get("status") in ("needs_review", "rejected"))
     restored = sum(1 for d in decisions if d.get("status") == "restored")
-    status = "ready" if residual == 0 and len(rendered) == len(pages) and nr == 0 else "needs_manual_review"
+    unidentified = sum(1 for d in decisions if d.get("status") == "skipped")
+    status = ("ready" if leftover == 0 and len(rendered) == len(pages) and nr == 0
+              and qa_summary["verdict"] == "clean" and unidentified == 0 else "needs_manual_review")
     st[key] = {"status": status, "pages": len(rendered), "residual_cjk": residual,
-               "translated": len(tr), "bubbles": len(uniq), "restored": restored, "needs_review": nr}
+               "leftover_cjk": leftover, "ocr_noise_cjk": audit_all["chapters"][str(n)]["ocr_noise_cjk"],
+               "translated": sum(1 for v in tr.values() if v.strip()), "bubbles": len(sources),
+               "restored": restored, "needs_review": nr, "skipped": unidentified,
+               "translation": tr_summary, "qa": {"verdict": qa_summary["verdict"],
+                                                 "outside_allowed": qa_summary["changed_outside_allowed"],
+                                                 "contrast_min": qa_summary["contrast_min"]}}
     save_status(st)
-    print(f"ch{n}: {status} pages={len(rendered)} translated={len(tr)}/{len(uniq)} residual_cjk={residual}", flush=True)
+    print(f"ch{n}: {status} pages={len(rendered)} translated={st[key]['translated']}/{len(sources)} "
+          f"residual_cjk={residual} (leftover={leftover}, noise={audit_all['chapters'][str(n)]['ocr_noise_cjk']}) "
+          f"restored={restored} needs_review={nr} "
+          f"qa={qa_summary['verdict']} translation={tr_summary}", flush=True)
 
 
 if __name__ == "__main__":
@@ -320,6 +288,8 @@ if __name__ == "__main__":
     ap.add_argument("--chapters", required=True)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--no-multi", action="store_true")
+    ap.add_argument("--reuse-ocr", action="store_true", help="reuse workspace/ocr instead of re-running tesseract")
+    ap.add_argument("--reuse-translations", action="store_true", help="reuse saved translations (no API calls)")
     a = ap.parse_args()
     nums = []
     for part in a.chapters.split(","):
@@ -330,7 +300,8 @@ if __name__ == "__main__":
     import builtins
     for n in nums:
         try:
-            process(n, force=a.force, multi=not a.no_multi)
+            process(n, force=a.force, multi=not a.no_multi,
+                    reuse_ocr=a.reuse_ocr, reuse_translations=a.reuse_translations)
         except Exception as e:
             st = load_status(); st[str(n)] = {"status": "failed", "reason": f"{type(e).__name__}: {e}"}
             save_status(st); print(f"ch{n}: EXC {e}", flush=True)

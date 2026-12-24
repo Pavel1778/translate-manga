@@ -647,3 +647,42 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   (терялись `/tmp/target` и apt-пакеты; `/workspace` и toolchain целы). Перед сборкой ставить
   apt-зависимости и `tesseract`; проверять `git status` после каждого рестарта.
 - Итоговый отчёт: `docs/release/FINAL_1_6_1_CLOSURE_REPORT.md`; README обновлён под 1.6.1.
+
+## Quality iteration 2 (2026-12-24, ветка `translate-manga`, от `75805fd`)
+
+- **Перевод.** `scripts/translation.py` заменил `_gemini`, который глотал любое
+  исключение и отдавал `""`. Теперь у каждой неудачи имя: `quota_exhausted`,
+  `server_error`, `http_error`, `blocked`, `empty_candidate`, `empty_text`,
+  `unparsable`, `untranslatable`, `rejected` (`empty_answer`/`identical_to_source`/
+  `cjk_left`/`implausibly_long`). Батч — JSON-схемой, затем нумерованные строки,
+  затем поштучно; backoff только для временных классов. Диагностика —
+  `workspace/translations/chapter-XXX.diagnostics.json`, сводка — в `CHAPTER_STATUS.json`.
+  ch69: 175/205 строк (было 63 непустых), 21 `quota_exhausted`, 2 `rejected`, 7 водяных знаков.
+- **Не стирать без перевода.** Клин и отрисовка атомарны: восстановление идёт на
+  копии, фиксация — только после успешного `draw`. `no_fit`/нет перевода ⇒ страница
+  не меняется. Раньше `no_fit` оставлял пустое облачко (стр. 17 ch69).
+- **Контраст.** `scripts/rendering/contrast.py`: цвет по медиане **стёртой**
+  поверхности, WCAG ≥ 4.5, обводка при пёстрой поверхности (`std > 40`).
+  `text_layout.draw` возвращает `{ok,size,lines}` и принимает `stroke_width/fill`.
+- **Баг кегля.** Старый цикл подгонки ограничивался 60 итерациями и всё равно
+  рисовал: стр. 73 ch69 — кегль 157 в блок 411×272, текст уходил above бокса.
+  Теперь `while size >= min_size ... else: return ok=False`, плюс проверка ширины строки.
+- **Постраничный QA.** `scripts/qa/page_qa.py` → `workspace/qa/chapter-XXX/page-NNN/`
+  (`original`, `final`, `overlay`, `mask`, `change`, `page.json`) и `summary.json`.
+  `verify_chapter.py` требует `changed_outside_allowed == 0`. ch69: 0 на 91 стр.,
+  ch70: 0 на 96 стр. Картинки QA в git не кладутся (`.gitignore`), только summary.
+- **Аудит CJK.** `scripts/audit_cjk.py`: каждый «иероглиф» проверяется по пикселям —
+  `leftover` (не изменён) vs `noise` (chi_sim прочитал кириллицу). Готовность — по
+  `leftover`. ch69: 239 leftover + 65 noise; ch70: 305 + 50. Старое «139» было ниже,
+  потому что движок стирал китайский без перевода, а метрика не отделяла шум.
+- **Водяные знаки.** `special_text.chapter_watermarks()` — строки на ≥30% страниц
+  (`包子漫画` и т.п.) не переводятся и стираются политикой `erase`.
+- **Инструменты.** `pipeline.py --reuse-ocr --reuse-translations` (итерация по
+  рендеру без квоты), `scripts/retry_translations.py --chapter N [--kinds ...]`,
+  `scripts/cjk_zero_scan.py`. Тесты: `scripts/test_{translation,rendering,page_qa,
+  audit_cjk,retry_translations,cleaning,pipeline}.py` — 65 штук, все зелёные.
+- **Не сделано (осознанно):** сегментация (`textured background` 70, `no inner
+  strokes` 34, `only border/art` 11 на ch69) — менять правила без разбора кропов
+  рискованно, можно порвать контур пузыря. ch70 прогнан на старом кэше перевода
+  (88/209) — это проверка движка, не приёмка. Главы 71–75 не запускались.
+- Отчёт: `docs/QUALITY_ITERATION_2.md`.
