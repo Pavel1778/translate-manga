@@ -20,6 +20,7 @@ Retried with backoff: quota_exhausted, server_error, empty_candidate, empty_text
 """
 import json
 import os
+import random
 import re
 import time
 import urllib.error
@@ -59,13 +60,26 @@ class Outcome:
     kind: str = UNPARSABLE
     detail: str = ""
     attempts: int = 0
+    waited: float = 0.0
 
     @property
     def ok(self):
         return self.kind == OK and bool(self.text.strip())
 
     def as_dict(self):
-        return {"text": self.text, "kind": self.kind, "detail": self.detail, "attempts": self.attempts}
+        return {"text": self.text, "kind": self.kind, "detail": self.detail,
+                "attempts": self.attempts, "waited": self.waited}
+
+
+def parse_retry_after(value):
+    """Seconds from a Retry-After header, or None when absent/unusable."""
+    if value is None:
+        return None
+    try:
+        seconds = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, seconds)
 
 
 def classify_status(code):
@@ -149,7 +163,8 @@ class Translator:
     """Batch/per-item Gemini client. `transport(prompt, temperature) -> (status, payload)`."""
 
     def __init__(self, api_key=None, model=None, transport=None, sleeper=None,
-                 attempts=3, backoff=1.5, chunk=8):
+                 attempts=3, backoff=1.5, chunk=8, jitter=0.2, max_wait=60.0,
+                 concurrency=1):
         self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
         self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
         self._transport = transport or self._http
@@ -157,6 +172,13 @@ class Translator:
         self.attempts = max(1, int(attempts))
         self.backoff = backoff
         self.chunk = max(1, int(chunk))
+        self.jitter = max(0.0, float(jitter))
+        self.max_wait = float(max_wait)
+        if int(concurrency) != 1:
+            # the API is rate limited: a documented cap of one request at a time is the
+            # honest limit until a real queue exists, not a silent thread pool
+            raise ValueError("concurrency > 1 is not supported by this client")
+        self.concurrency = 1
         self.diagnostics = {}
 
     def _http(self, prompt, temperature):
@@ -168,25 +190,41 @@ class Translator:
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=90) as resp:
-                return resp.status, json.loads(resp.read())
+                return resp.status, json.loads(resp.read()), dict(resp.headers or {})
         except urllib.error.HTTPError as exc:
-            return exc.code, exc.read().decode("utf-8", "replace")[:400]
+            return exc.code, exc.read().decode("utf-8", "replace")[:400], dict(exc.headers or {})
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            return 0, f"{type(exc).__name__}: {exc}"
+            return 0, f"{type(exc).__name__}: {exc}", {}
+
+    def _delay(self, attempt, headers=None):
+        """Exponential backoff with jitter, raised to Retry-After when the server says so."""
+        base = self.backoff ** attempt
+        if self.jitter:
+            base *= 1.0 + self.jitter * (2 * random.random() - 1)
+        retry_after = parse_retry_after((headers or {}).get("Retry-After"))
+        if retry_after is not None:
+            base = max(base, retry_after)
+        return min(base, self.max_wait)
 
     def _ask(self, prompt, temperature=0.3):
         out = Outcome()
         for attempt in range(1, self.attempts + 1):
             out.attempts = attempt
+            headers = {}
             try:
-                status, payload = self._transport(prompt, temperature)
+                result = self._transport(prompt, temperature)
+                status, payload = result[0], result[1]
+                if len(result) > 2 and isinstance(result[2], dict):
+                    headers = result[2]
             except Exception as exc:  # transport is allowed to raise
                 status, payload = 0, f"{type(exc).__name__}: {exc}"
             if status != 200:
                 kind, detail, retryable = classify_status(status) if status else (SERVER, "transport_exception", True)
                 out.kind, out.detail = kind, detail
                 if retryable and attempt < self.attempts:
-                    self._sleep(self.backoff ** attempt)
+                    delay = self._delay(attempt, headers)
+                    out.waited = round(out.waited + delay, 3)
+                    self._sleep(delay)
                     temperature = min(0.9, temperature + 0.2)
                     continue
                 return out
@@ -195,7 +233,9 @@ class Translator:
             if kind == OK:
                 return out
             if kind in RETRYABLE and attempt < self.attempts:
-                self._sleep(self.backoff ** attempt)
+                delay = self._delay(attempt, headers)
+                out.waited = round(out.waited + delay, 3)
+                self._sleep(delay)
                 temperature = min(0.9, temperature + 0.2)
                 continue
             return out
