@@ -39,7 +39,7 @@ class TestPipeline(unittest.TestCase):
     def test_wrap(self):
         from PIL import ImageFont
         f = ImageFont.truetype(pl.FONT, 20)
-        lines = pl.wrap("одна две три четыре пять шесть семь", f, 80)
+        lines = pl.text_layout.wrap("одна две три четыре пять шесть семь", f, 80)
         self.assertGreaterEqual(len(lines), 2)
 
     def test_page_order_both_parts(self):
@@ -63,11 +63,11 @@ class TestMultiOcrReconcile(unittest.TestCase):
 
 
 class TestDrawSafety(unittest.TestCase):
-    def test_drawfit_tiny_box_no_crash(self):
+    def test_tiny_and_negative_boxes_do_not_crash(self):
         from PIL import Image
         img = Image.new("RGB", (20, 20), (0, 0, 0))
-        pl.draw_fit(img, (0, 0, 4, 4), "тест", (255, 255, 255))  # must not raise
-        pl.draw_fit(img, (-5, -5, 0, 0), "тест", (255, 255, 255))
+        self.assertFalse(pl.text_layout.draw(img, (0, 0, 4, 4), "тест", (255, 255, 255))["ok"])
+        self.assertFalse(pl.text_layout.draw(img, (-5, -5, 0, 0), "тест", (255, 255, 255))["ok"])
 
 
 if __name__ == "__main__":
