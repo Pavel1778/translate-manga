@@ -83,3 +83,8 @@ workspace/qa/**/page.json
 workspace/audits/segmentation/**/p[0-9]*/
 workspace/audits/segmentation/**/*.png
 !workspace/audits/segmentation/**/contact_sheet.png
+
+# PP-OCR experiment page sets are regenerated; keep summary/baseline
+workspace/exp/ppocr_boxes/**/pages_*/
+workspace/exp/ppocr_boxes/**/qa_*/
+workspace/exp/ppocr_boxes/**/samples/

@@ -1,0 +1,25 @@
+{
+ "chapter": 69,
+ "tesseract": {
+  "residual": 304,
+  "leftover": 239,
+  "noise": 65
+ },
+ "ppocr": {
+  "cjk_boxes": 110,
+  "matched": 87,
+  "only": 23
+ },
+ "ppocr_only_untouched_lines": 19,
+ "ppocr_only_untouched_glyphs": 72,
+ "two_engine_leftover": 311,
+ "qa": {
+  "verdict": "clean",
+  "changed_outside_allowed": 0,
+  "contrast_min": 4.4
+ },
+ "restored_regions": 74,
+ "translations": 175,
+ "pages": 91,
+ "source": "b851cd0 render + 010d1f3 external OCR audit"
+}
