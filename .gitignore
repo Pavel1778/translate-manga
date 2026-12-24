@@ -88,3 +88,6 @@ workspace/audits/segmentation/**/*.png
 workspace/exp/ppocr_boxes/**/pages_*/
 workspace/exp/ppocr_boxes/**/qa_*/
 workspace/exp/ppocr_boxes/**/samples/
+
+# Visual acceptance sheets are regenerated
+workspace/exp/ppocr_boxes/**/visual/*.png
