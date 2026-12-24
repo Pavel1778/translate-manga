@@ -64,3 +64,13 @@ translate-all/Глава_75/original/
 translate-all/Глава_75/pdf/
 translate-all/Глава_75/*.pdf
 translate-all/Глава_75/*_длинный.png
+
+# Large chapter originals / rendered media: keep manifests & reports, not images
+originals/**/part-*/*.webp
+originals/**/part-*/*.jpg
+originals/**/part-*/*.jpeg
+originals/**/part-*/*.png
+workspace/merged/**
+workspace/rendered/**
+workspace/cleaning/**
+workspace/pdf/**
