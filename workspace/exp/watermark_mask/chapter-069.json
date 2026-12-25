@@ -1,0 +1,537 @@
+{
+ "chapter": 69,
+ "candidates": 23,
+ "probe_masks": 15,
+ "probe_safe": 15,
+ "probe_touching_outline": 0,
+ "rows": [
+  {
+   "page": 7,
+   "text": "受伤？",
+   "box": [
+    112,
+    410,
+    139,
+    55
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0216,
+    "ring_std": 2.5,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 11,
+   "text": "没什么，",
+   "box": [
+    519,
+    246,
+    173,
+    52
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0419,
+    "ring_std": 21.4,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 12,
+   "text": "蒋城，你",
+   "box": [
+    223,
+    147,
+    212,
+    56
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0287,
+    "ring_std": 1.6,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 12,
+   "text": "最新免费漫画",
+   "box": [
+    78,
+    390,
+    196,
+    33
+   ],
+   "bg": "light",
+   "current": {
+    "mask": false,
+    "reason": "no strokes"
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0815,
+    "ring_std": 9.4,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 13,
+   "text": "一扶起",
+   "box": [
+    582,
+    216,
+    63,
+    143
+   ],
+   "bg": "textured",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (57)",
+    "kept_fraction": null,
+    "ring_std": 57.3
+   }
+  },
+  {
+   "page": 15,
+   "text": "集云数报",
+   "box": [
+    414,
+    343,
+    370,
+    102
+   ],
+   "bg": "light",
+   "current": {
+    "mask": false,
+    "reason": "no inner strokes"
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (56)",
+    "kept_fraction": null,
+    "ring_std": 56.3
+   }
+  },
+  {
+   "page": 19,
+   "text": "爹，娘！",
+   "box": [
+    173,
+    124,
+    186,
+    55
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0429,
+    "ring_std": 2.4,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 21,
+   "text": "爹，娘？",
+   "box": [
+    543,
+    167,
+    188,
+    57
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0216,
+    "ring_std": 2.4,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 22,
+   "text": "集云婴",
+   "box": [
+    1,
+    344,
+    256,
+    100
+   ],
+   "bg": "textured",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (70)",
+    "kept_fraction": null,
+    "ring_std": 70.1
+   }
+  },
+  {
+   "page": 32,
+   "text": "最新免费漫画",
+   "box": [
+    77,
+    34,
+    197,
+    33
+   ],
+   "bg": "light",
+   "current": {
+    "mask": false,
+    "reason": "no strokes"
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0949,
+    "ring_std": 8.7,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 43,
+   "text": "集云数",
+   "box": [
+    433,
+    349,
+    324,
+    92
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0027,
+    "ring_std": 24.5,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 48,
+   "text": "朋友，帮忙",
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0114,
+    "ring_std": 4.5,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 48,
+   "text": "也是应该的。",
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (56)",
+    "kept_fraction": null,
+    "ring_std": 55.7
+   }
+  },
+  {
+   "page": 50,
+   "text": "集云数据",
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0044,
+    "ring_std": 18.0,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 52,
+   "text": "朋友，帮忙",
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0114,
+    "ring_std": 4.5,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 52,
+   "text": "也是应该的。",
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (56)",
+    "kept_fraction": null,
+    "ring_std": 55.7
+   }
+  },
+  {
+   "page": 54,
+   "text": "集云数据",
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0044,
+    "ring_std": 18.0,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 59,
+   "text": "包子漫书",
+   "box": [
+    119,
+    36,
+    189,
+    50
+   ],
+   "bg": "dark",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (46)",
+    "kept_fraction": null,
+    "ring_std": 46.4
+   }
+  },
+  {
+   "page": 60,
+   "text": "生气了.··.",
+   "box": [
+    131,
+    21,
+    249,
+    49
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (35)",
+    "kept_fraction": null,
+    "ring_std": 35.1
+   }
+  },
+  {
+   "page": 60,
+   "text": "还是先去",
+   "box": [
+    280,
+    451,
+    202,
+    33
+   ],
+   "bg": "textured",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": false,
+    "reason": "ring too noisy (67)",
+    "kept_fraction": null,
+    "ring_std": 66.7
+   }
+  },
+  {
+   "page": 61,
+   "text": "医馆吧。",
+   "box": [
+    281,
+    18,
+    173,
+    52
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0332,
+    "ring_std": 22.4,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 65,
+   "text": "包子漫書",
+   "box": [
+    570,
+    34,
+    199,
+    51
+   ],
+   "bg": "light",
+   "current": {
+    "mask": false,
+    "reason": "no strokes"
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0397,
+    "ring_std": 1.6,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  },
+  {
+   "page": 73,
+   "text": "两位真是",
+   "box": [
+    99,
+    47,
+    206,
+    50
+   ],
+   "bg": "light",
+   "current": {
+    "mask": true,
+    "reason": null
+   },
+   "probe": {
+    "mask": true,
+    "reason": "ok",
+    "kept_fraction": 0.0213,
+    "ring_std": 8.1,
+    "outline_share": 0.0,
+    "restore": "restored",
+    "restore_reason": null
+   }
+  }
+ ]
+}

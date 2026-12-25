@@ -1,0 +1,195 @@
+{
+ "generated": "2026-12-24T16:26:26Z",
+ "head": "923c166",
+ "branch": "exp/ppocr-boxes",
+ "inventory": {
+  "records": 205,
+  "by_kind": {
+   "ok": 175,
+   "rejected": 2,
+   "quota_exhausted": 21,
+   "watermark": 7
+  },
+  "non_empty_translations": 175
+ },
+ "ppocr_new_lines": [
+  {
+   "page": 7,
+   "box": [
+    112,
+    410,
+    139,
+    55
+   ],
+   "text": "受伤？",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 12,
+   "box": [
+    223,
+    147,
+    212,
+    56
+   ],
+   "text": "蒋城，你",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 19,
+   "box": [
+    173,
+    124,
+    186,
+    55
+   ],
+   "text": "爹，娘！",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 21,
+   "box": [
+    543,
+    167,
+    188,
+    57
+   ],
+   "text": "爹，娘？",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 48,
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 48,
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 50,
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 52,
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 52,
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 54,
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 60,
+   "box": [
+    131,
+    21,
+    249,
+    49
+   ],
+   "text": "生气了.··.",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  },
+  {
+   "page": 61,
+   "box": [
+    281,
+    18,
+    173,
+    52
+   ],
+   "text": "医馆吧。",
+   "matched_region": "none (PP-OCR only)",
+   "status": "accepted_geometry",
+   "needs": "translation"
+  }
+ ],
+ "quota_probe": {
+  "endpoint": "generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest",
+  "result": 429,
+  "status": "RESOURCE_EXHAUSTED",
+  "retry_after_header": null,
+  "requests_made": 1,
+  "note": "single controlled probe; no retry loop started"
+ },
+ "blocked": [
+  "translate 21 quota_exhausted lines",
+  "translate 12 PP-OCR dialogue lines"
+ ],
+ "not_touched": {
+  "ok_translations": 175,
+  "watermarks": 7,
+  "rejected": 2
+ },
+ "leftover": {
+  "baseline_two_engine": 311,
+  "shippable": 311,
+  "note": "unchanged until translations exist"
+ }
+}
