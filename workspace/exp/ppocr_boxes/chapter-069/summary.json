@@ -1,0 +1,722 @@
+{
+ "chapter": 69,
+ "candidates": 19,
+ "by_status": {
+  "rendered_ru": 12,
+  "skip_duplicate_of_our_region": 4,
+  "erase_ineffective": 3,
+  "mask_failed": 1,
+  "restore_rejected": 2,
+  "unsafe_watermark_context": 1
+ },
+ "mask_failed_by_reason": {
+  "no inner strokes": 1
+ },
+ "accepted": 12,
+ "accepted_watermark": 0,
+ "rendered_ru": 12,
+ "accepted_dialogue_blocked_by_translation": 0,
+ "unsafe_outline": 0,
+ "unsafe_watermark_context": 1,
+ "accepted_via_light_watermark_mask": 0,
+ "leftover": {
+  "baseline_tesseract": 239,
+  "proposed_tesseract": 236,
+  "simulated_tesseract": 236,
+  "baseline_ppocr_glyphs": 72,
+  "proposed_ppocr_glyphs": 39,
+  "simulated_ppocr_glyphs": 39,
+  "ppocr_check_approximate": false,
+  "baseline_two_engine": 311,
+  "proposed_two_engine": 275,
+  "simulated_two_engine": 275
+ },
+ "qa": {
+  "proposed": {
+   "verdict": "clean",
+   "changed_outside_allowed": 0,
+   "pages_with_unexplained_changes": []
+  },
+  "simulated": {
+   "verdict": "clean",
+   "changed_outside_allowed": 0,
+   "pages_with_unexplained_changes": []
+  }
+ },
+ "translations_intact": {
+  "intact": true,
+  "max_changed_pixels_in_own_regions": 0
+ },
+ "records": [
+  {
+   "box": [
+    112,
+    410,
+    139,
+    55
+   ],
+   "text": "受伤？",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.2572,
+   "outline_share": 0.0,
+   "page": 7,
+   "score": 0.732,
+   "ru": "Раненый?",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     252,
+     251,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.43,
+    "spread": 9.0,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "page": 11,
+   "text": "没什么，",
+   "box": [
+    519,
+    246,
+    173,
+    52
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    223,
+    147,
+    212,
+    56
+   ],
+   "text": "蒋城，你",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.24,
+   "outline_share": 0.0,
+   "page": 12,
+   "score": 0.799,
+   "ru": "Чианг, ты",
+   "size": 43,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    78,
+    390,
+    196,
+    33
+   ],
+   "text": "最新免费漫画",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.081,
+    "ring_std": 9.4
+   },
+   "restore": "flat_fill",
+   "still_readable": true,
+   "status": "erase_ineffective",
+   "reason": "OCR still reads the watermark",
+   "page": 12,
+   "score": 0.739
+  },
+  {
+   "page": 13,
+   "text": "一扶起",
+   "box": [
+    582,
+    216,
+    63,
+    143
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    414,
+    343,
+    370,
+    102
+   ],
+   "text": "集云数报",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "status": "mask_failed",
+   "reason": "no inner strokes",
+   "page": 15,
+   "score": 0.676
+  },
+  {
+   "box": [
+    173,
+    124,
+    186,
+    55
+   ],
+   "text": "爹，娘！",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.2182,
+   "outline_share": 0.0,
+   "page": 19,
+   "score": 0.661,
+   "ru": "Папа, мама!",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 7.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    543,
+    167,
+    188,
+    57
+   ],
+   "text": "爹，娘？",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.2088,
+   "outline_share": 0.0,
+   "page": 21,
+   "score": 0.779,
+   "ru": "Папа, мама?",
+   "size": 30,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     254,
+     254,
+     254
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.87,
+    "spread": 8.4,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    1,
+    344,
+    256,
+    100
+   ],
+   "text": "集云婴",
+   "kind": "sign",
+   "mask_path": "standard",
+   "status": "restore_rejected",
+   "reason": "textured background",
+   "page": 22,
+   "score": 0.503
+  },
+  {
+   "box": [
+    77,
+    34,
+    197,
+    33
+   ],
+   "text": "最新免费漫画",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.095,
+    "ring_std": 8.7
+   },
+   "restore": "flat_fill",
+   "still_readable": true,
+   "status": "erase_ineffective",
+   "reason": "OCR still reads the watermark",
+   "page": 32,
+   "score": 0.835
+  },
+  {
+   "page": 43,
+   "text": "集云数",
+   "box": [
+    433,
+    349,
+    324,
+    92
+   ],
+   "status": "skip_duplicate_of_our_region"
+  },
+  {
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.2413,
+   "outline_share": 0.0,
+   "page": 48,
+   "score": 0.761,
+   "ru": "Друзья, помогите.",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.3273,
+   "outline_share": 0.0,
+   "page": 48,
+   "score": 0.827,
+   "ru": "Это тоже правильно.",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     251,
+     251,
+     251
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.39,
+    "spread": 10.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.0121,
+   "outline_share": 0.0,
+   "page": 50,
+   "score": 0.71,
+   "ru": "Облачные данные Collapse",
+   "size": 34,
+   "lines": 2,
+   "contrast": {
+    "bg": [
+     251,
+     248,
+     246
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 17.99,
+    "spread": 19.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    218,
+    127,
+    262,
+    54
+   ],
+   "text": "朋友，帮忙",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.2413,
+   "outline_share": 0.0,
+   "page": 52,
+   "score": 0.761,
+   "ru": "Друзья, помогите.",
+   "size": 31,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     253,
+     253,
+     253
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.71,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    221,
+    188,
+    278,
+    46
+   ],
+   "text": "也是应该的。",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.3273,
+   "outline_share": 0.0,
+   "page": 52,
+   "score": 0.827,
+   "ru": "Это тоже правильно.",
+   "size": 28,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     251,
+     251,
+     251
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.39,
+    "spread": 10.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    419,
+    633,
+    368,
+    89
+   ],
+   "text": "集云数据",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.0121,
+   "outline_share": 0.0,
+   "page": 54,
+   "score": 0.71,
+   "ru": "Облачные данные Collapse",
+   "size": 34,
+   "lines": 2,
+   "contrast": {
+    "bg": [
+     251,
+     248,
+     246
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 17.99,
+    "spread": 19.1,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    119,
+    36,
+    189,
+    50
+   ],
+   "text": "包子漫书",
+   "kind": "watermark",
+   "mask_path": "standard",
+   "watermark_guard": {
+    "mask_fraction": 0.293,
+    "ring_std": 46.4
+   },
+   "status": "unsafe_watermark_context",
+   "reason": "mask=0.29 ring_std=46",
+   "page": 59,
+   "score": 0.62
+  },
+  {
+   "box": [
+    131,
+    21,
+    249,
+    49
+   ],
+   "text": "生气了.··.",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.1666,
+   "outline_share": 0.0,
+   "page": 60,
+   "score": 0.602,
+   "ru": "Я злюсь.",
+   "size": 36,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     255,
+     255,
+     255
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 19.03,
+    "spread": 10.9,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    280,
+    451,
+    202,
+    33
+   ],
+   "text": "还是先去",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "status": "restore_rejected",
+   "reason": "textured background",
+   "page": 60,
+   "score": 0.703
+  },
+  {
+   "box": [
+    281,
+    18,
+    173,
+    52
+   ],
+   "text": "医馆吧。",
+   "kind": "dialogue",
+   "mask_path": "standard",
+   "restore": "inpaint",
+   "status": "rendered_ru",
+   "mask_fraction": 0.3249,
+   "outline_share": 0.0,
+   "page": 61,
+   "score": 0.732,
+   "ru": "В баре больницы.",
+   "size": 20,
+   "lines": 1,
+   "contrast": {
+    "bg": [
+     252,
+     252,
+     252
+    ],
+    "color": [
+     16,
+     16,
+     16
+    ],
+    "ratio": 18.55,
+    "spread": 8.8,
+    "stroke": false,
+    "stroke_color": [
+     255,
+     255,
+     255
+    ],
+    "stroke_width": 0
+   }
+  },
+  {
+   "box": [
+    570,
+    34,
+    199,
+    51
+   ],
+   "text": "包子漫書",
+   "kind": "watermark",
+   "mask_path": "light_watermark",
+   "watermark_guard": {
+    "mask_fraction": 0.04,
+    "ring_std": 1.6
+   },
+   "restore": "flat_fill",
+   "still_readable": true,
+   "status": "erase_ineffective",
+   "reason": "OCR still reads the watermark",
+   "page": 65,
+   "score": 0.626
+  },
+  {
+   "page": 73,
+   "text": "两位真是",
+   "box": [
+    99,
+    47,
+    206,
+    50
+   ],
+   "status": "skip_duplicate_of_our_region"
+  }
+ ],
+ "acceptance": {
+  "changed_outside_allowed_zero": true,
+  "two_engine_leftover_below_baseline": true,
+  "translations_intact": true,
+  "qa_no_regression": true,
+  "candidates_accounted_for": true
+ }
+}

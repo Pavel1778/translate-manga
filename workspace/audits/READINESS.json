@@ -1,0 +1,32 @@
+{
+ "chapters": {
+  "69": {
+   "status": "needs_manual_review",
+   "originals_pages": 91,
+   "rendered_pages": 91,
+   "pdf_pages": 91,
+   "residual_cjk": 304,
+   "leftover_cjk": 239,
+   "ocr_noise_cjk": 65,
+   "qa_verdict": "clean",
+   "contrast_min": 4.4,
+   "reasons": [
+    "leftover CJK=239 (chi_sim noise on Cyrillic=65)"
+   ]
+  },
+  "70": {
+   "status": "needs_manual_review",
+   "originals_pages": 96,
+   "rendered_pages": 96,
+   "pdf_pages": 96,
+   "residual_cjk": 355,
+   "leftover_cjk": 305,
+   "ocr_noise_cjk": 50,
+   "qa_verdict": "clean",
+   "contrast_min": 4.64,
+   "reasons": [
+    "leftover CJK=305 (chi_sim noise on Cyrillic=50)"
+   ]
+  }
+ }
+}

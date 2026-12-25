@@ -1,0 +1,948 @@
+[
+  {
+    "pageId": 0,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 1,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 2,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 3,
+    "mode": "smart",
+    "rect": {
+      "x": 49,
+      "y": 70,
+      "w": 703,
+      "h": 586
+    },
+    "confidence": 0.82447666,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.22447664
+  },
+  {
+    "pageId": 4,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "crop would remove more than 55%",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 5,
+    "mode": "smart",
+    "rect": {
+      "x": 0,
+      "y": 106,
+      "w": 768,
+      "h": 300
+    },
+    "confidence": 0.99,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.40862423
+  },
+  {
+    "pageId": 6,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 7,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 8,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 9,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 10,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 0,
+      "w": 754,
+      "h": 487
+    },
+    "confidence": 0.6575,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.057500005
+  },
+  {
+    "pageId": 11,
+    "mode": "smart",
+    "rect": {
+      "x": 13,
+      "y": 0,
+      "w": 754,
+      "h": 487
+    },
+    "confidence": 0.6575,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.057500005
+  },
+  {
+    "pageId": 12,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 13,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 14,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 15,
+    "mode": "smart",
+    "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 767,
+      "h": 487
+    },
+    "confidence": 0.64125,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.04124999
+  },
+  {
+    "pageId": 16,
+    "mode": "smart",
+    "rect": {
+      "x": 13,
+      "y": 0,
+      "w": 771,
+      "h": 487
+    },
+    "confidence": 0.63625,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.036249995
+  },
+  {
+    "pageId": 17,
+    "mode": "smart",
+    "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 767,
+      "h": 487
+    },
+    "confidence": 0.64125,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.04124999
+  },
+  {
+    "pageId": 18,
+    "mode": "smart",
+    "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 767,
+      "h": 318
+    },
+    "confidence": 0.97395796,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.37395793
+  },
+  {
+    "pageId": 19,
+    "mode": "smart",
+    "rect": {
+      "x": 23,
+      "y": 35,
+      "w": 764,
+      "h": 452
+    },
+    "confidence": 0.71363443,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.11363447
+  },
+  {
+    "pageId": 20,
+    "mode": "smart",
+    "rect": {
+      "x": 21,
+      "y": 0,
+      "w": 775,
+      "h": 487
+    },
+    "confidence": 0.63125,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.03125
+  },
+  {
+    "pageId": 21,
+    "mode": "smart",
+    "rect": {
+      "x": 21,
+      "y": 0,
+      "w": 750,
+      "h": 487
+    },
+    "confidence": 0.6625,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.0625
+  },
+  {
+    "pageId": 22,
+    "mode": "smart",
+    "rect": {
+      "x": 26,
+      "y": 0,
+      "w": 745,
+      "h": 487
+    },
+    "confidence": 0.66875005,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.068750024
+  },
+  {
+    "pageId": 23,
+    "mode": "smart",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 790,
+      "h": 487
+    },
+    "confidence": 0.6125,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.012499988
+  },
+  {
+    "pageId": 24,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 25,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 26,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 27,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 28,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 29,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 30,
+    "mode": "smart",
+    "rect": {
+      "x": 51,
+      "y": 44,
+      "w": 684,
+      "h": 443
+    },
+    "confidence": 0.8222484,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.22224844
+  },
+  {
+    "pageId": 31,
+    "mode": "smart",
+    "rect": {
+      "x": 44,
+      "y": 0,
+      "w": 691,
+      "h": 487
+    },
+    "confidence": 0.73625,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.13625002
+  },
+  {
+    "pageId": 32,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 33,
+    "mode": "smart",
+    "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 767,
+      "h": 487
+    },
+    "confidence": 0.64125,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.04124999
+  },
+  {
+    "pageId": 34,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 35,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "crop would remove more than 55%",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 36,
+    "mode": "smart",
+    "rect": {
+      "x": 18,
+      "y": 24,
+      "w": 764,
+      "h": 463
+    },
+    "confidence": 0.6920637,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.092063665
+  },
+  {
+    "pageId": 37,
+    "mode": "smart",
+    "rect": {
+      "x": 18,
+      "y": 0,
+      "w": 764,
+      "h": 487
+    },
+    "confidence": 0.64500004,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.045000017
+  },
+  {
+    "pageId": 38,
+    "mode": "smart",
+    "rect": {
+      "x": 18,
+      "y": 0,
+      "w": 769,
+      "h": 487
+    },
+    "confidence": 0.63875,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.038749993
+  },
+  {
+    "pageId": 39,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 0,
+      "w": 731,
+      "h": 487
+    },
+    "confidence": 0.68625003,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.08625001
+  },
+  {
+    "pageId": 40,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 0,
+      "w": 731,
+      "h": 487
+    },
+    "confidence": 0.68625003,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.08625001
+  },
+  {
+    "pageId": 41,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "crop would remove more than 55%",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 42,
+    "mode": "smart",
+    "rect": {
+      "x": 0,
+      "y": 26,
+      "w": 776,
+      "h": 461
+    },
+    "confidence": 0.6817865,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.08178645
+  },
+  {
+    "pageId": 43,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 44,
+    "mode": "smart",
+    "rect": {
+      "x": 0,
+      "y": 69,
+      "w": 800,
+      "h": 700
+    },
+    "confidence": 0.68972695,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.089726925
+  },
+  {
+    "pageId": 45,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 46,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 47,
+    "mode": "smart",
+    "rect": {
+      "x": 90,
+      "y": 21,
+      "w": 570,
+      "h": 466
+    },
+    "confidence": 0.9182238,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.31822383
+  },
+  {
+    "pageId": 48,
+    "mode": "smart",
+    "rect": {
+      "x": 0,
+      "y": 69,
+      "w": 800,
+      "h": 700
+    },
+    "confidence": 0.68972695,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.089726925
+  },
+  {
+    "pageId": 49,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 50,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 51,
+    "mode": "smart",
+    "rect": {
+      "x": 90,
+      "y": 21,
+      "w": 570,
+      "h": 466
+    },
+    "confidence": 0.9182238,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.31822383
+  },
+  {
+    "pageId": 52,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 53,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 54,
+    "mode": "smart",
+    "rect": {
+      "x": 22,
+      "y": 0,
+      "w": 749,
+      "h": 487
+    },
+    "confidence": 0.66375005,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.06375003
+  },
+  {
+    "pageId": 55,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "crop would remove more than 55%",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 56,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 48,
+      "w": 738,
+      "h": 439
+    },
+    "confidence": 0.768424,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.16842401
+  },
+  {
+    "pageId": 57,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 0,
+      "w": 739,
+      "h": 476
+    },
+    "confidence": 0.697115,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.09711498
+  },
+  {
+    "pageId": 58,
+    "mode": "smart",
+    "rect": {
+      "x": 29,
+      "y": 51,
+      "w": 738,
+      "h": 436
+    },
+    "confidence": 0.7741068,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.17410678
+  },
+  {
+    "pageId": 59,
+    "mode": "smart",
+    "rect": {
+      "x": 29,
+      "y": 0,
+      "w": 738,
+      "h": 487
+    },
+    "confidence": 0.6775,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.077499986
+  },
+  {
+    "pageId": 60,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "crop would remove more than 55%",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 61,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "protected content outside the crop",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 62,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 63,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 64,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 65,
+    "mode": "smart",
+    "rect": {
+      "x": 33,
+      "y": 0,
+      "w": 730,
+      "h": 487
+    },
+    "confidence": 0.6875,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.087499976
+  },
+  {
+    "pageId": 66,
+    "mode": "smart",
+    "rect": {
+      "x": 7,
+      "y": 0,
+      "w": 761,
+      "h": 325
+    },
+    "confidence": 0.97417766,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "uniform border removed",
+    "rejected": false,
+    "removedFraction": 0.37417763
+  },
+  {
+    "pageId": 67,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 68,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 69,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  },
+  {
+    "pageId": 70,
+    "mode": "smart",
+    "rect": null,
+    "confidence": 0.0,
+    "confidenceCalibrated": false,
+    "protectionComplete": false,
+    "reason": "no meaningful border",
+    "rejected": true,
+    "removedFraction": 0.0
+  }
+]
