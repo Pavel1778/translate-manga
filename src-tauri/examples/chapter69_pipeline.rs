@@ -1232,6 +1232,14 @@ fn bubble_polygon(page: &image::RgbImage, bubble: &Bubble, page_y: u32) -> textf
 
 fn main() {
     let chapter = PathBuf::from(env_or("CH69_CHAPTER", "/tmp/ch69/Глава_69"));
+    let chapter_label = chapter
+        .file_name()
+        .map(|value| value.to_string_lossy().replace('_', " "))
+        .unwrap_or_else(|| "Глава".to_string());
+    let chapter_number: u32 = chapter_label
+        .split_whitespace()
+        .find_map(|part| part.parse().ok())
+        .unwrap_or(0);
     let out = PathBuf::from(env_or("CH69_OUT", "/tmp/ch69/out"));
     let stage = env_or("CH69_STAGE", "all");
     let language = env_or("CH69_LANG", "chi_auto");
@@ -1318,12 +1326,27 @@ fn main() {
     if let Err(error) = &chapter_validation {
         println!("chapter map invalid: {error}");
     }
+    // Credits/cover pages carry logos, watermarks and site branding, never
+    // story dialogue. OCR there only produces noise, so skip them entirely.
+    let skip_pages: HashSet<usize> = chapter_map
+        .pages
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| {
+            matches!(
+                node.kind,
+                chapter::PageKind::Credits | chapter::PageKind::Cover
+            )
+        })
+        .map(|(index, _)| index)
+        .collect();
 
     println!("== ocr ==");
     let t0 = Instant::now();
     let use_manifest = std::env::var("CH69_MANIFEST").is_ok();
     let page_indices: Vec<usize> = (0..total_pages)
         .filter(|index| pages_list.is_empty() || pages_list.contains(&(index + 1)))
+        .filter(|index| !skip_pages.contains(index))
         .collect();
     let page_results: Vec<(usize, Vec<Region>)> = if use_manifest {
         Vec::new()
@@ -1645,6 +1668,15 @@ fn main() {
             .or_insert(0) += 1;
         let mut bubble = bubble;
         bubble.kind = format!("{:?}", class.kind);
+        let has_punct = bubble.text.chars().any(|ch| {
+            matches!(
+                ch,
+                '。' | '！' | '？' | '…' | '，' | ',' | '!' | '?' | '：' | ':'
+            )
+        });
+        if cjk_count(&bubble.text) < 2 && !has_punct && bubble.status != "manifest" {
+            continue;
+        }
         if bubble.status == "manifest" || class.translate {
             classified.push(bubble);
         }
@@ -1779,7 +1811,7 @@ fn main() {
         for chunk in ordered.chunks(batch.max(1)) {
             let page = final_bubbles[chunk[0]].page + 1;
             let context = format!(
-                "Глава 70 китайской маньхуа, страница {page}. Соседние реплики: {}",
+                "{chapter_label} китайской маньхуа, страница {page}. Соседние реплики: {}",
                 chunk
                     .iter()
                     .map(|index| final_bubbles[*index].text.replace('\n', " "))
@@ -1876,7 +1908,7 @@ fn main() {
             let id = final_bubbles[index].id.clone();
             let page = final_bubbles[index].page + 1;
             let context = format!(
-                "Глава 70 китайской маньхуа, страница {page}. Переведи реплику целиком, \
+                "{chapter_label} китайской маньхуа, страница {page}. Переведи реплику целиком, \
                  сохрани смысл, эмоцию и краткость."
             );
             let strict = "Предыдущий перевод отклонён проверкой качества. Переведи заново: \
@@ -2325,9 +2357,9 @@ fn main() {
     });
 
     println!("== project ==");
-    let project_path = out.join("chapter70.zpsproj");
+    let project_path = out.join(format!("chapter{chapter_number}.zpsproj"));
     let layers = json!({"original": true, "clean": true, "shapes": true, "text": true});
-    let meta = json!({"title": "Глава 70", "chapter": 70});
+    let meta = json!({"title": chapter_label, "chapter": chapter_number});
     let saved = project::save_project(
         &project_path,
         &clean,
@@ -2362,7 +2394,7 @@ fn main() {
             quality: 92,
             scale: 1.0,
             zip: false,
-            archive_name: "Глава_70".to_string(),
+            archive_name: format!("Глава_{chapter_number}"),
             page_index: None,
             mobile_width: Some(720),
             text_boost: Some(1.2),
@@ -2391,7 +2423,7 @@ fn main() {
         export_report["pdf"] = export("pdf", &pdf_dir);
         let mut canvas = util::rgba_region(&clean, 0, 0, clean.width(), clean.height());
         render::render_items(&mut canvas, &items, 0, &mut fonts);
-        let long_path = out.join("Глава_70_длинный.png");
+        let long_path = out.join(format!("Глава_{chapter_number}_длинный.png"));
         let long_ok = image::DynamicImage::ImageRgba8(canvas)
             .to_rgb8()
             .save(&long_path)
