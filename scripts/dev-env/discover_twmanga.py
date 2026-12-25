@@ -73,7 +73,7 @@ def discover(slug: str, max_k: int):
 def main(argv):
     slug = argv[1] if len(argv) > 1 else DEFAULT_SLUG
     max_k = int(argv[2]) if len(argv) > 2 else 380
-    out = argv[3] if len(argv) > 3 else "translate-all/DISCOVERED_CHAPTERS.json"
+    out = argv[3] if len(argv) > 3 else "exp-ppocr/DISCOVERED_CHAPTERS.json"
     doc = discover(slug, max_k)
     json.dump(doc, open(out, "w"), ensure_ascii=False, indent=2)
     print(f"\nDONE present={doc['present_count']} gaps={len(doc['gaps'])} -> {out}")
