@@ -6,10 +6,10 @@ TM=/tmp/target/debug/tmanga
 PIPE=/tmp/target/debug/examples/chapter69_pipeline
 export PATH="/workspace/.toolchain/cargo/bin:$PATH"
 CHROME=/usr/bin/chromium
-STATUS=translate-all/BATCH_STATUS.jsonl
+STATUS=exp-ppocr/BATCH_STATUS.jsonl
 CH_LIST="${CH_LIST:-72 73 74 75}"
 for N in $CH_LIST; do
-  OUT="translate-all/Глава_${N}"
+  OUT="exp-ppocr/Глава_${N}"
   if [ -f "$OUT/Глава_${N}.pdf" ]; then echo "$(date -u +%FT%TZ) ${N} skip_done" | tee -a "$STATUS"; continue; fi
   echo "$(date -u +%FT%TZ) ${N} start" | tee -a "$STATUS"
   rm -rf "$OUT"; mkdir -p "$OUT/original"

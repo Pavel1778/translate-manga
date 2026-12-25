@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full-queue chapter orchestrator for twmanga -> translate-all.
+"""Full-queue chapter orchestrator for twmanga -> exp-ppocr.
 
 For every AVAILABLE chapter (from DISCOVERED_CHAPTERS.json, which already excludes
 the 200/201/233 gaps) this runs: fetch BOTH parts (0_{N+1}.html + 0_{N+1}_2.html),
@@ -23,7 +23,7 @@ Usage:
 import argparse, glob, json, os, re, shutil, subprocess, sys, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-TA = os.path.join(ROOT, "translate-all")
+TA = os.path.join(ROOT, "exp-ppocr")
 SLUG = "shaoshuaimeitianduzaichicu-bianyuewenhua"
 TM = os.environ.get("TMANGA_BIN", "/tmp/target/debug/tmanga")
 PIPE = os.environ.get("PIPELINE_BIN", "/tmp/target/debug/examples/chapter69_pipeline")

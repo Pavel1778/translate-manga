@@ -6,12 +6,12 @@ OCRs every final page with Tesseract (chi_sim) and reports, per chapter, pages t
 contain CJK characters, with coordinates of the residual fragments (for the CJK-Zero pass).
 
 Usage: cjk_zero_scan.py [--chapters 71,72|all] [--max-pages N] [--out path]
-Output: translate-all/CJK_AUDIT.json  (+ console summary)
+Output: exp-ppocr/CJK_AUDIT.json  (+ console summary)
 """
 import argparse, glob, json, os, re, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-TA = os.path.join(ROOT, "translate-all")
+TA = os.path.join(ROOT, "exp-ppocr")
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 
 
