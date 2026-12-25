@@ -36,3 +36,6 @@ models/
 
 # Local review artifacts (stitched PNG/PDF), not build inputs
 proba/_review/
+
+# Bulk chapter downloads (large local artifacts, not build inputs)
+proba/source/

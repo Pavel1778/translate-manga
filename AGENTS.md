@@ -618,3 +618,37 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   librsvg2-dev libssl-dev` и (для OCR) `tesseract-ocr-*`.
 - Delivery: `artifacts/delivery/` (application/, chapter70/, reports/, checksums/),
   отчёт — `docs/release/FINAL_PRODUCT_REPORT.md`, заметки — `RELEASE_NOTES_1.6.0.md`.
+
+## Batch translation chapters 71–150 + full source download (2026-12-25)
+
+- Source: `twmanga.com`, slug `shaoshuaimeitianduzaichicu-bianyuewenhua`
+  («少帥每天都在吃醋», 373 главы). Скачаны главы **71–373** в
+  `proba/source/Глава_N` (300 папок, ~927 МБ; на сайте отсутствуют 233, 272, 273).
+  URL главы — `0_{index}.html`; номер берётся из `<title>` (`第N話`), потому что
+  index и номер главы расходятся (0_70=гл.69, 0_151=гл.150, 0_372=гл.373).
+- Скачивание: HTML содержит прямые ссылки `s2.bzcdn.net/scomic/<slug>/0/<dir>/<n>.jpg`
+  (реально WebP). Отдельный загрузчик повторяет фильтр парсера — только кадры
+  ≥450×450 (мелкие полосы 800×67…194 отбрасываются), дедуп по номеру, resume,
+  6 потоков. Chromium для картинок не нужен; `tmanga parse` остаётся для GUI.
+- `src-tauri/examples/chapter69_pipeline.rs` доработан: имя главы/проекта/PDF/длинного
+  PNG берётся из папки (`Глава_N`), страницы `Cover`/`Credits` пропускаются
+  (иначе OCR переводит логотипы и водяные знаки), пузыри с <2 CJK без пунктуации
+  отбрасываются.
+- Движки перевода (все через `ai::translate_batch`, `CH69_BATCH=100` = один запрос
+  на главу): Groq `qwen/qwen3.8-27b` (71–88), `openai/gpt-oss-120b` (89–119),
+  `openai/gpt-oss-20b` (120–126). У Groq free-tier **100 запросов/модель/сутки**;
+  после исчерпания — офлайн Argos `zh→en→ru` (127–150), модели лежат в
+  `$ZPS_DATA_DIR/mt-models/{zh_en,en_ru}`.
+- Итог: **80 глав (71–150), 6049 страниц, 2545 реплик, 2544 переведено (100%),
+  2025 вписано (79.6%), 519 не влезло**. PDF + report/translations/qa/ocr/
+  chapter_map — `proba/translated/Глава_N` (+ `TRANSLATION_BATCH_71_150.md`,
+  `summary.tsv`); полные PNG и длинные полосы — `/tmp/mts-data/translated/`
+  (7,1 ГБ, в git не кладутся).
+- Ограничения (потолок OCR, не регрессии): короткие стилизованные пузыри
+  («雪秋？」→ «广雪秋 攻») читаются с лишними знаками; пузырь на границе страниц
+  ставится только на большую часть (вторая страница остаётся с оригиналом);
+  часть реплик обрезана (`truncated`/`fragment`); жёлтые водяные знаки bao…com
+  внутри пузырей не всегда удаляются; Argos на 127–150 буквальнее LLM.
+- Секреты: `GEMINI_API_KEY` в песочнице — OAuth-токен `AQ.…`, `generativelanguage`
+  отвечает `ACCESS_TOKEN_TYPE_UNSUPPORTED`; рабочий LLM-ключ — `FROM_API_KEY`
+  (`gsk_…`, Groq, OpenAI-совместимый `https://api.groq.com/openai/v1`).

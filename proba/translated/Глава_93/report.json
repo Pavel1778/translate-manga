@@ -1,0 +1,2819 @@
+{
+  "chapterMap": {
+    "error": null,
+    "kinds": [
+      "Comic",
+      "Comic",
+      "Credits",
+      "Credits",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Illustration",
+      "Illustration",
+      "Comic",
+      "Illustration",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic",
+      "Comic"
+    ],
+    "pages": 69,
+    "stripHeight": 34216,
+    "valid": true
+  },
+  "cleaning": {
+    "applied": 26,
+    "bubbles": 29,
+    "elapsedMs": 13836,
+    "protectedInk": 42954,
+    "protectedList": [
+      {
+        "id": "bub-0",
+        "page": 9,
+        "pixels": 732
+      },
+      {
+        "id": "bub-2",
+        "page": 12,
+        "pixels": 16558
+      },
+      {
+        "id": "bub-3",
+        "page": 15,
+        "pixels": 368
+      },
+      {
+        "id": "bub-5",
+        "page": 16,
+        "pixels": 8816
+      },
+      {
+        "id": "bub-6",
+        "page": 17,
+        "pixels": 4172
+      },
+      {
+        "id": "bub-9",
+        "page": 24,
+        "pixels": 36
+      },
+      {
+        "id": "bub-13",
+        "page": 30,
+        "pixels": 1231
+      },
+      {
+        "id": "bub-14",
+        "page": 31,
+        "pixels": 2219
+      },
+      {
+        "id": "bub-16",
+        "page": 34,
+        "pixels": 2333
+      },
+      {
+        "id": "bub-19",
+        "page": 38,
+        "pixels": 1181
+      },
+      {
+        "id": "bub-20",
+        "page": 44,
+        "pixels": 99
+      },
+      {
+        "id": "bub-25",
+        "page": 57,
+        "pixels": 240
+      },
+      {
+        "id": "bub-26",
+        "page": 60,
+        "pixels": 3606
+      },
+      {
+        "id": "bub-27",
+        "page": 63,
+        "pixels": 1242
+      },
+      {
+        "id": "bub-28",
+        "page": 64,
+        "pixels": 121
+      }
+    ],
+    "rejected": [
+      {
+        "backgroundLuma": 214.24600219726562,
+        "id": "bub-14",
+        "maskFraction": 0.6147719025611877,
+        "page": 31
+      },
+      {
+        "backgroundLuma": 98.10700225830078,
+        "id": "bub-16",
+        "maskFraction": 0.6336477994918823,
+        "page": 34
+      },
+      {
+        "backgroundLuma": 208.1959991455078,
+        "id": "bub-19",
+        "maskFraction": 0.7528591156005859,
+        "page": 38
+      }
+    ]
+  },
+  "dialogueUnits": {
+    "count": 29,
+    "crossPage": 2
+  },
+  "elapsedMs": 182000,
+  "exports": {
+    "long": {
+      "ok": true,
+      "path": "/tmp/mts-data/translated/Глава_93/Глава_93_длинный.png"
+    },
+    "pdf": {
+      "elapsedMs": 5634,
+      "files": 1,
+      "path": "/tmp/mts-data/translated/Глава_93/pdf/Глава_93.pdf"
+    },
+    "png": {
+      "elapsedMs": 3432,
+      "files": 69,
+      "path": "/tmp/mts-data/translated/Глава_93/pages/001.png"
+    }
+  },
+  "import": {
+    "elapsedMs": 5247,
+    "errors": [],
+    "height": 34216,
+    "pages": 69,
+    "pagesInfo": [
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 862,
+        "index": 0,
+        "name": "001.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/001.webp",
+        "width": 800,
+        "y": 0
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 550,
+        "index": 1,
+        "name": "002.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/002.webp",
+        "width": 800,
+        "y": 862
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 497,
+        "index": 2,
+        "name": "003.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/003.webp",
+        "width": 800,
+        "y": 1412
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 497,
+        "index": 3,
+        "name": "004.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/004.webp",
+        "width": 800,
+        "y": 1909
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 4,
+        "name": "006.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/006.webp",
+        "width": 800,
+        "y": 2406
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 5,
+        "name": "007.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/007.webp",
+        "width": 800,
+        "y": 2893
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 6,
+        "name": "008.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/008.webp",
+        "width": 800,
+        "y": 3380
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 7,
+        "name": "010.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/010.webp",
+        "width": 800,
+        "y": 3867
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 8,
+        "name": "011.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/011.webp",
+        "width": 800,
+        "y": 4354
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 9,
+        "name": "012.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/012.webp",
+        "width": 800,
+        "y": 4841
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 10,
+        "name": "013.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/013.webp",
+        "width": 800,
+        "y": 5328
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 11,
+        "name": "015.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/015.webp",
+        "width": 800,
+        "y": 5815
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 12,
+        "name": "016.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/016.webp",
+        "width": 800,
+        "y": 6302
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 13,
+        "name": "017.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/017.webp",
+        "width": 800,
+        "y": 6789
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 14,
+        "name": "018.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/018.webp",
+        "width": 800,
+        "y": 7276
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 15,
+        "name": "019.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/019.webp",
+        "width": 800,
+        "y": 7763
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 16,
+        "name": "020.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/020.webp",
+        "width": 800,
+        "y": 8250
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 17,
+        "name": "021.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/021.webp",
+        "width": 800,
+        "y": 8737
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 18,
+        "name": "022.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/022.webp",
+        "width": 800,
+        "y": 9224
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 19,
+        "name": "023.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/023.webp",
+        "width": 800,
+        "y": 9711
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 20,
+        "name": "025.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/025.webp",
+        "width": 800,
+        "y": 10198
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 21,
+        "name": "026.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/026.webp",
+        "width": 800,
+        "y": 10685
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 22,
+        "name": "027.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/027.webp",
+        "width": 800,
+        "y": 11172
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 23,
+        "name": "028.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/028.webp",
+        "width": 800,
+        "y": 11659
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 24,
+        "name": "030.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/030.webp",
+        "width": 800,
+        "y": 12146
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 25,
+        "name": "031.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/031.webp",
+        "width": 800,
+        "y": 12633
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 26,
+        "name": "032.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/032.webp",
+        "width": 800,
+        "y": 13120
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 27,
+        "name": "033.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/033.webp",
+        "width": 800,
+        "y": 13607
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 28,
+        "name": "034.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/034.webp",
+        "width": 800,
+        "y": 14094
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 617,
+        "index": 29,
+        "name": "035.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/035.webp",
+        "width": 800,
+        "y": 14581
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 30,
+        "name": "036.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/036.webp",
+        "width": 800,
+        "y": 15198
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 31,
+        "name": "037.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/037.webp",
+        "width": 800,
+        "y": 15685
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 32,
+        "name": "038.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/038.webp",
+        "width": 800,
+        "y": 16172
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 33,
+        "name": "039.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/039.webp",
+        "width": 800,
+        "y": 16659
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 512,
+        "index": 34,
+        "name": "040.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/040.webp",
+        "width": 800,
+        "y": 17146
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 35,
+        "name": "041.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/041.webp",
+        "width": 800,
+        "y": 17658
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 36,
+        "name": "042.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/042.webp",
+        "width": 800,
+        "y": 18145
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 37,
+        "name": "043.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/043.webp",
+        "width": 800,
+        "y": 18632
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 38,
+        "name": "045.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/045.webp",
+        "width": 800,
+        "y": 19119
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 39,
+        "name": "046.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/046.webp",
+        "width": 800,
+        "y": 19606
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 40,
+        "name": "047.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/047.webp",
+        "width": 800,
+        "y": 20093
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 41,
+        "name": "049.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/049.webp",
+        "width": 800,
+        "y": 20580
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 42,
+        "name": "050.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/050.webp",
+        "width": 800,
+        "y": 21067
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 43,
+        "name": "051.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/051.webp",
+        "width": 800,
+        "y": 21554
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 44,
+        "name": "052.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/052.webp",
+        "width": 800,
+        "y": 22041
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 45,
+        "name": "054.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/054.webp",
+        "width": 800,
+        "y": 22528
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 46,
+        "name": "055.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/055.webp",
+        "width": 800,
+        "y": 23015
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 47,
+        "name": "056.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/056.webp",
+        "width": 800,
+        "y": 23502
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 48,
+        "name": "057.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/057.webp",
+        "width": 800,
+        "y": 23989
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 49,
+        "name": "058.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/058.webp",
+        "width": 800,
+        "y": 24476
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 50,
+        "name": "060.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/060.webp",
+        "width": 800,
+        "y": 24963
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 51,
+        "name": "061.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/061.webp",
+        "width": 800,
+        "y": 25450
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 52,
+        "name": "062.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/062.webp",
+        "width": 800,
+        "y": 25937
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 53,
+        "name": "063.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/063.webp",
+        "width": 800,
+        "y": 26424
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 54,
+        "name": "065.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/065.webp",
+        "width": 800,
+        "y": 26911
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 55,
+        "name": "066.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/066.webp",
+        "width": 800,
+        "y": 27398
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 56,
+        "name": "067.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/067.webp",
+        "width": 800,
+        "y": 27885
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 57,
+        "name": "068.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/068.webp",
+        "width": 800,
+        "y": 28372
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 58,
+        "name": "070.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/070.webp",
+        "width": 800,
+        "y": 28859
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 59,
+        "name": "071.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/071.webp",
+        "width": 800,
+        "y": 29346
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 60,
+        "name": "072.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/072.webp",
+        "width": 800,
+        "y": 29833
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 61,
+        "name": "073.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/073.webp",
+        "width": 800,
+        "y": 30320
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 62,
+        "name": "074.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/074.webp",
+        "width": 800,
+        "y": 30807
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 63,
+        "name": "076.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/076.webp",
+        "width": 800,
+        "y": 31294
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 64,
+        "name": "077.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/077.webp",
+        "width": 800,
+        "y": 31781
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 65,
+        "name": "078.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/078.webp",
+        "width": 800,
+        "y": 32268
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 66,
+        "name": "079.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/079.webp",
+        "width": 800,
+        "y": 32755
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 67,
+        "name": "080.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/080.webp",
+        "width": 800,
+        "y": 33242
+      },
+      {
+        "extension_mismatch": false,
+        "format": "WebP",
+        "height": 487,
+        "index": 68,
+        "name": "081.webp",
+        "path": "/workspace/project/translate-manga/proba/source/Глава_93/081.webp",
+        "width": 800,
+        "y": 33729
+      }
+    ],
+    "warnings": [],
+    "width": 800
+  },
+  "layout": {
+    "fragment": 1,
+    "inkChecks": [
+      {
+        "id": "bub-0",
+        "inkPixels": 9619,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 9
+      },
+      {
+        "id": "bub-1",
+        "inkPixels": 1265,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 9
+      },
+      {
+        "id": "bub-2",
+        "inkPixels": 5453,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 12
+      },
+      {
+        "id": "bub-3",
+        "inkPixels": 801,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 15
+      },
+      {
+        "id": "bub-4",
+        "inkPixels": 907,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 15
+      },
+      {
+        "id": "bub-5",
+        "inkPixels": 3473,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 16
+      },
+      {
+        "id": "bub-6",
+        "inkPixels": 830,
+        "outsideFraction": 0.010843373835086823,
+        "outsidePixels": 9,
+        "page": 17
+      },
+      {
+        "id": "bub-7",
+        "inkPixels": 1919,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 20
+      },
+      {
+        "id": "bub-8",
+        "inkPixels": 1718,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 23
+      },
+      {
+        "id": "bub-9",
+        "inkPixels": 1047,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 24
+      },
+      {
+        "id": "bub-10",
+        "inkPixels": 592,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 27
+      },
+      {
+        "id": "bub-11",
+        "inkPixels": 1342,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 27
+      },
+      {
+        "id": "bub-12",
+        "inkPixels": 1303,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 28
+      },
+      {
+        "id": "bub-13",
+        "inkPixels": 5200,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 30
+      },
+      {
+        "id": "bub-14",
+        "inkPixels": 6108,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 31
+      },
+      {
+        "id": "bub-15",
+        "inkPixels": 1374,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 33
+      },
+      {
+        "id": "bub-16",
+        "inkPixels": 497,
+        "outsideFraction": 0.24547283351421356,
+        "outsidePixels": 122,
+        "page": 34
+      },
+      {
+        "id": "bub-17",
+        "inkPixels": 1933,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 35
+      },
+      {
+        "id": "bub-19",
+        "inkPixels": 1620,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 38
+      },
+      {
+        "id": "bub-20",
+        "inkPixels": 98,
+        "outsideFraction": 0.6224489808082581,
+        "outsidePixels": 61,
+        "page": 44
+      },
+      {
+        "id": "bub-21",
+        "inkPixels": 1666,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 46
+      },
+      {
+        "id": "bub-22",
+        "inkPixels": 1235,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 46
+      },
+      {
+        "id": "bub-23",
+        "inkPixels": 2098,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 48
+      },
+      {
+        "id": "bub-24",
+        "inkPixels": 4674,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 50
+      },
+      {
+        "id": "bub-25",
+        "inkPixels": 807,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 57
+      },
+      {
+        "id": "bub-26",
+        "inkPixels": 5067,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 60
+      },
+      {
+        "id": "bub-27",
+        "inkPixels": 2246,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 63
+      },
+      {
+        "id": "bub-28",
+        "inkPixels": 610,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 64
+      },
+      {
+        "id": "bub-29",
+        "inkPixels": 2393,
+        "outsideFraction": 0.0,
+        "outsidePixels": 0,
+        "page": 68
+      }
+    ],
+    "inkOutsideItems": 3,
+    "items": 29,
+    "maxFontSize": 37.0,
+    "minFontSize": 12.0,
+    "missingGlyphs": 0,
+    "overflow": [
+      {
+        "fontSize": 12.0,
+        "id": "bub-3",
+        "page": 15,
+        "reason": "too_tall",
+        "source": "polygon"
+      },
+      {
+        "fontSize": 12.0,
+        "id": "bub-6",
+        "page": 17,
+        "reason": "too_tall",
+        "source": "polygon"
+      },
+      {
+        "fontSize": 12.0,
+        "id": "bub-16",
+        "page": 34,
+        "reason": "word_too_wide",
+        "source": "polygon"
+      },
+      {
+        "fontSize": 12.0,
+        "id": "bub-20",
+        "page": 44,
+        "reason": "word_too_wide",
+        "source": "polygon"
+      }
+    ],
+    "skipped": 0,
+    "truncated": 1,
+    "unrendered": [],
+    "untranslatedCjk": 0
+  },
+  "ocr": {
+    "bubbles": 29,
+    "classification": {
+      "Narration": 4,
+      "Sign": 1,
+      "Speech": 27
+    },
+    "crossPageMerged": 2,
+    "elapsedMs": 85326,
+    "pages": 67,
+    "perPage": [
+      {
+        "kept": 0,
+        "page": 1,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 33.4805793762207,
+            "h": 92.0,
+            "text": "让 泛",
+            "w": 545.0,
+            "x": 214.0,
+            "y": 714.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 2,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 16.999801635742188,
+            "h": 34.0,
+            "text": "要泡党让",
+            "w": 240.0,
+            "x": 381.0,
+            "y": 1069.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 5,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 73.32931518554688,
+            "h": 28.0,
+            "text": "[一一",
+            "w": 66.0,
+            "x": 478.0,
+            "y": 2630.0
+          },
+          {
+            "confidence": 39.7901496887207,
+            "h": 28.0,
+            "text": "人用",
+            "w": 23.0,
+            "x": 562.0,
+            "y": 2845.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 6,
+        "raw": 3,
+        "rawList": [
+          {
+            "confidence": 55.64754867553711,
+            "h": 60.0,
+            "text": "十和",
+            "w": 95.0,
+            "x": 268.0,
+            "y": 3243.0
+          },
+          {
+            "confidence": 76.83484649658203,
+            "h": 79.0,
+            "text": "日",
+            "w": 101.0,
+            "x": 642.0,
+            "y": 2955.0
+          },
+          {
+            "confidence": 35.48699951171875,
+            "h": 151.0,
+            "text": "上",
+            "w": 93.0,
+            "x": 614.0,
+            "y": 3229.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 7,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 28.793014526367188,
+            "h": 131.0,
+            "text": "攻个包",
+            "w": 559.0,
+            "x": 210.0,
+            "y": 3449.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 8,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 25.93975067138672,
+            "h": 122.0,
+            "text": "自明",
+            "w": 125.0,
+            "x": 108.0,
+            "y": 4159.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 2,
+        "page": 9,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 62.27654266357422,
+            "h": 107.0,
+            "text": "啊太阳暖暖\n的好舒服",
+            "w": 225.0,
+            "x": 528.0,
+            "y": 4536.0
+          },
+          {
+            "confidence": 95.76123809814453,
+            "h": 57.0,
+            "text": "么平和下去就",
+            "w": 244.0,
+            "x": 476.0,
+            "y": 4784.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 62.27654266357422,
+            "h": 49.0,
+            "text": "啊太阳暖暖\n的好舒服",
+            "w": 233.0,
+            "x": 523.0,
+            "y": 4535.0
+          },
+          {
+            "confidence": 95.76123809814453,
+            "h": 47.0,
+            "text": "么平和下去就",
+            "w": 252.0,
+            "x": 471.0,
+            "y": 4785.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 10,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 62.89616012573242,
+            "h": 50.0,
+            "text": "对了。",
+            "w": 100.0,
+            "x": 475.0,
+            "y": 4841.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 62.89616012573242,
+            "h": 19.0,
+            "text": "对了。",
+            "w": 20.0,
+            "x": 556.0,
+            "y": 4857.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 11,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 18.44063949584961,
+            "h": 124.0,
+            "text": "骨肯",
+            "w": 287.0,
+            "x": 336.0,
+            "y": 5328.0
+          },
+          {
+            "confidence": 41.1123046875,
+            "h": 191.0,
+            "text": "下",
+            "w": 104.0,
+            "x": 107.0,
+            "y": 5624.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 12,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 55.52665328979492,
+            "h": 395.0,
+            "text": "目\n局\n主到计丰用昌昌富有\n客气，我是\n请你来帮忙\n的",
+            "w": 561.0,
+            "x": 128.0,
+            "y": 5907.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 55.52665328979492,
+            "h": 212.0,
+            "text": "目\n局\n主到计丰用昌昌富有\n客气，我是\n请你来帮忙\n的",
+            "w": 445.0,
+            "x": 123.0,
+            "y": 6090.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 13,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 17.02381134033203,
+            "h": 386.0,
+            "text": "蕊",
+            "w": 624.0,
+            "x": 142.0,
+            "y": 6302.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 14,
+        "raw": 0,
+        "rawList": [],
+        "regions": []
+      },
+      {
+        "kept": 2,
+        "page": 15,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 93.85574340820312,
+            "h": 58.0,
+            "text": "我的眼疾多亏了",
+            "w": 286.0,
+            "x": 443.0,
+            "y": 7446.0
+          },
+          {
+            "confidence": 88.52767944335938,
+            "h": 58.0,
+            "text": "痊愈，还没有来",
+            "w": 290.0,
+            "x": 442.0,
+            "y": 7543.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 93.85574340820312,
+            "h": 45.0,
+            "text": "我的眼疾多亏了",
+            "w": 274.0,
+            "x": 454.0,
+            "y": 7448.0
+          },
+          {
+            "confidence": 88.52767944335938,
+            "h": 47.0,
+            "text": "痊愈，还没有来",
+            "w": 283.0,
+            "x": 443.0,
+            "y": 7542.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 16,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 74.82752227783203,
+            "h": 332.0,
+            "text": "李副官还是\n侈先坐下吧。",
+            "w": 655.0,
+            "x": 142.0,
+            "y": 7898.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 74.82752227783203,
+            "h": 241.0,
+            "text": "李副官还是\n侈先坐下吧。",
+            "w": 460.0,
+            "x": 137.0,
+            "y": 7994.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 17,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 24.7479190826416,
+            "h": 107.0,
+            "text": "可多谢映必\nN，玫姑娘。",
+            "w": 589.0,
+            "x": 18.0,
+            "y": 8630.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 24.7479190826416,
+            "h": 91.0,
+            "text": "可多谢映必\nN，玫姑娘。",
+            "w": 215.0,
+            "x": 246.0,
+            "y": 8646.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 18,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 35.246978759765625,
+            "h": 71.0,
+            "text": "的",
+            "w": 263.0,
+            "x": 21.0,
+            "y": 8737.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 19,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 49.1976203918457,
+            "h": 426.0,
+            "text": "上\n由柳村副官，你是\n由个军人为人也\n忆导一十分正直，我\n站司和 使石和你绕杰",
+            "w": 635.0,
+            "x": 0.0,
+            "y": 9285.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 20,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 76.69625091552734,
+            "h": 122.0,
+            "text": "这次叫你过来，\n是想跟你说说\n一日的一止上",
+            "w": 259.0,
+            "x": 450.0,
+            "y": 10076.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 76.69625091552734,
+            "h": 47.0,
+            "text": "这次叫你过来，\n是想跟你说说\n一日的一止上",
+            "w": 269.0,
+            "x": 445.0,
+            "y": 10119.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 21,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 46.74276351928711,
+            "h": 98.0,
+            "text": "大",
+            "w": 70.0,
+            "x": 52.0,
+            "y": 10520.0
+          },
+          {
+            "confidence": 17.794227600097656,
+            "h": 399.0,
+            "text": "有",
+            "w": 487.0,
+            "x": 200.0,
+            "y": 10286.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 22,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 32.592979431152344,
+            "h": 487.0,
+            "text": "了了作几",
+            "w": 731.0,
+            "x": 0.0,
+            "y": 10685.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 23,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 80.2707748413086,
+            "h": 66.0,
+            "text": "二那日在灯会",
+            "w": 427.0,
+            "x": 249.0,
+            "y": 11245.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 80.2707748413086,
+            "h": 57.0,
+            "text": "二那日在灯会",
+            "w": 294.0,
+            "x": 342.0,
+            "y": 11259.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 24,
+        "raw": 3,
+        "rawList": [
+          {
+            "confidence": 53.099205017089844,
+            "h": 45.0,
+            "text": "可四六",
+            "w": 623.0,
+            "x": 144.0,
+            "y": 12060.0
+          },
+          {
+            "confidence": 72.79364013671875,
+            "h": 24.0,
+            "text": "全一",
+            "w": 73.0,
+            "x": 326.0,
+            "y": 11953.0
+          },
+          {
+            "confidence": 32.8598518371582,
+            "h": 28.0,
+            "text": "了",
+            "w": 237.0,
+            "x": 399.0,
+            "y": 11981.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 53.099205017089844,
+            "h": 55.0,
+            "text": "可四六",
+            "w": 356.0,
+            "x": 243.0,
+            "y": 12055.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 25,
+        "raw": 0,
+        "rawList": [],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 26,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 40.12125778198242,
+            "h": 58.0,
+            "text": "人",
+            "w": 189.0,
+            "x": 155.0,
+            "y": 12703.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 2,
+        "page": 27,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 92.67413330078125,
+            "h": 52.0,
+            "text": "谁这么大胆子",
+            "w": 266.0,
+            "x": 395.0,
+            "y": 13369.0
+          },
+          {
+            "confidence": 90.35961151123047,
+            "h": 59.0,
+            "text": "什么，有人公然",
+            "w": 286.0,
+            "x": 396.0,
+            "y": 13274.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 92.67413330078125,
+            "h": 47.0,
+            "text": "谁这么大胆子",
+            "w": 273.0,
+            "x": 390.0,
+            "y": 13370.0
+          },
+          {
+            "confidence": 90.35961151123047,
+            "h": 48.0,
+            "text": "什么，有人公然",
+            "w": 291.0,
+            "x": 395.0,
+            "y": 13273.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 28,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 94.42845153808594,
+            "h": 103.0,
+            "text": "三小姐这件事\n现在还不方便",
+            "w": 245.0,
+            "x": 131.0,
+            "y": 13748.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 94.42845153808594,
+            "h": 47.0,
+            "text": "三小姐这件事\n现在还不方便",
+            "w": 255.0,
+            "x": 126.0,
+            "y": 13792.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 29,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 38.6104621887207,
+            "h": 20.0,
+            "text": "人",
+            "w": 35.0,
+            "x": 609.0,
+            "y": 14484.0
+          },
+          {
+            "confidence": 29.358963012695312,
+            "h": 135.0,
+            "text": "必",
+            "w": 152.0,
+            "x": 10.0,
+            "y": 14273.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 30,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 77.07020568847656,
+            "h": 194.0,
+            "text": "讲\n所以我想还是部\n你来暗中查清",
+            "w": 316.0,
+            "x": 477.0,
+            "y": 14863.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 77.07020568847656,
+            "h": 181.0,
+            "text": "讲\n所以我想还是部\n你来暗中查清",
+            "w": 326.0,
+            "x": 472.0,
+            "y": 14858.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 31,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 75.36807250976562,
+            "h": 271.0,
+            "text": "事关三小姐清\n誉，属下定当\n尽为而为。入\n有\n人",
+            "w": 395.0,
+            "x": 127.0,
+            "y": 15278.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 75.36807250976562,
+            "h": 279.0,
+            "text": "事关三小姐清\n誉，属下定当\n尽为而为。入\n有\n人",
+            "w": 331.0,
+            "x": 137.0,
+            "y": 15273.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 32,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 30.37726402282715,
+            "h": 119.0,
+            "text": "一玫",
+            "w": 531.0,
+            "x": 76.0,
+            "y": 15782.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 33,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 91.28350067138672,
+            "h": 128.0,
+            "text": "那就麻烦\n李副官了。",
+            "w": 198.0,
+            "x": 72.0,
+            "y": 16399.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 91.28350067138672,
+            "h": 47.0,
+            "text": "那就麻烦\n李副官了。",
+            "w": 208.0,
+            "x": 67.0,
+            "y": 16419.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 34,
+        "raw": 6,
+        "rawList": [
+          {
+            "confidence": 45.2975959777832,
+            "h": 29.0,
+            "text": "本人和",
+            "w": 466.0,
+            "x": 329.0,
+            "y": 16660.0
+          },
+          {
+            "confidence": 17.398069381713867,
+            "h": 36.0,
+            "text": "汪汪区民一",
+            "w": 145.0,
+            "x": 655.0,
+            "y": 16739.0
+          },
+          {
+            "confidence": 14.671600341796875,
+            "h": 18.0,
+            "text": "业古和",
+            "w": 176.0,
+            "x": 618.0,
+            "y": 16895.0
+          },
+          {
+            "confidence": 31.480833053588867,
+            "h": 73.0,
+            "text": "邮\n有",
+            "w": 143.0,
+            "x": 531.0,
+            "y": 17073.0
+          },
+          {
+            "confidence": 29.72952651977539,
+            "h": 21.0,
+            "text": "人司",
+            "w": 286.0,
+            "x": 405.0,
+            "y": 16962.0
+          },
+          {
+            "confidence": 20.547222137451172,
+            "h": 13.0,
+            "text": "才 生",
+            "w": 275.0,
+            "x": 524.0,
+            "y": 16707.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 17.398069381713867,
+            "h": 45.0,
+            "text": "汪汪区民一",
+            "w": 64.0,
+            "x": 713.0,
+            "y": 16735.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 35,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 80.37582397460938,
+            "h": 138.0,
+            "text": "师为了要秋 只\n能相信他一次",
+            "w": 375.0,
+            "x": 409.0,
+            "y": 17209.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 80.37582397460938,
+            "h": 48.0,
+            "text": "师为了要秋 只\n能相信他一次",
+            "w": 253.0,
+            "x": 457.0,
+            "y": 17284.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 36,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 91.75241088867188,
+            "h": 31.0,
+            "text": "-一一",
+            "w": 58.0,
+            "x": 206.0,
+            "y": 17933.0
+          },
+          {
+            "confidence": 43.92102813720703,
+            "h": 28.0,
+            "text": "一一",
+            "w": 68.0,
+            "x": 31.0,
+            "y": 18009.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 37,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 35.323463439941406,
+            "h": 139.0,
+            "text": "外",
+            "w": 115.0,
+            "x": 442.0,
+            "y": 18302.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 2,
+        "page": 38,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 35.20132064819336,
+            "h": 181.0,
+            "text": "人\n八\n国\n和二外",
+            "w": 221.0,
+            "x": 11.0,
+            "y": 18938.0
+          },
+          {
+            "confidence": 63.71440124511719,
+            "h": 21.0,
+            "text": "多",
+            "w": 22.0,
+            "x": 71.0,
+            "y": 18691.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 35.20132064819336,
+            "h": 142.0,
+            "text": "人\n八\n国\n和二外",
+            "w": 231.0,
+            "x": 6.0,
+            "y": 18977.0
+          },
+          {
+            "confidence": 63.71440124511719,
+            "h": 19.0,
+            "text": "多",
+            "w": 17.0,
+            "x": 66.0,
+            "y": 18686.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 39,
+        "raw": 3,
+        "rawList": [
+          {
+            "confidence": 31.89980125427246,
+            "h": 89.0,
+            "text": "外几\n内局司",
+            "w": 197.0,
+            "x": 409.0,
+            "y": 19411.0
+          },
+          {
+            "confidence": 27.3135986328125,
+            "h": 35.0,
+            "text": "了的洛有可，",
+            "w": 209.0,
+            "x": 313.0,
+            "y": 19119.0
+          },
+          {
+            "confidence": 35.52171325683594,
+            "h": 23.0,
+            "text": "总",
+            "w": 22.0,
+            "x": 642.0,
+            "y": 19577.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 40,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 44.54490280151367,
+            "h": 140.0,
+            "text": "中\n了 人",
+            "w": 483.0,
+            "x": 316.0,
+            "y": 19953.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 41,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 56.651336669921875,
+            "h": 265.0,
+            "text": "一",
+            "w": 534.0,
+            "x": 217.0,
+            "y": 20315.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 42,
+        "raw": 4,
+        "rawList": [
+          {
+            "confidence": 15.339170455932617,
+            "h": 94.0,
+            "text": "号\n人\n光芝",
+            "w": 380.0,
+            "x": 97.0,
+            "y": 20609.0
+          },
+          {
+            "confidence": 53.53031921386719,
+            "h": 10.0,
+            "text": "人",
+            "w": 11.0,
+            "x": 50.0,
+            "y": 20591.0
+          },
+          {
+            "confidence": 33.803977966308594,
+            "h": 20.0,
+            "text": "长各，",
+            "w": 46.0,
+            "x": 483.0,
+            "y": 20856.0
+          },
+          {
+            "confidence": 47.65141296386719,
+            "h": 11.0,
+            "text": "所",
+            "w": 13.0,
+            "x": 640.0,
+            "y": 20597.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 43,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 64.89545440673828,
+            "h": 228.0,
+            "text": "从",
+            "w": 153.0,
+            "x": 203.0,
+            "y": 21139.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 44,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 94.0091781616211,
+            "h": 37.0,
+            "text": "跟我进来",
+            "w": 161.0,
+            "x": 446.0,
+            "y": 21918.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 94.0091781616211,
+            "h": 18.0,
+            "text": "跟我进来",
+            "w": 17.0,
+            "x": 509.0,
+            "y": 21914.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 45,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 33.320838928222656,
+            "h": 62.0,
+            "text": "一人川国",
+            "w": 249.0,
+            "x": 52.0,
+            "y": 22041.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 2,
+        "page": 46,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 89.89616394042969,
+            "h": 73.0,
+            "text": "他怎么忽然来",
+            "w": 244.0,
+            "x": 445.0,
+            "y": 22603.0
+          },
+          {
+            "confidence": 84.36278533935547,
+            "h": 52.0,
+            "text": "会是发现了要",
+            "w": 244.0,
+            "x": 444.0,
+            "y": 22766.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 89.89616394042969,
+            "h": 47.0,
+            "text": "他怎么忽然来",
+            "w": 254.0,
+            "x": 440.0,
+            "y": 22620.0
+          },
+          {
+            "confidence": 84.36278533935547,
+            "h": 46.0,
+            "text": "会是发现了要",
+            "w": 253.0,
+            "x": 440.0,
+            "y": 22766.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 47,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 51.74003219604492,
+            "h": 17.0,
+            "text": "加",
+            "w": 38.0,
+            "x": 411.0,
+            "y": 23361.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 48,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 82.4508285522461,
+            "h": 192.0,
+            "text": "这雪梨果茶是我\n用雪秋送来的雪\n梨做的，不甜不\n、腻，你学一党。",
+            "w": 330.0,
+            "x": 113.0,
+            "y": 23757.0
+          },
+          {
+            "confidence": 12.332138061523438,
+            "h": 56.0,
+            "text": "四",
+            "w": 658.0,
+            "x": 132.0,
+            "y": 23503.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 82.4508285522461,
+            "h": 47.0,
+            "text": "这雪梨果茶是我\n用雪秋送来的雪\n梨做的，不甜不\n、腻，你学一党。",
+            "w": 296.0,
+            "x": 151.0,
+            "y": 23752.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 49,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 40.251033782958984,
+            "h": 59.0,
+            "text": "和人",
+            "w": 676.0,
+            "x": 108.0,
+            "y": 24417.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 50,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 76.61447143554688,
+            "h": 174.0,
+            "text": "不管怎么样，\n还是跟这苯 ”于\n佛爷示示好",
+            "w": 319.0,
+            "x": 49.0,
+            "y": 24643.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 76.61447143554688,
+            "h": 126.0,
+            "text": "不管怎么样，\n还是跟这苯 ”于\n佛爷示示好",
+            "w": 228.0,
+            "x": 44.0,
+            "y": 24638.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 51,
+        "raw": 0,
+        "rawList": [],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 52,
+        "raw": 0,
+        "rawList": [],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 53,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 71.16311645507812,
+            "h": 126.0,
+            "text": "这么与众不同。",
+            "w": 263.0,
+            "x": 83.0,
+            "y": 25937.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 54,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 17.023681640625,
+            "h": 486.0,
+            "text": "串\n有",
+            "w": 212.0,
+            "x": 264.0,
+            "y": 26425.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 55,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 46.849884033203125,
+            "h": 117.0,
+            "text": "人\n人",
+            "w": 325.0,
+            "x": 143.0,
+            "y": 27151.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 56,
+        "raw": 0,
+        "rawList": [],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 57,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 94.49021911621094,
+            "h": 58.0,
+            "text": "听说你要出",
+            "w": 203.0,
+            "x": 175.0,
+            "y": 27923.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 94.49021911621094,
+            "h": 47.0,
+            "text": "听说你要出",
+            "w": 190.0,
+            "x": 170.0,
+            "y": 27922.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 58,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 45.3013916015625,
+            "h": 487.0,
+            "text": "一一\n7299 者\n他\n骨咽",
+            "w": 623.0,
+            "x": 40.0,
+            "y": 28372.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 59,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 50.41361999511719,
+            "h": 48.0,
+            "text": "人",
+            "w": 132.0,
+            "x": 645.0,
+            "y": 29298.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 60,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 84.71441650390625,
+            "h": 203.0,
+            "text": "我只不过是替\n奶奶去吃几天\n人",
+            "w": 385.0,
+            "x": 163.0,
+            "y": 29567.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 84.71441650390625,
+            "h": 209.0,
+            "text": "我只不过是替\n奶奶去吃几天\n人",
+            "w": 395.0,
+            "x": 158.0,
+            "y": 29566.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 61,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 39.62928771972656,
+            "h": 361.0,
+            "text": "人",
+            "w": 704.0,
+            "x": 53.0,
+            "y": 29959.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 62,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 43.13015365600586,
+            "h": 133.0,
+            "text": "人展一",
+            "w": 313.0,
+            "x": 485.0,
+            "y": 30576.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 63,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 77.70040893554688,
+            "h": 160.0,
+            "text": "国听说寺有周转风和\n景很好，住在\n里面又能修身",
+            "w": 525.0,
+            "x": 3.0,
+            "y": 31047.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 77.70040893554688,
+            "h": 63.0,
+            "text": "国听说寺有周转风和\n景很好，住在\n里面又能修身",
+            "w": 455.0,
+            "x": 0.0,
+            "y": 31052.0
+          }
+        ]
+      },
+      {
+        "kept": 1,
+        "page": 64,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 90.4766845703125,
+            "h": 38.0,
+            "text": "你要去就",
+            "w": 162.0,
+            "x": 251.0,
+            "y": 31633.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 90.4766845703125,
+            "h": 43.0,
+            "text": "你要去就",
+            "w": 159.0,
+            "x": 257.0,
+            "y": 31628.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 65,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 33.25359344482422,
+            "h": 378.0,
+            "text": "硬",
+            "w": 573.0,
+            "x": 79.0,
+            "y": 31781.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 0,
+        "page": 66,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 43.94725799560547,
+            "h": 202.0,
+            "text": "二一",
+            "w": 554.0,
+            "x": 246.0,
+            "y": 32553.0
+          }
+        ],
+        "regions": []
+      },
+      {
+        "kept": 1,
+        "page": 67,
+        "raw": 2,
+        "rawList": [
+          {
+            "confidence": 94.30542755126953,
+            "h": 37.0,
+            "text": "又不是我想去",
+            "w": 245.0,
+            "x": 461.0,
+            "y": 33193.0
+          },
+          {
+            "confidence": 25.07560157775879,
+            "h": 22.0,
+            "text": "一",
+            "w": 485.0,
+            "x": 162.0,
+            "y": 32755.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 94.30542755126953,
+            "h": 47.0,
+            "text": "又不是我想去",
+            "w": 150.0,
+            "x": 519.0,
+            "y": 33188.0
+          }
+        ]
+      },
+      {
+        "kept": 3,
+        "page": 68,
+        "raw": 4,
+        "rawList": [
+          {
+            "confidence": 68.7458267211914,
+            "h": 38.0,
+            "text": "么气嘛",
+            "w": 137.0,
+            "x": 461.0,
+            "y": 33288.0
+          },
+          {
+            "confidence": 56.37077713012695,
+            "h": 35.0,
+            "text": "一",
+            "w": 79.0,
+            "x": 179.0,
+            "y": 33326.0
+          },
+          {
+            "confidence": 33.462921142578125,
+            "h": 125.0,
+            "text": "用",
+            "w": 114.0,
+            "x": 354.0,
+            "y": 33460.0
+          },
+          {
+            "confidence": 55.82421875,
+            "h": 22.0,
+            "text": "《有",
+            "w": 62.0,
+            "x": 84.0,
+            "y": 33274.0
+          }
+        ],
+        "regions": [
+          {
+            "confidence": 68.7458267211914,
+            "h": 48.0,
+            "text": "么气嘛",
+            "w": 130.0,
+            "x": 456.0,
+            "y": 33283.0
+          },
+          {
+            "confidence": 56.37077713012695,
+            "h": 12.0,
+            "text": "一",
+            "w": 29.0,
+            "x": 193.0,
+            "y": 33321.0
+          },
+          {
+            "confidence": 55.82421875,
+            "h": 32.0,
+            "text": "《有",
+            "w": 28.0,
+            "x": 79.0,
+            "y": 33269.0
+          }
+        ]
+      },
+      {
+        "kept": 0,
+        "page": 69,
+        "raw": 1,
+        "rawList": [
+          {
+            "confidence": 66.88067626953125,
+            "h": 39.0,
+            "text": "会一",
+            "w": 67.0,
+            "x": 91.0,
+            "y": 34112.0
+          }
+        ],
+        "regions": []
+      }
+    ],
+    "rawRegions": 91,
+    "rejected": 57,
+    "reocrImproved": 1
+  },
+  "project": {
+    "items": 29,
+    "path": "/tmp/mts-data/translated/Глава_93/chapter93.zpsproj.zpproj",
+    "roundtripOk": true
+  },
+  "quality": {
+    "bubbles": 29,
+    "flags": {
+      "fragment": 1,
+      "truncated": 1
+    },
+    "needsReview": [
+      {
+        "flags": [
+          "fragment"
+        ],
+        "id": "bub-1",
+        "page": 9,
+        "source": "么平和下去就",
+        "target": "чтобы всё так мирно продолжалось."
+      },
+      {
+        "flags": [
+          "truncated"
+        ],
+        "id": "bub-10",
+        "page": 27,
+        "source": "什么，有人公然",
+        "target": "Что? Кто-то открыто..."
+      }
+    ],
+    "translated": 29
+  },
+  "smartCrop": {
+    "applied": false,
+    "pages": 69,
+    "proposed": 16,
+    "rejected": 53
+  },
+  "textFit": {
+    "checked": 29,
+    "fits": 25,
+    "misses": 4,
+    "missesList": [
+      {
+        "id": "bub-3",
+        "page": 15,
+        "reason": "too_tall",
+        "size": 12.0,
+        "source": "polygon"
+      },
+      {
+        "id": "bub-6",
+        "page": 17,
+        "reason": "too_tall",
+        "size": 12.0,
+        "source": "polygon"
+      },
+      {
+        "id": "bub-16",
+        "page": 34,
+        "reason": "word_too_wide",
+        "size": 12.0,
+        "source": "polygon"
+      },
+      {
+        "id": "bub-20",
+        "page": 44,
+        "reason": "word_too_wide",
+        "size": 12.0,
+        "source": "polygon"
+      }
+    ],
+    "missingFont": 0,
+    "missingGlyphs": 0,
+    "rendererUsesVerifiedLayout": true,
+    "skipped": 0,
+    "total": 29
+  },
+  "translation": {
+    "bubbles": 29,
+    "elapsedMs": 4437,
+    "errors": [],
+    "model": "openai/gpt-oss-120b",
+    "provider": "openai",
+    "translated": 29
+  },
+  "visualQa": {
+    "damagePages": 0,
+    "erasedInk": 0,
+    "inkOutsideItems": 3,
+    "maxOutsideOfChanged": 0.0,
+    "maxPageAreaFraction": 0.0,
+    "pages": 69
+  }
+}
