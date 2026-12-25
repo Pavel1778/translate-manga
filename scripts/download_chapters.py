@@ -108,7 +108,7 @@ def do_chapter(n, force=False):
 
 
 def present_list():
-    p = os.path.join(ROOT, "translate-all", "DISCOVERED_CHAPTERS.json")
+    p = os.path.join(ROOT, "exp-ppocr", "DISCOVERED_CHAPTERS.json")
     if os.path.isfile(p):
         return json.load(open(p))["present"]
     return None
