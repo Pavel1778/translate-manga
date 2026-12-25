@@ -1,0 +1,37 @@
+{
+  "page_id": "page_037",
+  "image": "proba/original/Глава_70/039.webp",
+  "image_width": 800,
+  "image_height": 487,
+  "reading_direction": "rtl",
+  "source": "curated_manifest",
+  "annotation_scope": "text_only",
+  "notes": "Imported from proba/report/manifest.json (hand-verified text). Bubble boxes equal the text boxes: contours were not drawn.",
+  "bubbles": [
+    {
+      "id": "ch70-11",
+      "bbox": [
+        325,
+        24,
+        375,
+        235
+      ],
+      "kind": "speech",
+      "bubble_bbox_confirmed": false,
+      "text_regions": [
+        {
+          "id": "ch70-11-text",
+          "bbox": [
+            325,
+            24,
+            375,
+            235
+          ],
+          "language": "zh",
+          "transcript": "凌家确实不是我们能高攀得上的，你也得为家里多想想。",
+          "translation": "Семья Лин и правда нам не ровня. Тебе тоже стоит подумать о своей семье."
+        }
+      ]
+    }
+  ]
+}

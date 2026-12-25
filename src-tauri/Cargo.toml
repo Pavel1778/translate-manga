@@ -1,0 +1,76 @@
+[package]
+name = "zato-pereveli-studio"
+version = "1.6.0"
+description = "Зато Перевели Studio — сканлейт маньхуа и манхвы"
+authors = ["Zato Pereveli Studio"]
+edition = "2021"
+rust-version = "1.92"
+default-run = "zato-pereveli-studio"
+
+[lib]
+name = "zato_pereveli_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+glob = "0.3"
+image = "0.25"
+ab_glyph = "0.2"
+fontdb = "0.23"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rayon = "1"
+zstd = "0.13"
+tokio = { version = "1", features = ["time", "rt", "rt-multi-thread", "sync", "fs", "macros"] }
+dirs = "6"
+walkdir = "2"
+keyring = "4"
+# Offline machine translation: CTranslate2 models (Argos .argosmodel bundles are
+# CTranslate2 + SentencePiece, so this runs entirely on the CPU with no network).
+# `ruy` provides the CPU GEMM backend; without it inference fails with
+# "No SGEMM backend on CPU".
+ct2rs = { version = "0.11", default-features = false, features = ["sentencepiece", "ruy"] }
+chromiumoxide = "0.9"
+futures = "0.3"
+regex = "1"
+url = "2"
+# Optional ML inference (ONNX Runtime). Enabled only by `--features ml`; the
+# default build stays light and CPU-only. `load-dynamic` loads a shared
+# `libonnxruntime.so` at runtime (ORT_DYLIB_PATH) instead of statically linking
+# one — a static ONNX Runtime bundles its own protobuf and clashes with
+# `sentencepiece-sys` (ct2rs) at link time.
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = [
+  "std",
+  "load-dynamic",
+] }
+
+[dev-dependencies]
+tiny_http = "0.12"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+# A.1 bubble/text detector via ONNX Runtime. Off by default so the base binary
+# stays small; models are never bundled (loaded from disk on demand).
+ml = ["dep:ort"]
+
+[[example]]
+name = "ml_detect"
+required-features = ["ml"]
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
