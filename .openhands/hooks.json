@@ -1,0 +1,14 @@
+{
+  "session_start": [
+    {
+      "matcher": "*",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "bash .openhands/setup.sh",
+          "timeout": 300
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "twmanga",
+  "base_url": "https://www.twmanga.com",
+  "comic_url_template": "https://www.twmanga.com/comic/{slug}",
+  "chapter_url_template": "https://www.twmanga.com/comic/chapter/{slug}/0_{index}.html",
+  "extra_part_templates": [
+    "https://www.twmanga.com/comic/chapter/{slug}/0_{index}_2.html"
+  ],
+  "chapter_href_contains": "/comic/chapter/",
+  "min_width": 450,
+  "min_height": 450
+}
