@@ -1,0 +1,2623 @@
+{
+  "cleaning": {
+    "applied": 21,
+    "bubbles": 28,
+    "elapsedMs": 29874,
+    "incomplete": 9,
+    "rejected": [],
+    "skipped": 7
+  },
+  "elapsedMs": 111752,
+  "exports": {
+    "long": {
+      "ok": true,
+      "path": "/tmp/ch69_final4i/Глава_69_длинный.png"
+    },
+    "pdf": {
+      "elapsedMs": 5723,
+      "files": 1,
+      "path": "/tmp/ch69_final4i/pdf/Глава_69.pdf"
+    },
+    "png": {
+      "elapsedMs": 3843,
+      "files": 82,
+      "path": "/tmp/ch69_final4i/pages/001.png"
+    }
+  },
+  "import": {
+    "elapsedMs": 9796,
+    "errors": [],
+    "height": 41240,
+    "pages": 82,
+    "pagesInfo": [
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 862,
+        "index": 0,
+        "name": "001.jpg",
+        "path": "/tmp/ch69_src/Глава_69/001.jpg",
+        "width": 800,
+        "y": 0
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 550,
+        "index": 1,
+        "name": "002.jpg",
+        "path": "/tmp/ch69_src/Глава_69/002.jpg",
+        "width": 800,
+        "y": 862
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 508,
+        "index": 2,
+        "name": "003.jpg",
+        "path": "/tmp/ch69_src/Глава_69/003.jpg",
+        "width": 800,
+        "y": 1412
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 3,
+        "name": "004.jpg",
+        "path": "/tmp/ch69_src/Глава_69/004.jpg",
+        "width": 800,
+        "y": 1920
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 4,
+        "name": "005.jpg",
+        "path": "/tmp/ch69_src/Глава_69/005.jpg",
+        "width": 800,
+        "y": 2407
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 5,
+        "name": "006.jpg",
+        "path": "/tmp/ch69_src/Глава_69/006.jpg",
+        "width": 800,
+        "y": 2894
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 6,
+        "name": "007.jpg",
+        "path": "/tmp/ch69_src/Глава_69/007.jpg",
+        "width": 800,
+        "y": 3381
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 485,
+        "index": 7,
+        "name": "008.jpg",
+        "path": "/tmp/ch69_src/Глава_69/008.jpg",
+        "width": 800,
+        "y": 3868
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 8,
+        "name": "009.jpg",
+        "path": "/tmp/ch69_src/Глава_69/009.jpg",
+        "width": 800,
+        "y": 4353
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 9,
+        "name": "010.jpg",
+        "path": "/tmp/ch69_src/Глава_69/010.jpg",
+        "width": 800,
+        "y": 4840
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 10,
+        "name": "011.jpg",
+        "path": "/tmp/ch69_src/Глава_69/011.jpg",
+        "width": 800,
+        "y": 5327
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 11,
+        "name": "012.jpg",
+        "path": "/tmp/ch69_src/Глава_69/012.jpg",
+        "width": 800,
+        "y": 5814
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 12,
+        "name": "013.jpg",
+        "path": "/tmp/ch69_src/Глава_69/013.jpg",
+        "width": 800,
+        "y": 6301
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 13,
+        "name": "014.jpg",
+        "path": "/tmp/ch69_src/Глава_69/014.jpg",
+        "width": 800,
+        "y": 6788
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 14,
+        "name": "015.jpg",
+        "path": "/tmp/ch69_src/Глава_69/015.jpg",
+        "width": 800,
+        "y": 7275
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 15,
+        "name": "016.jpg",
+        "path": "/tmp/ch69_src/Глава_69/016.jpg",
+        "width": 800,
+        "y": 7762
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 530,
+        "index": 16,
+        "name": "017.jpg",
+        "path": "/tmp/ch69_src/Глава_69/017.jpg",
+        "width": 800,
+        "y": 8249
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 17,
+        "name": "018.jpg",
+        "path": "/tmp/ch69_src/Глава_69/018.jpg",
+        "width": 800,
+        "y": 8779
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 18,
+        "name": "019.jpg",
+        "path": "/tmp/ch69_src/Глава_69/019.jpg",
+        "width": 800,
+        "y": 9266
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 19,
+        "name": "020.jpg",
+        "path": "/tmp/ch69_src/Глава_69/020.jpg",
+        "width": 800,
+        "y": 9753
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 20,
+        "name": "021.jpg",
+        "path": "/tmp/ch69_src/Глава_69/021.jpg",
+        "width": 800,
+        "y": 10240
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 21,
+        "name": "022.jpg",
+        "path": "/tmp/ch69_src/Глава_69/022.jpg",
+        "width": 800,
+        "y": 10727
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 22,
+        "name": "023.jpg",
+        "path": "/tmp/ch69_src/Глава_69/023.jpg",
+        "width": 800,
+        "y": 11214
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 23,
+        "name": "024.jpg",
+        "path": "/tmp/ch69_src/Глава_69/024.jpg",
+        "width": 800,
+        "y": 11701
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 24,
+        "name": "025.jpg",
+        "path": "/tmp/ch69_src/Глава_69/025.jpg",
+        "width": 800,
+        "y": 12188
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 25,
+        "name": "026.jpg",
+        "path": "/tmp/ch69_src/Глава_69/026.jpg",
+        "width": 800,
+        "y": 12675
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 456,
+        "index": 26,
+        "name": "027.jpg",
+        "path": "/tmp/ch69_src/Глава_69/027.jpg",
+        "width": 800,
+        "y": 13162
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 27,
+        "name": "028.jpg",
+        "path": "/tmp/ch69_src/Глава_69/028.jpg",
+        "width": 800,
+        "y": 13618
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 28,
+        "name": "029.jpg",
+        "path": "/tmp/ch69_src/Глава_69/029.jpg",
+        "width": 800,
+        "y": 14105
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 29,
+        "name": "030.jpg",
+        "path": "/tmp/ch69_src/Глава_69/030.jpg",
+        "width": 800,
+        "y": 14592
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 30,
+        "name": "031.jpg",
+        "path": "/tmp/ch69_src/Глава_69/031.jpg",
+        "width": 800,
+        "y": 15079
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 31,
+        "name": "032.jpg",
+        "path": "/tmp/ch69_src/Глава_69/032.jpg",
+        "width": 800,
+        "y": 15566
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 32,
+        "name": "033.jpg",
+        "path": "/tmp/ch69_src/Глава_69/033.jpg",
+        "width": 800,
+        "y": 16053
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 33,
+        "name": "034.jpg",
+        "path": "/tmp/ch69_src/Глава_69/034.jpg",
+        "width": 800,
+        "y": 16540
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 34,
+        "name": "035.jpg",
+        "path": "/tmp/ch69_src/Глава_69/035.jpg",
+        "width": 800,
+        "y": 17027
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 35,
+        "name": "036.jpg",
+        "path": "/tmp/ch69_src/Глава_69/036.jpg",
+        "width": 800,
+        "y": 17514
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 36,
+        "name": "037.jpg",
+        "path": "/tmp/ch69_src/Глава_69/037.jpg",
+        "width": 800,
+        "y": 18001
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 37,
+        "name": "038.jpg",
+        "path": "/tmp/ch69_src/Глава_69/038.jpg",
+        "width": 800,
+        "y": 18488
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 38,
+        "name": "039.jpg",
+        "path": "/tmp/ch69_src/Глава_69/039.jpg",
+        "width": 800,
+        "y": 18975
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 39,
+        "name": "040.jpg",
+        "path": "/tmp/ch69_src/Глава_69/040.jpg",
+        "width": 800,
+        "y": 19462
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 40,
+        "name": "041.jpg",
+        "path": "/tmp/ch69_src/Глава_69/041.jpg",
+        "width": 800,
+        "y": 19949
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 41,
+        "name": "042.jpg",
+        "path": "/tmp/ch69_src/Глава_69/042.jpg",
+        "width": 800,
+        "y": 20436
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 42,
+        "name": "043.jpg",
+        "path": "/tmp/ch69_src/Глава_69/043.jpg",
+        "width": 800,
+        "y": 20923
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 769,
+        "index": 43,
+        "name": "044.jpg",
+        "path": "/tmp/ch69_src/Глава_69/044.jpg",
+        "width": 800,
+        "y": 21410
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 44,
+        "name": "045.jpg",
+        "path": "/tmp/ch69_src/Глава_69/045.jpg",
+        "width": 800,
+        "y": 22179
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 45,
+        "name": "046.jpg",
+        "path": "/tmp/ch69_src/Глава_69/046.jpg",
+        "width": 800,
+        "y": 22666
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 46,
+        "name": "047.jpg",
+        "path": "/tmp/ch69_src/Глава_69/047.jpg",
+        "width": 800,
+        "y": 23153
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 769,
+        "index": 47,
+        "name": "048.jpg",
+        "path": "/tmp/ch69_src/Глава_69/048.jpg",
+        "width": 800,
+        "y": 23640
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 48,
+        "name": "049.jpg",
+        "path": "/tmp/ch69_src/Глава_69/049.jpg",
+        "width": 800,
+        "y": 24409
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 49,
+        "name": "050.jpg",
+        "path": "/tmp/ch69_src/Глава_69/050.jpg",
+        "width": 800,
+        "y": 24896
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 50,
+        "name": "051.jpg",
+        "path": "/tmp/ch69_src/Глава_69/051.jpg",
+        "width": 800,
+        "y": 25383
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 51,
+        "name": "052.jpg",
+        "path": "/tmp/ch69_src/Глава_69/052.jpg",
+        "width": 800,
+        "y": 25870
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 52,
+        "name": "053.jpg",
+        "path": "/tmp/ch69_src/Глава_69/053.jpg",
+        "width": 800,
+        "y": 26357
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 53,
+        "name": "054.jpg",
+        "path": "/tmp/ch69_src/Глава_69/054.jpg",
+        "width": 800,
+        "y": 26844
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 54,
+        "name": "055.jpg",
+        "path": "/tmp/ch69_src/Глава_69/055.jpg",
+        "width": 800,
+        "y": 27331
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 55,
+        "name": "056.jpg",
+        "path": "/tmp/ch69_src/Глава_69/056.jpg",
+        "width": 800,
+        "y": 27818
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 460,
+        "index": 56,
+        "name": "057.jpg",
+        "path": "/tmp/ch69_src/Глава_69/057.jpg",
+        "width": 800,
+        "y": 28305
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 57,
+        "name": "058.jpg",
+        "path": "/tmp/ch69_src/Глава_69/058.jpg",
+        "width": 800,
+        "y": 28765
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 58,
+        "name": "059.jpg",
+        "path": "/tmp/ch69_src/Глава_69/059.jpg",
+        "width": 800,
+        "y": 29252
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 59,
+        "name": "060.jpg",
+        "path": "/tmp/ch69_src/Глава_69/060.jpg",
+        "width": 800,
+        "y": 29739
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 60,
+        "name": "061.jpg",
+        "path": "/tmp/ch69_src/Глава_69/061.jpg",
+        "width": 800,
+        "y": 30226
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 61,
+        "name": "062.jpg",
+        "path": "/tmp/ch69_src/Глава_69/062.jpg",
+        "width": 800,
+        "y": 30713
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 62,
+        "name": "063.jpg",
+        "path": "/tmp/ch69_src/Глава_69/063.jpg",
+        "width": 800,
+        "y": 31200
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 460,
+        "index": 63,
+        "name": "064.jpg",
+        "path": "/tmp/ch69_src/Глава_69/064.jpg",
+        "width": 800,
+        "y": 31687
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 64,
+        "name": "065.jpg",
+        "path": "/tmp/ch69_src/Глава_69/065.jpg",
+        "width": 800,
+        "y": 32147
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 65,
+        "name": "066.jpg",
+        "path": "/tmp/ch69_src/Глава_69/066.jpg",
+        "width": 800,
+        "y": 32634
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 66,
+        "name": "067.jpg",
+        "path": "/tmp/ch69_src/Глава_69/067.jpg",
+        "width": 800,
+        "y": 33121
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 67,
+        "name": "068.jpg",
+        "path": "/tmp/ch69_src/Глава_69/068.jpg",
+        "width": 800,
+        "y": 33608
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 68,
+        "name": "069.jpg",
+        "path": "/tmp/ch69_src/Глава_69/069.jpg",
+        "width": 800,
+        "y": 34095
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 69,
+        "name": "070.jpg",
+        "path": "/tmp/ch69_src/Глава_69/070.jpg",
+        "width": 800,
+        "y": 34582
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 70,
+        "name": "071.jpg",
+        "path": "/tmp/ch69_src/Глава_69/071.jpg",
+        "width": 800,
+        "y": 35069
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 71,
+        "name": "072.jpg",
+        "path": "/tmp/ch69_src/Глава_69/072.jpg",
+        "width": 800,
+        "y": 35556
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 72,
+        "name": "073.jpg",
+        "path": "/tmp/ch69_src/Глава_69/073.jpg",
+        "width": 800,
+        "y": 36043
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 73,
+        "name": "074.jpg",
+        "path": "/tmp/ch69_src/Глава_69/074.jpg",
+        "width": 800,
+        "y": 36530
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 74,
+        "name": "075.jpg",
+        "path": "/tmp/ch69_src/Глава_69/075.jpg",
+        "width": 800,
+        "y": 37017
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 75,
+        "name": "076.jpg",
+        "path": "/tmp/ch69_src/Глава_69/076.jpg",
+        "width": 800,
+        "y": 37504
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 76,
+        "name": "077.jpg",
+        "path": "/tmp/ch69_src/Глава_69/077.jpg",
+        "width": 800,
+        "y": 37991
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 77,
+        "name": "078.jpg",
+        "path": "/tmp/ch69_src/Глава_69/078.jpg",
+        "width": 800,
+        "y": 38478
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 78,
+        "name": "079.jpg",
+        "path": "/tmp/ch69_src/Глава_69/079.jpg",
+        "width": 800,
+        "y": 38965
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 79,
+        "name": "080.jpg",
+        "path": "/tmp/ch69_src/Глава_69/080.jpg",
+        "width": 800,
+        "y": 39452
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 487,
+        "index": 80,
+        "name": "081.jpg",
+        "path": "/tmp/ch69_src/Глава_69/081.jpg",
+        "width": 800,
+        "y": 39939
+      },
+      {
+        "extension_mismatch": true,
+        "format": "WebP",
+        "height": 814,
+        "index": 81,
+        "name": "082.jpg",
+        "path": "/tmp/ch69_src/Глава_69/082.jpg",
+        "width": 800,
+        "y": 40426
+      }
+    ],
+    "warnings": [
+      "001.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "002.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "003.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "004.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "005.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "006.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "007.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "008.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "009.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "010.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "011.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "012.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "013.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "014.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "015.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "016.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "017.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "018.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "019.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "020.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "021.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "022.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "023.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "024.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "025.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "026.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "027.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "028.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "029.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "030.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "031.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "032.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "033.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "034.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "035.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "036.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "037.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "038.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "039.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "040.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "041.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "042.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "043.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "044.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "045.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "046.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "047.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "048.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "049.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "050.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "051.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "052.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "053.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "054.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "055.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "056.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "057.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "058.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "059.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "060.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "061.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "062.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "063.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "064.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "065.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "066.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "067.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "068.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "069.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "070.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "071.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "072.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "073.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "074.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "075.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "076.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "077.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "078.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "079.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "080.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "081.jpg: реальный формат WebP, расширение .jpg не совпадает",
+      "082.jpg: реальный формат WebP, расширение .jpg не совпадает"
+    ],
+    "width": 800
+  },
+  "layout": {
+    "fragment": 0,
+    "items": 12,
+    "maxFontSize": 48.0,
+    "minFontSize": 23.0,
+    "missingGlyphs": 0,
+    "overflow": [],
+    "skipped": 16,
+    "truncated": 0,
+    "untranslatedCjk": 0
+  },
+  "ocr": {
+    "bubbles": 28,
+    "crossPageMerged": 0,
+    "elapsedMs": 0,
+    "pages": 82,
+    "perPage": [],
+    "rawRegions": 0,
+    "rejected": 0,
+    "reocrImproved": 0
+  },
+  "pageProcessing": {
+    "blank": 0,
+    "cropped": 16,
+    "deskew": false,
+    "duplicates": 4,
+    "margin": 4,
+    "mode": "smart",
+    "pages": [
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 138,
+          "w": 800,
+          "x": 0,
+          "y": 68
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "cover",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 1,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 550,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 2,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 190,
+          "w": 707,
+          "x": 47,
+          "y": 68
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 49% (allowed 30%)"
+        ],
+        "page": 3,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 305,
+          "w": 507,
+          "x": 0,
+          "y": 182
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 37% (allowed 30%)"
+        ],
+        "page": 4,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 5,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 6,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 7,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5135217905044556,
+        "content": {
+          "h": 404,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": {
+          "h": 412,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 8,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5458733439445496,
+        "content": {
+          "h": 396,
+          "w": 746,
+          "x": 0,
+          "y": 91
+        },
+        "crop": {
+          "h": 400,
+          "w": 754,
+          "x": 0,
+          "y": 87
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 9,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 10,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 787,
+          "x": 13,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 11,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 12,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 13,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 14,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 15,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5477249026298523,
+        "content": {
+          "h": 487,
+          "w": 636,
+          "x": 164,
+          "y": 0
+        },
+        "crop": {
+          "h": 487,
+          "w": 640,
+          "x": 160,
+          "y": 0
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 16,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5921034812927246,
+        "content": {
+          "h": 468,
+          "w": 707,
+          "x": 93,
+          "y": 0
+        },
+        "crop": {
+          "h": 476,
+          "w": 711,
+          "x": 89,
+          "y": 0
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 17,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.545329749584198,
+        "content": {
+          "h": 387,
+          "w": 695,
+          "x": 0,
+          "y": 100
+        },
+        "crop": {
+          "h": 391,
+          "w": 703,
+          "x": 0,
+          "y": 96
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 18,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 319,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 19,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 20,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 369,
+          "w": 686,
+          "x": 114,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 21,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5686019062995911,
+        "content": {
+          "h": 388,
+          "w": 800,
+          "x": 0,
+          "y": 99
+        },
+        "crop": {
+          "h": 392,
+          "w": 800,
+          "x": 0,
+          "y": 95
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 22,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 23,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 24,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 25,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 796,
+          "x": 4,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 26,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.6350541710853577,
+        "content": {
+          "h": 381,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": {
+          "h": 389,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 27,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 28,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 29,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.4558590054512024,
+        "content": {
+          "h": 346,
+          "w": 732,
+          "x": 68,
+          "y": 141
+        },
+        "crop": {
+          "h": 350,
+          "w": 736,
+          "x": 64,
+          "y": 137
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 30,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.4795075058937073,
+        "content": {
+          "h": 380,
+          "w": 800,
+          "x": 0,
+          "y": 107
+        },
+        "crop": {
+          "h": 384,
+          "w": 800,
+          "x": 0,
+          "y": 103
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 31,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 32,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 33,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 34,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 35,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5395498871803284,
+        "content": {
+          "h": 412,
+          "w": 653,
+          "x": 147,
+          "y": 75
+        },
+        "crop": {
+          "h": 416,
+          "w": 657,
+          "x": 143,
+          "y": 71
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 36,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 37,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 38,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 39,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 40,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 41,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 322,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 34% (allowed 30%)"
+        ],
+        "page": 42,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 371,
+          "w": 755,
+          "x": 0,
+          "y": 116
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 43,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 139,
+          "w": 788,
+          "x": 0,
+          "y": 67
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 73% (allowed 30%)"
+        ],
+        "page": 44,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": 40,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page",
+          "duplicate of page 41"
+        ],
+        "page": 45,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 322,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": 41,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 34% (allowed 30%)",
+          "duplicate of page 42"
+        ],
+        "page": 46,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 371,
+          "w": 755,
+          "x": 0,
+          "y": 116
+        },
+        "crop": null,
+        "duplicateOf": 42,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page",
+          "duplicate of page 43"
+        ],
+        "page": 47,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 139,
+          "w": 788,
+          "x": 0,
+          "y": 67
+        },
+        "crop": null,
+        "duplicateOf": 43,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 73% (allowed 30%)",
+          "duplicate of page 44"
+        ],
+        "page": 48,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 49,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 50,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.6074783205986023,
+        "content": {
+          "h": 396,
+          "w": 784,
+          "x": 12,
+          "y": 91
+        },
+        "crop": {
+          "h": 400,
+          "w": 792,
+          "x": 8,
+          "y": 87
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 51,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 784,
+          "x": 12,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 52,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 53,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 54,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 55,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.6315851211547852,
+        "content": {
+          "h": 433,
+          "w": 753,
+          "x": 47,
+          "y": 54
+        },
+        "crop": {
+          "h": 437,
+          "w": 757,
+          "x": 43,
+          "y": 50
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 56,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.45967933535575867,
+        "content": {
+          "h": 341,
+          "w": 753,
+          "x": 47,
+          "y": 0
+        },
+        "crop": {
+          "h": 349,
+          "w": 757,
+          "x": 43,
+          "y": 0
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 57,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.5476781725883484,
+        "content": {
+          "h": 416,
+          "w": 800,
+          "x": 0,
+          "y": 71
+        },
+        "crop": {
+          "h": 420,
+          "w": 800,
+          "x": 0,
+          "y": 67
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 58,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 59,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 60,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 61,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 434,
+          "w": 800,
+          "x": 0,
+          "y": 53
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 62,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 63,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 218,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 64,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.7199685573577881,
+        "content": {
+          "h": 419,
+          "w": 733,
+          "x": 67,
+          "y": 68
+        },
+        "crop": {
+          "h": 423,
+          "w": 737,
+          "x": 63,
+          "y": 64
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 65,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 779,
+          "x": 21,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 66,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 114,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 77% (allowed 30%)"
+        ],
+        "page": 67,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 68,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 69,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 778,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 70,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 71,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 72,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 73,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 796,
+          "x": 4,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 74,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 189,
+          "w": 706,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 61% (allowed 30%)"
+        ],
+        "page": 75,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 76,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 77,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.6824450492858887,
+        "content": {
+          "h": 420,
+          "w": 593,
+          "x": 207,
+          "y": 67
+        },
+        "crop": {
+          "h": 424,
+          "w": 597,
+          "x": 203,
+          "y": 63
+        },
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [],
+        "page": 78,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 79,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 80,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 487,
+          "w": 800,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "border is not uniform: full-bleed page"
+        ],
+        "page": 81,
+        "skew": 0.0,
+        "splitCandidate": false
+      },
+      {
+        "blank": false,
+        "confidence": 0.0,
+        "content": {
+          "h": 337,
+          "w": 770,
+          "x": 0,
+          "y": 0
+        },
+        "crop": null,
+        "duplicateOf": null,
+        "kind": "content",
+        "notes": [
+          "crop refused: one side would remove 59% (allowed 30%)"
+        ],
+        "page": 82,
+        "skew": 0.0,
+        "splitCandidate": false
+      }
+    ],
+    "splitCandidates": 0
+  },
+  "project": {
+    "items": 12,
+    "path": "/tmp/ch69_final4i/Глава_69.zpsproj.zpproj",
+    "roundtripOk": true
+  },
+  "qa": {
+    "blankPages": [],
+    "blocking": false,
+    "orderNotes": [],
+    "pages": 82,
+    "problems": [
+      "16 translatable regions have no translation"
+    ],
+    "regions": 28,
+    "scores": {
+      "cleaning": {
+        "basis": "0 cleaning boxes rejected for manual review",
+        "score": 1.0
+      },
+      "composition": {
+        "basis": "82 pages, 0 blank, 0 order notes",
+        "score": 1.0
+      },
+      "detection": {
+        "basis": "28 regions on 25 pages with text; mean detection confidence 0.81; heuristic vision, not a ground-truth detector",
+        "score": 0.8101391792297363
+      },
+      "lettering": {
+        "basis": "16 overflowing items, 0 missing glyphs",
+        "score": 0.4285714030265808
+      },
+      "translation": {
+        "basis": "12 translated, 0 untranslated CJK, 0 truncated, 0 fragments",
+        "score": 0.4285714626312256
+      }
+    }
+  },
+  "translation": {
+    "bubbles": 28,
+    "cachedUnits": 24,
+    "elapsedMs": 0,
+    "errors": [],
+    "glossaryConflicts": {},
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "reviewedUnits": 0,
+    "skippedByKind": 0,
+    "translatedBubbles": 24,
+    "translatedUnits": 24,
+    "units": 26
+  }
+}

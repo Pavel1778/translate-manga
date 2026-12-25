@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "thresholds": {
+    "warn_free_percent": 20,
+    "safe_free_percent": 15,
+    "critical_free_percent": 10,
+    "target_free_percent": 20,
+    "warn_free_bytes": 2147483648,
+    "safe_free_bytes": 1610612736,
+    "critical_free_bytes": 1073741824,
+    "warn_inode_percent": 20
+  },
+  "monitor": {
+    "paths": ["/", "/workspace", "/tmp"],
+    "report_cache_dirs": ["/tmp", "/tmp/target"]
+  },
+  "cleanup": {
+    "temp_roots": ["/tmp"],
+    "temp_patterns": ["zps-*", "pytest-*", "cargo-target-*"],
+    "temp_min_age_minutes": 1440,
+    "emergency_temp_min_age_minutes": 60,
+    "log_roots": ["/tmp", "logs"],
+    "log_patterns": ["*.log.[0-9]*", "*.log.gz", "*.log.old"],
+    "log_min_age_minutes": 10080,
+    "cache_roots": [],
+    "emergency_cache_roots": [],
+    "docker": {
+      "enabled": true,
+      "builder_prune_hours": 168,
+      "require_no_running_containers": true
+    },
+    "max_delete_bytes_per_run": 21474836480
+  },
+  "protected_paths": [
+    "/workspace/project",
+    "/workspace/.openhands-memory",
+    "/workspace/.openhands-redis",
+    "/home/openhands/.openhands",
+    "/root",
+    "/mnt/data",
+    "/var/lib/docker"
+  ],
+  "log": {
+    "file": "logs/disk_guard.log",
+    "max_bytes": 2097152,
+    "keep": 3
+  },
+  "lock": {
+    "file": "logs/disk_guard.lock"
+  }
+}

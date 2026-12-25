@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://translate-manga.local/ground_truth_schema.json",
+  "title": "Manga chapter ground truth (one page)",
+  "type": "object",
+  "required": [
+    "page_id",
+    "image",
+    "image_width",
+    "image_height",
+    "reading_direction",
+    "bubbles"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "page_id": {
+      "type": "string",
+      "pattern": "^page_[0-9]{3}$"
+    },
+    "image": {
+      "type": "string",
+      "minLength": 1
+    },
+    "image_width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reading_direction": {
+      "enum": [
+        "ltr",
+        "rtl"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    },
+    "bubbles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "bbox",
+          "kind",
+          "text_regions"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bbox": {
+            "type": "array",
+            "description": "Bubble box [x, y, w, h] in source image pixels",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "kind": {
+            "enum": [
+              "speech",
+              "thought",
+              "narration",
+              "message",
+              "sign",
+              "sfx",
+              "decoration",
+              "watermark",
+              "unknown"
+            ]
+          },
+          "text_regions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "bbox",
+                "language"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "bbox": {
+                  "type": "array",
+                  "description": "Text box [x, y, w, h] in source image pixels, inside the bubble",
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "transcript": {
+                  "type": "string"
+                },
+                "translation": {
+                  "type": "string"
+                },
+                "language": {
+                  "enum": [
+                    "zh",
+                    "ja",
+                    "ko",
+                    "en",
+                    "unknown"
+                  ]
+                },
+                "unreadable": {
+                  "type": "boolean"
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "transcript"
+                  ],
+                  "properties": {
+                    "transcript": {
+                      "minLength": 1
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "unreadable"
+                  ],
+                  "properties": {
+                    "unreadable": {
+                      "const": true
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "bubble_bbox_confirmed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "source": {
+      "enum": [
+        "manual",
+        "curated_manifest"
+      ]
+    },
+    "annotation_scope": {
+      "enum": [
+        "bubble_and_text",
+        "text_only"
+      ]
+    }
+  }
+}
