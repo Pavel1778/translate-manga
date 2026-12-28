@@ -32,7 +32,7 @@ workspace/                               выходы python-пайплайна 
 | 69 | exp-ppocr + `Глава_69.zip` в корне | авто, needs_manual_review (exp-ppocr) | эталон — не курируемый манифест |
 | 70 | proba/original | курируемый эталон 23/23 (proba/final, artifacts/delivery/chapter70) | единственный принятый эталон качества |
 | 71–200 | proba/source | **да, 130 глав** (proba/translated) | верифицировано 2026-12-28 |
-| 201–250 | proba/source (49/50) | нет | нет гл. 233 — отсутствует на сайте (404) |
+| 201–250 | proba/source (49/50) | пилот 201–203 (manual draft) | нет гл. 233 — отсутствует на сайте (404); 204–250 ждут перевода |
 | 251–373 | proba/source | нет | нет гл. 272, 273 — отсутствуют на сайте |
 
 Источник: twmanga.com, «少帥每天都在吃醋» (slug
@@ -56,7 +56,8 @@ python3 scripts/verify_translations.py --chapters 71-200 --md /tmp/v.md
 python3 scripts/verify_translations.py --chapters 201-250   # сейчас: пусто (глав нет)
 ```
 
-Следующий пакет — 201–250 (49 глав из `proba/source`): Rust-драйвер
+Пакет 201–250: пилот 201–203 готов (`docs/translation/TRANSLATION_BATCH_201_203_PILOT.md`,
+`scripts/dev-env/pilot_translate.py`), остальные 46 глав — Rust-драйвер
 `chapter69_pipeline` — см. `.agents/skills/skill-translate/references/pipeline-cli.md`
 (нужны cargo, tesseract и ключ провайдера; в offline-песочнице без сети и
 ключей пакет не переводится — только OCR-пилот + ручной перевод + рендер,
