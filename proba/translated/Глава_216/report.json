@@ -1,0 +1,202 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "梦下",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "呕",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "ACIUaM",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-5",
+    "text": "最新免资漫画wwdhaozirmm.con",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "集云Acloudm",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "集云如果在这里放rge",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "松开",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "集ACI",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "据IdMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "oulaMete",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-22",
+    "text": "集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "oudme",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-27",
+    "text": "com据",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "港发",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "import": {
+  "pages": 74,
+  "width": 900,
+  "height": 41028,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 74,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 30,
+  "pages": 74
+ },
+ "translation": {
+  "bubbles": 30,
+  "translated": 16,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 16,
+  "misses": 14,
+  "missingGlyphs": 0,
+  "checked": 30
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 10,
+  "truncated": 0,
+  "fragment": 10,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 74,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 14
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "梦下",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "呕",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "ACIUaM",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-5",
+    "text": "最新免资漫画wwdhaozirmm.con",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "集云Acloudm",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "集云如果在这里放rge",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "松开",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "集ACI",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "据IdMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "oulaMete",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-22",
+    "text": "集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "oudme",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-27",
+    "text": "com据",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "港发",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 16,
+  "rejected": []
+ }
+}
