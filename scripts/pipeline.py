@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Python translation pipeline for the translate-manga branch (no Rust binaries).
 
-Reads immutable originals/ and writes everything under workspace/:
+Reads immutable source pages and writes everything under workspace/.
+Canonical source corpus is proba/source/Глава_N/*.webp (300 chapters,
+71-373); legacy local layout originals/chapter-NNN/part-1|part-2/ is a
+fallback only (committed originals/ held only manifests, so the python
+pipeline previously saw zero chapters):
   merged/        order.json (page order = part-1 then part-2)
   ocr/           chapter-XXX.json (line regions from tesseract chi_sim)
   translations/  chapter-XXX.json (text -> ru via Gemini free tier)
@@ -20,7 +24,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-ORIG = os.path.join(ROOT, "originals")
+ORIG = os.path.join(ROOT, "originals")  # legacy local layout (fallback)
+SOURCE = os.path.join(ROOT, "proba", "source")  # canonical committed corpus
 WS = os.path.join(ROOT, "workspace")
 FONT = os.path.join(ROOT, "src-tauri", "assets", "fonts", "BalsamiqSans-Regular.ttf")
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
