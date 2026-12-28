@@ -1,0 +1,92 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "咚咚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "苑绣锦",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 72,
+  "width": 970,
+  "height": 42888,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 72,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 33,
+  "pages": 72
+ },
+ "translation": {
+  "bubbles": 33,
+  "translated": 30,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 30,
+  "misses": 3,
+  "missingGlyphs": 0,
+  "checked": 33
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 3,
+  "truncated": 0,
+  "fragment": 3,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 72,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 3
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "咚咚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "苑绣锦",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 30,
+  "rejected": []
+ }
+}
