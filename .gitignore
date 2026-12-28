@@ -37,3 +37,12 @@ models/
 # Local review artifacts (stitched PNG/PDF), not build inputs
 proba/_review/
 
+
+# Duplicate corpus layouts removed 2026-12-28: the canonical (largest) corpus
+# is proba/source/ (300 chapters) + proba/translated/ (130 chapters).
+# Do not re-add the smaller parallel copies here.
+/source/
+/translate/
+/originals/
+# Duplicate of .agents/skills/skill-translate/ (kept canonical there)
+/skill-translate/

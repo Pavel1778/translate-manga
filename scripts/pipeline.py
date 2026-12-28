@@ -44,14 +44,43 @@ def save_status(s):
     json.dump(s, open(STATUS, "w"), ensure_ascii=False, indent=1, sort_keys=True)
 
 
+IMG_EXTS = (".webp", ".jpg", ".jpeg", ".png")
+
+
+def _image_files(directory):
+    return [f for f in sorted(glob.glob(os.path.join(directory, "*")))
+            if os.path.splitext(f)[1].lower() in IMG_EXTS]
+
+
 def chapter_pages(n):
+    """Source pages of chapter n, in reading order.
+
+    Primary: proba/source/Глава_N/ (zero-padded page files; gaps where the
+    downloader filtered <450px strips are preserved, order is by filename).
+    Fallback: legacy originals/chapter-NNN/part-1 + part-2 layout.
+    """
+    canonical = _image_files(os.path.join(SOURCE, f"Глава_{n}"))
+    if canonical:
+        return canonical
     d = os.path.join(ORIG, f"chapter-{n:03d}")
     pages = []
     for part in ("part-1", "part-2"):
-        for f in sorted(glob.glob(os.path.join(d, part, "*"))):
-            if os.path.splitext(f)[1].lower() in (".webp", ".jpg", ".jpeg", ".png"):
-                pages.append(f)
+        pages.extend(_image_files(os.path.join(d, part)))
     return pages
+
+
+def available_chapters():
+    """Chapter numbers that have source pages in either layout."""
+    found = set()
+    for path in glob.glob(os.path.join(SOURCE, "Глава_*")):
+        m = re.search(r"Глава_(\d+)$", path)
+        if m:
+            found.add(int(m.group(1)))
+    for path in glob.glob(os.path.join(ORIG, "chapter-*")):
+        m = re.search(r"chapter-(\d+)$", path)
+        if m:
+            found.add(int(m.group(1)))
+    return sorted(found)
 
 
 def _iou(a, b):
