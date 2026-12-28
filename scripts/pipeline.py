@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Python translation pipeline for the translate-manga branch (no Rust binaries).
 
-Reads immutable originals/ and writes everything under workspace/:
+Reads immutable source pages and writes everything under workspace/.
+Canonical source corpus is proba/source/Глава_N/*.webp (300 chapters,
+71-373); legacy local layout originals/chapter-NNN/part-1|part-2/ is a
+fallback only (committed originals/ held only manifests, so the python
+pipeline previously saw zero chapters):
   merged/        order.json (page order = part-1 then part-2)
   ocr/           chapter-XXX.json (line regions from tesseract chi_sim)
   translations/  chapter-XXX.json (text -> ru via Gemini free tier)
@@ -20,7 +24,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-ORIG = os.path.join(ROOT, "originals")
+ORIG = os.path.join(ROOT, "originals")  # legacy local layout (fallback)
+SOURCE = os.path.join(ROOT, "proba", "source")  # canonical committed corpus
 WS = os.path.join(ROOT, "workspace")
 FONT = os.path.join(ROOT, "src-tauri", "assets", "fonts", "BalsamiqSans-Regular.ttf")
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
@@ -44,14 +49,43 @@ def save_status(s):
     json.dump(s, open(STATUS, "w"), ensure_ascii=False, indent=1, sort_keys=True)
 
 
+IMG_EXTS = (".webp", ".jpg", ".jpeg", ".png")
+
+
+def _image_files(directory):
+    return [f for f in sorted(glob.glob(os.path.join(directory, "*")))
+            if os.path.splitext(f)[1].lower() in IMG_EXTS]
+
+
 def chapter_pages(n):
+    """Source pages of chapter n, in reading order.
+
+    Primary: proba/source/Глава_N/ (zero-padded page files; gaps where the
+    downloader filtered <450px strips are preserved, order is by filename).
+    Fallback: legacy originals/chapter-NNN/part-1 + part-2 layout.
+    """
+    canonical = _image_files(os.path.join(SOURCE, f"Глава_{n}"))
+    if canonical:
+        return canonical
     d = os.path.join(ORIG, f"chapter-{n:03d}")
     pages = []
     for part in ("part-1", "part-2"):
-        for f in sorted(glob.glob(os.path.join(d, part, "*"))):
-            if os.path.splitext(f)[1].lower() in (".webp", ".jpg", ".jpeg", ".png"):
-                pages.append(f)
+        pages.extend(_image_files(os.path.join(d, part)))
     return pages
+
+
+def available_chapters():
+    """Chapter numbers that have source pages in either layout."""
+    found = set()
+    for path in glob.glob(os.path.join(SOURCE, "Глава_*")):
+        m = re.search(r"Глава_(\d+)$", path)
+        if m:
+            found.add(int(m.group(1)))
+    for path in glob.glob(os.path.join(ORIG, "chapter-*")):
+        m = re.search(r"chapter-(\d+)$", path)
+        if m:
+            found.add(int(m.group(1)))
+    return sorted(found)
 
 
 def _iou(a, b):
