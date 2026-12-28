@@ -1,0 +1,252 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "嘻",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "最新免费漫v.baozim",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "新免费",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "滋",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "滋",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "挡",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "baoz",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-37",
+    "text": "揭开",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 82,
+  "width": 970,
+  "height": 49949,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 82,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 39,
+  "pages": 82
+ },
+ "translation": {
+  "bubbles": 39,
+  "translated": 20,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 20,
+  "misses": 19,
+  "missingGlyphs": 0,
+  "checked": 39
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 18,
+  "truncated": 0,
+  "fragment": 18,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 82,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 19
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "嘻",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "最新免费漫v.baozim",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "新免费",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "滋",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "滋",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "挡",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "砰！！",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "哒哒",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "baoz",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-37",
+    "text": "揭开",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 20,
+  "rejected": []
+ }
+}
