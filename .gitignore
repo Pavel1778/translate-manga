@@ -46,3 +46,8 @@ proba/_review/
 /originals/
 # Duplicate of .agents/skills/skill-translate/ (kept canonical there)
 /skill-translate/
+
+# Installer binaries: distribute via GitHub Releases, do not commit (tracked 1.6.0/1.6.1 remain)
+*.deb
+*.AppImage
+/image-search/
