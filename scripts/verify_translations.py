@@ -180,7 +180,7 @@ def audit(root, chapter_spec=None):
     wanted = parse_range(chapter_spec, available)
     keep = set(wanted)
     summary = {}
-    for name in ("summary.tsv", "summary_151_200.tsv", "summary_201_250.tsv"):
+    for name in ("summary.tsv", "summary_151_200.tsv", "summary_201_250.tsv", "summary_251_300.tsv", "summary_301_373.tsv"):
         summary.update(load_summary(root, name))
 
     chapters = []
