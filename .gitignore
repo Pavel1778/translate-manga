@@ -36,3 +36,16 @@ models/
 
 # Local review artifacts (stitched PNG/PDF), not build inputs
 proba/_review/
+
+# Duplicate corpus layouts removed 2026-12-28: the canonical corpus is
+# proba/source/ + proba/translated/. Do not re-add parallel copies here.
+/source/
+/translate/
+/originals/
+# Duplicate of .agents/skills/skill-translate/ (kept canonical there)
+/skill-translate/
+
+# Installer binaries: distribute via GitHub Releases, do not commit (tracked 1.6.0/1.6.1 remain)
+*.deb
+*.AppImage
+/image-search/
