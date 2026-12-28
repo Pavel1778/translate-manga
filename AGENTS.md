@@ -695,3 +695,25 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   качество, как обновлять).
 - Чистка: удалены `dist/` и `src-tauri/gen/`, `git gc --prune=now`, `git fsck`;
   рабочее дерево ~3,7 ГБ, `.git` ~4,4 ГБ (история не переписывается).
+
+## History cleanup + full audit (2026-12-28, option A)
+
+- История переписана `git filter-repo` (вариант A): удалены только ненужные
+  blob'ы — все `*.AppImage`, легаси-корпус `translate/` и `source/`, все
+  `*_длинный.png`. Корпус `proba/source`+`proba/translated` сохранён.
+- Локальный pack **4,34 → 3,12 ГиБ**, удалено 4 564 blob'а (~1,90 ГБ). Ветки
+  `main` и `translate-all` и 29 тегов force-pushed (SHA изменились); для обхода
+  лимита GitHub 2 ГБ/пуш история заливалась чанками через временные ветки,
+  затем они удалены. Бэкап: `/tmp/backups/pre-rewrite-20261228.bundle`.
+- GitHub API сразу после пуша всё ещё показывает 4,34 ГБ: старые объекты
+  недостижимы, но ждут GC на стороне GitHub (может потребоваться Support).
+- Мелкие правки: `Глава_273/chapter.json` (raw 75 / filtered 6 / downloaded 69),
+  удалён легаси `originals/`, README теперь честно говорит, что `main` тоже
+  содержит корпус (PR #21); `translate-all` влит в `main`, деревья идентичны.
+- Полный верификатор (`scripts/verify_translations.py`): **303 главы, 23 027
+  страниц, 12 276 пузырей, 9 872 переведено (80,4%), fits 8 944 (72,9%),
+  0 жёстких ошибок, 0 пустых переводов**; `untranslated_cjk` — 1 984 пузыря
+  (в основном arena 201–373, `manual-agent`), 5 строк с CJK-остатками,
+  `needs_review` — 2 664.
+- Модели: qwen 18, gpt-oss-120b 73, gpt-oss-20b 18, offline 24,
+  manual-agent 170. `fsck` чист; веток только `main` + `translate-all`, тегов 29.
