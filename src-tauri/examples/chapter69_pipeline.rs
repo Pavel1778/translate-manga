@@ -1250,7 +1250,13 @@ fn main() {
     let chapter_number: u32 = chapter_label
         .split_whitespace()
         .find_map(|part| part.parse().ok())
-        .unwrap_or(0);
+        .or_else(|| {
+            let digits: String = chapter_label.chars().filter(|c| c.is_ascii_digit()).collect();
+            digits.parse().ok()
+        })
+        // The historical default chapter of this example driver; never emit
+        // a bogus "Глава_0" artifact name for an unnumbered folder.
+        .unwrap_or(69);
     let out = PathBuf::from(env_or("CH69_OUT", "/tmp/ch69/out"));
     let stage = env_or("CH69_STAGE", "all");
     let language = env_or("CH69_LANG", "chi_auto");
@@ -2569,4 +2575,6 @@ fn main() {
     )
     .ok();
     println!("done in {}ms", started.elapsed().as_millis());
+}
+println!("done in {}ms", started.elapsed().as_millis());
 }
