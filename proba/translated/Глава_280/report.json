@@ -1,0 +1,222 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "起身",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "苑花桂",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "材。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "米",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-31",
+    "text": "文风宛。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "華東前修男六十五路一本聚四开我军山京共国政治部出版·价外私密不准选雷",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-42",
+    "text": "华果前役",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "棋正",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-44",
+    "text": "中国收藏热线华东前修第六十五期一九级八年十二月二十日本期四真野载军山東兵国政治部出版·對外秘密不准遗失★兵部，包的十五日晚十一持族 及家在好地营山二十三饰長黄子茶全业城·孩效换十五日贵香限始向锁设限外共全部教接黄#兵匪兵力共四個軍約十二萬人震晚士一诗将次图之最全邮波·#果正滨在中·很兵共格烈调作十一国全部师版端系浆：十八事原写师，十一为中创出除我徐时我的，在一九四五年三月全能全部包·兵需全部",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-45",
+    "text": "黄雅貂周被力之一上月二十九日在長下起美，共十候全##年九月及一九四七年十二月合解放（本银）十五日七日之歌如F：（准前十七日低）此次在日来我惠单核有丽##华地全#的民小孩。（一）贡#名十二兵，外，共十五日衣·我向留审、十一及一银快连效小楼之發咨，浆七十共约十二人四#家十一我興敢有小接四年五十一幼一的香號如下十八审，核十一舒。五二之一餐二八、十九等；八十五#，一六：十軍，格十八#，七十五#、一一#十三学一一第#十医，十、八于·以上十一個场共格三十一#·一#火袋除第国次·共中除八十五家#富面效人，#敢大午，途批生",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-46",
+    "text": "段",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-47",
+    "text": "子漫ozimh",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-48",
+    "text": "動線東",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-50",
+    "text": "万女",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-51",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 82,
+  "width": 970,
+  "height": 51768,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 82,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 53,
+  "pages": 82
+ },
+ "translation": {
+  "bubbles": 53,
+  "translated": 37,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 37,
+  "misses": 16,
+  "missingGlyphs": 0,
+  "checked": 53
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 11,
+  "truncated": 0,
+  "fragment": 11,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 82,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 16
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "起身",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "苑花桂",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "材。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "米",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-31",
+    "text": "文风宛。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "華東前修男六十五路一本聚四开我军山京共国政治部出版·价外私密不准选雷",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-42",
+    "text": "华果前役",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "棋正",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-44",
+    "text": "中国收藏热线华东前修第六十五期一九级八年十二月二十日本期四真野载军山東兵国政治部出版·對外秘密不准遗失★兵部，包的十五日晚十一持族 及家在好地营山二十三饰長黄子茶全业城·孩效换十五日贵香限始向锁设限外共全部教接黄#兵匪兵力共四個軍約十二萬人震晚士一诗将次图之最全邮波·#果正滨在中·很兵共格烈调作十一国全部师版端系浆：十八事原写师，十一为中创出除我徐时我的，在一九四五年三月全能全部包·兵需全部",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-45",
+    "text": "黄雅貂周被力之一上月二十九日在長下起美，共十候全##年九月及一九四七年十二月合解放（本银）十五日七日之歌如F：（准前十七日低）此次在日来我惠单核有丽##华地全#的民小孩。（一）贡#名十二兵，外，共十五日衣·我向留审、十一及一银快连效小楼之發咨，浆七十共约十二人四#家十一我興敢有小接四年五十一幼一的香號如下十八审，核十一舒。五二之一餐二八、十九等；八十五#，一六：十軍，格十八#，七十五#、一一#十三学一一第#十医，十、八于·以上十一個场共格三十一#·一#火袋除第国次·共中除八十五家#富面效人，#敢大午，途批生",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-46",
+    "text": "段",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-47",
+    "text": "子漫ozimh",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-48",
+    "text": "動線東",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-50",
+    "text": "万女",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-51",
+    "text": "三",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 37,
+  "rejected": []
+ }
+}
