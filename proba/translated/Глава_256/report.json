@@ -1,0 +1,132 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "咕噜",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "ARK",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "偷",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "笑",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "噗嘶",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "贼工",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 74,
+  "width": 970,
+  "height": 44393,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 74,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 26,
+  "pages": 74
+ },
+ "translation": {
+  "bubbles": 26,
+  "translated": 19,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 19,
+  "misses": 7,
+  "missingGlyphs": 0,
+  "checked": 26
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 6,
+  "truncated": 0,
+  "fragment": 6,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 74,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 7
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "咕噜",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "ARK",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "偷",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "笑",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "噗嘶",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "贼工",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 19,
+  "rejected": []
+ }
+}
