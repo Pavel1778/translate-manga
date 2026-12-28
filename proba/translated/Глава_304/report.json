@@ -1,0 +1,132 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "睁",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "噗通",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "踩脚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "小小",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "最新免费ww.baqimh.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "新免费漫ozimh.com",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 72,
+  "width": 970,
+  "height": 43037,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 72,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 43,
+  "pages": 72
+ },
+ "translation": {
+  "bubbles": 43,
+  "translated": 36,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 36,
+  "misses": 7,
+  "missingGlyphs": 0,
+  "checked": 43
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 7,
+  "truncated": 0,
+  "fragment": 7,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 72,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 7
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "睁",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "噗通",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "踩脚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "小小",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "最新免费ww.baqimh.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "新免费漫ozimh.com",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 36,
+  "rejected": []
+ }
+}
