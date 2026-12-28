@@ -708,4 +708,9 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Пилот 201–203 (2026-12-28): офлайн RapidOCR + ручной перевод +
   PIL-рендер (`scripts/dev-env/pilot_translate.py`), 71 реплика, статус
   needs_manual_review. Детали и маршрут продолжения 204–250 —
-  `docs/translation/TRANSLATION_BATCH_201_203_PILOT.md`.
+  `docs/translation/TRANSLATION_BATCH_201_207_PILOT.md`.
+
+- 2026-12-28 (продолжение): главы 69–70 добавлены в `proba/source`
+  (69 — из exp-ppocr originals, webp-набор; 70 — из proba/original):
+  корпус теперь 302 главы, 69–373. Пилот продолжен: 204–207 переведены
+  тем же офлайн-маршрутом (итого пилот 201–207, 173 реплики, 487 страниц).
