@@ -1,0 +1,122 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "个女：",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "子，",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "啪",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "回忆",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-42",
+    "text": "踩碎",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 75,
+  "width": 970,
+  "height": 45085,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 75,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 44,
+  "pages": 75
+ },
+ "translation": {
+  "bubbles": 44,
+  "translated": 38,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 38,
+  "misses": 6,
+  "missingGlyphs": 0,
+  "checked": 44
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 6,
+  "truncated": 0,
+  "fragment": 6,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 75,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 6
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "个女：",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "子，",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "啪",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "回忆",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-42",
+    "text": "踩碎",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 38,
+  "rejected": []
+ }
+}

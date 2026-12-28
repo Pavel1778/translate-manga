@@ -1,0 +1,152 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "哼.",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "新免费漫面",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "山古月",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "子",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "子",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "折免费",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "中",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "喉",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 89,
+  "width": 970,
+  "height": 53373,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 89,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 38,
+  "pages": 89
+ },
+ "translation": {
+  "bubbles": 38,
+  "translated": 29,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 29,
+  "misses": 9,
+  "missingGlyphs": 0,
+  "checked": 38
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 9,
+  "truncated": 0,
+  "fragment": 9,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 89,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 9
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "哼.",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "新免费漫面",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "山古月",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "子",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": "子",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "折免费",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "中",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "喉",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 29,
+  "rejected": []
+ }
+}

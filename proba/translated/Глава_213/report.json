@@ -1,0 +1,202 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-4",
+    "text": "捂住",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-5",
+    "text": "Merge",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-6",
+    "text": "AClou",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-7",
+    "text": "com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-9",
+    "text": "集云ACloud",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "文活e.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "oudme",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-28",
+    "text": "二数舍Acloudmergk.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-29",
+    "text": "Merge.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "数据clouamerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "Aclouamerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-37",
+    "text": "集云婆CloudMer",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-42",
+    "text": "婴活erge.com",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 77,
+  "width": 800,
+  "height": 38122,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 77,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 43,
+  "pages": 77
+ },
+ "translation": {
+  "bubbles": 43,
+  "translated": 29,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 29,
+  "misses": 14,
+  "missingGlyphs": 0,
+  "checked": 43
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 6,
+  "truncated": 0,
+  "fragment": 6,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 77,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 14
+  },
+  "needsReview": [
+   {
+    "id": "bub-4",
+    "text": "捂住",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-5",
+    "text": "Merge",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-6",
+    "text": "AClou",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-7",
+    "text": "com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-9",
+    "text": "集云ACloud",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "文活e.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "oudme",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-28",
+    "text": "二数舍Acloudmergk.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-29",
+    "text": "Merge.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "数据clouamerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "Aclouamerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-37",
+    "text": "集云婆CloudMer",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-42",
+    "text": "婴活erge.com",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 29,
+  "rejected": []
+ }
+}

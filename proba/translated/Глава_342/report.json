@@ -1,0 +1,212 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "捡起",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-5",
+    "text": "接过",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "人未跟上提办夫习次醒妥人的事道但谢还未还，是虽来",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "沐锦柔吉",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "COn",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "2元",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "跟上",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "太来得及",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "沐锦柔亲容",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "掉",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "抓",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "米",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "米米",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-54",
+    "text": "过来了。",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 91,
+  "width": 970,
+  "height": 54409,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 91,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 57,
+  "pages": 91
+ },
+ "translation": {
+  "bubbles": 57,
+  "translated": 42,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 42,
+  "misses": 15,
+  "missingGlyphs": 0,
+  "checked": 57
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 13,
+  "truncated": 0,
+  "fragment": 13,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 91,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 15
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "捡起",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-5",
+    "text": "接过",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "人未跟上提办夫习次醒妥人的事道但谢还未还，是虽来",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "沐锦柔吉",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "COn",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "2元",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "跟上",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "太来得及",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "沐锦柔亲容",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "掉",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "抓",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "米",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "米米",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-54",
+    "text": "过来了。",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 42,
+  "rejected": []
+ }
+}

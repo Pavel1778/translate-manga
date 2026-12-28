@@ -1,0 +1,222 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "苑花桂",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "4茶com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-4",
+    "text": "福",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "Acloudmer",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-11",
+    "text": "集爱据AclouMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "爱据集cioudMrrae.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "AClou",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-22",
+    "text": "云数拆",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "柒云AcloudMer",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "云数据udmerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "美云發数据AclcudMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "集云数财呀！AcloudMerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云Acloudm",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-38",
+    "text": "ACIC",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-41",
+    "text": "gpom",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "import": {
+  "pages": 73,
+  "width": 900,
+  "height": 40977,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 73,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 44,
+  "pages": 73
+ },
+ "translation": {
+  "bubbles": 44,
+  "translated": 28,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 28,
+  "misses": 16,
+  "missingGlyphs": 0,
+  "checked": 44
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 11,
+  "truncated": 0,
+  "fragment": 11,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 73,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 16
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "苑花桂",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "4茶com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-4",
+    "text": "福",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "Acloudmer",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-11",
+    "text": "集爱据AclouMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "爱据集cioudMrrae.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "AClou",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-22",
+    "text": "云数拆",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "柒云AcloudMer",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "云数据udmerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "美云發数据AclcudMerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "集云数财呀！AcloudMerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云Acloudm",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-38",
+    "text": "ACIC",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-41",
+    "text": "gpom",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 28,
+  "rejected": []
+ }
+}

@@ -1,0 +1,232 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "闹闲",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-4",
+    "text": "集云AcloudBrge.co",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "集云摄com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "噗",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "集云数招AcloudMergbcom",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "府沈",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "集AClo",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-22",
+    "text": "美之数糕cloudmerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "据",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": ".comCloLdMero",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-32",
+    "text": "心安X活Acioudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "刷",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云ACV",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "据.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "ACI集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "集爱AclounMergecom",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 76,
+  "width": 900,
+  "height": 42514,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 76,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 44,
+  "pages": 76
+ },
+ "translation": {
+  "bubbles": 44,
+  "translated": 27,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 27,
+  "misses": 17,
+  "missingGlyphs": 0,
+  "checked": 44
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 15,
+  "truncated": 0,
+  "fragment": 15,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 76,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 17
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "闹闲",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-4",
+    "text": "集云AcloudBrge.co",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "集云摄com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "噗",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "集云数招AcloudMergbcom",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "府沈",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "集AClo",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-22",
+    "text": "美之数糕cloudmerge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "据",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-28",
+    "text": ".comCloLdMero",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-32",
+    "text": "心安X活Acioudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "刷",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云ACV",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "据.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "ACI集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "集爱AclounMergecom",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 27,
+  "rejected": []
+ }
+}

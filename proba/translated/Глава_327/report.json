@@ -1,0 +1,162 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "坐起",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-8",
+    "text": "犹豫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "掏",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "啪一",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "十",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-26",
+    "text": "楼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "阿",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-37",
+    "text": "解升",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "坐起",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 75,
+  "width": 970,
+  "height": 46048,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 75,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 41,
+  "pages": 75
+ },
+ "translation": {
+  "bubbles": 41,
+  "translated": 31,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 31,
+  "misses": 10,
+  "missingGlyphs": 0,
+  "checked": 41
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 9,
+  "truncated": 0,
+  "fragment": 9,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 75,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 10
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "坐起",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-8",
+    "text": "犹豫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-17",
+    "text": "掏",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "啪一",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "十",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-26",
+    "text": "楼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-32",
+    "text": "阿",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-37",
+    "text": "解升",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "坐起",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 31,
+  "rejected": []
+ }
+}
