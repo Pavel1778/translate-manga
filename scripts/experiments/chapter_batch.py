@@ -48,12 +48,10 @@ KINDS = ("ok", "quota exhauste", "quota_exhausted", "rejected", "watermark", "un
 
 
 def chapters():
-    found = []
-    for path in glob.glob(os.path.join(ORIG, "chapter-*")):
-        match = re.search(r"chapter-(\d+)$", path)
-        if match:
-            found.append(int(match.group(1)))
-    return sorted(found)
+    # Canonical corpus is proba/source/Глава_N; ORIG kept for the legacy
+    # local layout. (Previously this only scanned originals/chapter-*,
+    # which held manifests only, so inventory saw zero chapters.)
+    return pipeline.available_chapters()
 
 
 def parse_range(text):
