@@ -32,7 +32,7 @@ workspace/                               выходы python-пайплайна 
 | 69 | proba/source (добавлена 2026-12-28 из exp-ppocr originals) + `Глава_69.zip` | авто, needs_manual_review (exp-ppocr) | эталон — не курируемый манифест |
 | 70 | proba/source (добавлена 2026-12-28 из proba/original) | курируемый эталон 23/23 (proba/final, artifacts/delivery/chapter70) | единственный принятый эталон качества |
 | 71–200 | proba/source | **да, 130 глав** (proba/translated) | верифицировано 2026-12-28 |
-| 201–250 | proba/source (49/50) | пилот 201–207 (manual draft) | нет гл. 233 — отсутствует на сайте (404); 208–250 ждут перевода |
+| 201–250 | proba/source (49/50) | **да, 49 глав** (пилот, manual draft) | нет гл. 233 — отсутствует на сайте (404); верифицировано 2026-12-28, 0 ошибок |
 | 251–373 | proba/source | нет | нет гл. 272, 273 — отсутствуют на сайте |
 
 Источник: twmanga.com, «少帥每天都在吃醋» (slug
@@ -53,11 +53,12 @@ zh→en→ru (черновик, в старых report.json ошибочно п�
 
 ```bash
 python3 scripts/verify_translations.py --chapters 71-200 --md /tmp/v.md
-python3 scripts/verify_translations.py --chapters 201-250   # сейчас: пусто (глав нет)
+python3 scripts/verify_translations.py --chapters 201-250   # 49 глав, 0 ошибок
 ```
 
-Пакет 201–250: пилот 201–207 готов (`docs/translation/TRANSLATION_BATCH_201_207_PILOT.md`,
-`scripts/dev-env/pilot_translate.py`), остальные 46 глав — Rust-драйвер
+Пакет 201–250: пилот готов целиком, кроме отсутствующей 233
+(`docs/translation/TRANSLATION_BATCH_201_250_PILOT.md`,
+`scripts/dev-env/pilot_translate.py`). Для сравнения/перевода следующих глав — Rust-драйвер
 `chapter69_pipeline` — см. `.agents/skills/skill-translate/references/pipeline-cli.md`
 (нужны cargo, tesseract и ключ провайдера; в offline-песочнице без сети и
 ключей пакет не переводится — только OCR-пилот + ручной перевод + рендер,
