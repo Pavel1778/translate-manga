@@ -1,0 +1,732 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-4",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-8",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "就元生没有",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "号喊得响罢了，能有什么高超的医术。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-31",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "有漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-38",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-45",
+    "text": "子漫畫zimh.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-48",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-49",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-51",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-53",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-54",
+    "text": "嫌弃",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-59",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-63",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-65",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-66",
+    "text": "看",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-67",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-69",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-72",
+    "text": "清漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-75",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-76",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-80",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-81",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-83",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-84",
+    "text": "鞠躬",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-85",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-86",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-87",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-90",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-92",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-93",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-94",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-95",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-98",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-100",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-102",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-103",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-104",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-105",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-108",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-109",
+    "text": "民",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-110",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-111",
+    "text": "看",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-112",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-114",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-116",
+    "text": "咚咚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-117",
+    "text": "双",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-118",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 94,
+  "width": 970,
+  "height": 56413,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 94,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 119,
+  "pages": 94
+ },
+ "translation": {
+  "bubbles": 119,
+  "translated": 52,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 52,
+  "misses": 67,
+  "missingGlyphs": 0,
+  "checked": 119
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 67,
+  "truncated": 0,
+  "fragment": 67,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 94,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 67
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-2",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-4",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-6",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-8",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-11",
+    "text": "就元生没有",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-16",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-18",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-20",
+    "text": "号喊得响罢了，能有什么高超的医术。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-21",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-31",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-33",
+    "text": "有漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-38",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-40",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-43",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-45",
+    "text": "子漫畫zimh.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-48",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-49",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-51",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-53",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-54",
+    "text": "嫌弃",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-59",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-63",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-65",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-66",
+    "text": "看",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-67",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-69",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-72",
+    "text": "清漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-75",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-76",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-80",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-81",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-83",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-84",
+    "text": "鞠躬",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-85",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-86",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-87",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-90",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-92",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-93",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-94",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-95",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-98",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-100",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-102",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-103",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-104",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-105",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-108",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-109",
+    "text": "民",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-110",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-111",
+    "text": "看",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-112",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-114",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-116",
+    "text": "咚咚",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-117",
+    "text": "双",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-118",
+    "text": "看漫",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 52,
+  "rejected": []
+ }
+}
