@@ -3,6 +3,33 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.6.1] — 2026-12-23; чистка и верификация 2026-12-28
+
+### Добавлено (ветка translate-all, влита 2026-12-28)
+
+- Корпус глав блоком: `proba/source` — 300 глав исходников (71–373),
+  `proba/translated` — 130 глав переводов (71–200, Groq gpt-oss/qwen;
+  127–150 — офлайн Argos), эксперимент PP-OCR в `exp-ppocr/`.
+- Агентский скилл перевода `.agents/skills/skill-translate/`, python-пайплайн
+  (`scripts/pipeline.py`, `translation.py`, `cleaning/`, `rendering/`, `qa/`).
+- RC-артефакты 1.6.1: `artifacts/delivery/release-1.6.1/` (deb + AppImage,
+  SHA256SUMS, TEST_REPORT).
+
+### Исправлено по итогам верификации 2026-12-28
+
+- README перестроен: актуальный статус 1.6.1 в начале, исторические статусы
+  1.4.3–1.4.9 свёрнуты вниз; корпус описан в `docs/CORPUS.md`.
+- AGENTS.md: ветки (main + translate-all), тестовые цифры (466/450),
+  секция чистки 2026-12-28. Канонический корпус — только `proba/source` +
+  `proba/translated`; дубли `source/`, `translate/`, `originals/` удалены.
+- `chapter69_pipeline.rs`: офлайн-прогоны больше не пишут
+  `model=gemini-3.5-flash` в отчёты (теперь `argos-zh-en-ru`); номер главы
+  при нестандартном имени папки не превращается в `Глава_0`.
+- `scripts/pipeline.py` читает `proba/source/Глава_N` (раньше читал
+  пустой `originals/part-*` и видел ноль глав).
+- Добавлены `scripts/verify_translations.py` (+тесты) и отчёт проверки
+  переводов 71–200: 4198/4199 реплик, fits 78,4%, дефекты задокументированы.
+
 ## [1.6.0] — 2026-12-23
 
 ### Ветки сведены в `main` (2026-12-23)
