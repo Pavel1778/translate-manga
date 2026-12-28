@@ -67,7 +67,7 @@ Statuses use: `ready` (residual CJK == 0 and all pages), `needs_manual_review`, 
 ```bash
 bash scripts/bootstrap.sh                       # restore tesseract + PIL after a reset
 python3 scripts/download_chapters.py --chapters all   # resume download (skips done)
-GEMINI_API_KEY="AQ.Ab8RN6IP5cJHQSEgoO0Wq1emFhchGjTthc0A58Jjjrk6IcONOg" /usr/bin/python3 scripts/pipeline.py --chapters 70-271  # resume translate/render
+GEMINI_API_KEY="$GEMINI_API_KEY" /usr/bin/python3 scripts/pipeline.py --chapters 70-271  # resume translate/render
 /usr/bin/python3 scripts/cjk_zero_scan.py --chapters all   # residual CJK audit
 node -e "const s=require('./workspace/checkpoints/CHAPTER_STATUS.json');const c={};for(const k in s)c[s[k].status]=(c[s[k].status]||0)+1;console.log(c)"
 ```
