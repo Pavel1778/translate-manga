@@ -652,3 +652,22 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Секреты: `GEMINI_API_KEY` в песочнице — OAuth-токен `AQ.…`, `generativelanguage`
   отвечает `ACCESS_TOKEN_TYPE_UNSUPPORTED`; рабочий LLM-ключ — `FROM_API_KEY`
   (`gsk_…`, Groq, OpenAI-совместимый `https://api.groq.com/openai/v1`).
+
+## Batch translation chapters 151–200 (2026-12-28)
+
+- 50 глав (151–200), **3613 страниц, 1654 реплики, 1654 переведено (100%),
+  1266 вписано (76.5%), 388 не влезло**. PDF + JSON —
+  `proba/translated/Глава_151..200`; сводка — `TRANSLATION_BATCH_151_200.md`,
+  `summary_151_200.tsv`.
+- Движки: Groq `openai/gpt-oss-120b` (151–194), `openai/gpt-oss-20b` (195–200,
+  после исчерпания квоты 120b).
+- **Регрессия merge**: union-коммит `d2c9a766` подмешал `exp/ppocr-boxes` и
+  перезаписал `src-tauri/examples/chapter69_pipeline.rs` непатченной версией.
+  Из-за этого прогон 151–200 шёл без пропуска Cover/Credits и с именами
+  `Глава_70.pdf`. Патч восстановлен и усилен: Cover пропускается до OCR,
+  Credits фильтруется **по тексту** (`is_credits_text`: маркеры `月文化`,
+  `奇艺`, `童话`), поэтому сюжетные реплики на светлых страницах не теряются.
+- 6 глав (157/177/184/187/193/200) перепрогнаны с новым фильтром; в остальных
+  44 credits-страницы восстановлены из оригиналов, PDF пересобраны. Имена PDF
+  приведены к `Глава_N.pdf`. Тест: `git log translate-all` однозначен
+  (каталог данных переименован в `exp-ppocr/`).
