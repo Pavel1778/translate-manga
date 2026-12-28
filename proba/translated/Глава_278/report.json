@@ -1,0 +1,142 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "包",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "捏",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "欢",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "少帅大人一",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "巧",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "了。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-37",
+    "text": "米",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "import": {
+  "pages": 74,
+  "width": 970,
+  "height": 44334,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 74,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 38,
+  "pages": 74
+ },
+ "translation": {
+  "bubbles": 38,
+  "translated": 30,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 30,
+  "misses": 8,
+  "missingGlyphs": 0,
+  "checked": 38
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 8,
+  "truncated": 0,
+  "fragment": 8,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 74,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 8
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-14",
+    "text": "包",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-23",
+    "text": "捏",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-26",
+    "text": "欢",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-29",
+    "text": "少帅大人一",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-30",
+    "text": "巧",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-34",
+    "text": "了。",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-37",
+    "text": "米",
+    "reason": "sfx_or_fragment"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 30,
+  "rejected": []
+ }
+}

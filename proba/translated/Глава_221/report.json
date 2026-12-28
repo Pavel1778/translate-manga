@@ -1,0 +1,172 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "数担",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-1",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "AcloudN",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-9",
+    "text": "上运的命是什么?",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "icloudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "了",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "集云数择Acloudmerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集AClou",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "rge.c",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-38",
+    "text": "Merge.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-39",
+    "text": "AcloudMer",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "import": {
+  "pages": 65,
+  "width": 900,
+  "height": 36616,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 65,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 42,
+  "pages": 65
+ },
+ "translation": {
+  "bubbles": 42,
+  "translated": 31,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 31,
+  "misses": 11,
+  "missingGlyphs": 0,
+  "checked": 42
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 5,
+  "truncated": 0,
+  "fragment": 5,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 65,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 11
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "数担",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-1",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "AcloudN",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-9",
+    "text": "上运的命是什么?",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-12",
+    "text": "icloudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "了",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "集云数择Acloudmerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "集AClou",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-36",
+    "text": "rge.c",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-38",
+    "text": "Merge.con",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-39",
+    "text": "AcloudMer",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 31,
+  "rejected": []
+ }
+}

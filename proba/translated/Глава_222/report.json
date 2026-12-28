@@ -1,0 +1,182 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "集云数AcloudMe",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "少年维特之烦恼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "Cioudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "集云数AcloudMerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "数erge.omlouc",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "OZhI",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云贸Acloudmerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "白眼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-41",
+    "text": "集云发cloudmerge com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-42",
+    "text": "cloanMer",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "import": {
+  "pages": 72,
+  "width": 900,
+  "height": 40343,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 72,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 43,
+  "pages": 72
+ },
+ "translation": {
+  "bubbles": 43,
+  "translated": 31,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 31,
+  "misses": 12,
+  "missingGlyphs": 0,
+  "checked": 43
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 9,
+  "truncated": 0,
+  "fragment": 9,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 72,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 12
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "漫",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-1",
+    "text": "集云数AcloudMe",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-3",
+    "text": "少年维特之烦恼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-9",
+    "text": "Cioudmerge.com",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-12",
+    "text": "集",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-15",
+    "text": "集云数AcloudMerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-19",
+    "text": "数erge.omlouc",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-25",
+    "text": "OZhI",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-35",
+    "text": "集云贸Acloudmerg",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "白眼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-41",
+    "text": "集云发cloudmerge com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-42",
+    "text": "cloanMer",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 31,
+  "rejected": []
+ }
+}

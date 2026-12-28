@@ -1,0 +1,192 @@
+{
+ "pilot": {
+  "engine": "RapidOCR (PP-OCR) + manual RU translation by agent, PIL render",
+  "date": "2026-12-28",
+  "status": "needs_manual_review",
+  "notes": "Horizontal-line OCR only: vertical bubbles and cross-page bubbles are partially missed; excluded list is explicit. Glyph erase is heuristic (ghosting possible).",
+  "excluded": [
+   {
+    "id": "bub-0",
+    "text": "数担",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-1",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "女戏活Merge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "数据ge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "数据集AC oudmerge.c",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "AcloudM",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-20",
+    "text": "还差占扣",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "据ecom",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "oudmerae",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "集AClou",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "数据Merge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "udmerge",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-43",
+    "text": "IMerge.co",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "import": {
+  "pages": 80,
+  "width": 900,
+  "height": 45042,
+  "errors": [],
+  "warnings": []
+ },
+ "chapterMap": {
+  "pages": 80,
+  "valid": true,
+  "error": null
+ },
+ "ocr": {
+  "bubbles": 48,
+  "pages": 80
+ },
+ "translation": {
+  "bubbles": 48,
+  "translated": 35,
+  "provider": "manual-agent",
+  "model": "rapidocr-manual-ru-pilot",
+  "errors": []
+ },
+ "textFit": {
+  "fits": 35,
+  "misses": 13,
+  "missingGlyphs": 0,
+  "checked": 48
+ },
+ "layout": {
+  "missingGlyphs": 0,
+  "untranslatedCjk": 7,
+  "truncated": 0,
+  "fragment": 7,
+  "overflow": []
+ },
+ "visualQa": {
+  "pages": 80,
+  "damagePages": 0,
+  "erasedInk": 0
+ },
+ "quality": {
+  "flags": {
+   "needs_manual_review": 13
+  },
+  "needsReview": [
+   {
+    "id": "bub-0",
+    "text": "数担",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-1",
+    "text": "漫曼",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-7",
+    "text": "女戏活Merge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-10",
+    "text": "数据ge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-13",
+    "text": "数据集AC oudmerge.c",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-18",
+    "text": "AcloudM",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-20",
+    "text": "还差占扣",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-24",
+    "text": "据ecom",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-27",
+    "text": "oudmerae",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-33",
+    "text": "集AClou",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-35",
+    "text": "数据Merge.com",
+    "reason": "sfx_or_fragment"
+   },
+   {
+    "id": "bub-39",
+    "text": "udmerge",
+    "reason": "watermark_or_noise"
+   },
+   {
+    "id": "bub-43",
+    "text": "IMerge.co",
+    "reason": "watermark_or_noise"
+   }
+  ]
+ },
+ "cleaning": {
+  "applied": 35,
+  "rejected": []
+ }
+}
