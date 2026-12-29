@@ -13,6 +13,7 @@ proba/translated/Глава_N/        Глава_N.pdf + report.json, translatio
                                  qa.json, ocr.json, chapter_map.json
 proba/translated/TRANSLATION_BATCH_*.md, summary*.tsv
 proba/chapter70_final/           курируемая приёмка главы 70 (эталон)
+translate-pdf/                   сводные тома: Главы_071-080.pdf … + volumes.json
 exp-ppocr/                       экспериментальный Python-пайплайн (PP-OCR, cleaning, QA)
 manifest.json                    машинная сводка по главам
 src-tauri/, src/, docs/, ...     приложение
@@ -56,18 +57,17 @@ PDF+JSON складываются в `proba/translated/Глава_N/`; `manifest
 ## Тома (сводные PDF)
 
 `scripts/merge_chapters_pdf.py` склеивает постраничные PDF глав в тома по
-10 глав (31 том, 303 главы, 23 027 страниц). Слияние — клонирование страниц:
-каждая страница остаётся исходным JPEG (`/DCTDecode`), перекодирования нет.
-В каждом томе закладка на главу.
+10 глав (31 том, 303 главы, 23 027 страниц) в каталог `translate-pdf/`.
+Слияние — клонирование страниц: каждая страница остаётся исходным JPEG
+(`/DCTDecode`), перекодирования нет. В каждом томе закладка на главу.
 
 ```bash
 pip install pypdf
 python3 scripts/merge_chapters_pdf.py --dry-run   # раскладка томов
-python3 scripts/merge_chapters_pdf.py             # собрать в proba/volumes/
+python3 scripts/merge_chapters_pdf.py             # собрать в translate-pdf/
 python3 scripts/merge_chapters_pdf.py --verify    # страницы/размер/sha256 по volumes.json
 ```
 
-Сами PDF (~1,7 ГБ) в git не кладутся: `proba/volumes/*.pdf` в `.gitignore`,
-в репозитории — `proba/volumes/volumes.json` (диапазоны глав, страницы, размер,
-sha256). Том ограничен 96 МиБ (`--max-bytes`) — ниже лимита GitHub 100 МБ,
-максимальный собранный том 67 МБ.
+Тома лежат в `translate-pdf/` рядом с `volumes.json` (диапазоны глав, страницы,
+размер, sha256). Том ограничен 96 МиБ (`--max-bytes`) — ниже лимита GitHub
+100 МБ, максимальный собранный том 67 МБ.

@@ -168,8 +168,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("proba/translated"),
                         help="каталог с Глава_N/ (по умолчанию proba/translated)")
-    parser.add_argument("--out", type=Path, default=Path("proba/volumes"),
-                        help="каталог для томов (по умолчанию proba/volumes)")
+    parser.add_argument("--out", type=Path, default=Path("translate-pdf"),
+                        help="каталог для томов (по умолчанию translate-pdf)")
     parser.add_argument("--per-volume", type=int, default=10,
                         help="максимум глав в томе (по умолчанию 10)")
     parser.add_argument("--max-bytes", type=int, default=96 * MB,
