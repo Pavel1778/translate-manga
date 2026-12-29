@@ -52,3 +52,22 @@ cargo run --example chapter69_pipeline --manifest-path src-tauri/Cargo.toml
 PDF+JSON складываются в `proba/translated/Глава_N/`; `manifest.json`
 пересобирается скриптом из фактических файлов. Полные PNG-страницы и длинные
 полосы в git не кладутся (см. `AGENTS.md`).
+
+## Тома (сводные PDF)
+
+`scripts/merge_chapters_pdf.py` склеивает постраничные PDF глав в тома по
+10 глав (31 том, 303 главы, 23 027 страниц). Слияние — клонирование страниц:
+каждая страница остаётся исходным JPEG (`/DCTDecode`), перекодирования нет.
+В каждом томе закладка на главу.
+
+```bash
+pip install pypdf
+python3 scripts/merge_chapters_pdf.py --dry-run   # раскладка томов
+python3 scripts/merge_chapters_pdf.py             # собрать в proba/volumes/
+python3 scripts/merge_chapters_pdf.py --verify    # страницы/размер/sha256 по volumes.json
+```
+
+Сами PDF (~1,7 ГБ) в git не кладутся: `proba/volumes/*.pdf` в `.gitignore`,
+в репозитории — `proba/volumes/volumes.json` (диапазоны глав, страницы, размер,
+sha256). Том ограничен 96 МиБ (`--max-bytes`) — ниже лимита GitHub 100 МБ,
+максимальный собранный том 67 МБ.

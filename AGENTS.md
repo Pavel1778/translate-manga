@@ -717,3 +717,18 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `needs_review` — 2 664.
 - Модели: qwen 18, gpt-oss-120b 73, gpt-oss-20b 18, offline 24,
   manual-agent 170. `fsck` чист; веток только `main` + `translate-all`, тегов 29.
+
+## Сводные тома PDF (2026-12-29, ветка `translate-all`)
+
+- `scripts/merge_chapters_pdf.py` (нужен `pypdf`) склеивает постраничные PDF глав
+  в тома по 10 глав: **31 том, 303 главы, 23 027 страниц, 1,67 ГБ**, самый
+  большой том 67 МБ, страницы томов = `pages_translated` из `manifest.json`.
+- Слияние — клонирование страниц (`PdfWriter.add_page`), картинки не
+  перекодируются: байты JPEG-страниц сверены с исходными главами; в каждом томе
+  закладка «Глава N», метаданные серии.
+- Раскладка жадная: `--per-volume` (10) и `--max-bytes` (96 МиБ, ниже лимита
+  GitHub 100 МБ). `--dry-run` показывает томы, `--verify` сверяет страницы,
+  размер и sha256 с `proba/volumes/volumes.json`.
+- В git лежит только `proba/volumes/volumes.json` (диапазоны, страницы, байты,
+  sha256); сами PDF (~1,7 ГБ) в `.gitignore` — как PNG и длинные полосы.
+  Пересобрать: `python3 scripts/merge_chapters_pdf.py`.
