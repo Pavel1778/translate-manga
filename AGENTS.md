@@ -732,3 +732,6 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   размер и sha256 с `translate-pdf/volumes.json`.
 - Тома и `translate-pdf/volumes.json` лежат в git. Пересобрать:
   `python3 scripts/merge_chapters_pdf.py`.
+- Push 1,67 ГБ шёл частями по 6 томов (≤364 МБ на push, ~9 МБ/с);
+  GitHub предупреждает о файлах >50 МБ (жёсткий лимит — 100 МБ).
+  `main` на эти коммиты не двигался: тома только в `translate-all`.
