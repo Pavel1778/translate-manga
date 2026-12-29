@@ -1,0 +1,15 @@
+{
+  "name": "translate-manga",
+  "owner": {
+    "name": "Pavel1778"
+  },
+  "description": "Manga/manhua translation pipeline: OCR, translation, QA, cleaning, typesetting",
+  "plugins": [
+    {
+      "name": "translate-manga",
+      "source": "./",
+      "description": "Manga translation pipeline skills, hooks and agents",
+      "version": "1.0.0"
+    }
+  ]
+}
