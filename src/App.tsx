@@ -152,10 +152,26 @@ import {
 } from "./lib/textPresets";
 import { buildProjectMeta } from "./lib/projectMeta";
 import {
+  remapContentAfterBandDelete,
+  remapContentAfterMerge,
+  remapContentAfterPageBandDelete,
+  remapContentAfterPageCrop,
+  remapContentAfterPageDelete,
+  remapContentAfterPageMove,
   remapContentAfterRegionCrop,
+  remapContentAfterResize,
+  remapContentAfterSplit,
+  remapContentAfterSplitLine,
+  remapContentAfterTransform,
   remapContentAfterVerticalCrop,
+  type RemappedContent,
   type VerticalCropSpec,
 } from "./lib/contentShift";
+import {
+  contentBoundsFromThumbnail,
+  splitLineBoundsFromThumbnail,
+  type ContentBounds,
+} from "./lib/contentBounds";
 import {
   pushHistoryState,
   redoHistoryState,
@@ -1986,57 +2002,6 @@ function EditorApp() {
     [finishTextEdit]
   );
 
-  const afterPageOp = useCallback(
-    (info: DocInfo, label: string) => {
-      const beforeOcr = ocrRegionsRef.current;
-      const beforeTranslations = translationsRef.current;
-      const hadRegions = beforeOcr.length > 0;
-      applyDocInfo(info);
-      pushHistory({
-        type: "raster-vector",
-        label,
-        before: itemsRef.current,
-        after: itemsRef.current,
-        beforeGroups: groupsRef.current,
-        afterGroups: groupsRef.current,
-        beforeOcr,
-        afterOcr: hadRegions ? [] : beforeOcr,
-        beforeTranslations,
-        afterTranslations: hadRegions ? [] : beforeTranslations,
-      });
-      setDirty(true);
-      if (hadRegions) {
-        setOcrRegions([]);
-        ocrRegionsRef.current = [];
-        setTranslations([]);
-        translationsRef.current = [];
-        setSelectedRegionId(null);
-      }
-      const checkBlocks = itemsRef.current.length > 0 ? " Проверьте положение текстовых блоков." : "";
-      notify(
-        hadRegions
-          ? `${label}: готово. OCR-регионы сброшены, так как изменилась геометрия страниц.${checkBlocks}`
-          : `${label}: готово.${checkBlocks}`
-      );
-    },
-    [applyDocInfo, notify, pushHistory]
-  );
-
-  const runPageOp = useCallback(
-    async (label: string, operation: () => Promise<DocInfo>) => {
-      setBusy(`${label}…`);
-      try {
-        const info = await operation();
-        afterPageOp(info, label);
-      } catch (error) {
-        notify(`${label}: ${String(error)}`);
-      } finally {
-        setBusy(null);
-      }
-    },
-    [afterPageOp, notify]
-  );
-
   /**
    * The rectangle the user wants to crop.
    *
@@ -2052,41 +2017,31 @@ function EditorApp() {
   }, [cropRect]);
 
   /**
-   * Crop the whole strip to the rectangle (any size, anywhere). Vector content
-   * and OCR regions shift by the crop origin; anything outside is dropped with
-   * its translation. This is the "crop wherever I want" path.
+   * Runs a raster page operation and remaps the vector layer with it. Text
+   * blocks, shapes and OCR regions must follow the pixels they were placed on;
+   * otherwise a crop leaves them at their old absolute coordinates and the
+   * layout drifts away from the page.
    */
-  const applyRegionCrop = useCallback(
-    async (rect: Selection, label: string) => {
+  const runRemappedPageOp = useCallback(
+    async (
+      label: string,
+      operation: () => Promise<DocInfo>,
+      remap: (
+        items: Item[],
+        regions: OcrRegion[],
+        translations: TranslationItem[],
+        info: DocInfo
+      ) => RemappedContent
+    ) => {
       if (!docRef.current) return;
-      const spec = {
-        x: Math.max(0, Math.round(rect.x)),
-        y: Math.max(0, Math.round(rect.y)),
-        w: Math.max(1, Math.round(rect.w)),
-        h: Math.max(1, Math.round(rect.h)),
-      };
       const beforeItems = itemsRef.current;
       const beforeGroups = groupsRef.current;
       const beforeRegions = ocrRegionsRef.current;
       const beforeTranslations = translationsRef.current;
       setBusy(`${label}…`);
       try {
-        const info = await api.cropRegion(spec.x, spec.y, spec.w, spec.h);
-        const remapped = remapContentAfterRegionCrop(
-          beforeItems,
-          beforeRegions,
-          beforeTranslations,
-          spec
-        );
-        const pagesInfo = info.pages_info ?? [];
-        const regions = remapped.regions.map((region) => {
-          const index = pagesInfo.findIndex(
-            (page) => region.y >= page.y && region.y < page.y + page.height
-          );
-          return index >= 0 && index !== region.pageIndex
-            ? { ...region, pageIndex: index }
-            : region;
-        });
+        const info = await operation();
+        const remapped = remap(beforeItems, beforeRegions, beforeTranslations, info);
         applyDocInfo(info);
         const nextGroups = pruneGroups(beforeGroups, remapped.items);
         pushHistory({
@@ -2097,7 +2052,7 @@ function EditorApp() {
           beforeGroups,
           afterGroups: nextGroups,
           beforeOcr: beforeRegions,
-          afterOcr: regions,
+          afterOcr: remapped.regions,
           beforeTranslations,
           afterTranslations: remapped.translations,
         });
@@ -2105,10 +2060,11 @@ function EditorApp() {
         setItems(remapped.items);
         groupsRef.current = nextGroups;
         setGroups(nextGroups);
-        ocrRegionsRef.current = regions;
-        setOcrRegions(regions);
+        ocrRegionsRef.current = remapped.regions;
+        setOcrRegions(remapped.regions);
         translationsRef.current = remapped.translations;
         setTranslations(remapped.translations);
+        setSelectedRegionId(null);
         setDirty(true);
         const removed =
           remapped.removedItemIds.length || remapped.removedRegionIds.length
@@ -2122,6 +2078,41 @@ function EditorApp() {
       }
     },
     [applyDocInfo, notify, pushHistory]
+  );
+
+  /**
+   * Crop the whole strip to the rectangle (any size, anywhere). Vector content
+   * and OCR regions shift by the crop origin; anything outside is dropped with
+   * its translation. This is the "crop wherever I want" path.
+   */
+  const applyRegionCrop = useCallback(
+    (rect: Selection, label: string) => {
+      if (!docRef.current) return;
+      const spec = {
+        x: Math.max(0, Math.round(rect.x)),
+        y: Math.max(0, Math.round(rect.y)),
+        w: Math.max(1, Math.round(rect.w)),
+        h: Math.max(1, Math.round(rect.h)),
+      };
+      void runRemappedPageOp(
+        label,
+        () => api.cropRegion(spec.x, spec.y, spec.w, spec.h),
+        (items, regions, translations, info) => {
+          const remapped = remapContentAfterRegionCrop(items, regions, translations, spec);
+          const pagesInfo = info.pages_info ?? [];
+          const nextRegions = remapped.regions.map((region) => {
+            const index = pagesInfo.findIndex(
+              (page) => region.y >= page.y && region.y < page.y + page.height
+            );
+            return index >= 0 && index !== region.pageIndex
+              ? { ...region, pageIndex: index }
+              : region;
+          });
+          return { ...remapped, regions: nextRegions };
+        }
+      );
+    },
+    [runRemappedPageOp]
   );
 
   /**
@@ -2141,19 +2132,30 @@ function EditorApp() {
       return;
     }
     if (plan.mode === "page") {
-      void runPageOp("Обрезка выделения", () =>
-        api.cropPage(
-          plan.target.pageIndex,
-          plan.target.x,
-          plan.target.y,
-          plan.target.w,
-          plan.target.h
-        )
+      const target = plan.target;
+      const page = pages[target.pageIndex];
+      if (!page) {
+        notify("Не удалось определить страницу для обрезки");
+        return;
+      }
+      void runRemappedPageOp(
+        "Обрезка выделения",
+        () => api.cropPage(target.pageIndex, target.x, target.y, target.w, target.h),
+        (items, regions, translations) =>
+          remapContentAfterPageCrop(items, regions, translations, {
+            pageIndex: target.pageIndex,
+            pageTop: page.y,
+            pageHeight: page.height,
+            x: target.x,
+            y: target.y,
+            w: target.w,
+            h: target.h,
+          })
       );
       return;
     }
     void applyRegionCrop(plan.rect, "Обрезка ленты по выделению");
-  }, [activeCropRect, applyRegionCrop, notify, pages, runPageOp]);
+  }, [activeCropRect, applyRegionCrop, notify, pages, runRemappedPageOp]);
 
   /** Explicit whole-strip crop, even when the rectangle fits inside one page. */
   const applyStripCrop = useCallback(() => {
@@ -2178,18 +2180,42 @@ function EditorApp() {
       return;
     }
     const page = pages[target.pageIndex];
-    if (page && coversWholePage(target, page)) {
+    if (!page) {
+      notify("Не удалось определить страницу для удаления области");
+      return;
+    }
+    // A full-height band removes every row of the page, so `delete_page_region`
+    // turns it into a page deletion regardless of its width.
+    if (coversWholePage(target, page) || target.h >= page.height) {
       if (pages.length < 2) {
         notify("Нельзя удалить единственную страницу");
         return;
       }
-      void runPageOp("Удаление страницы", () => api.deletePage(target.pageIndex));
+      void runRemappedPageOp(
+        "Удаление страницы",
+        () => api.deletePage(target.pageIndex),
+        (items, regions, translations) =>
+          remapContentAfterPageDelete(items, regions, translations, {
+            pageIndex: target.pageIndex,
+            pageTop: page.y,
+            pageHeight: page.height,
+          })
+      );
       return;
     }
-    void runPageOp("Удаление выделенной области", () =>
-      api.deletePageRegion(target.pageIndex, target.x, target.y, target.w, target.h)
+    void runRemappedPageOp(
+      "Удаление выделенной области",
+      () => api.deletePageRegion(target.pageIndex, target.x, target.y, target.w, target.h),
+      (items, regions, translations) =>
+        remapContentAfterPageBandDelete(items, regions, translations, {
+          pageIndex: target.pageIndex,
+          pageTop: page.y,
+          pageHeight: page.height,
+          y: target.y,
+          h: target.h,
+        })
     );
-  }, [activeCropRect, notify, pages, runPageOp]);
+  }, [activeCropRect, notify, pages, runRemappedPageOp]);
 
   /** OCR tool: recognise only the selected rectangle and fill the OCR panel. */
   const runOcrRegion = useCallback(
@@ -2295,65 +2321,192 @@ function EditorApp() {
 
   const splitActivePage = useCallback(
     (orientation: "horizontal" | "vertical", position: number, gap: number) => {
-      void runPageOp("Разрезание страницы", () =>
-        api.splitPage(activePageRef.current, orientation, Math.round(position), Math.round(gap))
+      const index = activePageRef.current;
+      const pages = pagesRef.current;
+      if (!pages[index] || !docRef.current) return;
+      const docWidth = docRef.current.width;
+      const positionValue = Math.round(position);
+      const gapValue = Math.round(gap);
+      void runRemappedPageOp(
+        "Разрезание страницы",
+        () => api.splitPage(index, orientation, positionValue, gapValue),
+        (items, regions, translations) =>
+          remapContentAfterSplit(items, regions, translations, {
+            pages,
+            pageIndex: index,
+            axis: orientation,
+            position: positionValue,
+            gap: gapValue,
+            docWidth,
+          })
       );
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const splitActivePageLine = useCallback(
     (x1: number, y1: number, x2: number, y2: number, gap: number) => {
-      void runPageOp("Разрезание по линии", () =>
-        api.splitPageLine(
-          activePageRef.current,
-          Math.round(x1),
-          Math.round(y1),
-          Math.round(x2),
-          Math.round(y2),
-          Math.round(gap)
-        )
-      );
+      const index = activePageRef.current;
+      const pages = pagesRef.current;
+      const page = pages[index];
+      if (!page || !docRef.current) return;
+      const docWidth = docRef.current.width;
+      const line = {
+        x1: Math.round(x1),
+        y1: Math.round(y1),
+        x2: Math.round(x2),
+        y2: Math.round(y2),
+      };
+      const gapValue = Math.round(gap);
+      void (async () => {
+        let firstBounds: ContentBounds | null = null;
+        let secondBounds: ContentBounds | null = null;
+        try {
+          const thumb = await api.pageThumbnail(index, 512);
+          [firstBounds, secondBounds] = splitLineBoundsFromThumbnail(
+            thumb,
+            line,
+            Math.min(page.width, docWidth),
+            page.height
+          );
+        } catch {
+          // No thumbnail: fall back to untrimmed halves, matching trim_white's
+          // `unwrap_or(page)` when a side has no ink.
+        }
+        await runRemappedPageOp(
+          "Разрезание по линии",
+          () => api.splitPageLine(index, line.x1, line.y1, line.x2, line.y2, gapValue),
+          (items, regions, translations) =>
+            remapContentAfterSplitLine(items, regions, translations, {
+              pages,
+              pageIndex: index,
+              ...line,
+              gap: gapValue,
+              docWidth,
+              firstBounds,
+              secondBounds,
+            })
+        );
+      })();
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const mergePagesAt = useCallback(
     (indices: number[], gap: number, orientation: "horizontal" | "vertical") => {
-      void runPageOp("Объединение страниц", () =>
-        api.mergePages(indices, Math.round(gap), orientation)
+      const pages = pagesRef.current;
+      if (!docRef.current || pages.length < 2) return;
+      const docWidth = docRef.current.width;
+      const gapValue = Math.round(gap);
+      void runRemappedPageOp(
+        "Объединение страниц",
+        () => api.mergePages(indices, gapValue, orientation),
+        (items, regions, translations) =>
+          remapContentAfterMerge(items, regions, translations, {
+            pages,
+            indices,
+            gap: gapValue,
+            axis: orientation,
+            docWidth,
+          })
       );
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const transformActivePage = useCallback(
     (op: "rotate90" | "rotate180" | "rotate270" | "flip-h" | "flip-v" | "trim") => {
-      void runPageOp("Преобразование страницы", () => api.transformPage(activePageRef.current, op));
+      const index = activePageRef.current;
+      const pages = pagesRef.current;
+      const page = pages[index];
+      if (!page || !docRef.current) return;
+      const docWidth = docRef.current.width;
+      void (async () => {
+        let trimBounds: ContentBounds | null = null;
+        if (op === "trim") {
+          try {
+            const thumb = await api.pageThumbnail(index, 512);
+            trimBounds = contentBoundsFromThumbnail(
+              thumb,
+              Math.min(page.width, docWidth),
+              page.height
+            );
+          } catch {
+            // No thumbnail: keep the page untrimmed, exactly like a blank side.
+          }
+        }
+        await runRemappedPageOp(
+          "Преобразование страницы",
+          () => api.transformPage(index, op),
+          (items, regions, translations) =>
+            remapContentAfterTransform(items, regions, translations, {
+              pages,
+              pageIndex: index,
+              op,
+              docWidth,
+              trimBounds,
+            })
+        );
+      })();
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const resizeDocumentTo = useCallback(
     (width: number, height: number) => {
-      void runPageOp("Изменение размера изображения", () => api.resizeDocument(width, height));
+      const doc = docRef.current;
+      if (!doc) return;
+      const oldWidth = doc.width;
+      const oldHeight = doc.height;
+      void runRemappedPageOp(
+        "Изменение размера изображения",
+        () => api.resizeDocument(width, height),
+        (items, regions, translations) =>
+          remapContentAfterResize(items, regions, translations, {
+            oldWidth,
+            oldHeight,
+            newWidth: width,
+            newHeight: height,
+          })
+      );
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const deletePageAt = useCallback(
     (index: number) => {
-      void runPageOp("Удаление страницы", () => api.deletePage(index));
+      const page = pagesRef.current[index];
+      if (!page) return;
+      void runRemappedPageOp(
+        "Удаление страницы",
+        () => api.deletePage(index),
+        (items, regions, translations) =>
+          remapContentAfterPageDelete(items, regions, translations, {
+            pageIndex: index,
+            pageTop: page.y,
+            pageHeight: page.height,
+          })
+      );
     },
-    [runPageOp]
+    [runRemappedPageOp]
   );
 
   const movePageTo = useCallback(
     (from: number, to: number) => {
+      const pages = pagesRef.current;
       if (to < 0 || to >= pages.length) return;
-      void runPageOp("Перемещение страницы", () => api.movePage(from, to));
+      void runRemappedPageOp(
+        "Перемещение страницы",
+        () => api.movePage(from, to),
+        (items, regions, translations) =>
+          remapContentAfterPageMove(items, regions, translations, {
+            pages,
+            from,
+            to,
+          })
+      );
     },
-    [pages.length, runPageOp]
+    [runRemappedPageOp]
   );
 
   const guardDirty = useCallback(
@@ -3186,12 +3339,16 @@ function EditorApp() {
       notify("Сначала выделите полосу рамкой (R)");
       return;
     }
+    const pages = pagesRef.current;
     const y0 = Math.round(current.y);
     const y1 = Math.round(current.y + current.h);
-    void applyVerticalCrop("Удаление полосы", { top: 0, bottom: 0, band: { y0, y1 } }, () =>
-      api.removeBand(y0, y1)
+    void runRemappedPageOp(
+      "Удаление полосы",
+      () => api.removeBand(y0, y1),
+      (items, regions, translations) =>
+        remapContentAfterBandDelete(items, regions, translations, { pages, y0, y1 })
     );
-  }, [applyVerticalCrop, notify]);
+  }, [notify, runRemappedPageOp]);
 
   const fillSelection = useCallback(async () => {
     const current = selectionRef.current;

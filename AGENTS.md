@@ -260,9 +260,16 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Advanced AI image editing отсутствует — не изобретать фиктивный endpoint.
 - OCR не идеален: сложные пузыри, текстурный фон, мелкий шрифт.
 - Crop теперь постраничный: рамка ограничивается страницей под выделением.
-  Разрезание/объединение/поворот/масштаб/удаление/перемещение страниц сбрасывают
-  OCR-регионы и переводы (отменяется вместе с растром), но **не пересчитывают
-  координаты текстовых блоков** — после такой операции проверьте их положение.
+  **Все** страничные операции пересчитывают векторный слой: обрезка страницы,
+  удаление области/страницы, split (в т.ч. по линии), merge, move,
+  rotate/flip/trim, resize_document, remove_band
+  (`lib/contentShift.ts`: `remapContentAfterPageCrop`, `...PageBandDelete`,
+  `...PageDelete`, `...PageMove`, `...Split`, `...SplitLine`, `...Merge`,
+  `...Transform`, `...Resize`, `...BandDelete`). Блоки, фигуры, OCR-регионы и
+  переводы остаются на своих пикселях; история — одна запись `raster-vector`.
+  Ограничения: `trim`/`split_page_line` берут границы из thumbnail (≤512 px),
+  flip не зеркалит текст, resize при смене пропорций масштабирует кегль по
+  меньшей оси.
 - PSD-импорт не поддерживается, только экспорт. PSD-текст растровый, не
   редактируется в Photoshop.
 - Rich-text по отдельным словам не реализован: форматирование применяется к блоку,
@@ -717,3 +724,49 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `needs_review` — 2 664.
 - Модели: qwen 18, gpt-oss-120b 73, gpt-oss-20b 18, offline 24,
   manual-agent 170. `fsck` чист; веток только `main` + `translate-all`, тегов 29.
+
+## Crop page keeps vector content (2026-12-30)
+
+- Дефект: при постраничной обрезке (`applySelectionCrop` → `crop_page`) блоки
+  текста/фигуры и OCR-регионы оставались в старых абсолютных координатах, а
+  `afterPageOp` вообще сбрасывал OCR и переводы. Визуально «всё съезжало».
+- `lib/contentShift.ts`: `remapContentAfterPageCrop` (сдвиг контента страницы на
+  origin кропа, клип по краям, сдвиг последующих страниц на удалённую высоту),
+  `remapContentAfterPageBandDelete` (`delete_page_region`), `remapContentAfterPageDelete`
+  (`delete_page`, с переиндексацией `pageIndex` у OCR). Общий помощник
+  `remapContentWith` сохраняет идентичность неизменённых объектов.
+- `App.tsx`: `runRemappedPageOp` объединяет растровую операцию с remap и
+  историей `raster-vector`; через него теперь идут обрезка выделения (page-local),
+  обрезка ленты, удаление области, удаление страницы из меню/панели и из
+  «Удалить выделенное» для всей страницы.
+- Проверка: `contentShift.test.ts` +6 тестов, frontend **472 / 63 файла**,
+  `tsc --noEmit`, `vite build` — PASS. Rust не менялся.
+- Остаётся: split/merge/rotate/flip/resize/move по-прежнему сбрасывают OCR и не
+  двигают блоки; при необходимости делать отдельные remap-функции.
+
+## All page operations keep vector content (2026-12-30, v1.6.2)
+
+- Добавлены remap-функции для оставшихся операций:
+  `remapContentAfterPageMove` (перестановка порядка),
+  `remapContentAfterSplit` (гориз. сдвиг / верт. масштаб половин),
+  `remapContentAfterSplitLine` (границы каждой стороны),
+  `remapContentAfterMerge` (верт. стек / гориз. укладка с масштабом),
+  `remapContentAfterTransform` (rotate90/180/270, flip-h/v, trim),
+  `remapContentAfterResize` (масштаб всей ленты),
+  `remapContentAfterBandDelete` (`remove_band`, переиндексация после разрыва
+  страниц). `remapContentWith` теперь принимает либо готовый `Item` (для
+  масштабирования кегля/поворота), либо прямоугольник.
+- `src/lib/contentBounds.ts`: `contentBoundsFromThumbnail` и
+  `splitLineBoundsFromThumbnail` повторяют `pages::content_bounds` на thumbnail
+  (trim — threshold 12, split line — 8, margin 2). `App.tsx` запрашивает
+  `api.pageThumbnail(index, 512)` перед `trim`/`split_page_line`.
+- `runPageOp`/`afterPageOp` удалены: все операции идут через
+  `runRemappedPageOp`. `removeBand` тоже переведён на него; в
+  `remapContentAfterVerticalCrop` переводы теперь фильтруются и по `itemId`.
+- Текст и фигуры при rotate поворачиваются вместе со страницей
+  (`rotation += 90/180/270`, Konva/экспорт вращают вокруг центра). OCR-боксы
+  при rotate90/270 меняют ширину и высоту местами.
+- Проверка: frontend **488 тестов / 64 файла** (`contentShift` 30,
+  `contentBounds` 4), `tsc --noEmit`, `vite build` — PASS. Rust не менялся.
+- Ограничения: trim/split_line — thumbnail ≤512 px (±1–2 px); flip не зеркалит
+  текст; resize при смене пропорций берёт кегль по меньшей оси.
