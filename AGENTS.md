@@ -806,9 +806,10 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - История `main` уменьшена до **~78 МБ**; все 428 коммитов и 30 тегов `main`
   переписаны, `main` и теги force-pushed.
 - Ветка **`translate-all` восстановлена** (по требованию владельца) на GitHub
-  через API ref на прежний tip `40dfc275` («Translate chapter 92…»). Она
-  содержит старую историю корпуса; локальный `.git` с этой веткой — **~4,8 ГБ**.
-  Полный клон со всеми ветками — ~4,8 ГБ; code-only клон:
+  через API ref на прежний tip `40dfc275`; корпусной процесс продолжил её
+  обновлять (на момент проверки tip `ad2cc606`, «Translate chapter 96…»).
+  Она содержит старую историю корпуса; локальный `.git` с этой веткой —
+  **~4,8 ГБ**. Полный клон со всеми ветками — ~4,8 ГБ; code-only клон:
   `git clone --single-branch --branch main`.
 - Backup до переписывания:
   `/workspace/backups/translate-manga-pre-rewrite-20261230.bundle` (4,7 ГБ,
