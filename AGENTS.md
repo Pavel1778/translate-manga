@@ -13,15 +13,15 @@ Manga Translation Studio («Зато Перевели Studio») — Tauri v2 + R
 - 1.2.1 — исправления аудита и слияние двух линий работы (ChapterPanel, PSD,
   история, вертикальный текст, слои, Split View + постраничная обрезка и
   ускорение страничных операций). Теги `v1.2.0` и старше не переписываются.
-- В репозитории осталась одна ветка `main`; остальные влиты и удалены
-  (30-дневное окно восстановления на GitHub). Локальные страховочные refs:
-  `refs/backup/main-1.2.0`, `refs/backup/crop-perf-1.2.1`,
-  `refs/backup/fix-pro-editor-1.2.1`, `refs/backup/arena-design`.
-- GitHub отклоняет файлы больше 100 МБ. AppImage 1.2.1 весит 105,7 МБ, поэтому
-  в git его нет: собранный deb лежит в `releases/1.2.1`, AppImage собирается
-  локально (`npx tauri build --bundles appimage`). Не коммитить AppImage
-  крупнее 100 МБ — push будет отклонён.
-- Запрещено: force push, `git reset --hard`, переписывание опубликованной истории.
+- В репозитории осталась одна ветка `main`; `translate-all` удалена
+  2026-12-30 вместе с историческим корпусом (см. раздел про переписывание
+  истории). Локальные страховочные refs: `refs/backup/main-1.2.0`,
+  `refs/backup/crop-perf-1.2.1`, `refs/backup/fix-pro-editor-1.2.1`,
+  `refs/backup/arena-design`.
+- GitHub отклоняет файлы больше 100 МБ. AppImage не коммитить: он собирается
+  локально (`npx tauri build --bundles appimage`) и заливается release asset.
+- Force push и переписывание опубликованной истории — только по явному запросу
+  владельца и после создания backup-бандла. `git reset --hard` не использовать.
 - Локальные коммиты разрешены. Перед push проверяйте diff, тесты и secret scan.
 
 ## Команды
@@ -794,3 +794,22 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   other pages survive.
 - Проверка: frontend **490 тестов / 64 файла**, `tsc --noEmit`, `vite build` —
   PASS. Rust не менялся.
+
+## History rewrite + size reduction (2026-12-30, v1.6.3)
+
+- По явному запросу владельца история переписана `git filter-repo` с
+  `--invert-paths`: удалены исторические каталоги корпуса и мусор
+  (`source`, `translate`, `translated`, `translate-pdf`, `translate-all`,
+  `proba`, `exp-ppocr`, `releases`, `artifacts`, `originals`, `workspace`,
+  `node_modules`, `skill-translate`, zip-архивы). В текущем дереве этих путей
+  нет; код и docs сохранены.
+- `.git` уменьшен с **4,7 ГБ до ~78 МБ**; свежий `git clone` с GitHub — 78 МБ.
+  Все 428 коммитов и 30 тегов переписаны, `main` и теги force-pushed.
+- Ветка `translate-all` удалена на GitHub. Backup до переписывания:
+  `/workspace/backups/translate-manga-pre-rewrite-20261230.bundle` (4,7 ГБ,
+  вне репозитория; `git bundle verify` — complete history).
+- GitHub API `repos/.../size` всё ещё показывает ~4,9 ГБ: старые объекты
+  удерживаются `refs/pull/*` старых merged PR (удалить PR/ref через API нельзя).
+  Новые клоны получают 78 МБ; для очистки серверного хранилища нужен GitHub
+  GC/Support. Не считать API size показателем размера клона.
+- Релиз **v1.6.3**: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.3
