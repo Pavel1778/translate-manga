@@ -52,3 +52,14 @@ cargo run --example chapter69_pipeline --manifest-path src-tauri/Cargo.toml
 PDF+JSON складываются в `proba/translated/Глава_N/`; `manifest.json`
 пересобирается скриптом из фактических файлов. Полные PNG-страницы и длинные
 полосы в git не кладутся (см. `AGENTS.md`).
+
+## Быстрый старт
+
+```bash
+npm install
+npm run dev    # или npm start
+```
+
+## Структура
+
+`.agents/`, `.github/`, `.openhands/`, `.plugin/`, `assets/`, `docs/`, `exp-ppocr/`, `hooks/`
