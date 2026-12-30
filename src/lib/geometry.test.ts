@@ -72,6 +72,40 @@ describe("geometry", () => {
     });
   });
 
+  it("expands from west and north handles instead of collapsing", () => {
+    const rect = { x: 50, y: 50, w: 100, h: 100 };
+    expect(resizeRect(rect, "w", { x: 20, y: 0 }, 8)).toEqual({
+      x: 20,
+      y: 50,
+      w: 130,
+      h: 100,
+    });
+    expect(resizeRect(rect, "n", { x: 0, y: 10 }, 8)).toEqual({
+      x: 50,
+      y: 10,
+      w: 100,
+      h: 140,
+    });
+    expect(resizeRect(rect, "nw", { x: 20, y: 10 }, 8)).toEqual({
+      x: 20,
+      y: 10,
+      w: 130,
+      h: 140,
+    });
+    expect(resizeRect(rect, "w", { x: 149, y: 0 }, 8)).toEqual({
+      x: 142,
+      y: 50,
+      w: 8,
+      h: 100,
+    });
+    expect(resizeRect(rect, "n", { x: 0, y: 149 }, 8)).toEqual({
+      x: 50,
+      y: 142,
+      w: 100,
+      h: 8,
+    });
+  });
+
   it("keeps the requested aspect ratio while resizing", () => {
     const rect = { x: 0, y: 0, w: 100, h: 100 };
     const resized = resizeRect(rect, "e", { x: 200, y: 0 }, 8, 2);

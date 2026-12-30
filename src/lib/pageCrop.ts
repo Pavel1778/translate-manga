@@ -19,7 +19,7 @@ export function pagesLostByCrop(
 
 export type CropPlan =
   | { mode: "page"; target: CropTarget }
-  | { mode: "strip"; rect: { x: number; y: number; w: number; h: number } };
+  | { mode: "pages"; targets: CropTarget[] };
 
 export interface CropTarget {
   pageIndex: number;
@@ -98,45 +98,46 @@ export function cropTargetForRect(
   return { pageIndex, x, y, w, h };
 }
 
+/** Page-local intersection of a document rectangle with one page. */
+function pageCropTarget(page: PageInfo, pageIndex: number, rect: Selection): CropTarget | null {
+  const left = Math.max(rect.x, 0);
+  const top = Math.max(rect.y, page.y);
+  const right = Math.min(rect.x + rect.w, page.width);
+  const bottom = Math.min(rect.y + rect.h, page.y + page.height);
+  if (right - left < 1 || bottom - top < 1) return null;
+  const x = Math.min(Math.round(left), Math.max(0, page.width - 1));
+  const y = Math.min(Math.round(top - page.y), Math.max(0, page.height - 1));
+  const w = Math.max(1, Math.min(Math.round(right - left), page.width - x));
+  const h = Math.max(1, Math.min(Math.round(bottom - top), page.height - y));
+  return { pageIndex, x, y, w, h };
+}
+
 /**
  * Decides how to apply a document-space crop.
  *
- * A rectangle that stays inside one page is applied page-locally so the rest of
- * the chapter survives. A rectangle that crosses a page seam (or runs past the
- * page into the strip margin) is applied to the whole strip: the user asked to
- * crop that area, so everything outside it goes. This is what removes the old
- * "only one page" limit.
+ * Every intersected page is cropped to its own intersection with the rectangle;
+ * the rest of the chapter survives. Pages fully inside the rectangle need no
+ * operation. A rectangle that spans several pages therefore trims the partial
+ * pages on its edges instead of collapsing the whole strip (that destructive
+ * mode is the explicit "Обрезать ленту" button).
  */
 export function cropPlanForRect(
   pages: PageInfo[],
-  activePage: number,
+  _activePage: number,
   rect: Selection
 ): CropPlan | null {
   if (!pages.length) return null;
   if (!(rect.w >= 1) || !(rect.h >= 1)) return null;
-  const hits = pagesIntersecting(pages, rect);
-  if (!hits.length) return null;
 
-  if (hits.length === 1) {
-    const page = hits[0];
-    const insideOnePage =
-      rect.x >= 0 &&
-      rect.y >= page.y &&
-      rect.x + rect.w <= page.width + 0.5 &&
-      rect.y + rect.h <= page.y + page.height + 0.5;
-    if (insideOnePage) {
-      const target = cropTargetForRect(pages, activePage, rect);
-      if (target) return { mode: "page", target };
-    }
-  }
-
-  const docWidth = Math.max(...pages.map((page) => page.width));
-  const docHeight = Math.max(...pages.map((page) => page.y + page.height));
-  const x = Math.max(0, Math.min(Math.round(rect.x), docWidth - 1));
-  const y = Math.max(0, Math.min(Math.round(rect.y), docHeight - 1));
-  const w = Math.max(1, Math.min(Math.round(rect.w), docWidth - x));
-  const h = Math.max(1, Math.min(Math.round(rect.h), docHeight - y));
-  return { mode: "strip", rect: { x, y, w, h } };
+  const targets: CropTarget[] = [];
+  pages.forEach((page, index) => {
+    const target = pageCropTarget(page, index, rect);
+    if (!target || coversWholePage(target, page)) return;
+    targets.push(target);
+  });
+  if (!targets.length) return null;
+  if (targets.length === 1) return { mode: "page", target: targets[0] };
+  return { mode: "pages", targets };
 }
 
 /**

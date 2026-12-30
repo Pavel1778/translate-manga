@@ -75,16 +75,14 @@ export function resizeRect(
   const right = x + w;
   const bottom = y + h;
   if (handle.includes("w")) {
-    const nextRight = Math.max(right - minSize, point.x);
-    x = Math.min(nextRight, right - minSize);
+    x = Math.max(0, Math.min(point.x, right - minSize));
     w = right - x;
   }
   if (handle.includes("e")) {
     w = Math.max(minSize, point.x - x);
   }
   if (handle.includes("n")) {
-    const nextBottom = Math.max(bottom - minSize, point.y);
-    y = Math.min(nextBottom, bottom - minSize);
+    y = Math.max(0, Math.min(point.y, bottom - minSize));
     h = bottom - y;
   }
   if (handle.includes("s")) {

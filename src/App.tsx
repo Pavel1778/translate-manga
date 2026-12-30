@@ -182,6 +182,7 @@ import {
   cropPlanForRect,
   cropTargetForRect,
   shouldResetSelectionOnPageChange,
+  type CropTarget,
 } from "./lib/pageCrop";
 import { pageIndexAtViewportCenter } from "./lib/pageViewport";
 import { tilesToInvalidate } from "./lib/tileInvalidation";
@@ -1373,9 +1374,13 @@ function EditorApp() {
     try {
       if (entry.type === "vector" || entry.type === "raster-vector") {
         if (entry.type === "raster-vector") {
-          const info = await api.undoRaster();
-          if (!info) throw new Error("Не удалось отменить растровое изменение");
-          applyDocInfo(info);
+          let info: DocInfo | null = null;
+          const steps = Math.max(1, entry.rasterSteps ?? 1);
+          for (let step = 0; step < steps; step += 1) {
+            info = await api.undoRaster();
+            if (!info) throw new Error("Не удалось отменить растровое изменение");
+          }
+          applyDocInfo(info!);
         }
         itemsRef.current = entry.before;
         setItems(entry.before);
@@ -1435,9 +1440,13 @@ function EditorApp() {
     try {
       if (entry.type === "vector" || entry.type === "raster-vector") {
         if (entry.type === "raster-vector") {
-          const info = await api.redoRaster();
-          if (!info) throw new Error("Не удалось повторить растровое изменение");
-          applyDocInfo(info);
+          let info: DocInfo | null = null;
+          const steps = Math.max(1, entry.rasterSteps ?? 1);
+          for (let step = 0; step < steps; step += 1) {
+            info = await api.redoRaster();
+            if (!info) throw new Error("Не удалось повторить растровое изменение");
+          }
+          applyDocInfo(info!);
         }
         itemsRef.current = entry.after;
         setItems(entry.after);
@@ -1989,11 +1998,13 @@ function EditorApp() {
       setMode("idle");
       setSplitPreview(null);
       if (next === "crop") {
-        setCropRect(selectionRef.current ?? null);
+        // Keep a rectangle already drawn with the crop tool; only fall back to
+        // the Rect-tool selection when there is none.
+        setCropRect((current) => current ?? selectionRef.current ?? null);
       } else if (next === "ocr") {
         // Selecting OCR opens its panel and keeps the rectangle the user
         // already drew; the tool is useless without the panel visible.
-        setCropRect(selectionRef.current ?? null);
+        setCropRect((current) => current ?? selectionRef.current ?? null);
         setRightTab("ocr");
       } else {
         setCropRect(null);
@@ -2116,9 +2127,105 @@ function EditorApp() {
   );
 
   /**
-   * "Keep the selection". Stays page-local while the rectangle is inside one
-   * page (the rest of the chapter survives); once it crosses a page seam it
-   * crops the whole strip instead of silently limiting the user to one page.
+   * Crops several pages in one gesture. Targets are applied bottom-up: cropping
+   * a later page does not move earlier pages, so each target keeps the
+   * page-local rectangle computed from the original layout. The backend gets
+   * one raster step per page; `rasterSteps` lets a single Ctrl+Z revert them all.
+   */
+  const applyMultiPageCrop = useCallback(
+    async (targets: CropTarget[], label: string) => {
+      if (!docRef.current || !targets.length) return;
+      if (targets.length > 60) {
+        notify("За один раз можно обрезать не более 60 страниц");
+        return;
+      }
+      const beforeItems = itemsRef.current;
+      const beforeGroups = groupsRef.current;
+      const beforeRegions = ocrRegionsRef.current;
+      const beforeTranslations = translationsRef.current;
+      let items = beforeItems;
+      let regions = beforeRegions;
+      let translations = beforeTranslations;
+      let pages = pagesRef.current;
+      let info = docRef.current;
+      let steps = 0;
+      setBusy(`${label}…`);
+      try {
+        const ordered = [...targets].sort((a, b) => b.pageIndex - a.pageIndex);
+        for (const target of ordered) {
+          const page = pages[target.pageIndex];
+          if (!page) continue;
+          const nextInfo = await api.cropPage(
+            target.pageIndex,
+            target.x,
+            target.y,
+            target.w,
+            target.h
+          );
+          steps += 1;
+          const remapped = remapContentAfterPageCrop(items, regions, translations, {
+            pageIndex: target.pageIndex,
+            pageTop: page.y,
+            pageHeight: page.height,
+            x: target.x,
+            y: target.y,
+            w: target.w,
+            h: target.h,
+          });
+          items = remapped.items;
+          regions = remapped.regions;
+          translations = remapped.translations;
+          pages = nextInfo.pages_info ?? pages;
+          info = nextInfo;
+        }
+        if (!steps) return;
+        const nextGroups = pruneGroups(beforeGroups, items);
+        applyDocInfo(info);
+        pushHistory({
+          type: "raster-vector",
+          label,
+          rasterSteps: steps,
+          before: beforeItems,
+          after: items,
+          beforeGroups,
+          afterGroups: nextGroups,
+          beforeOcr: beforeRegions,
+          afterOcr: regions,
+          beforeTranslations,
+          afterTranslations: translations,
+        });
+        itemsRef.current = items;
+        setItems(items);
+        groupsRef.current = nextGroups;
+        setGroups(nextGroups);
+        ocrRegionsRef.current = regions;
+        setOcrRegions(regions);
+        translationsRef.current = translations;
+        setTranslations(translations);
+        setSelectedRegionId(null);
+        setDirty(true);
+        notify(`${label}: готово. Страниц: ${steps}. ${info.width}×${info.height} px.`);
+      } catch (error) {
+        if (steps > 0) {
+          let restored: DocInfo | null = null;
+          for (let step = 0; step < steps; step += 1) {
+            restored = await api.undoRaster().catch(() => null);
+            if (!restored) break;
+          }
+          if (restored) applyDocInfo(restored);
+        }
+        notify(`${label}: ${String(error)}`);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [applyDocInfo, notify, pushHistory]
+  );
+
+  /**
+   * "Keep the selection": every intersected page is cropped to its own part of
+   * the rectangle. The rest of the chapter survives; the explicit "Обрезать
+   * ленту" button is the destructive whole-strip mode.
    */
   const applySelectionCrop = useCallback(() => {
     const rect = activeCropRect();
@@ -2128,7 +2235,7 @@ function EditorApp() {
     }
     const plan = cropPlanForRect(pages, activePageRef.current, rect);
     if (!plan) {
-      notify("Не удалось определить область для обрезки");
+      notify("Рамка не пересекает страницы или совпадает с целыми страницами");
       return;
     }
     if (plan.mode === "page") {
@@ -2154,8 +2261,8 @@ function EditorApp() {
       );
       return;
     }
-    void applyRegionCrop(plan.rect, "Обрезка ленты по выделению");
-  }, [activeCropRect, applyRegionCrop, notify, pages, runRemappedPageOp]);
+    void applyMultiPageCrop(plan.targets, "Обрезка страниц по выделению");
+  }, [activeCropRect, applyMultiPageCrop, notify, pages, runRemappedPageOp]);
 
   /** Explicit whole-strip crop, even when the rectangle fits inside one page. */
   const applyStripCrop = useCallback(() => {
@@ -5370,7 +5477,7 @@ function EditorApp() {
     switch (target) {
       case "crop":
         return [
-          menuEntry("Оставить выделенное", applySelectionCrop, {
+          menuEntry("Обрезать страницы по выделению", applySelectionCrop, {
             disabled: !hasDoc,
           }),
           menuEntry("Обрезать ленту по выделению (удалить остальное)", applyStripCrop, {
@@ -5639,7 +5746,7 @@ function EditorApp() {
           shortcut: "C",
           disabled: !hasDoc,
         }),
-        menuEntry("Оставить выделенное", applySelectionCrop, { disabled: !hasDoc }),
+        menuEntry("Обрезать страницы по выделению", applySelectionCrop, { disabled: !hasDoc }),
         menuEntry("Обрезать ленту по выделению", applyStripCrop, { disabled: !hasDoc }),
         menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection, { disabled: !hasDoc }),
         separator,
@@ -6630,7 +6737,7 @@ function EditorApp() {
                 ]
               : []),
             menuEntry("Создать текст здесь", () => createTextAt(contextMenu.x, contextMenu.y)),
-            menuEntry("Оставить выделенное", applySelectionCrop),
+            menuEntry("Обрезать страницы по выделению", applySelectionCrop),
             menuEntry("Обрезать ленту по выделению", applyStripCrop),
             menuEntry("Удалить выделенное (вырезать область)", applyDeleteSelection),
             menuEntry("Вписать по ширине", () => canvasRef.current?.fitWidth()),

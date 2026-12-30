@@ -770,3 +770,27 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `contentBounds` 4), `tsc --noEmit`, `vite build` — PASS. Rust не менялся.
 - Ограничения: trim/split_line — thumbnail ≤512 px (±1–2 px); flip не зеркалит
   текст; resize при смене пропорций берёт кегль по меньшей оси.
+
+## Crop fixes: multi-page selection and handle resize (2026-12-30)
+
+- `lib/geometry.ts::resizeRect` for `w`/`n` handles used `Math.max` and collapsed
+  the rectangle to `minSize` whenever the pointer moved away from the opposite
+  edge. Now it uses `Math.min(point, right - minSize)` (clamped to 0), so west
+  and north handles actually resize. Covered by `geometry.test.ts`.
+- `lib/pageCrop.ts::cropPlanForRect` no longer falls back to whole-strip crop
+  when the rectangle crosses a page seam or runs past the page width. It builds
+  one page-local target per intersected page, skips pages fully inside the
+  rectangle, and returns `mode: "pages"` for several targets. The destructive
+  strip crop stays only on the explicit «Обрезать ленту» button.
+- `App.tsx::applyMultiPageCrop` applies targets bottom-up (cropping a later page
+  does not move earlier pages, so each target keeps its original page-local
+  rectangle), remaps vector/OCR/translations after every step and writes one
+  `raster-vector` history entry with `rasterSteps`. Undo/redo loop
+  `api.undoRaster`/`redoRaster` that many times. Limit: 60 pages per gesture
+  (Rust history keeps 60 entries).
+- `changeTool("crop"/"ocr")` keeps an existing `cropRect` instead of
+  overwriting it with the Rect-tool selection.
+- Labels: «Обрезать страницы по выделению» (menu/panel), tooltip explains that
+  other pages survive.
+- Проверка: frontend **490 тестов / 64 файла**, `tsc --noEmit`, `vite build` —
+  PASS. Rust не менялся.

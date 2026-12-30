@@ -207,9 +207,9 @@ export default function PageOpsPanel({
             className="btn btn-primary h-7 flex-1 text-[10px]"
             disabled={!cropRect || busy}
             onClick={onApplySelectionCrop}
-            title="Оставить выделенное: внутри страницы — обрезать страницу, через страницы — обрезать ленту"
+            title="Обрезать каждую затронутую страницу по рамке; остальные страницы сохраняются"
           >
-            Оставить выделенное
+            Обрезать страницы
           </button>
           <button
             className="btn h-7 px-2 text-[10px]"

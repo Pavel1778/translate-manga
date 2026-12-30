@@ -223,20 +223,35 @@ describe("cropPlanForRect", () => {
     }
   });
 
-  it("crops the whole strip when the rectangle crosses a page seam", () => {
+  it("crops every page touched by a rectangle that crosses a seam", () => {
     expect(cropPlanForRect(planPages, 0, { x: 0, y: 700, w: 800, h: 300 })).toEqual({
-      mode: "strip",
-      rect: { x: 0, y: 700, w: 800, h: 300 },
+      mode: "pages",
+      targets: [
+        { pageIndex: 0, x: 0, y: 700, w: 800, h: 100 },
+        { pageIndex: 1, x: 0, y: 0, w: 800, h: 200 },
+      ],
     });
   });
 
-  it("crops the whole strip when the rectangle runs past the page width", () => {
+  it("clamps a rectangle that runs past the page width", () => {
     const plan = cropPlanForRect(planPages, 0, { x: 0, y: 10, w: 900, h: 100 });
-    expect(plan).toEqual({ mode: "strip", rect: { x: 0, y: 10, w: 800, h: 100 } });
+    expect(plan).toEqual({
+      mode: "page",
+      target: { pageIndex: 0, x: 0, y: 10, w: 800, h: 100 },
+    });
   });
 
-  it("returns null when the rectangle misses the strip", () => {
+  it("skips pages that are already fully inside the rectangle", () => {
+    const plan = cropPlanForRect(planPages, 0, { x: 0, y: 0, w: 800, h: 900 });
+    expect(plan).toEqual({
+      mode: "page",
+      target: { pageIndex: 1, x: 0, y: 0, w: 800, h: 100 },
+    });
+  });
+
+  it("returns null when the rectangle misses the strip or covers whole pages", () => {
     expect(cropPlanForRect(planPages, 0, { x: 0, y: 5000, w: 100, h: 100 })).toBeNull();
+    expect(cropPlanForRect(planPages, 0, { x: 0, y: 0, w: 800, h: 800 })).toBeNull();
   });
 
   it("returns null for a degenerate rectangle", () => {

@@ -288,6 +288,8 @@ export type HistoryEntry =
       afterOcr?: OcrRegion[];
       beforeTranslations?: TranslationItem[];
       afterTranslations?: TranslationItem[];
+      /** One backend raster step per value; multi-page crop uses several. */
+      rasterSteps?: number;
     };
 
 export interface HistoryState {
