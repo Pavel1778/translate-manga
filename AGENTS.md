@@ -795,21 +795,30 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - Проверка: frontend **490 тестов / 64 файла**, `tsc --noEmit`, `vite build` —
   PASS. Rust не менялся.
 
-## History rewrite + size reduction (2026-12-30, v1.6.3)
+## History rewrite + translate-all restore (2026-12-30, v1.6.3)
 
-- По явному запросу владельца история переписана `git filter-repo` с
+- По явному запросу владельца история `main` переписана `git filter-repo` с
   `--invert-paths`: удалены исторические каталоги корпуса и мусор
-  (`source`, `translate`, `translated`, `translate-pdf`, `translate-all`,
-  `proba`, `exp-ppocr`, `releases`, `artifacts`, `originals`, `workspace`,
-  `node_modules`, `skill-translate`, zip-архивы). В текущем дереве этих путей
-  нет; код и docs сохранены.
-- `.git` уменьшен с **4,7 ГБ до ~78 МБ**; свежий `git clone` с GitHub — 78 МБ.
-  Все 428 коммитов и 30 тегов переписаны, `main` и теги force-pushed.
-- Ветка `translate-all` удалена на GitHub. Backup до переписывания:
+  (`source`, `translate`, `translated`, `translate-pdf`, `proba`, `exp-ppocr`,
+  `releases`, `artifacts`, `originals`, `workspace`, `node_modules`,
+  `skill-translate`, zip-архивы). В текущем дереве `main` этих путей нет; код и
+  docs сохранены.
+- История `main` уменьшена до **~78 МБ**; все 428 коммитов и 30 тегов `main`
+  переписаны, `main` и теги force-pushed.
+- Ветка **`translate-all` восстановлена** (по требованию владельца) на GitHub
+  через API ref на прежний tip `40dfc275` («Translate chapter 92…»). Она
+  содержит старую историю корпуса; локальный `.git` с этой веткой — **~4,8 ГБ**.
+  Полный клон со всеми ветками — ~4,8 ГБ; code-only клон:
+  `git clone --single-branch --branch main`.
+- Backup до переписывания:
   `/workspace/backups/translate-manga-pre-rewrite-20261230.bundle` (4,7 ГБ,
-  вне репозитория; `git bundle verify` — complete history).
+  вне репозитория; `git bundle verify` — complete history). Локальная страховка
+  старого локального `translate-all` — `backup/translate-all-local-a02042f3`.
 - GitHub API `repos/.../size` всё ещё показывает ~4,9 ГБ: старые объекты
   удерживаются `refs/pull/*` старых merged PR (удалить PR/ref через API нельзя).
-  Новые клоны получают 78 МБ; для очистки серверного хранилища нужен GitHub
-  GC/Support. Не считать API size показателем размера клона.
+  Для очистки серверного хранилища нужен GitHub GC/Support.
+- Повторная проверка 2026-12-30: frontend **490 / 64**, `tsc`, `vite build`;
+  Rust `fmt`, `check`, `test` (**446 + 1 + 3, 38 ignored**), `clippy -D warnings`;
+  GUI Xvfb: v1.6.3, импорт 3 страниц, растягивание рамки, обрезка 800×2700,
+  Ctrl+Z → 800×3600 — PASS.
 - Релиз **v1.6.3**: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.3
