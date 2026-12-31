@@ -11,12 +11,14 @@ original Chinese. The erase step therefore removes *every* OCR-detected text
 region (Chinese and the faint Latin/Cyrillic ghost), while only Chinese lines
 are translated and typeset again.
 """
+import atexit
 import json
 import math
 import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -41,6 +43,33 @@ SKIP_TEXT = re.compile(
 
 _ocr = None
 _cache = {}
+_cache_path = os.environ.get("ZPS_RT_CACHE")
+_cache_loaded = False
+
+
+def _load_cache():
+    global _cache_loaded
+    if _cache_loaded:
+        return
+    _cache_loaded = True
+    if _cache_path and os.path.isfile(_cache_path):
+        try:
+            _cache.update(json.load(open(_cache_path, encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+
+
+def _save_cache():
+    if not _cache_path or not _cache:
+        return
+    try:
+        with open(_cache_path, "w", encoding="utf-8") as fh:
+            json.dump(_cache, fh, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+atexit.register(_save_cache)
 
 
 # --------------------------------------------------------------------------- OCR
@@ -364,6 +393,7 @@ def translate(text, sl="zh-CN", tl="ru", retries=3):
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return ""
+    _load_cache()
     if text in _cache:
         return _cache[text]
     q = urllib.parse.urlencode({"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": text})
@@ -375,8 +405,15 @@ def translate(text, sl="zh-CN", tl="ru", retries=3):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.load(resp)
             out = "".join(p[0] for p in data[0] if p[0]).strip()
-            _cache[text] = out
+            if out:
+                _cache[text] = out
             return out
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                return ""
+            if attempt == retries - 1:
+                return ""
+            time.sleep(1.5 * (attempt + 1))
         except Exception:
             if attempt == retries - 1:
                 return ""
@@ -480,7 +517,7 @@ def process_page(src, dst, debug=False):
         trial = erase_glyphs(trial, (gx0, gy0, gx1, gy1), pad=6)
         before = _dark_text_frac(arr, (gx0, gy0, gx1, gy1))
         after = _dark_text_frac(np.array(trial), (gx0, gy0, gx1, gy1))
-        if after > max(0.02, 0.15 * before):
+        if after > max(0.03, 0.8 * before):
             continue
         ru = translate(zh)
         if not ru:
@@ -548,6 +585,9 @@ def run_chapter(src_dir, out_dir, debug=False):
             print(f"  {i}/{len(pages)} pages, placed={total['placed']}", flush=True)
     print(f"done: {total['pages']} pages, groups={total['groups']} "
           f"placed={total['placed']} miss={total['miss']} -> {out_dir}")
+    if total["groups"] and total["placed"] < 0.6 * total["groups"]:
+        raise SystemExit(f"TRANSLATION FAILURE: only {total['placed']}/{total['groups']} "
+                         "bubbles translated; not committing")
     return total
 
 
