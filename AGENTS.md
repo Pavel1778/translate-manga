@@ -896,13 +896,16 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   side-by-side columns of vertical text); classify the background
   (`background_kind`: flat uniform → bubble, uniform coloured → light, art → skip);
   erase dark-neutral glyphs + grey ghost (keeps coloured art, background-relative
-  threshold); rotate-aware handling for slanted notes/signs (`erase_polygon` +
-  `draw_rotated`); stylised light-outline text (song lyrics) is skipped
-  (`_dark_text_frac`) so it is not overdrawn.
+  threshold) and verify the glyphs are gone before drawing (a watermark over a
+  bubble or art is left untouched instead of overdrawn); rotate-aware handling
+  for slanted notes/signs (`erase_polygon` + `draw_rotated`); stylised
+  light-outline text (song lyrics) is skipped (`_dark_text_frac`).
 - Commit each finished chapter to `translate-all` with
   `git read-tree`/`update-index --cacheinfo`/`commit-tree` on a temp index (no
   worktree checkout of the ~1.7 GB branch); update `.translated.json` in the
-  same commit. `.translated.json` now covers 69–115 (47 rebuilt chapters).
+  same commit. `.translated.json` now covers 69–115 (47 rebuilt chapters);
+  local `translate-all` was reset to `origin/translate-all` (d7eb3c24) before the
+  clean 98–115 pass because nothing had been pushed yet.
 - Verification per chapter: `--audit` counts residual CJK on the rendered pages
   (SFX/vertical text/watermarks are skipped on purpose and show up there), PDF
   page count must equal the source page count, and spot pages are viewed.

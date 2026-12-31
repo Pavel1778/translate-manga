@@ -456,8 +456,11 @@ def process_page(src, dst, debug=False):
               if background_kind(arr, g[:4]) != "skip"
               and _dark_text_frac(arr, g[:4]) > 0.01]
 
-    # erase group text and the faint ghost; flat bubbles repaint, art keeps colours
-    for gx0, gy0, gx1, gy1, _ in groups:
+    # erase each bubble, verify the glyphs are gone, then typeset; if the erase
+    # cannot clean the region (watermark over bubble, art) leave it untouched
+    done = 0
+    misses = 0
+    for gx0, gy0, gx1, gy1, zh in groups:
         region = (gx0 - 10, gy0 - 10, gx1 + 10, gy1 + 10)
         members = [b["box"] for b in all_boxes
                    if _center_inside(b["box"], region)
@@ -469,18 +472,22 @@ def process_page(src, dst, debug=False):
         else:
             box = (gx0, gy0, gx1, gy1)
         if background_kind(arr, box) == "bubble":
-            pil = erase_region(pil, box, pad=3)
+            trial = erase_region(pil, box, pad=3)
         else:
-            pil = erase_glyphs(pil, box, pad=6)
-
-    done = 0
-    misses = 0
-    for x0, y0, x1, y1, zh in groups:
+            trial = pil
+            for m in members or [box]:
+                trial = erase_glyphs(trial, m, pad=6)
+        trial = erase_glyphs(trial, (gx0, gy0, gx1, gy1), pad=6)
+        before = _dark_text_frac(arr, (gx0, gy0, gx1, gy1))
+        after = _dark_text_frac(np.array(trial), (gx0, gy0, gx1, gy1))
+        if after > max(0.02, 0.15 * before):
+            continue
         ru = translate(zh)
         if not ru:
             misses += 1
             continue
-        if draw_text(ImageDraw.Draw(pil), ru, (x0, y0, x1, y1), font_path):
+        pil = trial
+        if draw_text(ImageDraw.Draw(pil), ru, (gx0, gy0, gx1, gy1), font_path):
             done += 1
         else:
             misses += 1
