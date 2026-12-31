@@ -842,3 +842,4 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   under Xvfb with a 3-page synthetic chapter.
 - `translate-all` restored and continues updating (chapter 97+). Full clone
   includes corpus; `main`-only clone ~78 MiB.
+- Релиз v1.6.4 с установщиками: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.4

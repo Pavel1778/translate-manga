@@ -107,3 +107,14 @@ manga-image-translator (detector/OCR/inpainter/upscaler/translator config),
 - Локальный OCR и офлайн-перевод (Argos/CT2), AI-провайдеры, глоссарий,
   профили манги.
 - Детерминированные замеры и тесты на Rust (260 тестов).
+
+### Обновление 2026-12-30 (v1.6.4)
+
+- Из практик Koharu/BallonsTranslator внедрён принцип «не оставлять контент за
+  границей операции»: `trim` удаляет/обрезает блоки вне контентного bbox,
+  `split_page` обрезает блок по половине, в которой находится его центр.
+- Повторно пройдены real-тесты: OCR fixtures (parallel == sequential), CJK-wrap,
+  autofit, PDF/poppler, parser browser — PASS.
+- Остальной backlog не изменился: manga-OCR/PaddleOCR, ML-inpaint, rotate view,
+  ruby/emphasis, PDF-импорт, translation memory. Они остаются опциональными:
+  проект сознательно держит CPU-only базу без Python/PyTorch.
