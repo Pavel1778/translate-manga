@@ -433,6 +433,37 @@ describe("remapContentAfterSplit", () => {
     ]);
   });
 
+  it("clips blocks that cross the cut line to their half", () => {
+    const pages = [page(0, 0, 100)];
+    const horizontal = remapContentAfterSplit(
+      [
+        { ...text("first", 30, 18), x: 0, w: 10 },
+        { ...text("second", 30, 20), x: 0, w: 10 },
+      ],
+      [],
+      [],
+      { pages, pageIndex: 0, axis: "horizontal", position: 40, gap: 0, docWidth: 100 }
+    );
+    expect(horizontal.items.map((item) => [item.id, item.y, item.h])).toEqual([
+      ["first", 30, 10],
+      ["second", 40, 10],
+    ]);
+
+    const vertical = remapContentAfterSplit(
+      [
+        { ...text("left", 0, 10), x: 40, w: 18 },
+        { ...text("right", 0, 10), x: 40, w: 20 },
+      ],
+      [],
+      [],
+      { pages, pageIndex: 0, axis: "vertical", position: 50, gap: 0, docWidth: 100 }
+    );
+    expect(vertical.items.map((item) => [item.id, item.x, item.w])).toEqual([
+      ["left", 80, 20],
+      ["right", 0, 20],
+    ]);
+  });
+
   it("scales both halves of a vertical split", () => {
     const pages = [page(0, 0, 100), page(1, 100, 100)];
     const items: Item[] = [
@@ -596,6 +627,35 @@ describe("remapContentAfterTransform", () => {
       docWidth: 100,
     });
     expect(rotate.items[0]).toMatchObject({ x: 85, y: 85 });
+  });
+
+  it("drops content outside the trim bbox and clips crossing blocks", () => {
+    const pages = [page(0, 0, 100)];
+    const outside = { ...text("outside", 25, 10), x: 80, w: 10 };
+    const crossing = { ...text("crossing", 25, 10), x: 5, w: 10 };
+    const regionOutside = { ...region("r-outside", 25, 10), x: 80, w: 10 };
+    const regionCrossing = { ...region("r-crossing", 25, 10), x: 5, w: 10 };
+    const result = remapContentAfterTransform(
+      [outside, crossing],
+      [regionOutside, regionCrossing],
+      [translation("t-outside", "r-outside"), translation("t-crossing", "r-crossing")],
+      {
+        pages,
+        pageIndex: 0,
+        op: "trim",
+        docWidth: 100,
+        trimBounds: { x: 10, y: 20, w: 50, h: 60 },
+      }
+    );
+    expect(result.items.map((entry) => [entry.id, entry.x, entry.y, entry.w, entry.h])).toEqual([
+      ["crossing", 25, 5, 5, 10],
+    ]);
+    expect(result.regions.map((entry) => [entry.id, entry.x, entry.y, entry.w, entry.h])).toEqual([
+      ["r-crossing", 25, 5, 5, 10],
+    ]);
+    expect(result.removedItemIds).toEqual(["outside"]);
+    expect(result.removedRegionIds).toEqual(["r-outside"]);
+    expect(result.translations.map((entry) => entry.id)).toEqual(["t-crossing"]);
   });
 
   it("uses the trim bbox and shifts later pages", () => {

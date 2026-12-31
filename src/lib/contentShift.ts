@@ -634,6 +634,27 @@ export function remapContentAfterSplit(
           };
   }
 
+  // A block crossing the cut cannot be split; clip it to the half that owns
+  // its centre instead of letting it overlap the other half.
+  const firstHalf: PageRect =
+    spec.axis === "horizontal"
+      ? { x: 0, y: oldTop, w: docWidth, h: spec.position }
+      : { x: 0, y: oldTop, w: spec.position, h: oldHeight };
+  const secondHalf: PageRect =
+    spec.axis === "horizontal"
+      ? {
+          x: 0,
+          y: oldTop + spec.position,
+          w: docWidth,
+          h: oldHeight - spec.position,
+        }
+      : {
+          x: spec.position,
+          y: oldTop,
+          w: docWidth - spec.position,
+          h: oldHeight,
+        };
+
   return remapContentWith(
     items,
     regions,
@@ -641,11 +662,32 @@ export function remapContentAfterSplit(
     (item) => {
       const pageAt = pageIndexForY(spec.pages, item.y + item.h / 2);
       if (pageAt === spec.pageIndex) {
-        const mapped = place(item.x + item.w / 2, item.y + item.h / 2 - oldTop);
-        const w = item.w * mapped.sx;
-        const h = item.h * mapped.sy;
+        const centerX = item.x + item.w / 2;
+        const centerY = item.y + item.h / 2 - oldTop;
+        const half =
+          spec.axis === "horizontal"
+            ? centerY < spec.position
+              ? firstHalf
+              : secondHalf
+            : centerX < spec.position
+              ? firstHalf
+              : secondHalf;
+        const clipped = remapRegionRect(item.x, item.y, item.w, item.h, half);
+        if (!clipped) return null;
+        const absolute = {
+          x: clipped.x + half.x,
+          y: clipped.y + half.y,
+          w: clipped.w,
+          h: clipped.h,
+        };
+        const mapped = place(
+          absolute.x + absolute.w / 2,
+          absolute.y + absolute.h / 2 - oldTop
+        );
+        const w = absolute.w * mapped.sx;
+        const h = absolute.h * mapped.sy;
         return scaledItemAt(
-          item,
+          { ...item, ...absolute },
           mapped.x - w / 2,
           mapped.y - h / 2,
           mapped.sx,
@@ -662,12 +704,30 @@ export function remapContentAfterSplit(
           ? region.pageIndex
           : pageIndexForY(spec.pages, region.y + region.h / 2);
       if (pageAt === spec.pageIndex) {
+        const centerX = region.x + region.w / 2;
+        const centerY = region.y + region.h / 2 - oldTop;
+        const half =
+          spec.axis === "horizontal"
+            ? centerY < spec.position
+              ? firstHalf
+              : secondHalf
+            : centerX < spec.position
+              ? firstHalf
+              : secondHalf;
+        const clipped = remapRegionRect(region.x, region.y, region.w, region.h, half);
+        if (!clipped) return null;
+        const absolute = {
+          x: clipped.x + half.x,
+          y: clipped.y + half.y,
+          w: clipped.w,
+          h: clipped.h,
+        };
         const mapped = place(
-          region.x + region.w / 2,
-          region.y + region.h / 2 - oldTop
+          absolute.x + absolute.w / 2,
+          absolute.y + absolute.h / 2 - oldTop
         );
-        const w = region.w * mapped.sx;
-        const h = region.h * mapped.sy;
+        const w = absolute.w * mapped.sx;
+        const h = absolute.h * mapped.sy;
         return {
           x: mapped.x - w / 2,
           y: mapped.y - h / 2,
@@ -1083,6 +1143,17 @@ export function remapContentAfterTransform(
   }
 
   const delta = newHeight - height;
+  // Trim removes everything outside the content bbox; blocks and regions that
+  // fall outside must disappear instead of being mapped to negative offsets.
+  const trimRect =
+    spec.op === "trim" && spec.trimBounds
+      ? {
+          x: spec.trimBounds.x,
+          y: top + spec.trimBounds.y,
+          w: spec.trimBounds.w,
+          h: spec.trimBounds.h,
+        }
+      : null;
 
   return remapContentWith(
     items,
@@ -1091,11 +1162,26 @@ export function remapContentAfterTransform(
     (item) => {
       const pageAt = pageIndexForY(spec.pages, item.y + item.h / 2);
       if (pageAt === spec.pageIndex) {
-        const mapped = mapCenter(item.x + item.w / 2, item.y + item.h / 2 - top);
-        const w = item.w * mapped.sx;
-        const h = item.h * mapped.sy;
+        let source = item;
+        if (trimRect) {
+          const clipped = remapRegionRect(item.x, item.y, item.w, item.h, trimRect);
+          if (!clipped) return null;
+          source = {
+            ...item,
+            x: clipped.x + trimRect.x,
+            y: clipped.y + trimRect.y,
+            w: clipped.w,
+            h: clipped.h,
+          };
+        }
+        const mapped = mapCenter(
+          source.x + source.w / 2,
+          source.y + source.h / 2 - top
+        );
+        const w = source.w * mapped.sx;
+        const h = source.h * mapped.sy;
         return scaledItemAt(
-          item,
+          source,
           mapped.cx - w / 2,
           top + mapped.cy - h / 2,
           mapped.sx,
@@ -1113,13 +1199,31 @@ export function remapContentAfterTransform(
           ? region.pageIndex
           : pageIndexForY(spec.pages, region.y + region.h / 2);
       if (pageAt === spec.pageIndex) {
+        let source = region;
+        if (trimRect) {
+          const clipped = remapRegionRect(
+            region.x,
+            region.y,
+            region.w,
+            region.h,
+            trimRect
+          );
+          if (!clipped) return null;
+          source = {
+            ...region,
+            x: clipped.x + trimRect.x,
+            y: clipped.y + trimRect.y,
+            w: clipped.w,
+            h: clipped.h,
+          };
+        }
         const mapped = mapCenter(
-          region.x + region.w / 2,
-          region.y + region.h / 2 - top
+          source.x + source.w / 2,
+          source.y + source.h / 2 - top
         );
         const swap = spec.op === "rotate90" || spec.op === "rotate270";
-        const w = (swap ? region.h : region.w) * mapped.sx;
-        const h = (swap ? region.w : region.h) * mapped.sy;
+        const w = (swap ? source.h : source.w) * mapped.sx;
+        const h = (swap ? source.w : source.h) * mapped.sy;
         return {
           x: mapped.cx - w / 2,
           y: top + mapped.cy - h / 2,

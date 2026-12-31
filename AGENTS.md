@@ -823,3 +823,22 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   GUI Xvfb: v1.6.3, импорт 3 страниц, растягивание рамки, обрезка 800×2700,
   Ctrl+Z → 800×3600 — PASS.
 - Релиз **v1.6.3**: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.3
+
+## v1.6.4: trim/split clipping + Linux installers (2026-12-30)
+
+- `remapContentAfterTransform` (trim) now drops items/regions outside the content
+  bbox and clips crossing blocks; previously they mapped to negative offsets and
+  stayed on the page.
+- `remapContentAfterSplit` clips a block crossing the cut line to the half that
+  owns its centre. `remapRegionRect` returns half-relative coordinates, so the
+  code converts back to absolute before `place()`.
+- Tests: frontend **492 / 64** (`contentShift` 32), `tsc`, `vite build`.
+- Real Rust tests: OCR fixtures parallel==sequential, CJK wrap, autofit,
+  PDF/poppler, parser browser — PASS. Rust unit/CLI/self-test 446 + 1 + 3,
+  38 ignored; clippy/fmt/check PASS.
+- Installers built: `releases/1.6.4/` (deb 13.70 MiB, AppImage 86 MiB,
+  SHA256SUMS). AppImage via `scripts/package_appimage_container.sh`
+  (`APPIMAGE_EXTRACT_AND_RUN=1`); deb installed with `dpkg -i`. Both launched
+  under Xvfb with a 3-page synthetic chapter.
+- `translate-all` restored and continues updating (chapter 97+). Full clone
+  includes corpus; `main`-only clone ~78 MiB.
