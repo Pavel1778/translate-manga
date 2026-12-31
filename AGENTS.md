@@ -874,3 +874,38 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   v1.6.2, v1.6.3 (0 ассетов). Оставлены только релизы с установщиками;
   v1.6.4 — последний опубликованный. Теги не удалялись. `main` с v1.7.0
   запушен, отдельного релиза v1.7.0 нет.
+
+## Corpus retranslation: chapters 98+ (2026-12-31)
+
+- `translate-all` is data-only: `translated/Глава_N.pdf` + `.translated.json`
+  (list of chapters already rebuilt from clean pages). Before this session the
+  list stopped at 97. The PDFs for 98+ are the *old draft* renders: Chinese is
+  still visible and a faint grey Russian ghost is baked into the page images.
+- Clean source pages are NOT in the working tree (history rewrite dropped
+  `proba/`). They survive in history: `git show e456ba13:proba/source/Глава_N/`
+  (300 chapters, 71–373; 69/70/233/272/273 are elsewhere/absent). Extract them,
+  do not translate from the ghost PDFs — the ghost makes OCR read mixed text.
+- Tool: `scripts/retranslate.py` (RapidOCR zh → Google Translate → erase →
+  typeset with the bundled Balsamiq Sans). Commands:
+  `--chapter <src_dir> <out_dir>`, `--audit <out_dir>`, `--pdf <dir> out.pdf`
+  (150 dpi, page size = px·72/150, matches the existing 384-pt pages).
+  Unit tests: `python3 scripts/test_retranslate.py` (needs numpy + Pillow only;
+  RapidOCR is imported lazily).
+- Algorithm: OCR on a ghost-suppressed copy; merge OCR lines into one bubble per
+  white region (`_same_bubble` checks horizontal overlap + a white gap band, and
+  side-by-side columns of vertical text); classify the background
+  (`background_kind`: flat uniform → bubble, uniform coloured → light, art → skip);
+  erase dark-neutral glyphs + grey ghost (keeps coloured art); rotate-aware
+  handling for slanted notes/signs (`erase_polygon` + `draw_rotated`).
+- Commit each finished chapter to `translate-all` with
+  `git read-tree`/`update-index --cacheinfo`/`commit-tree` on a temp index (no
+  worktree checkout of the ~1.7 GB branch); update `.translated.json` in the
+  same commit. `.translated.json` now covers 69–110 (37 rebuilt chapters).
+- Verification per chapter: `--audit` counts residual CJK on the rendered pages
+  (SFX/vertical text/watermarks are skipped on purpose and show up there), PDF
+  page count must equal the source page count, and spot pages are viewed.
+  Existing 71/90 keep 2–3 residual SFX pages, so the new chapters match the bar.
+- Known limits: SFX and vertical text are left in Chinese (skipped); rare
+  page-edge bubbles are cut; machine translation quality (Google), not the LLM
+  quality of the 71–200 `llm` batch. Watermarks (`baozimh`, `ACloud`, `集云`,
+  `免费漫`) and credits (`编辑/剧本/原著/…`) are filtered via `SKIP_TEXT`.
