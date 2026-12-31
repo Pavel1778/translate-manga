@@ -822,7 +822,9 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Rust `fmt`, `check`, `test` (**446 + 1 + 3, 38 ignored**), `clippy -D warnings`;
   GUI Xvfb: v1.6.3, импорт 3 страниц, растягивание рамки, обрезка 800×2700,
   Ctrl+Z → 800×3600 — PASS.
-- Релиз **v1.6.3**: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.3
+- Релизная страница v1.6.3 удалена 2026-12-31: у неё не было установщиков.
+  Тег `v1.6.3` сохранён. Оставлены только релизы с ассетами-установщиками
+  (v1.6.4 — последний; v1.6.1/1.6.2 тоже удалены как code-only).
 
 ## v1.6.4: trim/split clipping + Linux installers (2026-12-30)
 
@@ -868,3 +870,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - New Rust tests: `renderer_draws_shape_gradient`,
   `renderer_draws_text_gradient_and_highlight`.
 - Version bumped to 1.7.0; no release/tag yet (v1.6.4 remains the published one).
+- GitHub releases cleanup (2026-12-31): удалены release-страницы v1.6.1,
+  v1.6.2, v1.6.3 (0 ассетов). Оставлены только релизы с установщиками;
+  v1.6.4 — последний опубликованный. Теги не удалялись. `main` с v1.7.0
+  запушен, отдельного релиза v1.7.0 нет.
