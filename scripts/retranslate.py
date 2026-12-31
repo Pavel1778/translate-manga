@@ -1,123 +1,433 @@
 #!/usr/bin/env python3
-"""Re-translate manga pages: RapidOCR (zh) -> translate -> erase -> typeset RU.
+"""Re-translate manga pages: RapidOCR (zh) -> Google translate -> erase -> typeset RU.
 
-    python tools/retranslate.py page.webp out.jpg [--debug]
-    python tools/retranslate.py --chapter <src_dir> <out_dir>
+    python scripts/retranslate.py page.webp out.jpg [--debug]
+    python scripts/retranslate.py --chapter <src_dir> <out_dir> [--debug]
+    python scripts/retranslate.py --audit <out_dir>
+    python scripts/retranslate.py --pdf <images_dir> out.pdf
+
+Pages produced by earlier corpus runs already carry faint Russian over the
+original Chinese. The erase step therefore removes *every* OCR-detected text
+region (Chinese and the faint Latin/Cyrillic ghost), while only Chinese lines
+are translated and typeset again.
 """
 import json
+import math
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from rapidocr_onnxruntime import RapidOCR
 
-FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+_HERE = os.path.dirname(os.path.abspath(__file__))
+FONTS = [os.path.join(_HERE, "..", "src-tauri", "assets", "fonts", "BalsamiqSans-Bold.ttf"),
+         os.path.join(_HERE, "..", "src-tauri", "assets", "fonts", "BalsamiqSans-Regular.ttf"),
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 SCALE = 2
-MAX_FONT = 26
-CJK = re.compile(r"[\u4e00-\u9fff]")
-WATERMARK = re.compile(r"(baozimh|包子|漫畫|漫书|漫畫|acola|ACloud|com$|\.com|http)", re.I)
+MAX_SKEW = 8
+MAX_FONT = 30
+MIN_FONT = 9
+LINE_SPACING = 1.12
+CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+SKIP_TEXT = re.compile(
+    r"(baozimh|包子|漫畫|漫画|漫书|集云|ACloud|acola|https?:|\.com|"
+    r"编辑|編輯|剧本|劇本|原著|监制|監制|主笔|主筆|平台|改编|改編|责编|責編|"
+    r"出品|爱奇艺|愛奇藝|童话|童話|作者|校对|校對|嵌字|免费漫|最新免费)", re.I)
 
 _ocr = None
+_cache = {}
 
 
-def ocr_boxes(path):
-    """Return [(x0, y0, x1, y1, text)] in original coordinates."""
+# --------------------------------------------------------------------------- OCR
+def _load_ocr():
     global _ocr
     if _ocr is None:
+        from rapidocr_onnxruntime import RapidOCR
         _ocr = RapidOCR()
+    return _ocr
+
+
+def _ghost_mask(arr):
+    """Faint grey overlay text from earlier runs: neutral and mid-bright."""
+    luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    sat = arr.max(axis=2) - arr.min(axis=2)
+    return (luma >= 150) & (luma < 238) & (sat < 8)
+
+
+def ocr_all(path):
+    """Every OCR box on the page: list of {box, text, score, angle, points}."""
     img = Image.open(path).convert("RGB")
-    big = img.resize((img.width * SCALE, img.height * SCALE), Image.LANCZOS)
-    res, _ = _ocr(np.array(big))
+    arr = np.array(img)
+    clean = arr.copy()
+    clean[_ghost_mask(arr)] = 255
+    big = Image.fromarray(clean).resize((img.width * SCALE, img.height * SCALE),
+                                       Image.LANCZOS)
+    res, _ = _load_ocr()(np.array(big))
     out = []
     for box, text, score in (res or []):
         text = (text or "").strip()
-        if not text or not CJK.search(text) or WATERMARK.search(text):
+        if not text:
             continue
         xs = [p[0] / SCALE for p in box]
         ys = [p[1] / SCALE for p in box]
-        out.append((min(xs), min(ys), max(xs), max(ys), text))
+        ang = math.degrees(math.atan2(box[1][1] - box[0][1], box[1][0] - box[0][0]))
+        ang = ((ang + 45) % 90) - 45
+        out.append({"box": (min(xs), min(ys), max(xs), max(ys)),
+                    "text": text, "score": float(score), "angle": ang,
+                    "points": [(p[0] / SCALE, p[1] / SCALE) for p in box]})
     return out
 
 
-def group_lines(boxes):
-    """Merge OCR boxes that belong to one speech bubble / paragraph."""
-    items = sorted(boxes, key=lambda b: (b[1], b[0]))
-    groups = []
-    for b in items:
-        x0, y0, x1, y1, text = b
-        placed = False
-        for g in groups:
-            gx0, gy0, gx1, gy1, gtexts = g
-            overlap = min(gx1, x1) - max(gx0, x0)
-            minw = min(gx1 - gx0, x1 - x0)
-            gap = y0 - gy1
-            if overlap > 0.5 * minw and -5 <= gap <= 18:
-                g[0] = min(gx0, x0); g[1] = min(gy0, y0)
-                g[2] = max(gx1, x1); g[3] = max(gy1, y1)
-                gtexts.append(text)
-                placed = True
-                break
-        if not placed:
-            groups.append([x0, y0, x1, y1, [text]])
-    return [(g[0], g[1], g[2], g[3], "".join(g[4])) for g in groups]
+def ocr_boxes(path):
+    """CJK text boxes only, as (x0, y0, x1, y1, text) tuples."""
+    return [(*b["box"], b["text"]) for b in ocr_all(path)
+            if CJK.search(b["text"]) and not SKIP_TEXT.search(b["text"])]
 
 
-def translate(text, sl="zh-CN", tl="ru"):
+# --------------------------------------------------------------- bubble grouping
+def _h_overlap(a, b):
+    return min(a[2], b[2]) - max(a[0], b[0])
+
+
+def _v_overlap(a, b):
+    return min(a[3], b[3]) - max(a[1], b[1])
+
+
+def _white_ratio(arr, a, b):
+    """Share of near-white pixels in the gap band between two ordered boxes.
+
+    `a` is the upper box in the stacked case and the left box in the
+    side-by-side case; `b` is the other.
+    """
+    hov = min(a[2], b[2]) - max(a[0], b[0])
+    vov = min(a[3], b[3]) - max(a[1], b[1])
+    if hov > 0 and vov <= 0:
+        x0, x1 = int(max(a[0], b[0])), int(min(a[2], b[2]))
+        y0, y1 = int(a[3]), int(b[1])
+    elif vov > 0 and hov <= 0:
+        x0, x1 = int(a[2]), int(b[0])
+        y0, y1 = int(max(a[1], b[1])), int(min(a[3], b[3]))
+    else:
+        return 1.0
+    if x1 <= x0 or y1 <= y0:
+        return 0.0
+    band = arr[max(0, y0):y1, max(0, x0):x1]
+    if band.size == 0:
+        return 1.0
+    luma = band.reshape(-1, 3).mean(axis=1)
+    med = float(np.median(luma))
+    return float((np.abs(luma - med) < 28).mean())
+
+
+def background_kind(arr, box):
+    """Classify the box background: flat bubble, light artwork, or skip."""
+    h, w = arr.shape[:2]
+    x0, y0, x1, y1 = _expand(box, 0, w, h)
+    if x1 - x0 < 3 or y1 - y0 < 3:
+        return "skip"
+    crop = arr[y0:y1 + 1, x0:x1 + 1].astype(np.float32)
+    luma = 0.299 * crop[:, :, 0] + 0.587 * crop[:, :, 1] + 0.114 * crop[:, :, 2]
+    med = np.median(crop.reshape(-1, 3), axis=0)
+    med_luma = float(0.299 * med[0] + 0.587 * med[1] + 0.114 * med[2])
+    frac = float((np.abs(crop.reshape(-1, 3) - med).sum(axis=1) < 60).mean())
+    if frac >= 0.92 and med_luma >= 215:
+        return "bubble"
+    if frac >= 0.5 and med_luma >= 120:
+        return "light"
+    return "skip"
+
+
+def _same_bubble(a, b, arr):
+    """Decide whether two text boxes belong to one speech bubble / paragraph."""
+    ha, wa = a[3] - a[1], a[2] - a[0]
+    hb, wb = b[3] - b[1], b[2] - b[0]
+    minw, minh = min(wa, wb), min(ha, hb)
+    hov, vov = _h_overlap(a, b), _v_overlap(a, b)
+    # one box nested inside the other
+    if hov > 0.8 * minw and vov > 0.8 * minh:
+        return True
+    # stacked lines of one column: horizontal overlap + white gap
+    if hov > 0.3 * minw:
+        upper, lower = (a, b) if a[1] <= b[1] else (b, a)
+        gap = lower[1] - upper[3]
+        if -0.4 * minh <= gap <= 1.6 * minh and _white_ratio(arr, upper, lower) > 0.72:
+            return True
+    # side-by-side columns of vertical text: vertical overlap + white gap
+    if vov > 0.45 * minh:
+        left, right = (a, b) if a[0] <= b[0] else (b, a)
+        gap = right[0] - left[2]
+        if -0.4 * minw <= gap <= 0.6 * minw and _white_ratio(arr, left, right) > 0.72:
+            return True
+    return False
+
+
+def group_lines(boxes, arr):
+    """Merge CJK boxes that share a bubble into one region + joined text."""
+    n = len(boxes)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(i, j):
+        parent[find(i)] = find(j)
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            if _same_bubble(boxes[i][:4], boxes[j][:4], arr):
+                union(i, j)
+
+    groups = {}
+    for i, b in enumerate(boxes):
+        groups.setdefault(find(i), []).append(b)
+
+    out = []
+    for members in groups.values():
+        members.sort(key=lambda b: (round(b[1]), b[0]))
+        x0 = min(m[0] for m in members)
+        y0 = min(m[1] for m in members)
+        x1 = max(m[2] for m in members)
+        y1 = max(m[3] for m in members)
+        text = "".join(m[4] for m in members)
+        out.append((x0, y0, x1, y1, text))
+    out.sort(key=lambda g: (g[1], g[0]))
+    return out
+
+
+# ------------------------------------------------------------------- erase text
+def _expand(box, pad, w, h):
+    return (max(0, int(box[0] - pad)), max(0, int(box[1] - pad)),
+            min(w - 1, int(box[2] + pad)), min(h - 1, int(box[3] + pad)))
+
+
+def erase_region(pil, box, pad=3, thresh=24):
+    """Paint pixels that differ from the local background back to that background."""
+    arr = np.array(pil)
+    h, w = arr.shape[:2]
+    x0, y0, x1, y1 = _expand(box, pad, w, h)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return pil
+    region = arr[y0:y1 + 1, x0:x1 + 1].astype(np.int16)
+    ring = np.concatenate([region[0], region[-1], region[:, 0], region[:, -1]])
+    bg = np.median(ring, axis=0)
+    diff = np.abs(region - bg).sum(axis=2)
+    region[diff > thresh] = bg
+    arr[y0:y1 + 1, x0:x1 + 1] = np.clip(region, 0, 255).astype(np.uint8)
+    return Image.fromarray(arr)
+
+
+def erase_glyphs(pil, box, pad=2):
+    """Remove dark-neutral glyphs and grey ghost text, keeping coloured artwork."""
+    arr = np.array(pil)
+    h, w = arr.shape[:2]
+    x0, y0, x1, y1 = _expand(box, pad, w, h)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return pil
+    region = arr[y0:y1 + 1, x0:x1 + 1].astype(np.int16)
+    rx0, ry0, rx1, ry1 = _expand(box, pad + 4, w, h)
+    ring = arr[ry0:ry1 + 1, rx0:rx1 + 1].reshape(-1, 3)
+    bg = np.median(ring, axis=0)
+    bg_luma = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]
+    luma = 0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2]
+    sat = region.max(axis=2) - region.min(axis=2)
+    darker = luma < bg_luma - 22
+    ghost = (luma >= 150) & (luma < 238) & (sat < 8)
+    region[darker | ghost] = bg
+    arr[y0:y1 + 1, x0:x1 + 1] = np.clip(region, 0, 255).astype(np.uint8)
+    return Image.fromarray(arr)
+
+
+def _hull(points):
+    pts = sorted(set((round(x, 1), round(y, 1)) for x, y in points))
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def erase_polygon(pil, points, pad=3):
+    """Repaint dark-neutral glyphs inside a rotated polygon back to its background."""
+    from PIL import ImageFilter
+    arr = np.array(pil)
+    h, w = arr.shape[:2]
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).polygon([(float(x), float(y)) for x, y in points], fill=255)
+    mask = mask.filter(ImageFilter.MaxFilter(2 * pad + 1))
+    m = np.array(mask) > 0
+    if not m.any():
+        return pil
+    region = arr.astype(np.int16)
+    luma = 0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2]
+    sat = region.max(axis=2) - region.min(axis=2)
+    inside = luma[m]
+    bright = inside[inside > np.percentile(inside, 60)] if inside.size else inside
+    bg_luma = float(np.median(bright)) if bright.size else 255.0
+    bg = np.median(region[m][luma[m] > np.percentile(inside, 60)], axis=0) \
+        if bright.size else np.array([255, 255, 255])
+    ghost = (luma >= 150) & (luma < 238) & (sat < 8)
+    kill = m & ((luma < bg_luma - 55) | ghost)
+    region[kill] = bg
+    return Image.fromarray(np.clip(region, 0, 255).astype(np.uint8))
+
+
+def draw_rotated(pil, text, points, angle, font_path):
+    """Render wrapped text rotated along the polygon and paste it centred."""
+    rad = math.radians(angle)
+    ux, uy = math.cos(rad), math.sin(rad)
+    vx, vy = -uy, ux
+    us = [x * ux + y * uy for x, y in points]
+    vs = [x * vx + y * vy for x, y in points]
+    length = max(us) - min(us)
+    height = max(vs) - min(vs)
+    cu = (max(us) + min(us)) / 2
+    cv = (max(vs) + min(vs)) / 2
+    cx, cy = cu * ux + cv * vx, cu * uy + cv * vy
+
+    canvas = Image.new("RGBA", (max(8, int(length) + 8), max(8, int(height) + 8)),
+                       (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    font, rows, lh, fits = fit(draw, text, (4, 4, 4 + length, 4 + height), font_path)
+    total = len(rows) * lh
+    y = 4 + max(0.0, (height - total) / 2)
+    for row in rows:
+        tw = draw.textlength(row, font=font)
+        draw.text((4 + (length - tw) / 2, y), row, font=font, fill=(16, 16, 16, 255))
+        y += lh
+    rot = canvas.rotate(-angle, expand=True, resample=Image.BICUBIC)
+    pil.paste(rot, (int(cx - rot.width / 2), int(cy - rot.height / 2)), rot)
+    return fits
+
+
+def group_rotated(boxes):
+    """Group rotated CJK boxes with similar angle that sit close together."""
+    n = len(boxes)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = boxes[i], boxes[j]
+            if abs(a["angle"] - b["angle"]) > 8:
+                continue
+            ax = (a["box"][0] + a["box"][2]) / 2
+            ay = (a["box"][1] + a["box"][3]) / 2
+            bx = (b["box"][0] + b["box"][2]) / 2
+            by = (b["box"][1] + b["box"][3]) / 2
+            if abs(ax - bx) < 260 and abs(ay - by) < 120:
+                parent[find(i)] = find(j)
+
+    groups = {}
+    for i, b in enumerate(boxes):
+        groups.setdefault(find(i), []).append(b)
+    return list(groups.values())
+
+
+# --------------------------------------------------------------------- translate
+def translate(text, sl="zh-CN", tl="ru", retries=3):
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return ""
+    if text in _cache:
+        return _cache[text]
     q = urllib.parse.urlencode({"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": text})
-    req = urllib.request.Request("https://translate.googleapis.com/translate_a/single?" + q,
-                                 headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.load(resp)
-    return "".join(p[0] for p in data[0] if p[0])
+    req = urllib.request.Request(
+        "https://translate.googleapis.com/translate_a/single?" + q,
+        headers={"User-Agent": "Mozilla/5.0"})
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.load(resp)
+            out = "".join(p[0] for p in data[0] if p[0]).strip()
+            _cache[text] = out
+            return out
+        except Exception:
+            if attempt == retries - 1:
+                return ""
+            time.sleep(1.5 * (attempt + 1))
+    return ""
+
+
+# ------------------------------------------------------------------------ layout
+def wrap(draw, text, font, max_w, allow_break=False):
+    rows, cur = [], ""
+    for word in text.split():
+        probe = (cur + " " + word).strip()
+        if draw.textlength(probe, font=font) <= max_w:
+            cur = probe
+        else:
+            if cur:
+                rows.append(cur)
+            if allow_break:
+                while draw.textlength(word, font=font) > max_w and len(word) > 1:
+                    cut = len(word)
+                    while cut > 1 and draw.textlength(word[:cut], font=font) > max_w:
+                        cut -= 1
+                    rows.append(word[:cut])
+                    word = word[cut:]
+            cur = word
+    if cur:
+        rows.append(cur)
+    return rows
 
 
 def fit(draw, text, box, font_path):
     x0, y0, x1, y1 = box
-    max_w, max_h = max(10, x1 - x0), max(10, y1 - y0)
-    for size in range(max(9, min(int(max_h * 0.85), MAX_FONT)), 7, -1):
+    max_w, max_h = max(12, x1 - x0), max(12, y1 - y0)
+    start = max(MIN_FONT, min(int(max_h * 0.9), MAX_FONT))
+    for size in range(start, MIN_FONT - 1, -1):
         font = ImageFont.truetype(font_path, size)
-        rows, cur = [], ""
-        for word in text.split():
-            probe = (cur + " " + word).strip()
-            if draw.textlength(probe, font=font) <= max_w:
-                cur = probe
-            else:
-                if cur:
-                    rows.append(cur)
-                cur = word
-        if cur:
-            rows.append(cur)
-        lh = size * 1.12
-        if rows and len(rows) * lh <= max_h and all(draw.textlength(r, font=font) <= max_w for r in rows):
-            return font, rows, lh
-    return ImageFont.truetype(font_path, 9), [text], 10
+        rows = wrap(draw, text, font, max_w)
+        lh = size * LINE_SPACING
+        if rows and len(rows) * lh <= max_h and all(
+                draw.textlength(r, font=font) <= max_w for r in rows):
+            return font, rows, lh, True
+    font = ImageFont.truetype(font_path, MIN_FONT)
+    return font, wrap(draw, text, font, max_w, allow_break=True), MIN_FONT * LINE_SPACING, False
 
 
 def draw_text(draw, text, box, font_path):
-    font, rows, lh = fit(draw, text, box, font_path)
+    font, rows, lh, fits = fit(draw, text, box, font_path)
     total = len(rows) * lh
-    y = box[1] + max(0, ((box[3] - box[1]) - total) / 2)
+    y = box[1] + max(0.0, ((box[3] - box[1]) - total) / 2)
     for row in rows:
         tw = draw.textlength(row, font=font)
-        draw.text((box[0] + ((box[2] - box[0]) - tw) / 2, y), row, font=font, fill=(10, 10, 10))
+        draw.text((box[0] + ((box[2] - box[0]) - tw) / 2, y), row,
+                  font=font, fill=(16, 16, 16))
         y += lh
+    return fits
 
 
-def erase_text(pil, box):
-    """Whiten dark glyph pixels inside box: removes Chinese, keeps artwork colours."""
-    arr = np.array(pil)
-    x0, y0, x1, y1 = [int(v) for v in box]
-    region = arr[y0:y1 + 1, x0:x1 + 1]
-    if region.size == 0:
-        return pil
-    gray = (0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2])
-    region[gray < 225] = (252, 252, 252)
-    return Image.fromarray(arr)
+# ------------------------------------------------------------------- per page
+def _center_inside(inner, outer):
+    cx = (inner[0] + inner[2]) / 2
+    cy = (inner[1] + inner[3]) / 2
+    return outer[0] <= cx <= outer[2] and outer[1] <= cy <= outer[3]
 
 
 def process_page(src, dst, debug=False):
@@ -126,48 +436,146 @@ def process_page(src, dst, debug=False):
     if not font_path:
         raise SystemExit("no Cyrillic font")
 
-    groups = group_lines(ocr_boxes(src))
+    arr = np.array(pil)
+    all_boxes = [b for b in ocr_all(src) if not SKIP_TEXT.search(b["text"])]
+    cjk = [(b["box"][0], b["box"][1], b["box"][2], b["box"][3], b["text"])
+           for b in all_boxes
+           if CJK.search(b["text"]) and abs(b["angle"]) <= MAX_SKEW]
+    groups = [g for g in group_lines(cjk, arr)
+              if background_kind(arr, g[:4]) != "skip"]
+
+    # erase group text and the faint ghost; flat bubbles repaint, art keeps colours
+    for gx0, gy0, gx1, gy1, _ in groups:
+        region = (gx0 - 10, gy0 - 10, gx1 + 10, gy1 + 10)
+        members = [b["box"] for b in all_boxes
+                   if _center_inside(b["box"], region)
+                   and abs(b["angle"]) <= MAX_SKEW
+                   and background_kind(arr, b["box"]) != "skip"]
+        if members:
+            box = (min(m[0] for m in members), min(m[1] for m in members),
+                   max(m[2] for m in members), max(m[3] for m in members))
+        else:
+            box = (gx0, gy0, gx1, gy1)
+        if background_kind(arr, box) == "bubble":
+            pil = erase_region(pil, box, pad=3)
+        else:
+            pil = erase_glyphs(pil, box, pad=6)
+
     done = 0
+    misses = 0
     for x0, y0, x1, y1, zh in groups:
-        try:
-            ru = translate(zh).strip()
-        except Exception:
-            continue
+        ru = translate(zh)
         if not ru:
+            misses += 1
             continue
-        pad = 3
-        erase_box = (max(0, x0 - pad), max(0, y0 - pad),
-                     min(pil.width - 1, x1 + pad), min(pil.height - 1, y1 + pad))
-        pil = erase_text(pil, erase_box)
-        draw = ImageDraw.Draw(pil)
-        draw_text(draw, ru, (x0, y0, x1, y1), font_path)
-        done += 1
+        if draw_text(ImageDraw.Draw(pil), ru, (x0, y0, x1, y1), font_path):
+            done += 1
+        else:
+            misses += 1
         if debug:
-            print(f"   {zh[:22]!r} -> {ru[:44]!r}")
+            print(f"   {zh[:24]!r} -> {ru[:48]!r}")
+
+    # rotated text: notes, signs and slanted captions
+    rot_boxes = [b for b in all_boxes
+                 if CJK.search(b["text"]) and abs(b["angle"]) > MAX_SKEW]
+    rot_groups = group_rotated(rot_boxes)
+    for grp in rot_groups:
+        pts = _hull([p for b in grp for p in b["points"]])
+        if len(pts) < 3:
+            continue
+        bbox = (min(p[0] for p in pts), min(p[1] for p in pts),
+                max(p[0] for p in pts), max(p[1] for p in pts))
+        if background_kind(arr, bbox) == "skip":
+            continue
+        zh = "".join(b["text"] for b in sorted(grp, key=lambda b: b["box"][1]))
+        ru = translate(zh)
+        if not ru:
+            misses += 1
+            continue
+        pil = erase_polygon(pil, pts, pad=3)
+        ang = sum(b["angle"] for b in grp) / len(grp)
+        if draw_rotated(pil, ru, pts, ang, font_path):
+            done += 1
+        else:
+            misses += 1
+        if debug:
+            print(f"   [rot {ang:.0f}] {zh[:24]!r} -> {ru[:48]!r}")
 
     pil.save(dst, quality=92)
     if debug:
-        print(f"{os.path.basename(src)}: groups={len(groups)} translated={done}")
-    return done
+        print(f"{os.path.basename(src)}: groups={len(groups) + len(rot_groups)} "
+              f"placed={done} miss={misses}")
+    return {"groups": len(groups) + len(rot_groups), "placed": done, "miss": misses}
 
 
 def run_chapter(src_dir, out_dir, debug=False):
     os.makedirs(out_dir, exist_ok=True)
-    pages = sorted(f for f in os.listdir(src_dir) if f.lower().endswith((".webp", ".jpg", ".png")))
-    total = 0
+    pages = sorted(f for f in os.listdir(src_dir)
+                   if f.lower().endswith((".webp", ".jpg", ".jpeg", ".png")))
+    total = {"pages": 0, "groups": 0, "placed": 0, "miss": 0}
     for i, name in enumerate(pages, 1):
         dst = os.path.join(out_dir, os.path.splitext(name)[0] + ".jpg")
         try:
-            total += process_page(os.path.join(src_dir, name), dst)
+            st = process_page(os.path.join(src_dir, name), dst, debug=debug)
         except Exception as exc:
             print(f"  {name}: ERROR {exc}")
+            continue
+        total["pages"] += 1
+        for k in ("groups", "placed", "miss"):
+            total[k] += st[k]
         if i % 10 == 0:
-            print(f"  {i}/{len(pages)} pages, lines translated={total}", flush=True)
-    print(f"done: {len(pages)} pages, {total} lines -> {out_dir}")
+            print(f"  {i}/{len(pages)} pages, placed={total['placed']}", flush=True)
+    print(f"done: {total['pages']} pages, groups={total['groups']} "
+          f"placed={total['placed']} miss={total['miss']} -> {out_dir}")
+    return total
+
+
+# ------------------------------------------------------------------------ audit
+def audit_dir(path):
+    """Re-OCR rendered pages and count residual CJK characters."""
+    pages = sorted(f for f in os.listdir(path)
+                   if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
+    dirty = []
+    for name in pages:
+        chars = []
+        for b in ocr_all(os.path.join(path, name)):
+            if SKIP_TEXT.search(b["text"]):
+                continue
+            chars.extend(CJK.findall(b["text"]))
+        if chars:
+            dirty.append((name, "".join(chars)))
+    print(f"pages={len(pages)} pages_with_cjk={len(dirty)}")
+    for name, txt in dirty:
+        print(f"  {name}: {txt}")
+    return dirty
+
+
+# -------------------------------------------------------------------------- pdf
+def build_pdf(images_dir, pdf_path, dpi=150):
+    import pymupdf
+    pages = sorted(f for f in os.listdir(images_dir)
+                   if f.lower().endswith((".jpg", ".jpeg", ".png")))
+    doc = pymupdf.open()
+    for name in pages:
+        w, h = Image.open(os.path.join(images_dir, name)).size
+        pw, ph = w * 72.0 / dpi, h * 72.0 / dpi
+        page = doc.new_page(width=pw, height=ph)
+        page.insert_image(pymupdf.Rect(0, 0, pw, ph),
+                          filename=os.path.join(images_dir, name))
+    doc.save(pdf_path, deflate=True)
+    doc.close()
+    print(f"pdf: {len(pages)} pages -> {pdf_path}")
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--chapter":
-        run_chapter(sys.argv[2], sys.argv[3], debug="--debug" in sys.argv)
+    argv = sys.argv[1:]
+    debug = "--debug" in argv
+    argv = [a for a in argv if a != "--debug"]
+    if argv and argv[0] == "--chapter":
+        run_chapter(argv[1], argv[2], debug=debug)
+    elif argv and argv[0] == "--audit":
+        audit_dir(argv[1])
+    elif argv and argv[0] == "--pdf":
+        build_pdf(argv[1], argv[2])
     else:
-        print("translated lines:", process_page(sys.argv[1], sys.argv[2], debug="--debug" in sys.argv))
+        print("translated:", process_page(argv[0], argv[1], debug=debug))
