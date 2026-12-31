@@ -915,3 +915,13 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   cut; machine translation quality (Google), not the LLM
   quality of the 71–200 `llm` batch. Watermarks (`baozimh`, `ACloud`, `集云`,
   `免费漫`) and credits (`编辑/剧本/原著/…`) are filtered via `SKIP_TEXT`.
+- Google's keyless endpoint returns **HTTP 429 after heavy use** (it was blocked
+  near the end of this session). `translate()` now reads/writes a JSON cache at
+  `ZPS_RT_CACHE`, returns "" on 429, and `run_chapter` aborts instead of emitting
+  a half-translated PDF when <60% of bubbles were placed. To keep translating,
+  wait for the quota to reset, reuse the cache, or switch to a Groq/OpenRouter
+  LLM translator (`scripts/translation.py`) with its own quota.
+- Delivered this session: `translate-all` chapters **98–115** (18 new commits on
+  top of `d7eb3c24`), 1281 pages, `.translated.json` covers 69–115. Residual CJK
+  pages: 55 total (~4%), mostly SFX/watermarks, song lyrics, and bubbles split
+  across a page boundary. Every PDF page count equals its clean source count.
