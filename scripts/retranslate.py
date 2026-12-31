@@ -124,6 +124,17 @@ def _white_ratio(arr, a, b):
     return float((np.abs(luma - med) < 28).mean())
 
 
+def _dark_text_frac(arr, box):
+    """Share of clearly dark pixels in a box; low for stylised outline/light text."""
+    h, w = arr.shape[:2]
+    x0, y0, x1, y1 = _expand(box, 0, w, h)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return 0.0
+    region = arr[y0:y1 + 1, x0:x1 + 1].astype(np.float32)
+    luma = 0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2]
+    return float((luma < 120).mean())
+
+
 def background_kind(arr, box):
     """Classify the box background: flat bubble, light artwork, or skip."""
     h, w = arr.shape[:2]
@@ -442,7 +453,8 @@ def process_page(src, dst, debug=False):
            for b in all_boxes
            if CJK.search(b["text"]) and abs(b["angle"]) <= MAX_SKEW]
     groups = [g for g in group_lines(cjk, arr)
-              if background_kind(arr, g[:4]) != "skip"]
+              if background_kind(arr, g[:4]) != "skip"
+              and _dark_text_frac(arr, g[:4]) > 0.01]
 
     # erase group text and the faint ghost; flat bubbles repaint, art keeps colours
     for gx0, gy0, gx1, gy1, _ in groups:
@@ -486,6 +498,8 @@ def process_page(src, dst, debug=False):
         bbox = (min(p[0] for p in pts), min(p[1] for p in pts),
                 max(p[0] for p in pts), max(p[1] for p in pts))
         if background_kind(arr, bbox) == "skip":
+            continue
+        if _dark_text_frac(arr, bbox) <= 0.01:
             continue
         zh = "".join(b["text"] for b in sorted(grp, key=lambda b: b["box"][1]))
         ru = translate(zh)

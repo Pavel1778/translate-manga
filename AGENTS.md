@@ -895,17 +895,20 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   white region (`_same_bubble` checks horizontal overlap + a white gap band, and
   side-by-side columns of vertical text); classify the background
   (`background_kind`: flat uniform → bubble, uniform coloured → light, art → skip);
-  erase dark-neutral glyphs + grey ghost (keeps coloured art); rotate-aware
-  handling for slanted notes/signs (`erase_polygon` + `draw_rotated`).
+  erase dark-neutral glyphs + grey ghost (keeps coloured art, background-relative
+  threshold); rotate-aware handling for slanted notes/signs (`erase_polygon` +
+  `draw_rotated`); stylised light-outline text (song lyrics) is skipped
+  (`_dark_text_frac`) so it is not overdrawn.
 - Commit each finished chapter to `translate-all` with
   `git read-tree`/`update-index --cacheinfo`/`commit-tree` on a temp index (no
   worktree checkout of the ~1.7 GB branch); update `.translated.json` in the
-  same commit. `.translated.json` now covers 69–110 (37 rebuilt chapters).
+  same commit. `.translated.json` now covers 69–115 (47 rebuilt chapters).
 - Verification per chapter: `--audit` counts residual CJK on the rendered pages
   (SFX/vertical text/watermarks are skipped on purpose and show up there), PDF
   page count must equal the source page count, and spot pages are viewed.
   Existing 71/90 keep 2–3 residual SFX pages, so the new chapters match the bar.
-- Known limits: SFX and vertical text are left in Chinese (skipped); rare
-  page-edge bubbles are cut; machine translation quality (Google), not the LLM
+- Known limits: SFX and vertical text are left in Chinese (skipped); stylised
+  song-lyric pages keep their original outline text; rare page-edge bubbles are
+  cut; machine translation quality (Google), not the LLM
   quality of the 71–200 `llm` batch. Watermarks (`baozimh`, `ACloud`, `集云`,
   `免费漫`) and credits (`编辑/剧本/原著/…`) are filtered via `SKIP_TEXT`.
