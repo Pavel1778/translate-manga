@@ -843,3 +843,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
 - `translate-all` restored and continues updating (chapter 97+). Full clone
   includes corpus; `main`-only clone ~78 MiB.
 - Релиз v1.6.4 с установщиками: https://github.com/Pavel1778/translate-manga/releases/tag/v1.6.4
+- Повторная проверка 2026-12-31: release assets v1.6.4 скачаны с GitHub,
+  `sha256sum -c SHA256SUMS` OK; deb установлен через `dpkg -i`, deb и AppImage
+  запущены под Xvfb (v1.6.4, импорт 3 страниц). Frontend 492/64, Rust
+  446+1+3/38, fmt/check/clippy, real OCR/CJK/autofit/PDF/parser — PASS.
