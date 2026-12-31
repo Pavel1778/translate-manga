@@ -148,6 +148,74 @@ function RangeField({
   );
 }
 
+function GradientControls({
+  gradient,
+  onChange,
+}: {
+  gradient: ReturnType<typeof sanitizeGradient>;
+  onChange: (gradient: ReturnType<typeof sanitizeGradient>) => void;
+}) {
+  const enabled = gradient !== null;
+  const current = gradient;
+  return (
+    <>
+      <Row label="Градиент">
+        <div className="flex items-center gap-1">
+          <button
+            className={`btn h-6 px-2 text-[10px] ${enabled ? "btn-primary" : ""}`}
+            onClick={() => onChange(enabled ? null : DEFAULT_GRADIENT)}
+          >
+            {enabled ? "Выключить" : "Включить"}
+          </button>
+          <input
+            type="number"
+            className="field h-6 w-14 px-1 text-right text-[10px]"
+            disabled={!enabled}
+            value={Math.round(current?.angle ?? DEFAULT_GRADIENT.angle)}
+            onChange={(event) =>
+              onChange({
+                ...(current ?? DEFAULT_GRADIENT),
+                angle: Number(event.target.value) || 0,
+              })
+            }
+          />
+          <span className="text-[10px] text-muted">°</span>
+        </div>
+      </Row>
+      {enabled && current && (
+        <>
+          <Row label="От">
+            <ColorField
+              value={current.stops[0]?.color ?? "#ffffff"}
+              onChange={(color) =>
+                onChange({
+                  ...current,
+                  stops: current.stops.map((stop, index) =>
+                    index === 0 ? { ...stop, color } : stop
+                  ),
+                })
+              }
+            />
+          </Row>
+          <Row label="До">
+            <ColorField
+              value={current.stops[current.stops.length - 1]?.color ?? "#000000"}
+              onChange={(color) =>
+                onChange({
+                  ...current,
+                  stops: current.stops.map((stop, index) =>
+                    index === current.stops.length - 1 ? { ...stop, color } : stop
+                  ),
+                })
+              }
+            />
+          </Row>
+        </>
+      )}
+    </>
+  );
+}
+
 export default function PropertiesPanel({
   selectedItem,
   selectedCount,
@@ -166,12 +234,7 @@ export default function PropertiesPanel({
   const cursor = cursorStore.useValue();
   // Gradient controls only make sense for shapes; both are derived from the
   // current item so switching selection never shows stale values.
-  const currentGradient =
-    selectedItem && selectedItem.kind !== "text"
-      ? sanitizeGradient(selectedItem.gradient)
-      : null;
-  const gradientEnabled = currentGradient !== null;
-  const gradientAngle = currentGradient?.angle ?? DEFAULT_GRADIENT.angle;
+  const currentGradient = selectedItem ? sanitizeGradient(selectedItem.gradient) : null;
 
   if (!selectedItem) {
     return (
@@ -377,6 +440,24 @@ export default function PropertiesPanel({
                 onChange={(value) => patch({ bgAlpha: Math.round(value * 255) }, "Прозрачность фона")}
               />
             </Row>
+            <Row label="Подсветка">
+              <ColorField
+                value={text.highlightColor ?? "#ffe066"}
+                onChange={(value) => patch({ highlightColor: value }, "Цвет подсветки")}
+              />
+            </Row>
+            <Row label="Прозр. подсв.">
+              <RangeField
+                value={(text.highlightAlpha ?? 0) / 255}
+                onChange={(value) =>
+                  patch({ highlightAlpha: Math.round(value * 255) }, "Прозрачность подсветки")
+                }
+              />
+            </Row>
+            <GradientControls
+              gradient={sanitizeGradient(text.gradient)}
+              onChange={(gradient) => patch({ gradient }, "Градиент текста")}
+            />
             <Row label="Отступ">
               <NumberField
                 value={text.padding ?? 10}
@@ -443,85 +524,12 @@ export default function PropertiesPanel({
           <Row label="Заливка">
             <ColorField value={shapeStyle.fill} onChange={(value) => setShapeStyle({ ...shapeStyle, fill: value })} />
           </Row>
-          <Row label="Градиент">
-            <div className="flex items-center gap-1">
-              <button
-                className={`btn h-6 px-2 text-[10px] ${gradientEnabled ? "btn-primary" : ""}`}
-                onClick={() =>
-                  onPatch(
-                    selectedItem.id,
-                    { gradient: gradientEnabled ? null : DEFAULT_GRADIENT },
-                    "Градиент фигуры"
-                  )
-                }
-              >
-                {gradientEnabled ? "Выключить" : "Включить"}
-              </button>
-              <input
-                type="number"
-                className="field h-6 w-14 px-1 text-right text-[10px]"
-                disabled={!gradientEnabled}
-                value={Math.round(gradientAngle)}
-                onChange={(event) =>
-                  onPatch(
-                    selectedItem.id,
-                    {
-                      gradient: {
-                        ...(gradientEnabled ? currentGradient! : DEFAULT_GRADIENT),
-                        angle: Number(event.target.value) || 0,
-                      },
-                    },
-                    "Угол градиента"
-                  )
-                }
-              />
-              <span className="text-[10px] text-muted">°</span>
-            </div>
-          </Row>
-          {gradientEnabled && currentGradient && (
-            <>
-              <Row label="От">
-                <ColorField
-                  value={currentGradient.stops[0]?.color ?? "#ffffff"}
-                  onChange={(color) =>
-                    onPatch(
-                      selectedItem.id,
-                      {
-                        gradient: {
-                          ...currentGradient,
-                          stops: currentGradient.stops.map((stop, index) =>
-                            index === 0 ? { ...stop, color } : stop
-                          ),
-                        },
-                      },
-                      "Цвет градиента"
-                    )
-                  }
-                />
-              </Row>
-              <Row label="До">
-                <ColorField
-                  value={currentGradient.stops[currentGradient.stops.length - 1]?.color ?? "#000000"}
-                  onChange={(color) =>
-                    onPatch(
-                      selectedItem.id,
-                      {
-                        gradient: {
-                          ...currentGradient,
-                          stops: currentGradient.stops.map((stop, index) =>
-                            index === currentGradient.stops.length - 1
-                              ? { ...stop, color }
-                              : stop
-                          ),
-                        },
-                      },
-                      "Цвет градиента"
-                    )
-                  }
-                />
-              </Row>
-            </>
-          )}
+          <GradientControls
+            gradient={currentGradient}
+            onChange={(gradient) =>
+              onPatch(selectedItem.id, { gradient }, "Градиент фигуры")
+            }
+          />
           <Row label="Обводка">
             <ColorField
               value={shapeStyle.stroke}

@@ -2,6 +2,100 @@ use crate::util::{blend_rgba_bytes, parse_color, value_bool, value_f32, value_st
 use ab_glyph::{Font, FontArc, FontVec, PxScale, ScaleFont};
 use image::RgbaImage;
 use serde_json::Value;
+
+#[derive(Clone, Debug)]
+struct Gradient {
+    stops: Vec<(f32, [u8; 4])>,
+    angle: f32,
+}
+
+fn parse_gradient(item: &Value) -> Option<Gradient> {
+    let gradient = item.get("gradient")?;
+    let stops = gradient.get("stops")?.as_array()?;
+    let mut parsed = Vec::new();
+    for stop in stops {
+        let offset = stop.get("offset")?.as_f64()? as f32;
+        let color = stop.get("color")?.as_str()?;
+        parsed.push((offset.clamp(0.0, 1.0), parse_color(color, 255)));
+    }
+    if parsed.is_empty() {
+        return None;
+    }
+    parsed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let angle = gradient
+        .get("angle")
+        .and_then(|value| value.as_f64())
+        .unwrap_or(90.0) as f32;
+    Some(Gradient {
+        stops: parsed,
+        angle,
+    })
+}
+
+fn lerp_u8(a: u8, b: u8, t: f32) -> u8 {
+    (a as f32 + (b as f32 - a as f32) * t)
+        .round()
+        .clamp(0.0, 255.0) as u8
+}
+
+fn gradient_color(
+    gradient: &Gradient,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    opacity: f32,
+) -> [u8; 4] {
+    let radians = gradient.angle.to_radians();
+    let dx = radians.cos();
+    let dy = radians.sin();
+    let half = (dx.abs() * width + dy.abs() * height) / 2.0;
+    let start_x = width / 2.0 - dx * half;
+    let start_y = height / 2.0 - dy * half;
+    let end_x = width / 2.0 + dx * half;
+    let end_y = height / 2.0 + dy * half;
+    let vx = end_x - start_x;
+    let vy = end_y - start_y;
+    let length_squared = vx * vx + vy * vy;
+    let t = if length_squared <= 0.000001 {
+        0.0
+    } else {
+        (((x - start_x) * vx + (y - start_y) * vy) / length_squared).clamp(0.0, 1.0)
+    };
+
+    let first = gradient.stops[0];
+    let last = gradient.stops[gradient.stops.len() - 1];
+    let mut color = if t <= first.0 {
+        first.1
+    } else if t >= last.0 {
+        last.1
+    } else {
+        let mut left = first;
+        let mut right = last;
+        for index in 1..gradient.stops.len() {
+            if gradient.stops[index].0 >= t {
+                left = gradient.stops[index - 1];
+                right = gradient.stops[index];
+                break;
+            }
+        }
+        let span = right.0 - left.0;
+        let local = if span <= 0.000001 {
+            0.0
+        } else {
+            (t - left.0) / span
+        };
+        [
+            lerp_u8(left.1[0], right.1[0], local),
+            lerp_u8(left.1[1], right.1[1], local),
+            lerp_u8(left.1[2], right.1[2], local),
+            lerp_u8(left.1[3], right.1[3], local),
+        ]
+    };
+    color[3] = (color[3] as f32 * opacity).round().clamp(0.0, 255.0) as u8;
+    color
+}
+
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -246,6 +340,7 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
     let stroke_width = value_f32(item, "strokeWidth", 3.0).max(0.0);
     let radius = value_f32(item, "radius", 16.0);
     let opacity = value_f32(item, "opacity", 1.0).clamp(0.0, 1.0);
+    let gradient = parse_gradient(item);
     let fill = [
         fill[0],
         fill[1],
@@ -301,6 +396,10 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
             if coverage <= 0.0 {
                 continue;
             }
+            let fill_px = match &gradient {
+                Some(gradient) => gradient_color(gradient, px, py, w, h, opacity),
+                None => fill,
+            };
             if stroke_width > 0.0 {
                 blend_at(layer, ox_i + x as i32, oy_i + y as i32, stroke, coverage);
                 let inner = shape_point(
@@ -311,13 +410,13 @@ fn draw_shape(layer: &mut RgbaImage, item: &Value, ox: f32, oy: f32, width: f32,
                     &kind,
                     (radius - stroke_width).max(0.0),
                 );
-                if fill[3] > 0 {
-                    blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill, inner);
+                if fill_px[3] > 0 {
+                    blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill_px, inner);
                 } else {
                     clear_at(layer, ox_i + x as i32, oy_i + y as i32, inner);
                 }
-            } else if fill[3] > 0 {
-                blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill, coverage);
+            } else if fill_px[3] > 0 {
+                blend_at(layer, ox_i + x as i32, oy_i + y as i32, fill_px, coverage);
             }
         }
     }
@@ -659,6 +758,53 @@ fn draw_text_run(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn draw_text_run_gradient(
+    layer: &mut RgbaImage,
+    x: f32,
+    baseline: f32,
+    font: &FontArc,
+    scale: PxScale,
+    text: &str,
+    spacing: f32,
+    gradient: &Gradient,
+    ox: f32,
+    oy: f32,
+    width: f32,
+    height: f32,
+    opacity: f32,
+) {
+    let scaled = font.as_scaled(scale);
+    let mut pen_x = x;
+    for character in text.chars() {
+        let glyph_id = font.glyph_id(character);
+        let advance = scaled.h_advance(glyph_id);
+        let color = gradient_color(
+            gradient,
+            pen_x + advance / 2.0 - ox,
+            baseline - (scaled.ascent() + scaled.descent()) / 2.0 - oy,
+            width,
+            height,
+            opacity,
+        );
+        if let Some(outline) = font.outline_glyph(glyph_id.with_scale(scale)) {
+            let bounds = outline.px_bounds();
+            let origin_x = pen_x + bounds.min.x;
+            let origin_y = baseline + bounds.min.y;
+            outline.draw(|gx, gy, coverage| {
+                blend_at(
+                    layer,
+                    origin_x.round() as i32 + gx as i32,
+                    origin_y.round() as i32 + gy as i32,
+                    color,
+                    coverage,
+                );
+            });
+        }
+        pen_x += advance + spacing;
+    }
+}
+
 /// Mirrors src/lib/verticalText.ts so preview and export agree glyph for glyph.
 pub fn vertical_glyphs(
     text: &str,
@@ -810,6 +956,7 @@ fn draw_vertical_text(
     let mut stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
     color[3] = (color[3] as f32 * opacity).round() as u8;
     stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
+    let gradient = parse_gradient(item);
     let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
     let shadow = value_bool(item, "shadow", false);
     let shadow_color = [0, 0, 0, (150.0 * opacity).round() as u8];
@@ -874,13 +1021,24 @@ fn draw_vertical_text(
                 );
             }
         }
+        let fill_color = match &gradient {
+            Some(gradient) => gradient_color(
+                gradient,
+                padding + gx + cell / 2.0,
+                padding + gy + cell / 2.0,
+                width,
+                height,
+                opacity,
+            ),
+            None => color,
+        };
         draw_text_run(
             &mut glyph_layer,
             start_x,
             baseline,
             &font,
             scale,
-            color,
+            fill_color,
             &character,
             0.0,
         );
@@ -932,6 +1090,7 @@ fn draw_text_item(
     let mut stroke_color = parse_color(&value_str(item, "strokeColor", "#ffffff"), 255);
     color[3] = (color[3] as f32 * opacity).round() as u8;
     stroke_color[3] = (stroke_color[3] as f32 * opacity).round() as u8;
+    let gradient = parse_gradient(item);
     let stroke_width = value_f32(item, "strokeWidth", 0.0).max(0.0);
     let shadow = value_bool(item, "shadow", false);
     let shadow_color = [0, 0, 0, (150.0 * opacity).round() as u8];
@@ -960,6 +1119,31 @@ fn draw_text_item(
                         background[2],
                         background_alpha,
                     ],
+                    coverage,
+                );
+            }
+        }
+    }
+
+    let highlight = parse_color(&value_str(item, "highlightColor", "#ffe066"), 255);
+    let highlight_alpha =
+        (value_u32(item, "highlightAlpha", 0).min(255) as f32 * opacity).round() as u8;
+    if highlight_alpha > 0 {
+        let radius = 8.0f32;
+        let hx = ox + padding;
+        let hy = oy + padding;
+        let hw = (width - padding * 2.0).max(1.0);
+        let hh = (height - padding * 2.0).max(1.0);
+        let wu = hw.round().max(1.0) as u32;
+        let hu = hh.round().max(1.0) as u32;
+        for y in 0..hu {
+            for x in 0..wu {
+                let coverage = rounded_point(x as f32 + 0.5, y as f32 + 0.5, hw, hh, radius);
+                blend_at(
+                    layer,
+                    hx.round() as i32 + x as i32,
+                    hy.round() as i32 + y as i32,
+                    [highlight[0], highlight[1], highlight[2], highlight_alpha],
                     coverage,
                 );
             }
@@ -1042,23 +1226,51 @@ fn draw_text_item(
                 );
             }
         }
-        draw_text_run(
-            layer,
-            x,
-            baseline,
-            &font,
-            scale,
-            color,
-            line,
-            letter_spacing,
-        );
+        match &gradient {
+            Some(gradient) => draw_text_run_gradient(
+                layer,
+                x,
+                baseline,
+                &font,
+                scale,
+                line,
+                letter_spacing,
+                gradient,
+                ox,
+                oy,
+                width,
+                height,
+                opacity,
+            ),
+            None => draw_text_run(
+                layer,
+                x,
+                baseline,
+                &font,
+                scale,
+                color,
+                line,
+                letter_spacing,
+            ),
+        }
         if underline {
             let thickness = (size * 0.07).max(1.0);
             let start_x = x.round() as i32;
             let start_y = (baseline + size * 0.12).round() as i32;
             for dy in 0..thickness.max(1.0) as i32 {
                 for dx in 0..line_width.round().max(1.0) as i32 {
-                    blend_at(layer, start_x + dx, start_y + dy, color, 1.0);
+                    let underline_color = match &gradient {
+                        Some(gradient) => gradient_color(
+                            gradient,
+                            (start_x + dx) as f32 - ox,
+                            (start_y + dy) as f32 - oy,
+                            width,
+                            height,
+                            opacity,
+                        ),
+                        None => color,
+                    };
+                    blend_at(layer, start_x + dx, start_y + dy, underline_color, 1.0);
                 }
             }
         }

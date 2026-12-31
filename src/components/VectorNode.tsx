@@ -5,7 +5,12 @@ import { Ellipse, Group, Line, Rect, Text as KonvaText } from "react-konva";
 import { rgba } from "../lib/color";
 import { effectiveFontSize, textPadding, textVerticalAlign } from "../lib/textMetrics";
 import { layoutVerticalText } from "../lib/verticalText";
-import { gradientColorStops, gradientPoints, sanitizeGradient } from "../lib/gradient";
+import {
+  gradientColorAt,
+  gradientColorStops,
+  gradientPoints,
+  sanitizeGradient,
+} from "../lib/gradient";
 import type { Item, TextItem } from "../types";
 
 export interface VectorNodeProps {
@@ -23,6 +28,22 @@ export interface VectorNodeProps {
   editing?: boolean;
   opacityScale?: number;
   onContextMenu?: (item: Item, event: KonvaEventObject<MouseEvent>) => void;
+}
+
+/**
+ * Konva text can use a linear gradient directly; vertical text is drawn glyph by
+ * glyph and samples the same gradient in `gradientColorAt`.
+ */
+function textFillProps(item: TextItem, width: number, height: number) {
+  const gradient = sanitizeGradient(item.gradient);
+  if (!gradient) return { fill: item.color };
+  const { start, end } = gradientPoints(gradient.angle, width, height);
+  return {
+    fillLinearGradientStartPoint: start,
+    fillLinearGradientEndPoint: end,
+    fillLinearGradientColorStops: gradientColorStops(gradient),
+    fillPriority: "linear-gradient" as const,
+  };
 }
 
 /**
@@ -93,6 +114,12 @@ export default function VectorNode({
     return !!(native && "shiftKey" in native && (native.shiftKey || native.ctrlKey || native.metaKey));
   };
 
+  const textGradient = item.kind === "text" ? sanitizeGradient(item.gradient) : null;
+  const textInnerWidth =
+    item.kind === "text" ? Math.max(1, item.w - textPadding(item) * 2) : 0;
+  const textInnerHeight =
+    item.kind === "text" ? Math.max(1, item.h - textPadding(item) * 2) : 0;
+
   return (
     <Group
       ref={groupRef}
@@ -148,6 +175,18 @@ export default function VectorNode({
               listening={false}
             />
           )}
+          {(item.highlightAlpha ?? 0) > 0 && (
+            <Rect
+              x={textPadding(item)}
+              y={textPadding(item)}
+              width={textInnerWidth}
+              height={textInnerHeight}
+              fill={rgba(item.highlightColor ?? "#ffe066", item.highlightAlpha ?? 0)}
+              cornerRadius={8}
+              opacity={item.opacity ?? 1}
+              listening={false}
+            />
+          )}
           {item.direction === "vertical" ? (
             <Group
               x={textPadding(item)}
@@ -177,7 +216,17 @@ export default function VectorNode({
                     fontFamily={item.fontFamily}
                     fontSize={effectiveFontSize(item) * fontScale}
                     fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
-                    fill={item.color}
+                    fill={
+                      textGradient
+                        ? gradientColorAt(
+                            textGradient,
+                            glyph.x + layout.cell / 2,
+                            glyph.y + layout.cell / 2,
+                            textInnerWidth,
+                            textInnerHeight
+                          )
+                        : item.color
+                    }
                     stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
                     strokeWidth={item.strokeWidth}
                     fillAfterStrokeEnabled
@@ -206,7 +255,7 @@ export default function VectorNode({
               fontStyle={`${item.bold ? "bold " : ""}${item.italic ? "italic" : ""}`.trim()}
               textDecoration={item.underline ? "underline" : ""}
               letterSpacing={item.letterSpacing ?? 0}
-              fill={item.color}
+              {...textFillProps(item, textInnerWidth, textInnerHeight)}
               stroke={item.strokeWidth > 0 ? item.strokeColor : undefined}
               strokeWidth={item.strokeWidth}
               fillAfterStrokeEnabled

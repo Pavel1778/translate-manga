@@ -1,4 +1,5 @@
 import type { TextStyle } from "../types";
+import { sanitizeGradient } from "./gradient";
 
 export interface TextPreset {
   id: string;
@@ -22,6 +23,9 @@ export const BASE_TEXT_STYLE: TextStyle = {
   direction: "horizontal",
   bgColor: "#ffffff",
   bgAlpha: 0,
+  highlightColor: "#ffe066",
+  highlightAlpha: 0,
+  gradient: null,
   padding: 10,
   verticalAlign: "middle",
   autoFit: true,
@@ -149,6 +153,15 @@ function normalizeStyle(raw: unknown): TextStyle | null {
       typeof text.bgAlpha === "number" && Number.isFinite(text.bgAlpha)
         ? Math.min(255, Math.max(0, text.bgAlpha))
         : base.bgAlpha,
+    highlightColor:
+      typeof text.highlightColor === "string"
+        ? text.highlightColor
+        : base.highlightColor,
+    highlightAlpha:
+      typeof text.highlightAlpha === "number" && Number.isFinite(text.highlightAlpha)
+        ? Math.min(255, Math.max(0, text.highlightAlpha))
+        : base.highlightAlpha,
+    gradient: sanitizeGradient(text.gradient) ?? base.gradient ?? null,
     padding:
       typeof text.padding === "number" && Number.isFinite(text.padding)
         ? Math.min(80, Math.max(0, text.padding))
@@ -199,6 +212,9 @@ export function textStyleFromItem(item: {
   lineSpacing: number;
   bgColor: string;
   bgAlpha: number;
+  highlightColor?: string;
+  highlightAlpha?: number;
+  gradient?: TextStyle["gradient"];
   padding?: number;
   verticalAlign?: "top" | "middle" | "bottom";
   autoFit?: boolean;
@@ -219,6 +235,9 @@ export function textStyleFromItem(item: {
     lineSpacing: item.lineSpacing,
     bgColor: item.bgColor,
     bgAlpha: item.bgAlpha,
+    highlightColor: item.highlightColor,
+    highlightAlpha: item.highlightAlpha,
+    gradient: sanitizeGradient(item.gradient),
     padding: item.padding,
     verticalAlign: item.verticalAlign,
     autoFit: item.autoFit,

@@ -9,6 +9,7 @@ import {
   type TextPreset,
 } from "./textPresets";
 import { isContextLevel, type ContextLevel } from "./mangaProfiles";
+import { sanitizeGradient } from "./gradient";
 
 export const SETTINGS_KEY = "zps-app-settings";
 export const SETTINGS_VERSION = 5;
@@ -133,6 +134,17 @@ export function migrateSettings(raw: unknown): AppSettings {
       direction: text.direction === "vertical" ? "vertical" : "horizontal",
       bgColor: stringOr(text.bgColor, base.textStyle.bgColor),
       bgAlpha: numberOr(text.bgAlpha, base.textStyle.bgAlpha, 0, 255),
+      highlightColor: stringOr(
+        text.highlightColor,
+        base.textStyle.highlightColor ?? "#ffe066"
+      ),
+      highlightAlpha: numberOr(
+        text.highlightAlpha,
+        base.textStyle.highlightAlpha ?? 0,
+        0,
+        255
+      ),
+      gradient: sanitizeGradient(text.gradient) ?? base.textStyle.gradient ?? null,
       padding: numberOr(text.padding, base.textStyle.padding ?? 10, 0, 80),
       verticalAlign:
         text.verticalAlign === "top" || text.verticalAlign === "bottom"

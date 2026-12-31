@@ -847,3 +847,24 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   `sha256sum -c SHA256SUMS` OK; deb установлен через `dpkg -i`, deb и AppImage
   запущены под Xvfb (v1.6.4, импорт 3 страниц). Frontend 492/64, Rust
   446+1+3/38, fmt/check/clippy, real OCR/CJK/autofit/PDF/parser — PASS.
+
+## v1.7.0: text highlight, text gradient, transparent styling (2026-12-30)
+
+- `TextItem`/`TextStyle` gained `highlightColor`, `highlightAlpha` and `gradient`.
+  Highlight is a marker-style rounded rect inside padding; gradient uses the same
+  `ShapeGradient` stops/angle as shapes and overrides `color`.
+- Frontend: `VectorNode` uses Konva gradient fill for horizontal text and
+  `gradientColorAt` per glyph for vertical text; highlight is drawn above the
+  background but below glyphs. `PropertiesPanel` has a shared `GradientControls`
+  for text and shapes plus highlight color/alpha; `TextFormatBar` has text opacity.
+- Rust `render.rs`: `parse_gradient`/`gradient_color`; shapes now export gradients
+  per pixel (previously editor-only), text exports per glyph, highlight is drawn
+  for both horizontal and vertical text. Opacity multiplies gradient alpha.
+- Settings/presets normalize and preserve the new fields; old projects without
+  them render unchanged.
+- Tests: frontend **497 / 65** (gradient sampling, PropertiesPanel, existing),
+  Rust **448 unit + 1 CLI + 3 self-test, 38 ignored**; `tsc`, `vite build`,
+  `cargo fmt`, `check`, `clippy -D warnings` — PASS.
+- New Rust tests: `renderer_draws_shape_gradient`,
+  `renderer_draws_text_gradient_and_highlight`.
+- Version bumped to 1.7.0; no release/tag yet (v1.6.4 remains the published one).

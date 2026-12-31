@@ -3,6 +3,31 @@
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [1.7.0] — 2026-12-30
+
+### Добавлено: подсветка текста, градиенты и прозрачность
+
+- **Подсветка текста**: новые поля `highlightColor`/`highlightAlpha`; рисуется
+  маркерная подложка внутри padding блока. Управление — в «Свойства» →
+  «Подсветка» / «Прозр. подсв.», отображается и в Konva, и в Rust-экспорте.
+- **Градиент текста**: `TextItem.gradient` (те же stops/angle, что у фигур).
+  Горизонтальный текст использует нативный gradient fill Konva; вертикальный
+  текст и Rust-экспорт считают цвет по позиции глифа. Управление — общий
+  `GradientControls` в панели свойств.
+- **Градиент фигур в экспорте**: раньше градиент был только в редакторе, а
+  PNG/JPEG/PDF/PSD-экспорт рисовал плоский `fill`. Теперь `render.rs` считает
+  градиент по пикселям (angle + stops), с учётом opacity.
+- **Прозрачность**: ползунок прозрачности текста добавлен в текстовую панель;
+  прозрачность фигур/текста по-прежнему в «Свойства» → «Прозр.», применяется к
+  заливке, обводке, фону, подсветке и градиенту.
+- **Пресеты/настройки**: `TextStyle` и нормализация настроек сохраняют
+  `highlightColor`, `highlightAlpha`, `gradient`.
+- Тесты: frontend **497 / 65** (gradient sampling, PropertiesPanel effects,
+  render), Rust **448 unit + 1 CLI + 3 self-test, 38 ignored**; `tsc`,
+  `vite build`, `cargo fmt`, `check`, `clippy -D warnings` — PASS.
+- Rust regression-тесты: `renderer_draws_shape_gradient`,
+  `renderer_draws_text_gradient_and_highlight`.
+
 ## [1.6.4] — 2026-12-30
 
 ### Исправлено: обрезка/разрезание не оставляют блоки вне страницы

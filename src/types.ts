@@ -119,6 +119,11 @@ export interface TextItem extends BaseItem {
   lineSpacing: number;
   bgColor: string;
   bgAlpha: number;
+  /** Marker-style highlight behind the text area; alpha 0 disables it. */
+  highlightColor?: string;
+  highlightAlpha?: number;
+  /** Optional gradient fill for the glyphs; overrides `color`. */
+  gradient?: ShapeGradient | null;
   opacity?: number;
   padding?: number;
   verticalAlign?: "top" | "middle" | "bottom";
@@ -245,6 +250,9 @@ export interface TextStyle {
   lineSpacing: number;
   bgColor: string;
   bgAlpha: number;
+  highlightColor?: string;
+  highlightAlpha?: number;
+  gradient?: ShapeGradient | null;
   padding?: number;
   verticalAlign?: "top" | "middle" | "bottom";
   autoFit?: boolean;

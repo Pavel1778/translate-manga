@@ -3,6 +3,7 @@ import {
   DEFAULT_GRADIENT,
   gradientColorStops,
   gradientPoints,
+  gradientColorAt,
   sanitizeGradient,
 } from "./gradient";
 
@@ -72,5 +73,34 @@ describe("gradient sanitising", () => {
       stops: [{ offset: 0.25, color: "#ff0000" }],
     });
     expect(gradient).toEqual({ stops: [{ offset: 0.25, color: "#ff0000" }], angle: 90 });
+  });
+});
+
+describe("gradient sampling", () => {
+  it("returns the end colours at the ends of a horizontal ramp", () => {
+    const gradient = {
+      angle: 0,
+      stops: [
+        { offset: 0, color: "#ff0000" },
+        { offset: 1, color: "#0000ff" },
+      ],
+    };
+    expect(gradientColorAt(gradient, 0, 10, 100, 20)).toBe("#ff0000");
+    expect(gradientColorAt(gradient, 100, 10, 100, 20)).toBe("#0000ff");
+    expect(gradientColorAt(gradient, 50, 10, 100, 20)).toBe("#800080");
+  });
+
+  it("interpolates between arbitrary stops", () => {
+    const gradient = {
+      angle: 90,
+      stops: [
+        { offset: 0, color: "#000000" },
+        { offset: 0.5, color: "#00ff00" },
+        { offset: 1, color: "#ffffff" },
+      ],
+    };
+    expect(gradientColorAt(gradient, 0, 0, 10, 100)).toBe("#000000");
+    expect(gradientColorAt(gradient, 0, 50, 10, 100)).toBe("#00ff00");
+    expect(gradientColorAt(gradient, 0, 100, 10, 100)).toBe("#ffffff");
   });
 });

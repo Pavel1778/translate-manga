@@ -179,6 +179,18 @@ export default function TextFormatBar({
         className="w-16 accent-[#7c9cff]"
         title="Непрозрачность фона"
       />
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={item.opacity ?? 1}
+        onChange={(event) =>
+          onPatch({ opacity: Number(event.target.value) }, "Прозрачность текста")
+        }
+        className="w-16 accent-[#7c9cff]"
+        title="Прозрачность текста"
+      />
       <label className="flex items-center gap-1" title="Подгонять текст под блок">
         <input
           type="checkbox"

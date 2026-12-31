@@ -294,6 +294,75 @@ fn renderer_draws_text_and_shapes() {
 }
 
 #[test]
+fn renderer_draws_shape_gradient() {
+    let mut canvas = RgbaImage::from_pixel(120, 50, Rgba([255, 255, 255, 255]));
+    let items = vec![json!({
+        "kind": "rect", "x": 0, "y": 0, "w": 120, "h": 50,
+        "fill": "#000000", "stroke": "#000000", "strokeWidth": 0,
+        "opacity": 1.0,
+        "gradient": {
+            "angle": 0,
+            "stops": [
+                {"offset": 0, "color": "#ff0000"},
+                {"offset": 1, "color": "#0000ff"}
+            ]
+        }
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut canvas, &items, 0, &mut fonts);
+    let left = canvas.get_pixel(2, 25);
+    let right = canvas.get_pixel(117, 25);
+    assert!(left[0] > 180 && left[2] < 80, "left pixel: {left:?}");
+    assert!(right[2] > 180 && right[0] < 80, "right pixel: {right:?}");
+}
+
+#[test]
+fn renderer_draws_text_gradient_and_highlight() {
+    let mut gradient_canvas = RgbaImage::from_pixel(320, 120, Rgba([255, 255, 255, 255]));
+    let gradient_items = vec![json!({
+        "kind": "text", "x": 10, "y": 10, "w": 200, "h": 100,
+        "text": "ABCD", "fontFamily": "DejaVu Sans", "fontSize": 48,
+        "color": "#000000", "strokeWidth": 0, "align": "left", "padding": 10,
+        "opacity": 1.0,
+        "gradient": {
+            "angle": 0,
+            "stops": [
+                {"offset": 0, "color": "#ff0000"},
+                {"offset": 0.5, "color": "#0000ff"}
+            ]
+        }
+    })];
+    let mut fonts = render::FontCache::new();
+    render::render_items(&mut gradient_canvas, &gradient_items, 0, &mut fonts);
+    let mut red = 0;
+    let mut blue = 0;
+    for pixel in gradient_canvas.pixels() {
+        if pixel[0] > 150 && pixel[2] < 100 {
+            red += 1;
+        }
+        if pixel[2] > 150 && pixel[0] < 100 {
+            blue += 1;
+        }
+    }
+    assert!(red > 20, "no red glyph pixels: {red}");
+    assert!(blue > 20, "no blue glyph pixels: {blue}");
+
+    let mut highlight_canvas = RgbaImage::from_pixel(320, 120, Rgba([255, 255, 255, 255]));
+    let highlight_items = vec![json!({
+        "kind": "text", "x": 10, "y": 10, "w": 300, "h": 100,
+        "text": "AB", "fontFamily": "DejaVu Sans", "fontSize": 64,
+        "color": "#000000", "strokeWidth": 0, "align": "left", "padding": 10,
+        "highlightColor": "#ffe066", "highlightAlpha": 255
+    })];
+    render::render_items(&mut highlight_canvas, &highlight_items, 0, &mut fonts);
+    let corner = highlight_canvas.get_pixel(22, 22);
+    assert!(
+        corner[0] > 200 && corner[1] > 180 && corner[2] < 180,
+        "highlight pixel: {corner:?}"
+    );
+}
+
+#[test]
 fn export_writes_jpeg_and_zip() {
     let dir = temp_dir("export");
     let mut image = RgbImage::from_pixel(400, 5000, Rgb([255, 255, 255]));
