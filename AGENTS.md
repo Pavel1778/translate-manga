@@ -912,17 +912,17 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   Existing 71/90 keep 2–3 residual SFX pages, so the new chapters match the bar.
 - Known limits: SFX and vertical text are left in Chinese (skipped); stylised
   song-lyric pages keep their original outline text; rare page-edge bubbles are
-  cut; translation quality comes from a free OpenRouter LLM (Google as the
-  per-line fallback), not the `llm` batch of 71–200. Watermarks (`baozimh`,
+  cut; translation quality comes from a free OpenRouter LLM with MyMemory/Google
+  fallback, not the `llm` batch of 71–200. Watermarks (`baozimh`,
   `ACloud`, `集云`, `免费漫`) and credits (`编辑/剧本/原著/…`) are filtered via `SKIP_TEXT`.
-- Google's keyless endpoint returns **HTTP 429 after heavy use** (it was blocked
-  mid-session). Translation now goes through **OpenRouter**: `OPENROUTER_API_KEY`,
-  `ZPS_MT_MODELS` (default `openrouter/free` + a nemotron free fallback),
-  `ZPS_MT_BATCH` (default 40). `run_chapter` is two-phase: OCR/erase every page,
-  translate the chapter in one batch per ~40 unique lines, then typeset. Google
-  is only the per-line fallback. A JSON cache (`ZPS_RT_CACHE`) avoids re-paying
-  for repeated lines, and a chapter aborts (no commit) when <60% of bubbles were placed.
-- Delivered this session: `translate-all` chapters **98–150** (53 new commits on
-  top of `d7eb3c24`), 4049 pages, `.translated.json` covers 69–150. Residual CJK
-  pages: ~150 total (~3.7%), mostly SFX/watermarks, song lyrics, and bubbles split
+- Google's keyless endpoint returns **HTTP 429 after heavy use**; OpenRouter free
+  models have a **daily cap** (`free-models-per-day`). Translation tries, in
+  order: OpenRouter LLM batch (`OPENROUTER_API_KEY`, `ZPS_MT_MODELS`, default
+  `openrouter/free` + nemotron) → Google per line → **MyMemory** (`zh-CN|ru`, no
+  key). `run_chapter` is two-phase: OCR/erase every page, translate the chapter in
+  batches, then typeset. A JSON cache (`ZPS_RT_CACHE`) avoids re-paying for
+  repeated lines; a chapter aborts (no commit) when <60% of bubbles were placed.
+- Delivered this session: `translate-all` chapters **98–170** (73 new commits on
+  top of `d7eb3c24`), 5501 pages, `.translated.json` covers 69–170. Residual CJK
+  pages: ~185 total (~3.4%), mostly SFX/watermarks, song lyrics, and bubbles split
   across a page boundary. Every PDF page count equals its clean source count.
