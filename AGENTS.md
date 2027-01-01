@@ -922,7 +922,7 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   translate the chapter in one batch per ~40 unique lines, then typeset. Google
   is only the per-line fallback. A JSON cache (`ZPS_RT_CACHE`) avoids re-paying
   for repeated lines, and a chapter aborts (no commit) when <60% of bubbles were placed.
-- Delivered this session: `translate-all` chapters **98–130** (33 new commits on
-  top of `d7eb3c24`), 2473 pages, `.translated.json` covers 69–130. Residual CJK
-  pages: ~100 total (~4%), mostly SFX/watermarks, song lyrics, and bubbles split
+- Delivered this session: `translate-all` chapters **98–150** (53 new commits on
+  top of `d7eb3c24`), 4049 pages, `.translated.json` covers 69–150. Residual CJK
+  pages: ~150 total (~3.7%), mostly SFX/watermarks, song lyrics, and bubbles split
   across a page boundary. Every PDF page count equals its clean source count.
