@@ -393,6 +393,7 @@ LLM_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 LLM_MODEL = os.environ.get("ZPS_MT_MODEL", "openrouter/free")
 LLM_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_BATCH = int(os.environ.get("ZPS_MT_BATCH", "40"))
+_google_blocked = False
 
 
 def _llm_batch(texts):
@@ -431,6 +432,9 @@ def _models():
 
 
 def _google(text, sl="zh-CN", tl="ru", retries=2):
+    global _google_blocked
+    if _google_blocked:
+        return ""
     q = urllib.parse.urlencode({"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": text})
     req = urllib.request.Request(
         "https://translate.googleapis.com/translate_a/single?" + q,
@@ -442,10 +446,34 @@ def _google(text, sl="zh-CN", tl="ru", retries=2):
             return "".join(p[0] for p in data[0] if p[0]).strip()
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
+                _google_blocked = True
                 return ""
             if attempt == retries - 1:
                 return ""
             time.sleep(1.5 * (attempt + 1))
+        except Exception:
+            if attempt == retries - 1:
+                return ""
+            time.sleep(1.5 * (attempt + 1))
+    return ""
+
+
+def _mymemory(text, retries=2):
+    """MyMemory free translation memory (zh-CN|ru); good for short manga lines."""
+    if len(text) > 480:
+        text = text[:480]
+    url = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
+        {"q": text, "langpair": "zh-CN|ru"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.load(resp)
+            out = (data.get("responseData") or {}).get("translatedText", "") or ""
+            out = out.strip()
+            if out and "MYMEMORY WARNING" not in out.upper():
+                return out
+            return ""
         except Exception:
             if attempt == retries - 1:
                 return ""
@@ -469,6 +497,8 @@ def translate_many(texts):
     for text in missing:
         if not _cache.get(text):
             ru = _google(text)
+            if not ru:
+                ru = _mymemory(text)
             if ru:
                 _cache[text] = ru
     return [_cache.get(t, "") for t in clean]
