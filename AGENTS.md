@@ -922,12 +922,13 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   key). `run_chapter` is two-phase: OCR/erase every page, translate the chapter in
   batches, then typeset. A JSON cache (`ZPS_RT_CACHE`) avoids re-paying for
   repeated lines; a chapter aborts (no commit) when <60% of bubbles were placed.
-- Delivered this session: `translate-all` chapters **98–210** (113 new commits
-  on top of `d7eb3c24`), 8340 pages, `.translated.json` covers 69–210. Residual CJK
-  pages: ~280 total (~3.4%), mostly SFX/watermarks, song lyrics, and bubbles split
+- Delivered this session: `translate-all` chapters **98–230** (133 new commits
+  on top of `d7eb3c24`), 9772 pages, `.translated.json` covers 69–230. Residual CJK
+  pages: ~340 total (~3.5%), mostly SFX/watermarks, song lyrics, and bubbles split
   across a page boundary. Every PDF page count equals its clean source count.
 - Verified 2026-12-31: all 306 PDFs in `translated/` open; coverage 69–373 is
   complete (no gaps); page count equals the clean source for the 300 chapters
   that have one (69/70/233/272/273 have no clean source in history). Re-audits
-  of the *committed* PDFs (15 chapters across 71–210, ~1121 pages) found ~3.6–3.8%
-  pages with residual CJK — the same SFX/watermark/page-edge set as the logs.
+  of the *committed* PDFs (18 chapters across 71–230, ~1347 pages) found ~3.6–4.9%
+  pages with residual CJK (higher for 201+ which carry more watermarks) — the same
+  SFX/watermark/page-edge set as the logs.
