@@ -389,13 +389,48 @@ def group_rotated(boxes):
 
 
 # --------------------------------------------------------------------- translate
-def translate(text, sl="zh-CN", tl="ru", retries=3):
-    text = re.sub(r"\s+", " ", text).strip()
-    if not text:
-        return ""
-    _load_cache()
-    if text in _cache:
-        return _cache[text]
+LLM_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+LLM_MODEL = os.environ.get("ZPS_MT_MODEL", "openrouter/free")
+LLM_URL = "https://openrouter.ai/api/v1/chat/completions"
+LLM_BATCH = int(os.environ.get("ZPS_MT_BATCH", "40"))
+
+
+def _llm_batch(texts):
+    """Translate a list of Chinese lines to Russian in one request; [] on failure."""
+    if not LLM_KEY or not texts:
+        return [""] * len(texts)
+    prompt = ("Ты переводчик манги с китайского на русский. Переведи каждый элемент "
+              "JSON-массива естественным литературным русским, сохраняя имена, тон и "
+              "эмоцию. Верни ТОЛЬКО JSON-массив строк той же длины, без пояснений.\n"
+              + json.dumps(texts, ensure_ascii=False))
+    for model in _models():
+        payload = json.dumps({"model": model,
+                              "messages": [{"role": "user", "content": prompt}],
+                              "temperature": 0.3}).encode()
+        req = urllib.request.Request(LLM_URL, data=payload, headers={
+            "Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json",
+            "HTTP-Referer": "https://localhost", "X-Title": "manga-retranslate"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = json.load(resp)
+            content = data["choices"][0]["message"]["content"]
+            match = re.search(r"\[.*\]", content, re.S)
+            arr = json.loads(match.group(0)) if match else json.loads(content)
+            if isinstance(arr, list) and len(arr) == len(texts):
+                return [str(x).strip() for x in arr]
+        except Exception:
+            continue
+    return [""] * len(texts)
+
+
+def _models():
+    raw = os.environ.get("ZPS_MT_MODELS")
+    if raw:
+        return [m.strip() for m in raw.split(",") if m.strip()]
+    return [LLM_MODEL, "nvidia/nemotron-3-ultra-550b-a55b:free"]
+
+
+def _google(text, sl="zh-CN", tl="ru", retries=2):
     q = urllib.parse.urlencode({"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": text})
     req = urllib.request.Request(
         "https://translate.googleapis.com/translate_a/single?" + q,
@@ -404,10 +439,7 @@ def translate(text, sl="zh-CN", tl="ru", retries=3):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.load(resp)
-            out = "".join(p[0] for p in data[0] if p[0]).strip()
-            if out:
-                _cache[text] = out
-            return out
+            return "".join(p[0] for p in data[0] if p[0]).strip()
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
                 return ""
@@ -419,6 +451,31 @@ def translate(text, sl="zh-CN", tl="ru", retries=3):
                 return ""
             time.sleep(1.5 * (attempt + 1))
     return ""
+
+
+def translate_many(texts):
+    """Translate a batch, using the LLM first, then the Google fallback, with cache."""
+    clean = [re.sub(r"\s+", " ", t).strip() for t in texts]
+    _load_cache()
+    missing = []
+    for t in clean:
+        if t and t not in _cache and t not in missing:
+            missing.append(t)
+    for start in range(0, len(missing), LLM_BATCH):
+        chunk = missing[start:start + LLM_BATCH]
+        for text, ru in zip(chunk, _llm_batch(chunk)):
+            if ru:
+                _cache[text] = ru
+    for text in missing:
+        if not _cache.get(text):
+            ru = _google(text)
+            if ru:
+                _cache[text] = ru
+    return [_cache.get(t, "") for t in clean]
+
+
+def translate(text, sl="zh-CN", tl="ru", retries=3):
+    return translate_many([text])[0]
 
 
 # ------------------------------------------------------------------------ layout
@@ -478,12 +535,9 @@ def _center_inside(inner, outer):
     return outer[0] <= cx <= outer[2] and outer[1] <= cy <= outer[3]
 
 
-def process_page(src, dst, debug=False):
+def _plan_page(src):
+    """OCR + group + erase one page; return (image, horizontal draws, rotated draws)."""
     pil = Image.open(src).convert("RGB")
-    font_path = next((f for f in FONTS if os.path.exists(f)), None)
-    if not font_path:
-        raise SystemExit("no Cyrillic font")
-
     arr = np.array(pil)
     all_boxes = [b for b in ocr_all(src) if not SKIP_TEXT.search(b["text"])]
     cjk = [(b["box"][0], b["box"][1], b["box"][2], b["box"][3], b["text"])
@@ -493,10 +547,7 @@ def process_page(src, dst, debug=False):
               if background_kind(arr, g[:4]) != "skip"
               and _dark_text_frac(arr, g[:4]) > 0.01]
 
-    # erase each bubble, verify the glyphs are gone, then typeset; if the erase
-    # cannot clean the region (watermark over bubble, art) leave it untouched
-    done = 0
-    misses = 0
+    h_draws = []
     for gx0, gy0, gx1, gy1, zh in groups:
         region = (gx0 - 10, gy0 - 10, gx1 + 10, gy1 + 10)
         members = [b["box"] for b in all_boxes
@@ -519,70 +570,100 @@ def process_page(src, dst, debug=False):
         after = _dark_text_frac(np.array(trial), (gx0, gy0, gx1, gy1))
         if after > max(0.03, 0.8 * before):
             continue
-        ru = translate(zh)
-        if not ru:
-            misses += 1
-            continue
         pil = trial
-        if draw_text(ImageDraw.Draw(pil), ru, (gx0, gy0, gx1, gy1), font_path):
-            done += 1
-        else:
-            misses += 1
-        if debug:
-            print(f"   {zh[:24]!r} -> {ru[:48]!r}")
+        h_draws.append(((gx0, gy0, gx1, gy1), zh))
 
-    # rotated text: notes, signs and slanted captions
+    r_draws = []
     rot_boxes = [b for b in all_boxes
                  if CJK.search(b["text"]) and abs(b["angle"]) > MAX_SKEW]
-    rot_groups = group_rotated(rot_boxes)
-    for grp in rot_groups:
+    for grp in group_rotated(rot_boxes):
         pts = _hull([p for b in grp for p in b["points"]])
         if len(pts) < 3:
             continue
         bbox = (min(p[0] for p in pts), min(p[1] for p in pts),
                 max(p[0] for p in pts), max(p[1] for p in pts))
-        if background_kind(arr, bbox) == "skip":
-            continue
-        if _dark_text_frac(arr, bbox) <= 0.01:
-            continue
-        zh = "".join(b["text"] for b in sorted(grp, key=lambda b: b["box"][1]))
-        ru = translate(zh)
-        if not ru:
-            misses += 1
+        if background_kind(arr, bbox) == "skip" or _dark_text_frac(arr, bbox) <= 0.01:
             continue
         pil = erase_polygon(pil, pts, pad=3)
         ang = sum(b["angle"] for b in grp) / len(grp)
-        if draw_rotated(pil, ru, pts, ang, font_path):
-            done += 1
+        zh = "".join(b["text"] for b in sorted(grp, key=lambda b: b["box"][1]))
+        r_draws.append((pts, ang, zh))
+    return pil, h_draws, r_draws
+
+
+def _draw_plan(pil, h_draws, r_draws, tmap, font_path):
+    """Draw translated text for a planned page; return (placed, misses)."""
+    placed = misses = 0
+    for box, zh in h_draws:
+        ru = tmap.get(zh, "")
+        if not ru:
+            misses += 1
+            continue
+        if draw_text(ImageDraw.Draw(pil), ru, box, font_path):
+            placed += 1
         else:
             misses += 1
-        if debug:
-            print(f"   [rot {ang:.0f}] {zh[:24]!r} -> {ru[:48]!r}")
+    for pts, ang, zh in r_draws:
+        ru = tmap.get(zh, "")
+        if not ru:
+            misses += 1
+            continue
+        if draw_rotated(pil, ru, pts, ang, font_path):
+            placed += 1
+        else:
+            misses += 1
+    return placed, misses
 
+
+def process_page(src, dst, debug=False):
+    font_path = next((f for f in FONTS if os.path.exists(f)), None)
+    if not font_path:
+        raise SystemExit("no Cyrillic font")
+    pil, h_draws, r_draws = _plan_page(src)
+    texts = [zh for _, zh in h_draws] + [zh for _, _, zh in r_draws]
+    tmap = dict(zip(texts, translate_many(texts)))
+    placed, misses = _draw_plan(pil, h_draws, r_draws, tmap, font_path)
     pil.save(dst, quality=92)
+    total = len(h_draws) + len(r_draws)
     if debug:
-        print(f"{os.path.basename(src)}: groups={len(groups) + len(rot_groups)} "
-              f"placed={done} miss={misses}")
-    return {"groups": len(groups) + len(rot_groups), "placed": done, "miss": misses}
+        print(f"{os.path.basename(src)}: groups={total} placed={placed} miss={misses}")
+    return {"groups": total, "placed": placed, "miss": misses}
 
 
 def run_chapter(src_dir, out_dir, debug=False):
+    """Two-phase run: OCR/erase all pages, translate the chapter in batches, draw."""
     os.makedirs(out_dir, exist_ok=True)
+    font_path = next((f for f in FONTS if os.path.exists(f)), None)
+    if not font_path:
+        raise SystemExit("no Cyrillic font")
     pages = sorted(f for f in os.listdir(src_dir)
                    if f.lower().endswith((".webp", ".jpg", ".jpeg", ".png")))
-    total = {"pages": 0, "groups": 0, "placed": 0, "miss": 0}
+    plans = []
+    all_texts = []
     for i, name in enumerate(pages, 1):
         dst = os.path.join(out_dir, os.path.splitext(name)[0] + ".jpg")
         try:
-            st = process_page(os.path.join(src_dir, name), dst, debug=debug)
+            pil, h_draws, r_draws = _plan_page(os.path.join(src_dir, name))
         except Exception as exc:
             print(f"  {name}: ERROR {exc}")
             continue
-        total["pages"] += 1
-        for k in ("groups", "placed", "miss"):
-            total[k] += st[k]
+        plans.append((dst, pil, h_draws, r_draws))
+        all_texts.extend(zh for _, zh in h_draws)
+        all_texts.extend(zh for _, _, zh in r_draws)
         if i % 10 == 0:
-            print(f"  {i}/{len(pages)} pages, placed={total['placed']}", flush=True)
+            print(f"  {i}/{len(pages)} pages planned", flush=True)
+
+    uniq = list(dict.fromkeys(all_texts))
+    print(f"  translating {len(uniq)} lines via {LLM_MODEL} ...", flush=True)
+    tmap = dict(zip(uniq, translate_many(uniq)))
+
+    total = {"pages": len(plans), "groups": 0, "placed": 0, "miss": 0}
+    for dst, pil, h_draws, r_draws in plans:
+        total["groups"] += len(h_draws) + len(r_draws)
+        placed, misses = _draw_plan(pil, h_draws, r_draws, tmap, font_path)
+        total["placed"] += placed
+        total["miss"] += misses
+        pil.save(dst, quality=92)
     print(f"done: {total['pages']} pages, groups={total['groups']} "
           f"placed={total['placed']} miss={total['miss']} -> {out_dir}")
     if total["groups"] and total["placed"] < 0.6 * total["groups"]:
