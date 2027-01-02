@@ -39,7 +39,7 @@ CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 SKIP_TEXT = re.compile(
     r"(baozimh|包子|漫畫|漫画|漫书|集云|ACloud|acola|https?:|\.com|"
     r"编辑|編輯|剧本|劇本|原著|监制|監制|主笔|主筆|平台|改编|改編|责编|責編|"
-    r"出品|爱奇艺|愛奇藝|童话|童話|作者|校对|校對|嵌字|免费漫|最新免费)", re.I)
+    r"出品|爱奇艺|愛奇藝|童话|童話|作者|校对|校對|嵌字|免费漫|最新免费|数据)", re.I)
 
 _ocr = None
 _cache = {}
