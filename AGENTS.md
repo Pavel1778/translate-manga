@@ -930,11 +930,13 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   in `f0bd40d1`; it was a separate curated run).
 - 233 and 272/273 have no source in `e456ba13`; their clean pages live in
   `f0bd40d1:proba/source/Глава_N` — the driver falls back to it.
-- Nine free-translator quota walls hit during the run (Google 429, OpenRouter
-  `free-models-per-day`, MyMemory 429); late chapters (360–373) fell back to the
-  offline **Argos** zh→en→ru (MiniSBD) model, so they are draft-quality (pivot),
-  like the old 127–150. Everything earlier used OpenRouter/MyMemory.
+- Free-translator quota walls hit during the run (Google 429, OpenRouter
+  `free-models-per-day`, MyMemory 429). Late chapters (360–373) were first done
+  with the offline **Argos** zh→en→ru (MiniSBD) model, then re-run with **Google**
+  once its quota reset (better quality). Chapters 98–359 used OpenRouter/MyMemory.
 - Verified 2026-12-31: all 306 PDFs in `translated/` open; coverage 69–373 is
   complete (no gaps); page count equals the clean source for every chapter but 69.
-  Re-audits of the *committed* PDFs (28 chapters across 71–373, ~2038 pages) found
-  ~4% pages with residual CJK — the same SFX/watermark/page-edge set as the logs.
+  A per-chapter audit of **all 305 chapters** (6 evenly spaced pages each, 1830
+  pages) found residual CJK on 3.1% of sampled pages, in 53 chapters — almost all
+  SFX (`摇头`, `点头`, `起身`, `咳咳`, `山`) and watermarks (`广漫書`, `免费国画`,
+  `同仁医院` sign), plus a few page-edge dialogue lines.
