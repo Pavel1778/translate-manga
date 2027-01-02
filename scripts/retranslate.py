@@ -394,6 +394,7 @@ LLM_MODEL = os.environ.get("ZPS_MT_MODEL", "openrouter/free")
 LLM_URL = "https://openrouter.ai/api/v1/chat/completions"
 LLM_BATCH = int(os.environ.get("ZPS_MT_BATCH", "40"))
 _google_blocked = False
+_mymemory_blocked = False
 
 
 def _llm_batch(texts):
@@ -460,6 +461,9 @@ def _google(text, sl="zh-CN", tl="ru", retries=2):
 
 def _mymemory(text, retries=2):
     """MyMemory free translation memory (zh-CN|ru); good for short manga lines."""
+    global _mymemory_blocked
+    if _mymemory_blocked:
+        return ""
     if len(text) > 480:
         text = text[:480]
     url = "https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
@@ -474,11 +478,29 @@ def _mymemory(text, retries=2):
             if out and "MYMEMORY WARNING" not in out.upper():
                 return out
             return ""
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                _mymemory_blocked = True
+                return ""
+            if attempt == retries - 1:
+                return ""
+            time.sleep(1.5 * (attempt + 1))
         except Exception:
             if attempt == retries - 1:
                 return ""
             time.sleep(1.5 * (attempt + 1))
     return ""
+
+
+def _argos(text):
+    """Offline fallback via Argos Translate zh->en->ru (lower quality, no quota)."""
+    try:
+        from argostranslate import translate as _at
+        en = _at.translate(text, "zh", "en")
+        ru = _at.translate(en, "en", "ru")
+        return (ru or "").strip()
+    except Exception:
+        return ""
 
 
 def translate_many(texts):
@@ -499,6 +521,8 @@ def translate_many(texts):
             ru = _google(text)
             if not ru:
                 ru = _mymemory(text)
+            if not ru:
+                ru = _argos(text)
             if ru:
                 _cache[text] = ru
     return [_cache.get(t, "") for t in clean]
