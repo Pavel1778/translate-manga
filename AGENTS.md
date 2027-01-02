@@ -922,15 +922,19 @@ tesseract-ocr-jpn tesseract-ocr-kor` (в контейнере проверено
   key). `run_chapter` is two-phase: OCR/erase every page, translate the chapter in
   batches, then typeset. A JSON cache (`ZPS_RT_CACHE`) avoids re-paying for
   repeated lines; a chapter aborts (no commit) when <60% of bubbles were placed.
-- Delivered this session: `translate-all` chapters **98–270** (173 new commits
-  on top of `d7eb3c24`), 12830 pages, `.translated.json` covers 69–270. Residual
-  CJK pages: ~4% (mostly SFX and watermarks for 201+), song lyrics, and bubbles
-  split across a page boundary. Every PDF page count equals its clean source count.
-- 233 (and later 272/273) have no source in `e456ba13`; their clean pages live in
+- Delivered this session: `translate-all` chapters **98–373** (276 new commits
+  on top of `d7eb3c24`), 21027 pages, `.translated.json` covers **69–373** (the
+  whole corpus, 305 chapters). Residual CJK pages: ~4% (mostly SFX and watermarks
+  for 201+), song lyrics, and bubbles split across a page boundary. Every PDF page
+  count equals its clean source count except the legacy chapter 69 (82 pages vs 89
+  in `f0bd40d1`; it was a separate curated run).
+- 233 and 272/273 have no source in `e456ba13`; their clean pages live in
   `f0bd40d1:proba/source/Глава_N` — the driver falls back to it.
+- Nine free-translator quota walls hit during the run (Google 429, OpenRouter
+  `free-models-per-day`, MyMemory 429); late chapters (360–373) fell back to the
+  offline **Argos** zh→en→ru (MiniSBD) model, so they are draft-quality (pivot),
+  like the old 127–150. Everything earlier used OpenRouter/MyMemory.
 - Verified 2026-12-31: all 306 PDFs in `translated/` open; coverage 69–373 is
-  complete (no gaps); page count equals the clean source for every chapter that
-  has one (69/70 have no clean source in history). Re-audits of the *committed*
-  PDFs (24 chapters across 71–270, ~1777 pages) found ~4–7% pages with residual
-  CJK (higher for 201+ which carry more watermarks) — the same SFX/watermark/
-  page-edge set as the logs.
+  complete (no gaps); page count equals the clean source for every chapter but 69.
+  Re-audits of the *committed* PDFs (28 chapters across 71–373, ~2038 pages) found
+  ~4% pages with residual CJK — the same SFX/watermark/page-edge set as the logs.
